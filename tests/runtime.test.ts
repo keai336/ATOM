@@ -9,6 +9,8 @@ import { createDefaultProjectionRegistry } from "../src/projection/builtin-proje
 import { ProjectionEngine } from "../src/projection/projection-engine";
 import { LifeOSConsumers } from "../src/consumer/consumers";
 import { IndexedDbIndexStore } from "../src/index/indexeddb-index-store";
+import { IndexQueue } from "../src/indexer/IndexQueue";
+import { extractMarkdownListTree, flattenListTree } from "../src/parser/list-tree";
 
 Object.defineProperty(globalThis, "indexedDB", {
   value: indexedDB,
@@ -69,7 +71,7 @@ tags: [钱包]
 
     assert.equal(parsed.atoms[0].value.amount, 35);
     assert.equal(Object.hasOwn(parsed.atoms[0].value, "installment"), false);
-    assert.equal(extensions.some((extension) => extension.namespace === "wallet" && extension.payload.installment === "3@105"), true);
+    assert.equal(extensions.some((extension) => extension.namespace === "wallet" && extension.payload.multiRule === "3@105"), true);
     assert.equal(extensions.some((extension) => extension.namespace === "livingCost" && extension.payload.days === 30), true);
   });
 
@@ -139,5 +141,33 @@ tags: [钱包]
     assert.equal((await idbStore.queryObjects({})).length, 0);
     await idbStore.close();
   });
-});
 
+  it("extracts nested markdown list tree with line and block refs", () => {
+    const tree = extractMarkdownListTree("- parent ^a\n  - child\n- peer\n");
+    const flat = flattenListTree(tree);
+    assert.equal(tree.length, 2);
+    assert.equal(tree[0].children.length, 1);
+    assert.equal(flat[0].line, 1);
+    assert.equal(flat[0].blockId, "a");
+    assert.equal(flat[1].parent?.text, "parent");
+  });
+
+  it("dedupes queued files and supports pause resume", async () => {
+    const queue = new IndexQueue<{ path: string }>(2);
+    const visited: string[] = [];
+    queue.enqueue({ path: "A.md" });
+    queue.enqueue({ path: "A.md" });
+    queue.enqueue({ path: "B.md" });
+    assert.equal(queue.state().pending, 2);
+    queue.pause();
+    await queue.drain(async (item) => {
+      visited.push(item.path);
+    });
+    assert.equal(visited.length, 0);
+    queue.resume();
+    await queue.drain(async (item) => {
+      visited.push(item.path);
+    });
+    assert.deepEqual(visited.sort(), ["A.md", "B.md"]);
+  });
+});

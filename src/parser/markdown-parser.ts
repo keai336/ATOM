@@ -17,6 +17,7 @@ import {
   frontmatterTags,
   type ObjectTypeRegistry
 } from "./registries";
+import { extractMarkdownListTree, flattenListTree } from "./list-tree";
 
 export interface MarkdownParserOptions {
   atomRegistry?: AtomTypeRegistry;
@@ -84,33 +85,26 @@ export class MarkdownParserRuntime {
     const atoms: AtomRecord[] = [];
     const links: AtomLinkRecord[] = [];
     const tags: AtomTagRecord[] = [];
-    const lines = snapshot.content.split(/\r?\n/);
-    for (let index = 0; index < lines.length; index += 1) {
-      const rawLine = lines[index];
-      const listMatch = rawLine.match(/^\s*[-*]\s+(.*)$/);
-      if (!listMatch) continue;
-      const rawText = listMatch[1].trim();
-      if (!rawText) continue;
-      const blockMatch = rawText.match(/\s\^([A-Za-z0-9_-]+)\s*$/);
-      const blockId = blockMatch?.[1];
-      const withoutBlock = blockId ? rawText.replace(/\s\^[A-Za-z0-9_-]+\s*$/, "").trim() : rawText;
+    for (const node of flattenListTree(extractMarkdownListTree(snapshot.content))) {
+      const withoutBlock = node.text;
+      if (!withoutBlock) continue;
       const atomDefinition = this.atomRegistry.resolve(withoutBlock);
-      const atomId = `atom:${stableHashSync(`${snapshot.path}:${blockId ?? index + 1}:${withoutBlock}:${PARSER_VERSION}`)}`;
+      const atomId = `atom:${stableHashSync(`${snapshot.path}:${node.blockId ?? node.line}:${withoutBlock}:${PARSER_VERSION}`)}`;
       const displayParts = toDisplayParts(stripProtocolText(withoutBlock));
       const displayText = partsToText(displayParts);
       const atom: AtomRecord = {
         atomId,
         atomType: atomDefinition.type,
         sourcePath: snapshot.path,
-        blockId,
-        line: index + 1,
+        blockId: node.blockId,
+        line: node.line,
         occurredAt: extractDate(withoutBlock, snapshot.path),
         text: withoutBlock,
         cleanText: stripProtocolText(withoutBlock),
         displayText,
         displayParts,
         value: atomDefinition.parseValue(withoutBlock),
-        rawText: rawText,
+        rawText: node.rawText,
         sourceHash,
         parserVersion: PARSER_VERSION
       };
@@ -248,4 +242,3 @@ function timestampFrom(value: unknown): number | undefined {
   const parsed = Date.parse(String(value));
   return Number.isFinite(parsed) ? parsed : undefined;
 }
-

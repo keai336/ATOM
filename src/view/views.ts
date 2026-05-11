@@ -4,7 +4,8 @@ import type { ViewRegistry } from "./view-registry";
 
 export function registerDefaultViews(
   registry: ViewRegistry,
-  diagnostics: () => Promise<DiagnosticsSnapshot>
+  diagnostics: () => Promise<DiagnosticsSnapshot>,
+  actions: { rebuild?: () => Promise<void>; clear?: () => Promise<void> } = {}
 ): void {
   registry.register("diagnostics", async (container) => {
     const snapshot = await diagnostics();
@@ -17,14 +18,43 @@ export function registerDefaultViews(
       extensions: snapshot.extensions,
       projections: snapshot.projections,
       dirty: snapshot.dirtyProjections,
-      queue: snapshot.queuePending
+      queue: snapshot.queuePending,
+      failed: snapshot.queueFailed ?? 0
     });
     const panel = container.createDiv({ cls: "lifeos-panel" });
+    panel.createEl("div", { text: `backend ${snapshot.storeBackend ?? "unknown"}` });
+    panel.createEl("div", { text: `queue ${snapshot.queueRunning ? "running" : "idle"}${snapshot.queuePaused ? " paused" : ""}` });
     panel.createEl("div", { text: `parser ${snapshot.parserVersion}` });
     panel.createEl("div", { text: snapshot.contractFingerprint });
     panel.createEl("div", { text: `last index ${snapshot.lastIndexDuration}ms` });
     for (const warning of snapshot.warnings) panel.createEl("div", { text: warning });
     for (const error of snapshot.errors) panel.createEl("div", { text: error });
+    const buttons = container.createDiv({ cls: "lifeos-filterbar" });
+    buttons.createEl("button", { text: "Rebuild index" }).addEventListener("click", async () => {
+      await actions.rebuild?.();
+    });
+    buttons.createEl("button", { text: "Clear index" }).addEventListener("click", async () => {
+      await actions.clear?.();
+    });
+  });
+
+  registry.register("legacy-compare", async (container, context) => {
+    const [wallets, persons, projects, tasks] = await Promise.all([
+      context.consumers.wallet.collection(),
+      context.consumers.person.collection(),
+      context.consumers.project.collection(),
+      context.consumers.task.compass()
+    ]);
+    ViewKit.renderMetricCards(container, {
+      wallets: wallets.items.length,
+      persons: persons.items.length,
+      projects: projects.items.length,
+      tasks: tasks.items.length
+    });
+    container.createDiv({
+      cls: "lifeos-panel",
+      text: "Legacy DataviewJS comparison is manual in this alpha; indexed consumer counts are shown here without invoking 11 scripts."
+    });
   });
 
   registry.register("wallet-collection", async (container, context) => {
@@ -66,5 +96,25 @@ export function registerDefaultViews(
   registry.register("task-compass", async (container, context) => {
     const dataset = await context.consumers.task.compass();
     ViewKit.renderDataTable(container, dataset, ["name", "atomCount", "lastActivityAt", "sourcePath"]);
+  });
+
+  registry.register("person-profile", async (container, context, params) => {
+    const dataset = await context.consumers.person.timeline(params.id ?? "");
+    ViewKit.renderTimeline(context.app, container, dataset.items as never);
+  });
+
+  registry.register("project-profile", async (container, context, params) => {
+    const dataset = await context.consumers.project.profile(params.id ?? "");
+    ViewKit.renderTimeline(context.app, container, dataset.items as never);
+  });
+
+  registry.register("living-cost", async (container, context) => {
+    const dataset = await context.consumers.livingCost.summary();
+    ViewKit.renderDataTable(container, dataset, ["count", "totalDays"]);
+  });
+
+  registry.register("finance-analysis", async (container, context) => {
+    const dataset = await context.consumers.finance.dailySummary();
+    ViewKit.renderDataTable(container, dataset, ["day", "amount"]);
   });
 }

@@ -13,14 +13,20 @@ export function createDefaultContractRegistry(): ContractRegistry {
     parse: (record) => {
       const atom = record as AtomRecord;
       const amount = typeof atom.value.amount === "number" ? atom.value.amount : null;
-      const billDate = typeof atom.value.billDate === "string" ? atom.value.billDate : null;
-      const installment = atom.rawText.match(/\bMULTI\s*:\s*([^\s;,，]+)/i)?.[1] ?? null;
+      const billingDate = typeof atom.value.billDate === "string" ? atom.value.billDate : null;
+      const multiRule = atom.rawText.match(/\bMULTI\s*:\s*([^\s;,，]+)/i)?.[1] ?? null;
+      const walletTarget = atom.displayParts.find((part) => part.type === "link")?.target ?? null;
+      const repaymentRecords = parseRepaymentRecords(atom.rawText);
       return {
         payload: {
           amount,
-          billDate,
+          billingDate,
+          billDate: billingDate,
           occurredAt: atom.occurredAt ?? null,
-          installment,
+          multiRule,
+          installment: multiRule,
+          repaymentRecords,
+          walletTarget,
           links: atom.displayParts.filter((part) => part.type === "link").map((part) => part.target)
         }
       };
@@ -38,7 +44,10 @@ export function createDefaultContractRegistry(): ContractRegistry {
       return {
         payload: {
           days: match ? Number(match[1]) : null,
+          lifetime: match?.[2] === "@@",
           retired: match?.[2] === "@@",
+          retiredDate: match?.[3]?.match(/^\d{4}-\d{2}-\d{2}$/) ? match[3] : null,
+          actualDays: match?.[3] && !match[3].match(/^\d{4}-\d{2}-\d{2}$/) ? Number(match[3]) || null : null,
           actual: match?.[3] ?? null
         }
       };
@@ -51,36 +60,85 @@ export function createDefaultContractRegistry(): ContractRegistry {
     version: CONTRACT_VERSIONS.source,
     appliesTo: (record) => /\bSOURCE\s*:\s*\[\[/i.test((record as AtomRecord).rawText),
     parse: (record) => {
-      const source = (record as AtomRecord).rawText.match(/\bSOURCE\s*:\s*\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/i)?.[1] ?? null;
-      return { payload: { source } };
+      const raw = (record as AtomRecord).rawText.match(/\bSOURCE\s*:\s*(\[\[[^\]]+\]\])/i)?.[1] ?? null;
+      const source = raw?.match(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/);
+      return {
+        payload: {
+          raw,
+          evidenceLinks: source ? [{ target: source[1], label: source[2] ?? source[1] }] : []
+        }
+      };
     }
   });
 
-  for (const definition of [
-    ["walletConfig", "wallet", CONTRACT_VERSIONS.walletConfig],
-    ["projectConfig", "project", CONTRACT_VERSIONS.projectConfig],
-    ["personConfig", "person", CONTRACT_VERSIONS.personConfig],
-    ["taskConfig", "task", CONTRACT_VERSIONS.taskConfig]
-  ] as const) {
-    registry.register({
-      namespace: definition[0],
-      ownerType: "object",
-      version: definition[2],
-      appliesTo: (record) => (record as ObjectRecord).objectType === definition[1],
-      parse: (record) => {
-        const object = record as ObjectRecord;
-        return {
-          payload: {
-            name: object.name,
-            aliases: object.aliases,
-            supertag: object.supertag,
-            props: object.props
-          }
-        };
-      }
-    });
-  }
+  registry.register(objectConfigContract("walletConfig", "wallet", CONTRACT_VERSIONS.walletConfig, (object) => ({
+    walletKind: readProp(object, ["类型", "walletType", "type"]),
+    creditLimit: numberProp(object, ["信用额度", "creditLimit"]),
+    billingDay: numberProp(object, ["账单日", "billingDay"]),
+    repaymentDay: numberProp(object, ["还款日", "repaymentDay"]),
+    initialBalance: numberProp(object, ["初始余额", "initialBalance"])
+  })));
+  registry.register(objectConfigContract("projectConfig", "project", CONTRACT_VERSIONS.projectConfig, (object) => ({
+    status: readProp(object, ["状态", "status"]),
+    goal: readProp(object, ["目标", "goal"]),
+    budget: numberProp(object, ["预算", "budget"]),
+    progress: numberProp(object, ["进度", "progress"])
+  })));
+  registry.register(objectConfigContract("personConfig", "person", CONTRACT_VERSIONS.personConfig, (object) => ({
+    birthday: readProp(object, ["生日", "birthday"]),
+    relation: readProp(object, ["关系", "relation"]),
+    importance: numberProp(object, ["重要度", "importance"])
+  })));
+  registry.register(objectConfigContract("taskConfig", "task", CONTRACT_VERSIONS.taskConfig, (object) => ({
+    status: readProp(object, ["状态", "status"]),
+    dueDate: readProp(object, ["截止日", "dueDate"]),
+    priority: readProp(object, ["优先级", "priority"]),
+    project: readProp(object, ["项目", "project"])
+  })));
 
   return registry;
 }
 
+function objectConfigContract(
+  namespace: string,
+  objectType: string,
+  version: string,
+  config: (object: ObjectRecord) => Record<string, unknown>
+) {
+  return {
+    namespace,
+    ownerType: "object" as const,
+    version,
+    appliesTo: (record: AtomRecord | ObjectRecord) => (record as ObjectRecord).objectType === objectType,
+    parse: (record: AtomRecord | ObjectRecord) => {
+      const object = record as ObjectRecord;
+      return {
+        payload: {
+          name: object.name,
+          aliases: object.aliases,
+          supertag: object.supertag,
+          props: object.props,
+          ...config(object)
+        }
+      };
+    }
+  };
+}
+
+function parseRepaymentRecords(text: string): string[] {
+  const matches = text.match(/\b(?:REPAY|还款)\s*:\s*[^\s;,，]+/gi) ?? [];
+  return matches.map((item) => item.replace(/^\b(?:REPAY|还款)\s*:\s*/i, ""));
+}
+
+function readProp(object: ObjectRecord, keys: string[]): unknown {
+  for (const key of keys) {
+    if (object.props[key] !== undefined) return object.props[key];
+  }
+  return null;
+}
+
+function numberProp(object: ObjectRecord, keys: string[]): number | null {
+  const value = readProp(object, keys);
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}

@@ -28,12 +28,16 @@ export class ViewRegistry {
 
 export function parseViewBlock(source: string): { name: string; params: Record<string, string> } {
   const lines = source.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const name = lines[0] ?? "diagnostics";
+  let name = "diagnostics";
   const params: Record<string, string> = {};
-  for (const line of lines.slice(1)) {
+  for (const line of lines) {
     const [key, ...rest] = line.split(":");
-    if (key && rest.length) params[key.trim()] = rest.join(":").trim();
+    if (key && rest.length) {
+      params[key.trim()] = rest.join(":").trim();
+    } else if (line) {
+      name = line;
+    }
   }
+  if (params.type) name = params.type;
   return { name, params };
 }
-

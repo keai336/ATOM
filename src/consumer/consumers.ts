@@ -5,7 +5,12 @@ export class WalletConsumer {
   constructor(private readonly store: IndexStore) {}
 
   async collection(): Promise<LifeOSDataset<ProjectionRecord["payload"]>> {
-    return projectionDataset(this.store, "walletSummary");
+    const dataset = await projectionDataset(this.store, "walletSummary");
+    const totalBalance = dataset.items.reduce((sum, item) => sum + Number(item.balance ?? item.totalAmount ?? 0), 0);
+    return {
+      ...dataset,
+      metrics: { wallets: dataset.items.length, totalBalance }
+    };
   }
 
   async profile(walletId: string): Promise<LifeOSDataset> {
@@ -37,6 +42,9 @@ export class ProjectConsumer {
   constructor(private readonly store: IndexStore) {}
   collection() {
     return projectionDataset(this.store, "projectSummary");
+  }
+  profile(projectId: string) {
+    return profileTimeline(this.store, projectId, "project.profile");
   }
 }
 

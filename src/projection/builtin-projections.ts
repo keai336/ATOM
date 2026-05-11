@@ -81,7 +81,11 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
   const atoms = links.length ? await store.queryAtoms({ atomIds: links.map((link) => link.atomId) }) : [];
   const extensions = atoms.length ? await store.queryExtensions({ ownerIds: atoms.map((atom) => atom.atomId) }) : [];
   const walletExtensions = extensions.filter((extension) => extension.namespace === "wallet");
+  const config = (await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }))[0]?.payload ?? {};
   const total = sumAmounts(walletExtensions);
+  const creditLimit = Number(config.creditLimit ?? 0);
+  const liabilities = Math.abs(Math.min(0, total));
+  const availableCredit = creditLimit > 0 ? Math.max(0, creditLimit - liabilities) : null;
   return {
     projectionId: projectionId(namespace, object.objectId),
     namespace,
@@ -95,6 +99,14 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
       sourcePath: object.sourcePath,
       atomCount: atoms.length,
       totalAmount: total,
+      balance: total + Number(config.initialBalance ?? 0),
+      liabilities,
+      creditLimit,
+      availableCredit,
+      futureBillCount: walletExtensions.filter((extension) => {
+        const date = Date.parse(String(extension.payload.billingDate ?? extension.payload.billDate ?? ""));
+        return Number.isFinite(date) && date > Date.now();
+      }).length,
       lastActivityAt: Math.max(0, ...atoms.map((atom) => atom.occurredAt ?? 0))
     },
     dependencies: [object.sourcePath, ...atoms.map((atom) => atom.sourcePath)],
@@ -122,4 +134,3 @@ function namespaceVersion(namespace: string): string {
       return `${namespace}@1`;
   }
 }
-

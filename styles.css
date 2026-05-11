@@ -1,0 +1,57 @@
+.lifeos-diagnostics {
+  display: grid;
+  gap: 12px;
+}
+
+.lifeos-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.lifeos-metric-card,
+.lifeos-panel {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.lifeos-filterbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.lifeos-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.lifeos-table th,
+.lifeos-table td {
+  border-bottom: 1px solid var(--background-modifier-border);
+  padding: 6px 8px;
+  text-align: left;
+}
+
+.lifeos-source-ref {
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lifeos-source-ref:hover {
+  color: var(--text-accent);
+}
+
+.lifeos-timeline {
+  display: grid;
+  gap: 8px;
+}
+
+.lifeos-timeline-item {
+  border-left: 2px solid var(--interactive-accent);
+  padding-left: 10px;
+}
+

@@ -1,0 +1,209 @@
+export type OwnerType = "atom" | "object";
+export type SourceStatus = "indexed" | "deleted" | "error";
+export type ProjectionOwnerType = "object" | "global";
+
+export interface DisplayTextPart {
+  type: "text";
+  text: string;
+}
+
+export interface DisplayLinkPart {
+  type: "link";
+  target: string;
+  alias?: string;
+  text: string;
+}
+
+export type DisplayPart = DisplayTextPart | DisplayLinkPart;
+
+export interface ContractWarning {
+  code: string;
+  message: string;
+}
+
+export interface SourceFileRecord {
+  path: string;
+  mtime: number;
+  size: number;
+  contentHash: string;
+  indexedAt: number;
+  parserVersion: string;
+  contractFingerprint: string;
+  schemaVersion: number;
+  status: SourceStatus;
+  error?: string;
+}
+
+export interface ObjectRecord {
+  objectId: string;
+  objectType: string;
+  supertag: string;
+  sourcePath: string;
+  name: string;
+  aliases: string[];
+  props: Record<string, unknown>;
+  createdAt?: number;
+  updatedAt?: number;
+  sourceHash: string;
+}
+
+export interface AtomRecord {
+  atomId: string;
+  atomType: string;
+  sourcePath: string;
+  blockId?: string;
+  line?: number;
+  occurredAt?: number;
+  text: string;
+  cleanText: string;
+  displayText: string;
+  displayParts: DisplayPart[];
+  value: Record<string, number | string | boolean | null>;
+  rawText: string;
+  sourceHash: string;
+  parserVersion: string;
+}
+
+export interface AtomLinkRecord {
+  id: string;
+  atomId: string;
+  targetPath: string;
+  targetName: string;
+  alias?: string;
+  role: "object" | "wallet" | "source" | "unknown";
+  position: number;
+}
+
+export interface AtomTagRecord {
+  id: string;
+  atomId: string;
+  tag: string;
+  role: "content" | "directive" | "supertag-ref";
+}
+
+export interface ExtensionRecord {
+  extensionId: string;
+  ownerType: OwnerType;
+  ownerId: string;
+  namespace: string;
+  version: string;
+  payload: Record<string, unknown>;
+  warnings: ContractWarning[];
+  sourceHash: string;
+  updatedAt: number;
+}
+
+export interface ProjectionRecord {
+  projectionId: string;
+  namespace: string;
+  key: string;
+  ownerType?: ProjectionOwnerType;
+  ownerId?: string;
+  payload: Record<string, unknown>;
+  dependencies: string[];
+  dirty: boolean;
+  computedAt: number;
+  version: string;
+}
+
+export interface MetaRecord {
+  key: string;
+  value: unknown;
+}
+
+export interface FileIndexResult {
+  sourceFile: SourceFileRecord;
+  objects: ObjectRecord[];
+  atoms: AtomRecord[];
+  links: AtomLinkRecord[];
+  tags: AtomTagRecord[];
+  extensions: ExtensionRecord[];
+}
+
+export interface ObjectQuery {
+  objectType?: string;
+  supertag?: string;
+  sourcePath?: string;
+  objectIds?: string[];
+}
+
+export interface AtomQuery {
+  atomType?: string;
+  sourcePath?: string;
+  atomIds?: string[];
+  occurredAfter?: number;
+  occurredBefore?: number;
+}
+
+export interface LinkQuery {
+  atomId?: string;
+  atomIds?: string[];
+  targetPath?: string;
+  role?: AtomLinkRecord["role"];
+}
+
+export interface TagQuery {
+  atomId?: string;
+  tag?: string;
+  role?: AtomTagRecord["role"];
+}
+
+export interface ExtensionQuery {
+  ownerType?: OwnerType;
+  ownerId?: string;
+  ownerIds?: string[];
+  namespace?: string;
+  version?: string;
+}
+
+export interface ProjectionQuery {
+  namespace?: string;
+  key?: string;
+  ownerId?: string;
+  dirty?: boolean;
+}
+
+export interface ProjectionDirtyQuery {
+  namespace?: string;
+  ownerId?: string;
+  dependencies?: string[];
+}
+
+export interface IndexStats {
+  sourceFiles: number;
+  atoms: number;
+  objects: number;
+  extensions: number;
+  projections: number;
+  dirtyProjections: number;
+}
+
+export interface DiagnosticsSnapshot extends IndexStats {
+  schemaVersion: number;
+  parserVersion: string;
+  contractFingerprint: string;
+  queuePending: number;
+  queueCompleted: number;
+  lastIndexDuration: number;
+  errors: string[];
+  warnings: string[];
+}
+
+export interface MarkdownFileSnapshot {
+  path: string;
+  basename: string;
+  stat: {
+    mtime: number;
+    size: number;
+  };
+  content: string;
+  frontmatter: Record<string, unknown>;
+}
+
+export interface LifeOSDataset<T = unknown> {
+  kind: string;
+  generatedAt: number;
+  items: T[];
+  source: "projection" | "query";
+}
+

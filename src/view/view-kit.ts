@@ -59,6 +59,25 @@ export class ViewKit {
     }
   }
 
+  static renderTransactionList(app: App, container: HTMLElement, atoms: AtomRecord[]): void {
+    const tableDataset = {
+      kind: "transactions",
+      generatedAt: Date.now(),
+      source: "query" as const,
+      items: atoms.map((atom) => ({
+        date: atom.occurredAt ? formatDate(atom.occurredAt) : "",
+        text: atom.displayText,
+        amount: atom.value.amount ?? "",
+        sourcePath: atom.sourcePath
+      }))
+    };
+    this.renderDataTable(container, tableDataset, ["date", "text", "amount", "sourcePath"]);
+    for (const atom of atoms) {
+      const ref = container.createDiv();
+      this.renderSourceRef(app, ref, atom);
+    }
+  }
+
   static renderFilterBar(container: HTMLElement, onInput: (value: string) => void): void {
     const bar = container.createDiv({ cls: "lifeos-filterbar" });
     const input = bar.createEl("input", {
@@ -77,4 +96,3 @@ function formatDate(value: number): string {
 function pathDate(path: string): string {
   return path.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? path.split("/").pop()?.replace(/\.md$/i, "") ?? path;
 }
-

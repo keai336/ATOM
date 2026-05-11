@@ -22,6 +22,8 @@ export function registerDefaultViews(
     const panel = container.createDiv({ cls: "lifeos-panel" });
     panel.createEl("div", { text: `parser ${snapshot.parserVersion}` });
     panel.createEl("div", { text: snapshot.contractFingerprint });
+    panel.createEl("div", { text: `last index ${snapshot.lastIndexDuration}ms` });
+    for (const warning of snapshot.warnings) panel.createEl("div", { text: warning });
     for (const error of snapshot.errors) panel.createEl("div", { text: error });
   });
 
@@ -48,7 +50,7 @@ export function registerDefaultViews(
       source: dataset.source
     });
     const atoms = Array.isArray(profile.atoms) ? profile.atoms : [];
-    ViewKit.renderTimeline(context.app, container, atoms as never);
+    ViewKit.renderTransactionList(context.app, container, atoms as never);
   });
 
   registry.register("project-compass", async (container, context) => {
@@ -66,4 +68,3 @@ export function registerDefaultViews(
     ViewKit.renderDataTable(container, dataset, ["name", "atomCount", "lastActivityAt", "sourcePath"]);
   });
 }
-

@@ -59,6 +59,11 @@ export default class LifeOSPlugin extends Plugin {
       callback: () => this.openDiagnostics()
     });
     this.addCommand({
+      id: "lifeos-export-diagnostics",
+      name: "LifeOS: export diagnostics",
+      callback: () => this.exportDiagnostics()
+    });
+    this.addCommand({
       id: "lifeos-insert-view-block",
       name: "LifeOS: insert view block",
       checkCallback: (checking) => {
@@ -150,6 +155,14 @@ export default class LifeOSPlugin extends Plugin {
     const leaf = this.app.workspace.getLeaf(true);
     await leaf.setViewState({ type: DIAGNOSTICS_VIEW_TYPE, active: true });
     this.app.workspace.revealLeaf(leaf);
+  }
+
+  private async exportDiagnostics(): Promise<void> {
+    const snapshot = await this.runtimeDiagnostics();
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const path = `lifeos-diagnostics-${stamp}.json`;
+    await this.app.vault.adapter.write(path, JSON.stringify(snapshot, null, 2));
+    new Notice(`LifeOS diagnostics exported: ${path}`);
   }
 }
 

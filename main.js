@@ -1435,6 +1435,24 @@ var ViewKit = class {
       this.renderSourceRef(app, item, atom);
     }
   }
+  static renderTransactionList(app, container, atoms) {
+    const tableDataset = {
+      kind: "transactions",
+      generatedAt: Date.now(),
+      source: "query",
+      items: atoms.map((atom) => ({
+        date: atom.occurredAt ? formatDate(atom.occurredAt) : "",
+        text: atom.displayText,
+        amount: atom.value.amount ?? "",
+        sourcePath: atom.sourcePath
+      }))
+    };
+    this.renderDataTable(container, tableDataset, ["date", "text", "amount", "sourcePath"]);
+    for (const atom of atoms) {
+      const ref = container.createDiv();
+      this.renderSourceRef(app, ref, atom);
+    }
+  }
   static renderFilterBar(container, onInput) {
     const bar = container.createDiv({ cls: "lifeos-filterbar" });
     const input = bar.createEl("input", {
@@ -1470,6 +1488,8 @@ function registerDefaultViews(registry, diagnostics) {
     const panel = container.createDiv({ cls: "lifeos-panel" });
     panel.createEl("div", { text: `parser ${snapshot.parserVersion}` });
     panel.createEl("div", { text: snapshot.contractFingerprint });
+    panel.createEl("div", { text: `last index ${snapshot.lastIndexDuration}ms` });
+    for (const warning of snapshot.warnings) panel.createEl("div", { text: warning });
     for (const error of snapshot.errors) panel.createEl("div", { text: error });
   });
   registry.register("wallet-collection", async (container, context) => {
@@ -1494,7 +1514,7 @@ function registerDefaultViews(registry, diagnostics) {
       source: dataset.source
     });
     const atoms = Array.isArray(profile.atoms) ? profile.atoms : [];
-    ViewKit.renderTimeline(context.app, container, atoms);
+    ViewKit.renderTransactionList(context.app, container, atoms);
   });
   registry.register("project-compass", async (container, context) => {
     const dataset = await context.consumers.project.collection();
@@ -1555,6 +1575,11 @@ var LifeOSPlugin = class extends import_obsidian2.Plugin {
       id: "lifeos-open-diagnostics",
       name: "LifeOS: open diagnostics",
       callback: () => this.openDiagnostics()
+    });
+    this.addCommand({
+      id: "lifeos-export-diagnostics",
+      name: "LifeOS: export diagnostics",
+      callback: () => this.exportDiagnostics()
     });
     this.addCommand({
       id: "lifeos-insert-view-block",
@@ -1638,6 +1663,13 @@ var LifeOSPlugin = class extends import_obsidian2.Plugin {
     const leaf = this.app.workspace.getLeaf(true);
     await leaf.setViewState({ type: DIAGNOSTICS_VIEW_TYPE, active: true });
     this.app.workspace.revealLeaf(leaf);
+  }
+  async exportDiagnostics() {
+    const snapshot = await this.runtimeDiagnostics();
+    const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
+    const path = `lifeos-diagnostics-${stamp}.json`;
+    await this.app.vault.adapter.write(path, JSON.stringify(snapshot, null, 2));
+    new import_obsidian2.Notice(`LifeOS diagnostics exported: ${path}`);
   }
 };
 var DiagnosticsView = class extends import_obsidian2.ItemView {

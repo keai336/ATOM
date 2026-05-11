@@ -12,6 +12,8 @@ import { IndexedDbIndexStore } from "../src/index/indexeddb-index-store";
 import { IndexQueue } from "../src/indexer/IndexQueue";
 import { extractMarkdownListTree, flattenListTree } from "../src/parser/list-tree";
 import { applyFilterBar, clearFilterState, loadFilterState, saveFilterState } from "../src/view/filter-bar";
+import { registerDefaultViews } from "../src/view/views";
+import { ViewRegistry } from "../src/view/view-registry";
 import type { ExtensionRecord } from "../src/types";
 
 Object.defineProperty(globalThis, "indexedDB", {
@@ -151,6 +153,58 @@ tags: [钱包]
     assert.equal((walletDataset.items[0] as { transactions: unknown[] }).transactions.length, 1);
     assert.equal((projectDataset.items[0] as { events: unknown[] }).events.length, 1);
     assert.equal(projectDataset.metrics?.totalTime, 2);
+  });
+
+  it("default plugin views render acceptance datasets from registered view types", async () => {
+    const snapshots = [
+      snapshotFromMarkdown("03 人物/钱包/样例信用卡.md", "---\ntags: [钱包]\n信用额度: 1000\n---\n"),
+      snapshotFromMarkdown("03 人物/人/小明.md", "---\ntags: [人物]\n关系: friend\n---\n"),
+      snapshotFromMarkdown("04 项目/验收项目.md", "---\ntags: [项目]\n状态: 进行中\n---\n"),
+      snapshotFromMarkdown("04 项目/插件任务验收.md", "---\ntags: [任务]\n状态: 进行中\n---\n"),
+      snapshotFromMarkdown("01 日记/2026-05-11.md", "- [[03 人物/钱包/样例信用卡|样例信用卡]] 午餐 #记账 #餐饮\n  - -38\n  - BILL:2026-05-11\n- 和 [[03 人物/人/小明|小明]] 讨论验收\n  - 2, 1\n- [[04 项目/验收项目|验收项目]]\n  - 替换默认视图\n    - 1, 0\n- [[04 项目/插件任务验收|插件任务验收]] 检查渲染\n  - 1, 1\n")
+    ];
+    for (const snapshot of snapshots) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+    const registry = new ViewRegistry();
+    registerDefaultViews(registry, async () => ({
+      schemaVersion: 1,
+      parserVersion: "test",
+      contractFingerprint: "test",
+      sourceFiles: snapshots.length,
+      atoms: (await store.queryAtoms({})).length,
+      objects: (await store.queryObjects({})).length,
+      extensions: (await store.queryExtensions({})).length,
+      projections: (await store.queryProjections({})).length,
+      dirtyProjections: 0,
+      queuePending: 0,
+      queueCompleted: 0,
+      lastIndexDuration: 0,
+      errors: [],
+      warnings: []
+    }));
+    const app = { workspace: { openLinkText: async () => undefined } };
+    const context = { app, consumers: new LifeOSConsumers(store) } as never;
+    const cases: Array<[string, Record<string, string>, string]> = [
+      ["wallet-collection", {}, "样例信用卡"],
+      ["person-compass", {}, "小明"],
+      ["project-compass", {}, "验收项目"],
+      ["task-compass", {}, "插件任务验收"],
+      ["wallet-profile", { path: "03 人物/钱包/样例信用卡.md" }, "-38"],
+      ["person-profile", { path: "03 人物/人/小明.md" }, "讨论验收"],
+      ["project-profile", { path: "04 项目/验收项目.md" }, "替换默认视图"],
+      ["finance-analysis", {}, "餐饮"],
+      ["living-cost", {}, "count"]
+    ];
+
+    for (const [view, params, expectedText] of cases) {
+      const container = new FakeElement("div");
+      await registry.render(view, container as never, context, params);
+      assert.match(container.text(), new RegExp(escapeRegExp(expectedText)));
+    }
   });
 
   it("object profile consumers expose metrics, transactions, events, and config extensions", async () => {
@@ -421,3 +475,54 @@ tags: [钱包]
     assert.deepEqual(loadFilterState(storage, "wallet"), {});
   });
 });
+
+class FakeElement {
+  readonly children: FakeElement[] = [];
+  private textValue = "";
+  value = "";
+
+  constructor(readonly tagName: string) {}
+
+  empty(): void {
+    this.children.length = 0;
+    this.textValue = "";
+  }
+
+  addClass(cls: string): void {
+    this.textValue += ` ${cls}`;
+  }
+
+  appendText(text: string): void {
+    this.textValue += text;
+  }
+
+  createDiv(options: FakeElementOptions = {}): FakeElement {
+    return this.createEl("div", options);
+  }
+
+  createEl(tagName: string, options: FakeElementOptions = {}): FakeElement {
+    const child = new FakeElement(tagName);
+    if (options.text !== undefined) child.appendText(String(options.text));
+    if (options.cls) child.addClass(options.cls);
+    this.children.push(child);
+    return child;
+  }
+
+  addEventListener(): void {}
+
+  text(): string {
+    return [this.textValue, ...this.children.map((child) => child.text())].join(" ");
+  }
+}
+
+interface FakeElementOptions {
+  cls?: string;
+  text?: string | number;
+  type?: string;
+  placeholder?: string;
+  attr?: Record<string, string>;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}

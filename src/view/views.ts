@@ -71,13 +71,13 @@ export function registerDefaultViews(
 
   registry.register("wallet-profile", async (container, context, params) => {
     const dataset = await context.consumers.wallet.profile(selectorFromParams(params));
-    const profile = dataset.items[0] as { atoms?: unknown[]; projection?: { payload?: Record<string, unknown> } };
+    const profile = dataset.items[0] as { atoms?: unknown[]; transactions?: unknown[]; projection?: { payload?: Record<string, unknown> } };
+    const transactions = Array.isArray(profile.transactions) ? profile.transactions : Array.isArray(profile.atoms) ? profile.atoms : [];
     ViewKit.renderMetricCards(container, {
-      atoms: profile.atoms?.length ?? 0,
+      transactions: transactions.length,
       source: dataset.source
     });
-    const atoms = Array.isArray(profile.atoms) ? profile.atoms : [];
-    ViewKit.renderTransactionList(context.app, container, atoms as never);
+    ViewKit.renderTransactionList(context.app, container, transactions as never);
   });
 
   registry.register("project-compass", async (container, context) => {
@@ -102,7 +102,13 @@ export function registerDefaultViews(
 
   registry.register("project-profile", async (container, context, params) => {
     const dataset = await context.consumers.project.profile(selectorFromParams(params));
-    ViewKit.renderTimeline(context.app, container, dataset.items as never);
+    const profile = dataset.items[0] as { timeline?: unknown[]; events?: unknown[]; transactions?: unknown[] };
+    ViewKit.renderMetricCards(container, {
+      events: profile.events?.length ?? 0,
+      transactions: profile.transactions?.length ?? 0,
+      source: dataset.source
+    });
+    ViewKit.renderTimeline(context.app, container, (profile.timeline ?? []) as never);
   });
 
   registry.register("living-cost", async (container, context) => {

@@ -104,9 +104,9 @@ var WalletConsumer = class {
       metrics: { wallets: dataset.items.length, totalBalance }
     };
   }
-  async profile(walletId) {
-    const object = (await this.objects.query({ objectIds: [walletId] }))[0] ?? null;
-    const projection = (await this.store.queryProjections({ namespace: "walletSummary", ownerId: walletId }))[0] ?? null;
+  async profile(selector) {
+    const object = await resolveObject(this.store, selector, "wallet");
+    const projection = object ? (await this.store.queryProjections({ namespace: "walletSummary", ownerId: object.objectId }))[0] ?? null : null;
     const atoms = object ? await this.atoms.byLinkedObject(object.sourcePath) : [];
     const atomExtensions = atoms.length ? await this.store.queryExtensions({ ownerType: "atom", ownerIds: atoms.map((atom) => atom.atomId) }) : [];
     const objectExtensions = object ? await this.store.queryExtensions({ ownerType: "object", ownerId: object.objectId }) : [];
@@ -140,11 +140,11 @@ var PersonConsumer = class {
   collection() {
     return projectionDataset(this.store, "personSummary");
   }
-  async timeline(personId) {
-    return profileTimeline(this.store, personId, "person.timeline");
+  async timeline(selector) {
+    return profileTimeline(this.store, selector, "person.timeline", "person");
   }
-  async profile(personId) {
-    return objectProfileDataset(this.store, this.objects, this.atoms, personId, "person.profile", "personConfig");
+  async profile(selector) {
+    return objectProfileDataset(this.store, this.objects, this.atoms, selector, "person.profile", "personConfig", "person");
   }
 };
 var ProjectConsumer = class {
@@ -158,8 +158,8 @@ var ProjectConsumer = class {
   collection() {
     return projectionDataset(this.store, "projectSummary");
   }
-  async profile(projectId) {
-    return objectProfileDataset(this.store, this.objects, this.atoms, projectId, "project.profile", "projectConfig");
+  async profile(selector) {
+    return objectProfileDataset(this.store, this.objects, this.atoms, selector, "project.profile", "projectConfig", "project");
   }
 };
 var TaskConsumer = class {
@@ -173,8 +173,8 @@ var TaskConsumer = class {
   compass() {
     return projectionDataset(this.store, "taskSummary");
   }
-  async profile(taskId) {
-    return objectProfileDataset(this.store, this.objects, this.atoms, taskId, "task.profile", "taskConfig");
+  async profile(selector) {
+    return objectProfileDataset(this.store, this.objects, this.atoms, selector, "task.profile", "taskConfig", "task");
   }
 };
 var FinanceConsumer = class {
@@ -254,8 +254,8 @@ async function projectionDataset(store, namespace) {
     source: "projection"
   };
 }
-async function profileTimeline(store, objectId, kind) {
-  const object = (await store.queryObjects({ objectIds: [objectId] }))[0] ?? null;
+async function profileTimeline(store, selector, kind, objectType) {
+  const object = await resolveObject(store, selector, objectType);
   const links = object ? await store.queryLinks({ targetPath: object.sourcePath }) : [];
   const atoms = links.length ? await store.queryAtoms({ atomIds: links.map((link) => link.atomId) }) : [];
   return {
@@ -265,9 +265,9 @@ async function profileTimeline(store, objectId, kind) {
     source: "query"
   };
 }
-async function objectProfileDataset(store, objects, atoms, objectId, kind, configNamespace) {
-  const object = (await objects.query({ objectIds: [objectId] }))[0] ?? null;
-  const projection = (await store.queryProjections({ ownerId: objectId }))[0] ?? null;
+async function objectProfileDataset(store, objects, atoms, selector, kind, configNamespace, objectType) {
+  const object = await resolveObject(store, selector, objectType);
+  const projection = object ? (await store.queryProjections({ ownerId: object.objectId }))[0] ?? null : null;
   const relatedAtoms = object ? await atoms.byLinkedObject(object.sourcePath) : [];
   const atomExtensions = relatedAtoms.length ? await store.queryExtensions({ ownerType: "atom", ownerIds: relatedAtoms.map((atom) => atom.atomId) }) : [];
   const objectExtensions = object ? await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }) : [];
@@ -287,6 +287,49 @@ async function objectProfileDataset(store, objects, atoms, objectId, kind, confi
     metrics: profileMetrics(object, timeline, atomExtensions),
     source: projection ? "projection" : "query"
   };
+}
+async function resolveObject(store, selector, objectType) {
+  const normalized = normalizeSelector(selector);
+  if (normalized.id) {
+    const byId = (await store.queryObjects({ objectIds: [normalized.id] }))[0];
+    if (byId && (!objectType || byId.objectType === objectType)) return byId;
+  }
+  for (const path of pathCandidates(normalized.path ?? normalized.id)) {
+    const byPath = (await store.queryObjects({ sourcePath: path }))[0];
+    if (byPath && (!objectType || byPath.objectType === objectType)) return byPath;
+  }
+  const name = normalized.name ?? normalized.id ?? normalized.path;
+  if (!name) return null;
+  const targetName = normalizeComparableName(name);
+  const candidates = await store.queryObjects(objectType ? { objectType } : {});
+  return candidates.find((object) => {
+    const aliases = object.aliases.map(normalizeComparableName);
+    return normalizeComparableName(object.name) === targetName || aliases.includes(targetName) || normalizeComparableName(basenameWithoutMd(object.sourcePath)) === targetName;
+  }) ?? null;
+}
+function normalizeSelector(selector) {
+  if (typeof selector === "string") {
+    const value = selector.trim();
+    return value ? { id: value, path: value, name: value } : {};
+  }
+  return {
+    id: selector.id?.trim(),
+    path: selector.path?.trim(),
+    name: selector.name?.trim()
+  };
+}
+function pathCandidates(value) {
+  if (!value) return [];
+  const normalized = value.replace(/\\/g, "/").replace(/^\/+/, "");
+  return normalized.toLowerCase().endsWith(".md") ? [normalized] : [normalized, `${normalized}.md`];
+}
+function normalizeComparableName(value) {
+  return basenameWithoutMd(value).trim().toLowerCase();
+}
+function basenameWithoutMd(value) {
+  const normalized = value.replace(/\\/g, "/");
+  const basename = normalized.split("/").filter(Boolean).pop() ?? normalized;
+  return basename.replace(/\.md$/i, "");
 }
 function walletKpis(extensions) {
   const amounts = extensions.map((extension) => Number(extension.payload.amount ?? 0));
@@ -2188,8 +2231,7 @@ function registerDefaultViews(registry, diagnostics, actions = {}) {
     ViewKit.renderDataTable(table, dataset, ["name", "totalAmount", "atomCount", "sourcePath"]);
   });
   registry.register("wallet-profile", async (container, context, params) => {
-    const walletId = params.id ?? "";
-    const dataset = await context.consumers.wallet.profile(walletId);
+    const dataset = await context.consumers.wallet.profile(selectorFromParams(params));
     const profile = dataset.items[0];
     ViewKit.renderMetricCards(container, {
       atoms: profile.atoms?.length ?? 0,
@@ -2211,11 +2253,11 @@ function registerDefaultViews(registry, diagnostics, actions = {}) {
     ViewKit.renderDataTable(container, dataset, ["name", "atomCount", "lastActivityAt", "sourcePath"]);
   });
   registry.register("person-profile", async (container, context, params) => {
-    const dataset = await context.consumers.person.timeline(params.id ?? "");
+    const dataset = await context.consumers.person.timeline(selectorFromParams(params));
     ViewKit.renderTimeline(context.app, container, dataset.items);
   });
   registry.register("project-profile", async (container, context, params) => {
-    const dataset = await context.consumers.project.profile(params.id ?? "");
+    const dataset = await context.consumers.project.profile(selectorFromParams(params));
     ViewKit.renderTimeline(context.app, container, dataset.items);
   });
   registry.register("living-cost", async (container, context) => {
@@ -2228,6 +2270,13 @@ function registerDefaultViews(registry, diagnostics, actions = {}) {
     const category = await context.consumers.finance.categoryBreakdown();
     ViewKit.renderDataTable(container, category, ["category", "amount"]);
   });
+}
+function selectorFromParams(params) {
+  return {
+    id: params.id,
+    path: params.path ?? params.sourcePath,
+    name: params.name
+  };
 }
 
 // src/debug/legacy-compare.ts

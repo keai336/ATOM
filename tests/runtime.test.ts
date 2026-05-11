@@ -133,6 +133,26 @@ tags: [钱包]
     assert.ok(profile.extensions.some((extension) => extension.namespace === "walletConfig"));
   });
 
+  it("profile consumers resolve object selectors by path and name", async () => {
+    const wallet = snapshotFromMarkdown("03 人物/钱包/样例信用卡.md", "---\ntags: [钱包]\n信用额度: 1000\n---\n");
+    const project = snapshotFromMarkdown("04 项目/验收项目.md", "---\ntags: [项目]\n状态: 进行中\n---\n");
+    const diary = snapshotFromMarkdown("01 日记/2026-05-11.md", "- [[03 人物/钱包/样例信用卡|样例信用卡]] 会员 #记账\n  - -365\n  - BILL:2026-05-11; LIFE:365\n- [[04 项目/验收项目|验收项目]] 写报告\n  - 2, 1\n");
+    for (const snapshot of [wallet, project, diary]) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+    const consumers = new LifeOSConsumers(store);
+
+    const walletDataset = await consumers.wallet.profile({ path: "03 人物/钱包/样例信用卡.md" });
+    const projectDataset = await consumers.project.profile({ name: "验收项目" });
+
+    assert.equal((walletDataset.items[0] as { transactions: unknown[] }).transactions.length, 1);
+    assert.equal((projectDataset.items[0] as { events: unknown[] }).events.length, 1);
+    assert.equal(projectDataset.metrics?.totalTime, 2);
+  });
+
   it("object profile consumers expose metrics, transactions, events, and config extensions", async () => {
     const project = snapshotFromMarkdown("项目A.md", "---\ntags: [项目]\n状态: 进行中\n预算: 500\n---\n");
     const diary = snapshotFromMarkdown("01 日记/2026-05-10.md", "- [[项目A]] 评审\n  - 2, 1\n- [[钱包A]] 原型工具 [[项目A]] #记账\n  - -120\n");

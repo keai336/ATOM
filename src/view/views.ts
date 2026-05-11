@@ -1,4 +1,5 @@
 import type { DiagnosticsSnapshot } from "../types";
+import type { ObjectSelector } from "../consumer/consumers";
 import { ViewKit } from "./view-kit";
 import type { ViewRegistry } from "./view-registry";
 
@@ -69,8 +70,7 @@ export function registerDefaultViews(
   });
 
   registry.register("wallet-profile", async (container, context, params) => {
-    const walletId = params.id ?? "";
-    const dataset = await context.consumers.wallet.profile(walletId);
+    const dataset = await context.consumers.wallet.profile(selectorFromParams(params));
     const profile = dataset.items[0] as { atoms?: unknown[]; projection?: { payload?: Record<string, unknown> } };
     ViewKit.renderMetricCards(container, {
       atoms: profile.atoms?.length ?? 0,
@@ -96,12 +96,12 @@ export function registerDefaultViews(
   });
 
   registry.register("person-profile", async (container, context, params) => {
-    const dataset = await context.consumers.person.timeline(params.id ?? "");
+    const dataset = await context.consumers.person.timeline(selectorFromParams(params));
     ViewKit.renderTimeline(context.app, container, dataset.items as never);
   });
 
   registry.register("project-profile", async (container, context, params) => {
-    const dataset = await context.consumers.project.profile(params.id ?? "");
+    const dataset = await context.consumers.project.profile(selectorFromParams(params));
     ViewKit.renderTimeline(context.app, container, dataset.items as never);
   });
 
@@ -116,4 +116,12 @@ export function registerDefaultViews(
     const category = await context.consumers.finance.categoryBreakdown();
     ViewKit.renderDataTable(container, category, ["category", "amount"]);
   });
+}
+
+function selectorFromParams(params: Record<string, string>): ObjectSelector {
+  return {
+    id: params.id,
+    path: params.path ?? params.sourcePath,
+    name: params.name
+  };
 }

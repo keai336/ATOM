@@ -2,6 +2,14 @@ import type { IndexStore } from "../index/index-store";
 import type { AtomRecord, ExtensionRecord, LifeOSDataset, ObjectRecord, ProjectionRecord } from "../types";
 import { AtomQueryService, ObjectQueryService } from "./query-services";
 
+export interface ObjectSelector {
+  id?: string;
+  path?: string;
+  name?: string;
+}
+
+export type ObjectSelectorInput = string | ObjectSelector;
+
 export class WalletConsumer {
   private readonly atoms: AtomQueryService;
   private readonly objects: ObjectQueryService;
@@ -20,9 +28,9 @@ export class WalletConsumer {
     };
   }
 
-  async profile(walletId: string): Promise<LifeOSDataset> {
-    const object = (await this.objects.query({ objectIds: [walletId] }))[0] ?? null;
-    const projection = (await this.store.queryProjections({ namespace: "walletSummary", ownerId: walletId }))[0] ?? null;
+  async profile(selector: ObjectSelectorInput): Promise<LifeOSDataset> {
+    const object = await resolveObject(this.store, selector, "wallet");
+    const projection = object ? (await this.store.queryProjections({ namespace: "walletSummary", ownerId: object.objectId }))[0] ?? null : null;
     const atoms = object ? await this.atoms.byLinkedObject(object.sourcePath) : [];
     const atomExtensions = atoms.length ? await this.store.queryExtensions({ ownerType: "atom", ownerIds: atoms.map((atom) => atom.atomId) }) : [];
     const objectExtensions = object ? await this.store.queryExtensions({ ownerType: "object", ownerId: object.objectId }) : [];
@@ -60,11 +68,11 @@ export class PersonConsumer {
   collection() {
     return projectionDataset(this.store, "personSummary");
   }
-  async timeline(personId: string) {
-    return profileTimeline(this.store, personId, "person.timeline");
+  async timeline(selector: ObjectSelectorInput) {
+    return profileTimeline(this.store, selector, "person.timeline", "person");
   }
-  async profile(personId: string): Promise<LifeOSDataset> {
-    return objectProfileDataset(this.store, this.objects, this.atoms, personId, "person.profile", "personConfig");
+  async profile(selector: ObjectSelectorInput): Promise<LifeOSDataset> {
+    return objectProfileDataset(this.store, this.objects, this.atoms, selector, "person.profile", "personConfig", "person");
   }
 }
 
@@ -79,8 +87,8 @@ export class ProjectConsumer {
   collection() {
     return projectionDataset(this.store, "projectSummary");
   }
-  async profile(projectId: string) {
-    return objectProfileDataset(this.store, this.objects, this.atoms, projectId, "project.profile", "projectConfig");
+  async profile(selector: ObjectSelectorInput) {
+    return objectProfileDataset(this.store, this.objects, this.atoms, selector, "project.profile", "projectConfig", "project");
   }
 }
 
@@ -95,8 +103,8 @@ export class TaskConsumer {
   compass() {
     return projectionDataset(this.store, "taskSummary");
   }
-  async profile(taskId: string): Promise<LifeOSDataset> {
-    return objectProfileDataset(this.store, this.objects, this.atoms, taskId, "task.profile", "taskConfig");
+  async profile(selector: ObjectSelectorInput): Promise<LifeOSDataset> {
+    return objectProfileDataset(this.store, this.objects, this.atoms, selector, "task.profile", "taskConfig", "task");
   }
 }
 
@@ -179,8 +187,8 @@ async function projectionDataset(store: IndexStore, namespace: string): Promise<
   };
 }
 
-async function profileTimeline(store: IndexStore, objectId: string, kind: string): Promise<LifeOSDataset> {
-  const object = (await store.queryObjects({ objectIds: [objectId] }))[0] ?? null;
+async function profileTimeline(store: IndexStore, selector: ObjectSelectorInput, kind: string, objectType?: string): Promise<LifeOSDataset> {
+  const object = await resolveObject(store, selector, objectType);
   const links = object ? await store.queryLinks({ targetPath: object.sourcePath }) : [];
   const atoms = links.length ? await store.queryAtoms({ atomIds: links.map((link) => link.atomId) }) : [];
   return {
@@ -195,12 +203,13 @@ async function objectProfileDataset(
   store: IndexStore,
   objects: ObjectQueryService,
   atoms: AtomQueryService,
-  objectId: string,
+  selector: ObjectSelectorInput,
   kind: string,
-  configNamespace: string
+  configNamespace: string,
+  objectType?: string
 ): Promise<LifeOSDataset> {
-  const object = (await objects.query({ objectIds: [objectId] }))[0] ?? null;
-  const projection = (await store.queryProjections({ ownerId: objectId }))[0] ?? null;
+  const object = await resolveObject(store, selector, objectType);
+  const projection = object ? (await store.queryProjections({ ownerId: object.objectId }))[0] ?? null : null;
   const relatedAtoms = object ? await atoms.byLinkedObject(object.sourcePath) : [];
   const atomExtensions = relatedAtoms.length ? await store.queryExtensions({ ownerType: "atom", ownerIds: relatedAtoms.map((atom) => atom.atomId) }) : [];
   const objectExtensions = object ? await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }) : [];
@@ -220,6 +229,58 @@ async function objectProfileDataset(
     metrics: profileMetrics(object, timeline, atomExtensions),
     source: projection ? "projection" : "query"
   };
+}
+
+async function resolveObject(store: IndexStore, selector: ObjectSelectorInput, objectType?: string): Promise<ObjectRecord | null> {
+  const normalized = normalizeSelector(selector);
+  if (normalized.id) {
+    const byId = (await store.queryObjects({ objectIds: [normalized.id] }))[0];
+    if (byId && (!objectType || byId.objectType === objectType)) return byId;
+  }
+
+  for (const path of pathCandidates(normalized.path ?? normalized.id)) {
+    const byPath = (await store.queryObjects({ sourcePath: path }))[0];
+    if (byPath && (!objectType || byPath.objectType === objectType)) return byPath;
+  }
+
+  const name = normalized.name ?? normalized.id ?? normalized.path;
+  if (!name) return null;
+  const targetName = normalizeComparableName(name);
+  const candidates = await store.queryObjects(objectType ? { objectType } : {});
+  return candidates.find((object) => {
+    const aliases = object.aliases.map(normalizeComparableName);
+    return normalizeComparableName(object.name) === targetName
+      || aliases.includes(targetName)
+      || normalizeComparableName(basenameWithoutMd(object.sourcePath)) === targetName;
+  }) ?? null;
+}
+
+function normalizeSelector(selector: ObjectSelectorInput): ObjectSelector {
+  if (typeof selector === "string") {
+    const value = selector.trim();
+    return value ? { id: value, path: value, name: value } : {};
+  }
+  return {
+    id: selector.id?.trim(),
+    path: selector.path?.trim(),
+    name: selector.name?.trim()
+  };
+}
+
+function pathCandidates(value?: string): string[] {
+  if (!value) return [];
+  const normalized = value.replace(/\\/g, "/").replace(/^\/+/, "");
+  return normalized.toLowerCase().endsWith(".md") ? [normalized] : [normalized, `${normalized}.md`];
+}
+
+function normalizeComparableName(value: string): string {
+  return basenameWithoutMd(value).trim().toLowerCase();
+}
+
+function basenameWithoutMd(value: string): string {
+  const normalized = value.replace(/\\/g, "/");
+  const basename = normalized.split("/").filter(Boolean).pop() ?? normalized;
+  return basename.replace(/\.md$/i, "");
 }
 
 function walletKpis(extensions: ExtensionRecord[]): Record<string, number> {

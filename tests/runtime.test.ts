@@ -11,6 +11,7 @@ import { LifeOSConsumers } from "../src/consumer/consumers";
 import { IndexedDbIndexStore } from "../src/index/indexeddb-index-store";
 import { IndexQueue } from "../src/indexer/IndexQueue";
 import { extractMarkdownListTree, flattenListTree } from "../src/parser/list-tree";
+import { applyFilterBar, clearFilterState, loadFilterState, saveFilterState } from "../src/view/filter-bar";
 
 Object.defineProperty(globalThis, "indexedDB", {
   value: indexedDB,
@@ -277,5 +278,53 @@ tags: [钱包]
     assert.equal(byLine.get(3)?.displayText, "给 弟弟 转，让他换成现金给姥姥");
     assert.equal(byLine.get(3)?.value.time, 1);
     assert.equal(parsed.tags.filter((tag) => tag.atomId === byLine.get(3)?.atomId).some((tag) => tag.tag === "记账"), false);
+  });
+
+  it("ports FilterBar case: search scans display and clean text", () => {
+    const items = [
+      { cleanText: "午餐", displayText: "午餐 项目A" },
+      { cleanText: "晚饭", displayText: "晚饭 小明" }
+    ];
+    assert.deepEqual(applyFilterBar(items, { search: "项目A" }), [items[0]]);
+    assert.deepEqual(applyFilterBar(items, { search: "晚饭" }), [items[1]]);
+  });
+
+  it("ports FilterBar case: tag and link chips support AND and OR semantics", () => {
+    const items = [
+      { tags: ["工作", "会议"], links: ["项目A", "小明"] },
+      { tags: ["工作"], links: ["项目B"] },
+      { tags: ["生活"], links: ["小明"] }
+    ];
+    assert.deepEqual(applyFilterBar(items, { tags: ["工作", "会议"] }), [items[0]]);
+    assert.deepEqual(applyFilterBar(items, { tags: ["会议", "生活"], matchMode: "or" }), [items[0], items[2]]);
+    assert.deepEqual(applyFilterBar(items, { links: ["小明", "项目A"] }), [items[0]]);
+    assert.deepEqual(applyFilterBar(items, { links: ["项目B", "小明"], matchMode: "or" }), [items[0], items[1], items[2]]);
+  });
+
+  it("ports FilterBar case: date range includes the full end date", () => {
+    const items = [
+      { date: "2026-05-10T23:59:00", text: "included" },
+      { date: "2026-05-11T00:00:00", text: "excluded" }
+    ];
+    assert.deepEqual(applyFilterBar(items, { startDate: "2026-05-10", endDate: "2026-05-10" }), [items[0]]);
+  });
+
+  it("ports FilterBar case: absolute numeric sort and persistence", () => {
+    const items = [
+      { amount: -5, text: "small" },
+      { amount: -20, text: "large" },
+      { amount: 10, text: "middle" }
+    ];
+    assert.deepEqual(applyFilterBar(items, { sort: { key: "amount", numeric: true, absolute: true, direction: "desc" } }).map((item) => item.text), ["large", "middle", "small"]);
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key)
+    };
+    saveFilterState(storage, "wallet", { search: "咖啡", tags: ["餐饮"] });
+    assert.deepEqual(loadFilterState(storage, "wallet"), { search: "咖啡", tags: ["餐饮"] });
+    clearFilterState(storage, "wallet");
+    assert.deepEqual(loadFilterState(storage, "wallet"), {});
   });
 });

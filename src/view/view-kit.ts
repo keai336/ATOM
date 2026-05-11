@@ -1,5 +1,6 @@
 import type { App } from "obsidian";
 import type { AtomRecord, DisplayPart, LifeOSDataset } from "../types";
+import { applyFilterBar, type FilterBarState, type FilterableItem } from "./filter-bar";
 
 export class ViewKit {
   static renderDisplayParts(container: HTMLElement, parts: DisplayPart[], fallback = ""): void {
@@ -78,13 +79,26 @@ export class ViewKit {
     }
   }
 
-  static renderFilterBar(container: HTMLElement, onInput: (value: string) => void): void {
+  static renderFilterBar<T extends FilterableItem>(
+    container: HTMLElement,
+    itemsOrInput: T[] | ((value: string) => void),
+    onChange?: (items: T[], state: FilterBarState) => void,
+    state: FilterBarState = {}
+  ): void {
     const bar = container.createDiv({ cls: "lifeos-filterbar" });
     const input = bar.createEl("input", {
       type: "search",
       placeholder: "Filter"
     });
-    input.addEventListener("input", () => onInput(input.value));
+    input.value = state.search ?? "";
+    input.addEventListener("input", () => {
+      if (typeof itemsOrInput === "function") {
+        itemsOrInput(input.value);
+        return;
+      }
+      const next = { ...state, search: input.value };
+      onChange?.(applyFilterBar(itemsOrInput, next), next);
+    });
   }
 }
 

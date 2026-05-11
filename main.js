@@ -1727,6 +1727,89 @@ function parseViewBlock(source) {
   return { name, params };
 }
 
+// src/view/filter-bar.ts
+function applyFilterBar(items, state = {}) {
+  const matchMode = state.matchMode ?? "and";
+  const predicates = [];
+  const search = searchPredicate(state.search);
+  const tagFilter = chipsPredicate("tags", state.tags, matchMode);
+  const linkFilter = chipsPredicate("links", state.links, matchMode);
+  const dateFilter = datePredicate(state.startDate, state.endDate);
+  if (search) predicates.push(search);
+  if (tagFilter) predicates.push(tagFilter);
+  if (linkFilter) predicates.push(linkFilter);
+  if (dateFilter) predicates.push(dateFilter);
+  const filtered = predicates.length ? items.filter((item) => predicates.every((predicate) => predicate(item))) : [...items];
+  const sort = state.sort;
+  if (!sort) return filtered;
+  return filtered.sort((left, right) => compareValues(readSortValue(left, sort), readSortValue(right, sort), sort.direction));
+}
+function searchPredicate(search) {
+  const needle = search?.trim().toLowerCase();
+  if (!needle) return null;
+  return (item) => [
+    item.text,
+    item.cleanText,
+    item.displayText,
+    JSON.stringify(item)
+  ].some((value) => String(value ?? "").toLowerCase().includes(needle));
+}
+function chipsPredicate(field, chips, matchMode) {
+  const normalized = normalizeList(chips);
+  if (!normalized.length) return null;
+  return (item) => {
+    const values = new Set(normalizeList(item[field]));
+    const checks = normalized.map((chip) => values.has(chip));
+    return matchMode === "or" ? checks.some(Boolean) : checks.every(Boolean);
+  };
+}
+function datePredicate(startDate, endDate) {
+  const start = startDate ? startOfDay(startDate) : null;
+  const end = endDate ? endOfDay(endDate) : null;
+  if (start === null && end === null) return null;
+  return (item) => {
+    const value = itemDate(item);
+    if (value === null) return false;
+    return (start === null || value >= start) && (end === null || value <= end);
+  };
+}
+function readSortValue(item, sort) {
+  const raw = item[sort.key];
+  if (sort.numeric) {
+    const value = Number(raw ?? 0);
+    return sort.absolute ? Math.abs(value) : value;
+  }
+  return String(raw ?? "");
+}
+function compareValues(left, right, direction) {
+  const multiplier = direction === "asc" ? 1 : -1;
+  if (typeof left === "number" && typeof right === "number") return (left - right) * multiplier;
+  return String(left).localeCompare(String(right), "zh-CN") * multiplier;
+}
+function normalizeList(values) {
+  return [...new Set((values ?? []).map((value) => String(value).replace(/^#/, "").replace(/\.md$/i, "").trim()).filter(Boolean))];
+}
+function itemDate(item) {
+  if (typeof item.occurredAt === "number") return item.occurredAt;
+  if (item.date instanceof Date) return item.date.getTime();
+  if (typeof item.date === "number") return item.date;
+  if (typeof item.date === "string") {
+    const parsed = Date.parse(item.date);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+function startOfDay(value) {
+  const date = new Date(value);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+}
+function endOfDay(value) {
+  const date = new Date(value);
+  date.setHours(23, 59, 59, 999);
+  return date.getTime();
+}
+
 // src/view/view-kit.ts
 var ViewKit = class {
   static renderDisplayParts(container, parts, fallback = "") {
@@ -1799,13 +1882,21 @@ var ViewKit = class {
       this.renderSourceRef(app, ref, atom);
     }
   }
-  static renderFilterBar(container, onInput) {
+  static renderFilterBar(container, itemsOrInput, onChange, state = {}) {
     const bar = container.createDiv({ cls: "lifeos-filterbar" });
     const input = bar.createEl("input", {
       type: "search",
       placeholder: "Filter"
     });
-    input.addEventListener("input", () => onInput(input.value));
+    input.value = state.search ?? "";
+    input.addEventListener("input", () => {
+      if (typeof itemsOrInput === "function") {
+        itemsOrInput(input.value);
+        return;
+      }
+      const next = { ...state, search: input.value };
+      onChange?.(applyFilterBar(itemsOrInput, next), next);
+    });
   }
 };
 function formatDate(value) {
@@ -1868,11 +1959,8 @@ function registerDefaultViews(registry, diagnostics, actions = {}) {
   });
   registry.register("wallet-collection", async (container, context) => {
     const dataset = await context.consumers.wallet.collection();
-    ViewKit.renderFilterBar(container, (value) => {
-      const filtered = {
-        ...dataset,
-        items: dataset.items.filter((item) => JSON.stringify(item).toLowerCase().includes(value.toLowerCase()))
-      };
+    ViewKit.renderFilterBar(container, dataset.items, (items) => {
+      const filtered = { ...dataset, items };
       table.empty();
       ViewKit.renderDataTable(table, filtered, ["name", "totalAmount", "atomCount", "sourcePath"]);
     });

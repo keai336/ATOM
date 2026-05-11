@@ -59,11 +59,8 @@ export function registerDefaultViews(
 
   registry.register("wallet-collection", async (container, context) => {
     const dataset = await context.consumers.wallet.collection();
-    ViewKit.renderFilterBar(container, (value) => {
-      const filtered = {
-        ...dataset,
-        items: dataset.items.filter((item) => JSON.stringify(item).toLowerCase().includes(value.toLowerCase()))
-      };
+    ViewKit.renderFilterBar(container, dataset.items as never, (items) => {
+      const filtered = { ...dataset, items };
       table.empty();
       ViewKit.renderDataTable(table, filtered, ["name", "totalAmount", "atomCount", "sourcePath"]);
     });

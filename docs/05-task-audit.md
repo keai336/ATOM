@@ -12,7 +12,7 @@ This file maps the current plugin implementation to `维护文档/LifeOS插件�
 - G5.1-G5.8: contract registry, wallet/livingCost/source atom contracts, wallet/project/person/task object config contracts, persisted extension records.
 - G6.1-G6.7: projection registry/engine, dirty marking, wallet/person/project/task summaries, finance daily and living cost summaries.
 - G7.1-G7.9: dataset contracts, query services, wallet/person/project/task/finance/livingCost consumers.
-- G8.1-G8.9: view registry, display parts, source refs, filter bar, timeline, data table, metric cards, Markdown codeblock, commands for inserting view blocks.
+- G8.1-G8.9: view registry, display parts, source refs, filter bar search/tag/link/date/sort/persistence semantics, timeline, data table, metric cards, Markdown codeblock, commands for inserting view blocks.
 - G9.1-G9.10: diagnostics, wallet collection/profile, project/person/task compass, project/person profile, living cost, finance analysis view entries.
 - G10.1-G10.6: legacy comparison placeholder, diagnostics surface, migration docs, release checklist, build/test regression.
 

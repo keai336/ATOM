@@ -105,8 +105,11 @@ export class FinanceConsumer {
   dailySummary() {
     return projectionDataset(this.store, "financeDailySummary");
   }
+  categoryBreakdown() {
+    return projectionDataset(this.store, "financeCategorySummary");
+  }
   async overview(): Promise<LifeOSDataset> {
-    const walletExtensions = await this.store.queryExtensions({ namespace: "wallet" });
+    const walletExtensions = await this.nonTransferWalletExtensions();
     const amounts = walletExtensions.map((extension) => Number(extension.payload.amount ?? 0));
     const income = amounts.filter((amount) => amount > 0).reduce((sum, amount) => sum + amount, 0);
     const expense = amounts.filter((amount) => amount < 0).reduce((sum, amount) => sum + amount, 0);
@@ -117,6 +120,14 @@ export class FinanceConsumer {
       metrics: { income, expense, net: income + expense, count: amounts.length },
       source: "query"
     };
+  }
+
+  private async nonTransferWalletExtensions(): Promise<ExtensionRecord[]> {
+    const walletExtensions = await this.store.queryExtensions({ namespace: "wallet" });
+    if (!walletExtensions.length) return [];
+    const tags = await this.store.queryTags({});
+    const transferAtomIds = new Set(tags.filter((tag) => tag.tag === "转账").map((tag) => tag.atomId));
+    return walletExtensions.filter((extension) => !transferAtomIds.has(extension.ownerId));
   }
 }
 

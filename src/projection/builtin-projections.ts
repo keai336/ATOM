@@ -32,12 +32,10 @@ export function createDefaultProjectionRegistry(): ProjectionRegistry {
     namespace: "financeDailySummary",
     version: projectionVersion("financeDailySummary"),
     compute: async (store) => {
-      const walletExtensions = await store.queryExtensions({ namespace: "wallet" });
+      const rows = await financeRows(store);
       const byDay = new Map<string, number>();
-      for (const extension of walletExtensions) {
-        const day = String(extension.payload.billDate ?? "undated");
-        const amount = Number(extension.payload.amount ?? 0);
-        byDay.set(day, (byDay.get(day) ?? 0) + amount);
+      for (const row of rows.filter((item) => !item.isTransfer)) {
+        byDay.set(row.day, (byDay.get(row.day) ?? 0) + row.amount);
       }
       return Array.from(byDay.entries()).map(([day, amount]) => ({
         projectionId: projectionId("financeDailySummary", day),
@@ -45,10 +43,32 @@ export function createDefaultProjectionRegistry(): ProjectionRegistry {
         key: day,
         ownerType: "global",
         payload: { day, amount },
-        dependencies: walletExtensions.map((extension) => String(extension.payload.sourcePath)).filter(Boolean),
+        dependencies: rows.map((row) => row.sourcePath).filter(Boolean),
         dirty: false,
         computedAt: Date.now(),
         version: projectionVersion("financeDailySummary")
+      }));
+    }
+  });
+  registry.register({
+    namespace: "financeCategorySummary",
+    version: projectionVersion("financeCategorySummary"),
+    compute: async (store) => {
+      const rows = await financeRows(store);
+      const byCategory = new Map<string, number>();
+      for (const row of rows.filter((item) => !item.isTransfer)) {
+        byCategory.set(row.category, (byCategory.get(row.category) ?? 0) + row.amount);
+      }
+      return Array.from(byCategory.entries()).map(([category, amount]) => ({
+        projectionId: projectionId("financeCategorySummary", category),
+        namespace: "financeCategorySummary",
+        key: category,
+        ownerType: "global",
+        payload: { category, amount },
+        dependencies: rows.map((row) => row.sourcePath).filter(Boolean),
+        dirty: false,
+        computedAt: Date.now(),
+        version: projectionVersion("financeCategorySummary")
       }));
     }
   });
@@ -74,6 +94,29 @@ export function createDefaultProjectionRegistry(): ProjectionRegistry {
     }
   });
   return registry;
+}
+
+async function financeRows(store: IndexStore): Promise<Array<{ atomId: string; amount: number; day: string; category: string; sourcePath: string; isTransfer: boolean }>> {
+  const walletExtensions = await store.queryExtensions({ namespace: "wallet" });
+  const atoms = walletExtensions.length ? await store.queryAtoms({ atomIds: walletExtensions.map((extension) => extension.ownerId) }) : [];
+  const tags = atoms.length ? await store.queryTags({}) : [];
+  const atomById = new Map(atoms.map((atom) => [atom.atomId, atom]));
+  const tagsByAtom = new Map<string, string[]>();
+  for (const tag of tags) {
+    tagsByAtom.set(tag.atomId, [...(tagsByAtom.get(tag.atomId) ?? []), tag.tag]);
+  }
+  return walletExtensions.map((extension) => {
+    const atom = atomById.get(extension.ownerId);
+    const atomTags = tagsByAtom.get(extension.ownerId) ?? [];
+    return {
+      atomId: extension.ownerId,
+      amount: Number(extension.payload.amount ?? 0),
+      day: String(extension.payload.billingDate ?? extension.payload.billDate ?? "undated"),
+      category: atomTags.find((tag) => !["记账", "转账"].includes(tag)) ?? "uncategorized",
+      sourcePath: String(extension.payload.sourcePath ?? atom?.sourcePath ?? ""),
+      isTransfer: atomTags.includes("转账")
+    };
+  });
 }
 
 async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, namespace: string): Promise<ProjectionRecord> {

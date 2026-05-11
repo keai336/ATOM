@@ -113,5 +113,7 @@ export function registerDefaultViews(
   registry.register("finance-analysis", async (container, context) => {
     const dataset = await context.consumers.finance.dailySummary();
     ViewKit.renderDataTable(container, dataset, ["day", "amount"]);
+    const category = await context.consumers.finance.categoryBreakdown();
+    ViewKit.renderDataTable(container, category, ["category", "amount"]);
   });
 }

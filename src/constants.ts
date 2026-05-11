@@ -18,6 +18,7 @@ export const PROJECTION_VERSIONS = {
   projectSummary: "1",
   taskSummary: "1",
   financeDailySummary: "1",
+  financeCategorySummary: "1",
   livingCostSummary: "1"
 } as const;
 
@@ -27,4 +28,3 @@ export function contractFingerprint(): string {
     .sort()
     .join("|");
 }
-

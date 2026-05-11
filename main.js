@@ -184,8 +184,11 @@ var FinanceConsumer = class {
   dailySummary() {
     return projectionDataset(this.store, "financeDailySummary");
   }
+  categoryBreakdown() {
+    return projectionDataset(this.store, "financeCategorySummary");
+  }
   async overview() {
-    const walletExtensions = await this.store.queryExtensions({ namespace: "wallet" });
+    const walletExtensions = await this.nonTransferWalletExtensions();
     const amounts = walletExtensions.map((extension) => Number(extension.payload.amount ?? 0));
     const income = amounts.filter((amount) => amount > 0).reduce((sum, amount) => sum + amount, 0);
     const expense = amounts.filter((amount) => amount < 0).reduce((sum, amount) => sum + amount, 0);
@@ -196,6 +199,13 @@ var FinanceConsumer = class {
       metrics: { income, expense, net: income + expense, count: amounts.length },
       source: "query"
     };
+  }
+  async nonTransferWalletExtensions() {
+    const walletExtensions = await this.store.queryExtensions({ namespace: "wallet" });
+    if (!walletExtensions.length) return [];
+    const tags = await this.store.queryTags({});
+    const transferAtomIds = new Set(tags.filter((tag) => tag.tag === "\u8F6C\u8D26").map((tag) => tag.atomId));
+    return walletExtensions.filter((extension) => !transferAtomIds.has(extension.ownerId));
   }
 };
 var LivingCostConsumer = class {
@@ -321,6 +331,7 @@ var PROJECTION_VERSIONS = {
   projectSummary: "1",
   taskSummary: "1",
   financeDailySummary: "1",
+  financeCategorySummary: "1",
   livingCostSummary: "1"
 };
 function contractFingerprint() {
@@ -1674,12 +1685,10 @@ function createDefaultProjectionRegistry() {
     namespace: "financeDailySummary",
     version: projectionVersion("financeDailySummary"),
     compute: async (store) => {
-      const walletExtensions = await store.queryExtensions({ namespace: "wallet" });
+      const rows = await financeRows(store);
       const byDay = /* @__PURE__ */ new Map();
-      for (const extension of walletExtensions) {
-        const day = String(extension.payload.billDate ?? "undated");
-        const amount = Number(extension.payload.amount ?? 0);
-        byDay.set(day, (byDay.get(day) ?? 0) + amount);
+      for (const row of rows.filter((item) => !item.isTransfer)) {
+        byDay.set(row.day, (byDay.get(row.day) ?? 0) + row.amount);
       }
       return Array.from(byDay.entries()).map(([day, amount]) => ({
         projectionId: projectionId("financeDailySummary", day),
@@ -1687,10 +1696,32 @@ function createDefaultProjectionRegistry() {
         key: day,
         ownerType: "global",
         payload: { day, amount },
-        dependencies: walletExtensions.map((extension) => String(extension.payload.sourcePath)).filter(Boolean),
+        dependencies: rows.map((row) => row.sourcePath).filter(Boolean),
         dirty: false,
         computedAt: Date.now(),
         version: projectionVersion("financeDailySummary")
+      }));
+    }
+  });
+  registry.register({
+    namespace: "financeCategorySummary",
+    version: projectionVersion("financeCategorySummary"),
+    compute: async (store) => {
+      const rows = await financeRows(store);
+      const byCategory = /* @__PURE__ */ new Map();
+      for (const row of rows.filter((item) => !item.isTransfer)) {
+        byCategory.set(row.category, (byCategory.get(row.category) ?? 0) + row.amount);
+      }
+      return Array.from(byCategory.entries()).map(([category, amount]) => ({
+        projectionId: projectionId("financeCategorySummary", category),
+        namespace: "financeCategorySummary",
+        key: category,
+        ownerType: "global",
+        payload: { category, amount },
+        dependencies: rows.map((row) => row.sourcePath).filter(Boolean),
+        dirty: false,
+        computedAt: Date.now(),
+        version: projectionVersion("financeCategorySummary")
       }));
     }
   });
@@ -1716,6 +1747,28 @@ function createDefaultProjectionRegistry() {
     }
   });
   return registry;
+}
+async function financeRows(store) {
+  const walletExtensions = await store.queryExtensions({ namespace: "wallet" });
+  const atoms = walletExtensions.length ? await store.queryAtoms({ atomIds: walletExtensions.map((extension) => extension.ownerId) }) : [];
+  const tags = atoms.length ? await store.queryTags({}) : [];
+  const atomById = new Map(atoms.map((atom) => [atom.atomId, atom]));
+  const tagsByAtom = /* @__PURE__ */ new Map();
+  for (const tag of tags) {
+    tagsByAtom.set(tag.atomId, [...tagsByAtom.get(tag.atomId) ?? [], tag.tag]);
+  }
+  return walletExtensions.map((extension) => {
+    const atom = atomById.get(extension.ownerId);
+    const atomTags = tagsByAtom.get(extension.ownerId) ?? [];
+    return {
+      atomId: extension.ownerId,
+      amount: Number(extension.payload.amount ?? 0),
+      day: String(extension.payload.billingDate ?? extension.payload.billDate ?? "undated"),
+      category: atomTags.find((tag) => !["\u8BB0\u8D26", "\u8F6C\u8D26"].includes(tag)) ?? "uncategorized",
+      sourcePath: String(extension.payload.sourcePath ?? atom?.sourcePath ?? ""),
+      isTransfer: atomTags.includes("\u8F6C\u8D26")
+    };
+  });
 }
 async function objectSummaryProjection(store, object, namespace) {
   const links = await store.queryLinks({ targetPath: object.sourcePath });
@@ -2172,6 +2225,8 @@ function registerDefaultViews(registry, diagnostics, actions = {}) {
   registry.register("finance-analysis", async (container, context) => {
     const dataset = await context.consumers.finance.dailySummary();
     ViewKit.renderDataTable(container, dataset, ["day", "amount"]);
+    const category = await context.consumers.finance.categoryBreakdown();
+    ViewKit.renderDataTable(container, category, ["category", "amount"]);
   });
 }
 

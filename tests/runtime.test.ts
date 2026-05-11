@@ -158,6 +158,27 @@ tags: [钱包]
     assert.equal(dataset.metrics?.totalTime, 2);
   });
 
+  it("finance projections and consumer exclude transfer rows from analysis summaries", async () => {
+    const diary = snapshotFromMarkdown("01 日记/2026-05-10.md", "- [[钱包A]] 午餐 #记账 #餐饮\n  - -30\n  - BILL:2026-05-10\n- [[钱包A]] 工资 #记账 #收入\n  - 100\n  - BILL:2026-05-10\n- [[钱包A]] 转到现金 #记账 #转账\n  - -50\n  - BILL:2026-05-10\n");
+    const parsed = await parser.parse(diary);
+    const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+    await store.replaceFileIndex(diary.path, { ...parsed, extensions });
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+
+    const consumers = new LifeOSConsumers(store);
+    const overview = await consumers.finance.overview();
+    const daily = await consumers.finance.dailySummary();
+    const category = await consumers.finance.categoryBreakdown();
+
+    assert.equal(overview.metrics?.income, 100);
+    assert.equal(overview.metrics?.expense, -30);
+    assert.equal(overview.metrics?.net, 70);
+    assert.equal(daily.items[0].amount, 70);
+    assert.equal(category.items.find((item) => item.category === "餐饮")?.amount, -30);
+    assert.equal(category.items.find((item) => item.category === "收入")?.amount, 100);
+    assert.equal(category.items.some((item) => item.category === "转账"), false);
+  });
+
   it("source indexer can rebuild from Markdown snapshots and delete derived rows", async () => {
     const indexer = new SourceIndexer({
       store,

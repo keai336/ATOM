@@ -26,11 +26,76 @@ __export(main_exports, {
 module.exports = __toCommonJS(main_exports);
 var import_obsidian2 = require("obsidian");
 
+// src/consumer/query-services.ts
+var AtomQueryService = class {
+  constructor(store) {
+    this.store = store;
+  }
+  query(query = {}) {
+    return this.store.queryAtoms(query);
+  }
+  async byType(atomType) {
+    return this.store.queryAtoms({ atomType });
+  }
+  async byDateRange(start, end) {
+    return this.store.queryAtoms({ occurredAfter: start, occurredBefore: end });
+  }
+  async byLinkedObject(targetPath) {
+    const links = await this.store.queryLinks({ targetPath });
+    return links.length ? this.store.queryAtoms({ atomIds: links.map((link) => link.atomId) }) : [];
+  }
+  async byTag(tag) {
+    const tags = await this.store.queryTags({ tag });
+    return tags.length ? this.store.queryAtoms({ atomIds: tags.map((record) => record.atomId) }) : [];
+  }
+  async withExtensions(query = {}) {
+    const atoms = await this.store.queryAtoms(query);
+    const extensions = atoms.length ? await this.store.queryExtensions({ ownerType: "atom", ownerIds: atoms.map((atom) => atom.atomId) }) : [];
+    const byOwner = groupBy(extensions, (extension) => extension.ownerId);
+    return atoms.map((atom) => ({ atom, extensions: byOwner.get(atom.atomId) ?? [] }));
+  }
+};
+var ObjectQueryService = class {
+  constructor(store) {
+    this.store = store;
+  }
+  query(query = {}) {
+    return this.store.queryObjects(query);
+  }
+  byType(objectType) {
+    return this.store.queryObjects({ objectType });
+  }
+  bySupertag(supertag) {
+    return this.store.queryObjects({ supertag });
+  }
+  async byPath(sourcePath) {
+    return (await this.store.queryObjects({ sourcePath }))[0] ?? null;
+  }
+  async withExtensions(query = {}) {
+    const objects = await this.store.queryObjects(query);
+    const extensions = objects.length ? await this.store.queryExtensions({ ownerType: "object", ownerIds: objects.map((object) => object.objectId) }) : [];
+    const byOwner = groupBy(extensions, (extension) => extension.ownerId);
+    return objects.map((object) => ({ object, extensions: byOwner.get(object.objectId) ?? [] }));
+  }
+};
+function groupBy(items, key) {
+  const map = /* @__PURE__ */ new Map();
+  for (const item of items) {
+    const value = key(item);
+    map.set(value, [...map.get(value) ?? [], item]);
+  }
+  return map;
+}
+
 // src/consumer/consumers.ts
 var WalletConsumer = class {
   constructor(store) {
     this.store = store;
+    this.atoms = new AtomQueryService(store);
+    this.objects = new ObjectQueryService(store);
   }
+  atoms;
+  objects;
   async collection() {
     const dataset = await projectionDataset(this.store, "walletSummary");
     const totalBalance = dataset.items.reduce((sum, item) => sum + Number(item.balance ?? item.totalAmount ?? 0), 0);
@@ -40,15 +105,26 @@ var WalletConsumer = class {
     };
   }
   async profile(walletId) {
-    const object = (await this.store.queryObjects({ objectIds: [walletId] }))[0] ?? null;
+    const object = (await this.objects.query({ objectIds: [walletId] }))[0] ?? null;
     const projection = (await this.store.queryProjections({ namespace: "walletSummary", ownerId: walletId }))[0] ?? null;
-    const links = object ? await this.store.queryLinks({ targetPath: object.sourcePath }) : [];
-    const atoms = links.length ? await this.store.queryAtoms({ atomIds: links.map((link) => link.atomId) }) : [];
-    const extensions = atoms.length ? await this.store.queryExtensions({ ownerIds: atoms.map((atom) => atom.atomId) }) : [];
+    const atoms = object ? await this.atoms.byLinkedObject(object.sourcePath) : [];
+    const atomExtensions = atoms.length ? await this.store.queryExtensions({ ownerType: "atom", ownerIds: atoms.map((atom) => atom.atomId) }) : [];
+    const objectExtensions = object ? await this.store.queryExtensions({ ownerType: "object", ownerId: object.objectId }) : [];
+    const walletExtensions = atomExtensions.filter((extension) => extension.namespace === "wallet");
+    const recentBills = atoms.filter((atom) => atom.atomType === "bill").sort(sortByRecent).slice(0, 20);
     return {
       kind: "wallet.profile",
       generatedAt: Date.now(),
-      items: [{ object, projection, atoms, extensions }],
+      items: [{
+        object,
+        projection,
+        config: objectExtensions.find((extension) => extension.namespace === "walletConfig")?.payload ?? {},
+        kpis: walletKpis(walletExtensions),
+        recentBills,
+        transactions: atoms.filter((atom) => atom.atomType === "bill"),
+        relatedEvents: atoms.filter((atom) => atom.atomType === "event"),
+        extensions: [...objectExtensions, ...atomExtensions]
+      }],
       source: projection ? "projection" : "query"
     };
   }
@@ -56,31 +132,49 @@ var WalletConsumer = class {
 var PersonConsumer = class {
   constructor(store) {
     this.store = store;
+    this.objects = new ObjectQueryService(store);
+    this.atoms = new AtomQueryService(store);
   }
+  objects;
+  atoms;
   collection() {
     return projectionDataset(this.store, "personSummary");
   }
-  timeline(personId) {
+  async timeline(personId) {
     return profileTimeline(this.store, personId, "person.timeline");
+  }
+  async profile(personId) {
+    return objectProfileDataset(this.store, this.objects, this.atoms, personId, "person.profile", "personConfig");
   }
 };
 var ProjectConsumer = class {
   constructor(store) {
     this.store = store;
+    this.objects = new ObjectQueryService(store);
+    this.atoms = new AtomQueryService(store);
   }
+  objects;
+  atoms;
   collection() {
     return projectionDataset(this.store, "projectSummary");
   }
-  profile(projectId) {
-    return profileTimeline(this.store, projectId, "project.profile");
+  async profile(projectId) {
+    return objectProfileDataset(this.store, this.objects, this.atoms, projectId, "project.profile", "projectConfig");
   }
 };
 var TaskConsumer = class {
   constructor(store) {
     this.store = store;
+    this.objects = new ObjectQueryService(store);
+    this.atoms = new AtomQueryService(store);
   }
+  objects;
+  atoms;
   compass() {
     return projectionDataset(this.store, "taskSummary");
+  }
+  async profile(taskId) {
+    return objectProfileDataset(this.store, this.objects, this.atoms, taskId, "task.profile", "taskConfig");
   }
 };
 var FinanceConsumer = class {
@@ -90,6 +184,19 @@ var FinanceConsumer = class {
   dailySummary() {
     return projectionDataset(this.store, "financeDailySummary");
   }
+  async overview() {
+    const walletExtensions = await this.store.queryExtensions({ namespace: "wallet" });
+    const amounts = walletExtensions.map((extension) => Number(extension.payload.amount ?? 0));
+    const income = amounts.filter((amount) => amount > 0).reduce((sum, amount) => sum + amount, 0);
+    const expense = amounts.filter((amount) => amount < 0).reduce((sum, amount) => sum + amount, 0);
+    return {
+      kind: "finance.overview",
+      generatedAt: Date.now(),
+      items: [{ income, expense, net: income + expense, count: amounts.length }],
+      metrics: { income, expense, net: income + expense, count: amounts.length },
+      source: "query"
+    };
+  }
 };
 var LivingCostConsumer = class {
   constructor(store) {
@@ -97,6 +204,19 @@ var LivingCostConsumer = class {
   }
   summary() {
     return projectionDataset(this.store, "livingCostSummary");
+  }
+  async items() {
+    const extensions = await this.store.queryExtensions({ namespace: "livingCost" });
+    return {
+      kind: "livingCost.items",
+      generatedAt: Date.now(),
+      items: extensions.map((extension) => extension.payload),
+      metrics: {
+        count: extensions.length,
+        totalDays: extensions.reduce((sum, extension) => sum + Number(extension.payload.days ?? 0), 0)
+      },
+      source: "query"
+    };
   }
 };
 var LifeOSConsumers = class {
@@ -134,6 +254,53 @@ async function profileTimeline(store, objectId, kind) {
     items: atoms.sort((left, right) => (right.occurredAt ?? 0) - (left.occurredAt ?? 0)),
     source: "query"
   };
+}
+async function objectProfileDataset(store, objects, atoms, objectId, kind, configNamespace) {
+  const object = (await objects.query({ objectIds: [objectId] }))[0] ?? null;
+  const projection = (await store.queryProjections({ ownerId: objectId }))[0] ?? null;
+  const relatedAtoms = object ? await atoms.byLinkedObject(object.sourcePath) : [];
+  const atomExtensions = relatedAtoms.length ? await store.queryExtensions({ ownerType: "atom", ownerIds: relatedAtoms.map((atom) => atom.atomId) }) : [];
+  const objectExtensions = object ? await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }) : [];
+  const timeline = relatedAtoms.sort(sortByRecent);
+  return {
+    kind,
+    generatedAt: Date.now(),
+    items: [{
+      object,
+      projection,
+      config: objectExtensions.find((extension) => extension.namespace === configNamespace)?.payload ?? {},
+      timeline,
+      transactions: timeline.filter((atom) => atom.atomType === "bill"),
+      events: timeline.filter((atom) => atom.atomType === "event"),
+      extensions: [...objectExtensions, ...atomExtensions]
+    }],
+    metrics: profileMetrics(object, timeline, atomExtensions),
+    source: projection ? "projection" : "query"
+  };
+}
+function walletKpis(extensions) {
+  const amounts = extensions.map((extension) => Number(extension.payload.amount ?? 0));
+  const income = amounts.filter((amount) => amount > 0).reduce((sum, amount) => sum + amount, 0);
+  const expense = amounts.filter((amount) => amount < 0).reduce((sum, amount) => sum + amount, 0);
+  return { income, expense, net: income + expense, count: amounts.length };
+}
+function profileMetrics(object, atoms, extensions) {
+  const wallet = walletKpis(extensions.filter((extension) => extension.namespace === "wallet"));
+  const totalTime = atoms.reduce((sum, atom) => sum + Number(atom.value.time ?? 0), 0);
+  const emotionValues = atoms.map((atom) => Number(atom.value.emotion ?? 0)).filter((value) => value !== 0);
+  const averageEmotion = emotionValues.length ? emotionValues.reduce((sum, value) => sum + value, 0) / emotionValues.length : 0;
+  return {
+    object: object?.name ?? "",
+    atoms: atoms.length,
+    events: atoms.filter((atom) => atom.atomType === "event").length,
+    transactions: atoms.filter((atom) => atom.atomType === "bill").length,
+    totalTime,
+    averageEmotion,
+    net: wallet.net
+  };
+}
+function sortByRecent(left, right) {
+  return (right.occurredAt ?? 0) - (left.occurredAt ?? 0);
 }
 
 // src/constants.ts

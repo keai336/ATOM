@@ -12,6 +12,7 @@ import { IndexedDbIndexStore } from "../src/index/indexeddb-index-store";
 import { IndexQueue } from "../src/indexer/IndexQueue";
 import { extractMarkdownListTree, flattenListTree } from "../src/parser/list-tree";
 import { applyFilterBar, clearFilterState, loadFilterState, saveFilterState } from "../src/view/filter-bar";
+import type { ExtensionRecord } from "../src/types";
 
 Object.defineProperty(globalThis, "indexedDB", {
   value: indexedDB,
@@ -104,6 +105,57 @@ tags: [钱包]
     assert.equal(dataset.source, "projection");
     assert.equal(dataset.items.length, 1);
     assert.equal(dataset.items[0].name, "钱包A");
+  });
+
+  it("wallet profile dataset includes config, kpis, transactions, related events, and extensions", async () => {
+    const wallet = snapshotFromMarkdown("钱包A.md", "---\ntags: [钱包]\n信用额度: 1000\n初始余额: 50\n---\n");
+    const diary = snapshotFromMarkdown("01 日记/2026-05-10.md", "- [[钱包A]] 咖啡 #记账\n  - -20\n  - BILL:2026-05-10\n- [[钱包A]] 复盘\n  - 1, 1\n");
+    for (const snapshot of [wallet, diary]) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+    const walletObject = (await store.queryObjects({ objectType: "wallet" }))[0];
+    const dataset = await new LifeOSConsumers(store).wallet.profile(walletObject.objectId);
+    const profile = dataset.items[0] as {
+      config: Record<string, unknown>;
+      kpis: Record<string, number>;
+      transactions: unknown[];
+      relatedEvents: unknown[];
+      extensions: ExtensionRecord[];
+    };
+
+    assert.equal(profile.config.creditLimit, 1000);
+    assert.equal(profile.kpis.net, -20);
+    assert.equal(profile.transactions.length, 1);
+    assert.equal(profile.relatedEvents.length, 1);
+    assert.ok(profile.extensions.some((extension) => extension.namespace === "walletConfig"));
+  });
+
+  it("object profile consumers expose metrics, transactions, events, and config extensions", async () => {
+    const project = snapshotFromMarkdown("项目A.md", "---\ntags: [项目]\n状态: 进行中\n预算: 500\n---\n");
+    const diary = snapshotFromMarkdown("01 日记/2026-05-10.md", "- [[项目A]] 评审\n  - 2, 1\n- [[钱包A]] 原型工具 [[项目A]] #记账\n  - -120\n");
+    for (const snapshot of [project, diary]) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+    const projectObject = (await store.queryObjects({ objectType: "project" }))[0];
+    const dataset = await new LifeOSConsumers(store).project.profile(projectObject.objectId);
+    const profile = dataset.items[0] as {
+      config: Record<string, unknown>;
+      transactions: unknown[];
+      events: unknown[];
+    };
+
+    assert.equal(profile.config.status, "进行中");
+    assert.equal(profile.transactions.length, 1);
+    assert.equal(profile.events.length, 1);
+    assert.equal(dataset.metrics?.transactions, 1);
+    assert.equal(dataset.metrics?.events, 1);
+    assert.equal(dataset.metrics?.totalTime, 2);
   });
 
   it("source indexer can rebuild from Markdown snapshots and delete derived rows", async () => {

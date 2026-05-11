@@ -182,8 +182,12 @@ export interface DiagnosticsSnapshot extends IndexStats {
   schemaVersion: number;
   parserVersion: string;
   contractFingerprint: string;
+  storeBackend?: "indexeddb" | "memory";
   queuePending: number;
   queueCompleted: number;
+  queueRunning?: boolean;
+  queuePaused?: boolean;
+  queueFailed?: number;
   lastIndexDuration: number;
   errors: string[];
   warnings: string[];
@@ -205,5 +209,7 @@ export interface LifeOSDataset<T = unknown> {
   generatedAt: number;
   items: T[];
   source: "projection" | "query";
+  metrics?: Record<string, number | string>;
+  warnings?: { code: string; message: string }[];
+  errors?: { code: string; message: string }[];
 }
-

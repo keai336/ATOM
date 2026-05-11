@@ -1,15 +1,15 @@
-import type { TFile, Vault, MetadataCache } from "obsidian";
 import { INDEX_SCHEMA_VERSION, PARSER_VERSION, contractFingerprint } from "../constants";
 import { createDefaultContractRegistry } from "../contracts/builtin-contracts";
 import type { ContractRegistry } from "../contracts/contract-registry";
+import { IndexQueue, type IndexQueueState } from "../indexer/IndexQueue";
 import { MarkdownParserRuntime } from "../parser/markdown-parser";
 import { stableHash } from "../parser/hash";
+import type { SourceAdapter, SourceFileInfo } from "../source/SourceAdapter";
 import type { DiagnosticsSnapshot, MarkdownFileSnapshot } from "../types";
 import type { IndexStore } from "./index-store";
 
 export interface SourceIndexerOptions {
-  vault?: Vault;
-  metadataCache?: MetadataCache;
+  source?: SourceAdapter;
   store: IndexStore;
   parser?: MarkdownParserRuntime;
   contracts?: ContractRegistry;
@@ -19,21 +19,29 @@ export interface SourceIndexerOptions {
 
 export interface IndexerQueueState {
   pending: number;
+  running: boolean;
+  paused: boolean;
   completed: number;
+  failed: number;
   lastIndexDuration: number;
   errors: string[];
   warnings: string[];
 }
 
+export type IndexStatusListener = (state: IndexerQueueState) => void;
+
 export class SourceIndexer {
   private readonly parser: MarkdownParserRuntime;
   private readonly contracts: ContractRegistry;
-  private readonly queue = new Map<string, TFile | MarkdownFileSnapshot>();
+  private readonly queue: IndexQueue<SourceFileInfo | MarkdownFileSnapshot>;
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private running = false;
+  private readonly listeners = new Set<IndexStatusListener>();
   private state: IndexerQueueState = {
     pending: 0,
+    running: false,
+    paused: false,
     completed: 0,
+    failed: 0,
     lastIndexDuration: 0,
     errors: [],
     warnings: []
@@ -42,21 +50,39 @@ export class SourceIndexer {
   constructor(private readonly options: SourceIndexerOptions) {
     this.parser = options.parser ?? new MarkdownParserRuntime();
     this.contracts = options.contracts ?? createDefaultContractRegistry();
+    this.queue = new IndexQueue<SourceFileInfo | MarkdownFileSnapshot>(options.batchSize);
   }
 
   queueState(): IndexerQueueState {
     return { ...this.state, errors: [...this.state.errors], warnings: [...this.state.warnings] };
   }
 
+  subscribe(listener: IndexStatusListener): () => void {
+    this.listeners.add(listener);
+    listener(this.queueState());
+    return () => this.listeners.delete(listener);
+  }
+
+  pause(): void {
+    this.queue.pause();
+    this.syncQueueState();
+  }
+
+  resume(): void {
+    this.queue.resume();
+    this.syncQueueState();
+    void this.drainQueue();
+  }
+
   async fullRebuild(): Promise<void> {
     const started = Date.now();
     await this.options.store.reset();
-    if (!this.options.vault) {
+    if (!this.options.source) {
       this.state.lastIndexDuration = Date.now() - started;
       return;
     }
-    const files = this.options.vault.getMarkdownFiles();
-    for (const file of files) this.queue.set(file.path, file);
+    this.queue.enqueueMany(this.options.source.listMarkdownFiles());
+    this.syncQueueState();
     await this.drainQueue();
     await this.options.store.setMeta("schemaVersion", INDEX_SCHEMA_VERSION);
     await this.options.store.setMeta("parserVersion", PARSER_VERSION);
@@ -66,14 +92,14 @@ export class SourceIndexer {
   }
 
   async scanVault(): Promise<void> {
-    if (!this.options.vault) return;
+    if (!this.options.source) return;
     const started = Date.now();
-    const current = new Map(this.options.vault.getMarkdownFiles().map((file) => [file.path, file]));
+    const current = new Map(this.options.source.listMarkdownFiles().map((file) => [file.path, file]));
     const existing = await this.options.store.listSourceFiles();
     for (const file of current.values()) {
       const previous = await this.options.store.getSourceFile(file.path);
       if (!previous || previous.status !== "indexed" || previous.mtime !== file.stat.mtime || previous.size !== file.stat.size) {
-        this.queue.set(file.path, file);
+        this.queue.enqueue(file);
       }
     }
     for (const record of existing) {
@@ -81,13 +107,14 @@ export class SourceIndexer {
         await this.options.store.deleteFileIndex(record.path);
       }
     }
+    this.syncQueueState();
     await this.drainQueue();
     this.state.lastIndexDuration = Date.now() - started;
   }
 
-  enqueueFile(file: TFile | MarkdownFileSnapshot, debounceMs = 250): void {
-    this.queue.set(file.path, file);
-    this.state.pending = this.queue.size;
+  enqueueFile(file: SourceFileInfo | MarkdownFileSnapshot, debounceMs = 250): void {
+    this.queue.enqueue(file);
+    this.syncQueueState();
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       void this.drainQueue();
@@ -97,6 +124,7 @@ export class SourceIndexer {
   async deleteFile(path: string): Promise<void> {
     await this.options.store.deleteFileIndex(path);
     await this.options.store.markProjectionDirty({ dependencies: [path] });
+    this.syncQueueState();
   }
 
   async reindexSnapshot(snapshot: MarkdownFileSnapshot): Promise<void> {
@@ -116,33 +144,24 @@ export class SourceIndexer {
   }
 
   private async drainQueue(): Promise<void> {
-    if (this.running) return;
-    this.running = true;
     const started = Date.now();
     try {
-      while (this.queue.size > 0) {
-        const batch = Array.from(this.queue.values()).slice(0, Math.max(1, this.options.batchSize));
-        for (const item of batch) this.queue.delete(item.path);
-        this.state.pending = this.queue.size;
-        for (const item of batch) {
-          try {
-            const snapshot = await this.toSnapshot(item);
-            const previous = await this.options.store.getSourceFile(snapshot.path);
-            const hash = await stableHash(snapshot.content);
-            if (previous && previous.contentHash === hash && previous.parserVersion === PARSER_VERSION && previous.contractFingerprint === contractFingerprint()) {
-              continue;
-            }
-            await this.indexSnapshot(snapshot);
-            this.state.completed += 1;
-          } catch (error) {
-            this.state.errors.push(error instanceof Error ? error.message : String(error));
+      await this.queue.drain(async (item) => {
+        try {
+          const snapshot = await this.toSnapshot(item);
+          const previous = await this.options.store.getSourceFile(snapshot.path);
+          const hash = await stableHash(snapshot.content);
+          if (previous && previous.contentHash === hash && previous.parserVersion === PARSER_VERSION && previous.contractFingerprint === contractFingerprint()) {
+            return;
           }
+          await this.indexSnapshot(snapshot);
+        } catch (error) {
+          this.state.errors.push(error instanceof Error ? error.message : String(error));
         }
-        await nextTick();
-      }
+      });
     } finally {
       this.state.lastIndexDuration = Date.now() - started;
-      this.running = false;
+      this.syncQueueState();
     }
   }
 
@@ -155,25 +174,22 @@ export class SourceIndexer {
     await this.options.store.markProjectionDirty({ dependencies: [snapshot.path] });
   }
 
-  private async toSnapshot(item: TFile | MarkdownFileSnapshot): Promise<MarkdownFileSnapshot> {
+  private async toSnapshot(item: SourceFileInfo | MarkdownFileSnapshot): Promise<MarkdownFileSnapshot> {
     if ("content" in item) return item;
-    if (!this.options.vault) throw new Error("Vault is required to read TFile content");
-    const content = await this.options.vault.cachedRead(item);
-    const metadata = this.options.metadataCache?.getFileCache(item)?.frontmatter ?? {};
-    return {
-      path: item.path,
-      basename: item.basename,
-      stat: {
-        mtime: item.stat.mtime,
-        size: item.stat.size
-      },
-      content,
-      frontmatter: metadata
+    if (!this.options.source) throw new Error("SourceAdapter is required to read file content");
+    return this.options.source.readFile(item.path);
+  }
+
+  private syncQueueState(): void {
+    const queueState: IndexQueueState = this.queue.state();
+    this.state = {
+      ...this.state,
+      pending: queueState.pending,
+      running: queueState.running,
+      paused: queueState.paused,
+      completed: queueState.completed,
+      failed: queueState.failed
     };
+    for (const listener of this.listeners) listener(this.queueState());
   }
 }
-
-function nextTick(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
-

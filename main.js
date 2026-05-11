@@ -32,7 +32,12 @@ var WalletConsumer = class {
     this.store = store;
   }
   async collection() {
-    return projectionDataset(this.store, "walletSummary");
+    const dataset = await projectionDataset(this.store, "walletSummary");
+    const totalBalance = dataset.items.reduce((sum, item) => sum + Number(item.balance ?? item.totalAmount ?? 0), 0);
+    return {
+      ...dataset,
+      metrics: { wallets: dataset.items.length, totalBalance }
+    };
   }
   async profile(walletId) {
     const object = (await this.store.queryObjects({ objectIds: [walletId] }))[0] ?? null;
@@ -65,6 +70,9 @@ var ProjectConsumer = class {
   }
   collection() {
     return projectionDataset(this.store, "projectSummary");
+  }
+  profile(projectId) {
+    return profileTimeline(this.store, projectId, "project.profile");
   }
 };
 var TaskConsumer = class {
@@ -164,253 +172,6 @@ async function diagnosticsSnapshot(store, queue) {
   };
 }
 
-// src/projection/projection-engine.ts
-var ProjectionRegistry = class {
-  definitions = /* @__PURE__ */ new Map();
-  register(definition) {
-    this.definitions.set(definition.namespace, definition);
-  }
-  get(namespace) {
-    return this.definitions.get(namespace);
-  }
-  list() {
-    return Array.from(this.definitions.values());
-  }
-};
-var ProjectionEngine = class {
-  constructor(store, registry) {
-    this.store = store;
-    this.registry = registry;
-  }
-  async rebuildAll() {
-    for (const definition of this.registry.list()) {
-      await this.rebuildDefinition(definition);
-    }
-  }
-  async recomputeDirty(limit = 50) {
-    const dirty = await this.store.queryProjections({ dirty: true });
-    const namespaces = new Set(dirty.slice(0, limit).map((record) => record.namespace));
-    let count = 0;
-    for (const namespace of namespaces) {
-      const definition = this.registry.get(namespace);
-      if (definition) {
-        await this.rebuildDefinition(definition);
-        count += 1;
-      }
-    }
-    return count;
-  }
-  async markDirtyForFile(path) {
-    await this.store.markProjectionDirty({ dependencies: [path] });
-  }
-  async rebuildDefinition(definition) {
-    if (definition.objectType) {
-      const objects = await this.store.queryObjects({ objectType: definition.objectType });
-      for (const object of objects) {
-        for (const projection of await definition.compute(this.store, object)) {
-          await this.store.upsertProjection({ ...projection, dirty: false });
-        }
-      }
-      return;
-    }
-    for (const projection of await definition.compute(this.store)) {
-      await this.store.upsertProjection({ ...projection, dirty: false });
-    }
-  }
-};
-function projectionId(namespace, key) {
-  return `${namespace}:${key}`;
-}
-function projectionVersion(namespace) {
-  return `${namespace}@${PROJECTION_VERSIONS[namespace]}`;
-}
-
-// src/projection/builtin-projections.ts
-function createDefaultProjectionRegistry() {
-  const registry = new ProjectionRegistry();
-  registry.register({
-    namespace: "walletSummary",
-    version: projectionVersion("walletSummary"),
-    objectType: "wallet",
-    compute: async (store, object) => object ? [await objectSummaryProjection(store, object, "walletSummary")] : []
-  });
-  registry.register({
-    namespace: "personSummary",
-    version: projectionVersion("personSummary"),
-    objectType: "person",
-    compute: async (store, object) => object ? [await objectSummaryProjection(store, object, "personSummary")] : []
-  });
-  registry.register({
-    namespace: "projectSummary",
-    version: projectionVersion("projectSummary"),
-    objectType: "project",
-    compute: async (store, object) => object ? [await objectSummaryProjection(store, object, "projectSummary")] : []
-  });
-  registry.register({
-    namespace: "taskSummary",
-    version: projectionVersion("taskSummary"),
-    objectType: "task",
-    compute: async (store, object) => object ? [await objectSummaryProjection(store, object, "taskSummary")] : []
-  });
-  registry.register({
-    namespace: "financeDailySummary",
-    version: projectionVersion("financeDailySummary"),
-    compute: async (store) => {
-      const walletExtensions = await store.queryExtensions({ namespace: "wallet" });
-      const byDay = /* @__PURE__ */ new Map();
-      for (const extension of walletExtensions) {
-        const day = String(extension.payload.billDate ?? "undated");
-        const amount = Number(extension.payload.amount ?? 0);
-        byDay.set(day, (byDay.get(day) ?? 0) + amount);
-      }
-      return Array.from(byDay.entries()).map(([day, amount]) => ({
-        projectionId: projectionId("financeDailySummary", day),
-        namespace: "financeDailySummary",
-        key: day,
-        ownerType: "global",
-        payload: { day, amount },
-        dependencies: walletExtensions.map((extension) => String(extension.payload.sourcePath)).filter(Boolean),
-        dirty: false,
-        computedAt: Date.now(),
-        version: projectionVersion("financeDailySummary")
-      }));
-    }
-  });
-  registry.register({
-    namespace: "livingCostSummary",
-    version: projectionVersion("livingCostSummary"),
-    compute: async (store) => {
-      const livingCost = await store.queryExtensions({ namespace: "livingCost" });
-      return [{
-        projectionId: projectionId("livingCostSummary", "global"),
-        namespace: "livingCostSummary",
-        key: "global",
-        ownerType: "global",
-        payload: {
-          count: livingCost.length,
-          totalDays: livingCost.reduce((sum, extension) => sum + Number(extension.payload.days ?? 0), 0)
-        },
-        dependencies: livingCost.map((extension) => String(extension.payload.sourcePath)).filter(Boolean),
-        dirty: false,
-        computedAt: Date.now(),
-        version: projectionVersion("livingCostSummary")
-      }];
-    }
-  });
-  return registry;
-}
-async function objectSummaryProjection(store, object, namespace) {
-  const links = await store.queryLinks({ targetPath: object.sourcePath });
-  const atoms = links.length ? await store.queryAtoms({ atomIds: links.map((link) => link.atomId) }) : [];
-  const extensions = atoms.length ? await store.queryExtensions({ ownerIds: atoms.map((atom) => atom.atomId) }) : [];
-  const walletExtensions = extensions.filter((extension) => extension.namespace === "wallet");
-  const total = sumAmounts(walletExtensions);
-  return {
-    projectionId: projectionId(namespace, object.objectId),
-    namespace,
-    key: object.objectId,
-    ownerType: "object",
-    ownerId: object.objectId,
-    payload: {
-      objectId: object.objectId,
-      objectType: object.objectType,
-      name: object.name,
-      sourcePath: object.sourcePath,
-      atomCount: atoms.length,
-      totalAmount: total,
-      lastActivityAt: Math.max(0, ...atoms.map((atom) => atom.occurredAt ?? 0))
-    },
-    dependencies: [object.sourcePath, ...atoms.map((atom) => atom.sourcePath)],
-    dirty: false,
-    computedAt: Date.now(),
-    version: namespaceVersion(namespace)
-  };
-}
-function sumAmounts(extensions) {
-  return extensions.reduce((sum, extension) => sum + Number(extension.payload.amount ?? 0), 0);
-}
-function namespaceVersion(namespace) {
-  switch (namespace) {
-    case "walletSummary":
-      return projectionVersion("walletSummary");
-    case "personSummary":
-      return projectionVersion("personSummary");
-    case "projectSummary":
-      return projectionVersion("projectSummary");
-    case "taskSummary":
-      return projectionVersion("taskSummary");
-    default:
-      return `${namespace}@1`;
-  }
-}
-
-// src/settings.ts
-var import_obsidian = require("obsidian");
-var DEFAULT_SETTINGS = {
-  diaryScope: ["01 \u65E5\u8BB0"],
-  eventScope: ["02 \u4E8B\u4EF6"],
-  personScope: ["03 \u4EBA\u7269"],
-  projectScope: ["04 \u9879\u76EE"],
-  walletScope: ["\u94B1\u5305\u5408\u96C6.md", "\u8D26\u672C.md"],
-  taskScope: ["04 \u9879\u76EE"],
-  maxIndexBatchSize: 25,
-  enableBackgroundIndex: true,
-  debugMode: false
-};
-var LifeOSSettingTab = class extends import_obsidian.PluginSettingTab {
-  constructor(app, plugin) {
-    super(app, plugin);
-    this.plugin = plugin;
-  }
-  display() {
-    const { containerEl } = this;
-    containerEl.empty();
-    containerEl.createEl("h2", { text: "LifeOS IndexedDB Runtime" });
-    scopeSetting(containerEl, "Diary scope", this.plugin.settings.diaryScope, async (value) => {
-      this.plugin.settings.diaryScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    scopeSetting(containerEl, "Event scope", this.plugin.settings.eventScope, async (value) => {
-      this.plugin.settings.eventScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    scopeSetting(containerEl, "Person scope", this.plugin.settings.personScope, async (value) => {
-      this.plugin.settings.personScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    scopeSetting(containerEl, "Project scope", this.plugin.settings.projectScope, async (value) => {
-      this.plugin.settings.projectScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    scopeSetting(containerEl, "Wallet scope", this.plugin.settings.walletScope, async (value) => {
-      this.plugin.settings.walletScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    scopeSetting(containerEl, "Task scope", this.plugin.settings.taskScope, async (value) => {
-      this.plugin.settings.taskScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    new import_obsidian.Setting(containerEl).setName("Max index batch size").addText((text) => text.setValue(String(this.plugin.settings.maxIndexBatchSize)).onChange(async (value) => {
-      this.plugin.settings.maxIndexBatchSize = Math.max(1, Number(value) || DEFAULT_SETTINGS.maxIndexBatchSize);
-      await this.plugin.saveSettings();
-    }));
-    new import_obsidian.Setting(containerEl).setName("Enable background index").addToggle((toggle) => toggle.setValue(this.plugin.settings.enableBackgroundIndex).onChange(async (value) => {
-      this.plugin.settings.enableBackgroundIndex = value;
-      await this.plugin.saveSettings();
-    }));
-    new import_obsidian.Setting(containerEl).setName("Debug mode").addToggle((toggle) => toggle.setValue(this.plugin.settings.debugMode).onChange(async (value) => {
-      this.plugin.settings.debugMode = value;
-      await this.plugin.saveSettings();
-    }));
-  }
-};
-function scopeSetting(containerEl, name, value, onChange) {
-  new import_obsidian.Setting(containerEl).setName(name).addText((text) => text.setValue(value.join(", ")).onChange(onChange));
-}
-function splitScope(value) {
-  return value.split(",").map((item) => item.trim()).filter(Boolean);
-}
-
 // src/parser/hash.ts
 async function stableHash(input) {
   const bytes = new TextEncoder().encode(input);
@@ -507,14 +268,20 @@ function createDefaultContractRegistry() {
     parse: (record) => {
       const atom = record;
       const amount = typeof atom.value.amount === "number" ? atom.value.amount : null;
-      const billDate = typeof atom.value.billDate === "string" ? atom.value.billDate : null;
-      const installment = atom.rawText.match(/\bMULTI\s*:\s*([^\s;,，]+)/i)?.[1] ?? null;
+      const billingDate = typeof atom.value.billDate === "string" ? atom.value.billDate : null;
+      const multiRule = atom.rawText.match(/\bMULTI\s*:\s*([^\s;,，]+)/i)?.[1] ?? null;
+      const walletTarget = atom.displayParts.find((part) => part.type === "link")?.target ?? null;
+      const repaymentRecords = parseRepaymentRecords(atom.rawText);
       return {
         payload: {
           amount,
-          billDate,
+          billingDate,
+          billDate: billingDate,
           occurredAt: atom.occurredAt ?? null,
-          installment,
+          multiRule,
+          installment: multiRule,
+          repaymentRecords,
+          walletTarget,
           links: atom.displayParts.filter((part) => part.type === "link").map((part) => part.target)
         }
       };
@@ -531,7 +298,10 @@ function createDefaultContractRegistry() {
       return {
         payload: {
           days: match ? Number(match[1]) : null,
+          lifetime: match?.[2] === "@@",
           retired: match?.[2] === "@@",
+          retiredDate: match?.[3]?.match(/^\d{4}-\d{2}-\d{2}$/) ? match[3] : null,
+          actualDays: match?.[3] && !match[3].match(/^\d{4}-\d{2}-\d{2}$/) ? Number(match[3]) || null : null,
           actual: match?.[3] ?? null
         }
       };
@@ -543,36 +313,135 @@ function createDefaultContractRegistry() {
     version: CONTRACT_VERSIONS.source,
     appliesTo: (record) => /\bSOURCE\s*:\s*\[\[/i.test(record.rawText),
     parse: (record) => {
-      const source = record.rawText.match(/\bSOURCE\s*:\s*\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/i)?.[1] ?? null;
-      return { payload: { source } };
+      const raw = record.rawText.match(/\bSOURCE\s*:\s*(\[\[[^\]]+\]\])/i)?.[1] ?? null;
+      const source = raw?.match(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/);
+      return {
+        payload: {
+          raw,
+          evidenceLinks: source ? [{ target: source[1], label: source[2] ?? source[1] }] : []
+        }
+      };
     }
   });
-  for (const definition of [
-    ["walletConfig", "wallet", CONTRACT_VERSIONS.walletConfig],
-    ["projectConfig", "project", CONTRACT_VERSIONS.projectConfig],
-    ["personConfig", "person", CONTRACT_VERSIONS.personConfig],
-    ["taskConfig", "task", CONTRACT_VERSIONS.taskConfig]
-  ]) {
-    registry.register({
-      namespace: definition[0],
-      ownerType: "object",
-      version: definition[2],
-      appliesTo: (record) => record.objectType === definition[1],
-      parse: (record) => {
-        const object = record;
-        return {
-          payload: {
-            name: object.name,
-            aliases: object.aliases,
-            supertag: object.supertag,
-            props: object.props
-          }
-        };
-      }
-    });
-  }
+  registry.register(objectConfigContract("walletConfig", "wallet", CONTRACT_VERSIONS.walletConfig, (object) => ({
+    walletKind: readProp(object, ["\u7C7B\u578B", "walletType", "type"]),
+    creditLimit: numberProp(object, ["\u4FE1\u7528\u989D\u5EA6", "creditLimit"]),
+    billingDay: numberProp(object, ["\u8D26\u5355\u65E5", "billingDay"]),
+    repaymentDay: numberProp(object, ["\u8FD8\u6B3E\u65E5", "repaymentDay"]),
+    initialBalance: numberProp(object, ["\u521D\u59CB\u4F59\u989D", "initialBalance"])
+  })));
+  registry.register(objectConfigContract("projectConfig", "project", CONTRACT_VERSIONS.projectConfig, (object) => ({
+    status: readProp(object, ["\u72B6\u6001", "status"]),
+    goal: readProp(object, ["\u76EE\u6807", "goal"]),
+    budget: numberProp(object, ["\u9884\u7B97", "budget"]),
+    progress: numberProp(object, ["\u8FDB\u5EA6", "progress"])
+  })));
+  registry.register(objectConfigContract("personConfig", "person", CONTRACT_VERSIONS.personConfig, (object) => ({
+    birthday: readProp(object, ["\u751F\u65E5", "birthday"]),
+    relation: readProp(object, ["\u5173\u7CFB", "relation"]),
+    importance: numberProp(object, ["\u91CD\u8981\u5EA6", "importance"])
+  })));
+  registry.register(objectConfigContract("taskConfig", "task", CONTRACT_VERSIONS.taskConfig, (object) => ({
+    status: readProp(object, ["\u72B6\u6001", "status"]),
+    dueDate: readProp(object, ["\u622A\u6B62\u65E5", "dueDate"]),
+    priority: readProp(object, ["\u4F18\u5148\u7EA7", "priority"]),
+    project: readProp(object, ["\u9879\u76EE", "project"])
+  })));
   return registry;
 }
+function objectConfigContract(namespace, objectType, version, config) {
+  return {
+    namespace,
+    ownerType: "object",
+    version,
+    appliesTo: (record) => record.objectType === objectType,
+    parse: (record) => {
+      const object = record;
+      return {
+        payload: {
+          name: object.name,
+          aliases: object.aliases,
+          supertag: object.supertag,
+          props: object.props,
+          ...config(object)
+        }
+      };
+    }
+  };
+}
+function parseRepaymentRecords(text) {
+  const matches = text.match(/\b(?:REPAY|还款)\s*:\s*[^\s;,，]+/gi) ?? [];
+  return matches.map((item) => item.replace(/^\b(?:REPAY|还款)\s*:\s*/i, ""));
+}
+function readProp(object, keys) {
+  for (const key of keys) {
+    if (object.props[key] !== void 0) return object.props[key];
+  }
+  return null;
+}
+function numberProp(object, keys) {
+  const value = readProp(object, keys);
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+// src/indexer/IndexQueue.ts
+var IndexQueue = class {
+  constructor(batchSize) {
+    this.batchSize = batchSize;
+  }
+  pending = /* @__PURE__ */ new Map();
+  paused = false;
+  running = false;
+  completed = 0;
+  failed = 0;
+  enqueue(item) {
+    this.pending.set(item.path, item);
+  }
+  enqueueMany(items) {
+    for (const item of items) this.enqueue(item);
+  }
+  pause() {
+    this.paused = true;
+  }
+  resume() {
+    this.paused = false;
+  }
+  clear() {
+    this.pending.clear();
+  }
+  state() {
+    return {
+      pending: this.pending.size,
+      running: this.running,
+      paused: this.paused,
+      completed: this.completed,
+      failed: this.failed
+    };
+  }
+  async drain(worker) {
+    if (this.running || this.paused) return;
+    this.running = true;
+    try {
+      while (!this.paused && this.pending.size > 0) {
+        const batch = Array.from(this.pending.values()).slice(0, Math.max(1, this.batchSize));
+        for (const item of batch) this.pending.delete(item.path);
+        for (const item of batch) {
+          try {
+            await worker(item);
+            this.completed += 1;
+          } catch (error) {
+            this.failed += 1;
+            throw error;
+          }
+        }
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    } finally {
+      this.running = false;
+    }
+  }
+};
 
 // src/parser/registries.ts
 var AtomTypeRegistry = class {
@@ -649,6 +518,48 @@ function trimTag(tag) {
   return tag.trim().replace(/^#/, "");
 }
 
+// src/parser/list-tree.ts
+function extractMarkdownListTree(content) {
+  const roots = [];
+  const stack = [];
+  const lines = content.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index += 1) {
+    const rawLine = lines[index];
+    const match = rawLine.match(/^(\s*)[-*]\s+(.*)$/);
+    if (!match) continue;
+    const indent = match[1].replace(/\t/g, "    ").length;
+    const rawText = match[2].trim();
+    const blockMatch = rawText.match(/\s\^([A-Za-z0-9_-]+)\s*$/);
+    const node = {
+      line: index + 1,
+      indent,
+      rawText,
+      text: blockMatch ? rawText.replace(/\s\^[A-Za-z0-9_-]+\s*$/, "").trim() : rawText,
+      blockId: blockMatch?.[1],
+      children: []
+    };
+    while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+    const parent = stack[stack.length - 1];
+    if (parent) {
+      node.parent = parent;
+      parent.children.push(node);
+    } else {
+      roots.push(node);
+    }
+    stack.push(node);
+  }
+  return roots;
+}
+function flattenListTree(nodes) {
+  const result = [];
+  const visit = (node) => {
+    result.push(node);
+    for (const child of node.children) visit(child);
+  };
+  for (const node of nodes) visit(node);
+  return result;
+}
+
 // src/parser/markdown-parser.ts
 var MarkdownParserRuntime = class {
   atomRegistry;
@@ -703,33 +614,26 @@ var MarkdownParserRuntime = class {
     const atoms = [];
     const links = [];
     const tags = [];
-    const lines = snapshot.content.split(/\r?\n/);
-    for (let index = 0; index < lines.length; index += 1) {
-      const rawLine = lines[index];
-      const listMatch = rawLine.match(/^\s*[-*]\s+(.*)$/);
-      if (!listMatch) continue;
-      const rawText = listMatch[1].trim();
-      if (!rawText) continue;
-      const blockMatch = rawText.match(/\s\^([A-Za-z0-9_-]+)\s*$/);
-      const blockId = blockMatch?.[1];
-      const withoutBlock = blockId ? rawText.replace(/\s\^[A-Za-z0-9_-]+\s*$/, "").trim() : rawText;
+    for (const node of flattenListTree(extractMarkdownListTree(snapshot.content))) {
+      const withoutBlock = node.text;
+      if (!withoutBlock) continue;
       const atomDefinition = this.atomRegistry.resolve(withoutBlock);
-      const atomId = `atom:${stableHashSync(`${snapshot.path}:${blockId ?? index + 1}:${withoutBlock}:${PARSER_VERSION}`)}`;
+      const atomId = `atom:${stableHashSync(`${snapshot.path}:${node.blockId ?? node.line}:${withoutBlock}:${PARSER_VERSION}`)}`;
       const displayParts = toDisplayParts(stripProtocolText(withoutBlock));
       const displayText = partsToText(displayParts);
       const atom = {
         atomId,
         atomType: atomDefinition.type,
         sourcePath: snapshot.path,
-        blockId,
-        line: index + 1,
+        blockId: node.blockId,
+        line: node.line,
         occurredAt: extractDate(withoutBlock, snapshot.path),
         text: withoutBlock,
         cleanText: stripProtocolText(withoutBlock),
         displayText,
         displayParts,
         value: atomDefinition.parseValue(withoutBlock),
-        rawText,
+        rawText: node.rawText,
         sourceHash,
         parserVersion: PARSER_VERSION
       };
@@ -740,6 +644,27 @@ var MarkdownParserRuntime = class {
     return { atoms, links, tags };
   }
 };
+function parseFrontmatter(content) {
+  if (!content.startsWith("---")) return { frontmatter: {}, body: content };
+  const end = content.indexOf("\n---", 3);
+  if (end < 0) return { frontmatter: {}, body: content };
+  const yaml = content.slice(3, end).trim();
+  const frontmatter = {};
+  for (const line of yaml.split(/\r?\n/)) {
+    const match = line.match(/^([A-Za-z0-9_\u4e00-\u9fa5-]+):\s*(.*)$/);
+    if (!match) continue;
+    const key = match[1];
+    const value = match[2].trim();
+    if (value.startsWith("[") && value.endsWith("]")) {
+      frontmatter[key] = value.slice(1, -1).split(",").map((item) => item.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
+    } else if (value.includes(",")) {
+      frontmatter[key] = value.split(",").map((item) => item.trim()).filter(Boolean);
+    } else {
+      frontmatter[key] = value.replace(/^["']|["']$/g, "");
+    }
+  }
+  return { frontmatter, body: content.slice(end + 4) };
+}
 function stripProtocolText(text) {
   return text.replace(/\bBILL\s*:\s*[\d-]{8,10}/gi, "").replace(/\bLIFE\s*:\s*\d+(?:@@|@[^\s;,，]*)?/gi, "").replace(/\bMULTI\s*:\s*[^\s;,，]+/gi, "").replace(/\bSOURCE\s*:\s*\[\[[^\]]+\]\]/gi, "").replace(/\s+/g, " ").trim();
 }
@@ -823,15 +748,19 @@ var SourceIndexer = class {
     this.options = options;
     this.parser = options.parser ?? new MarkdownParserRuntime();
     this.contracts = options.contracts ?? createDefaultContractRegistry();
+    this.queue = new IndexQueue(options.batchSize);
   }
   parser;
   contracts;
-  queue = /* @__PURE__ */ new Map();
+  queue;
   timer = null;
-  running = false;
+  listeners = /* @__PURE__ */ new Set();
   state = {
     pending: 0,
+    running: false,
+    paused: false,
     completed: 0,
+    failed: 0,
     lastIndexDuration: 0,
     errors: [],
     warnings: []
@@ -839,15 +768,29 @@ var SourceIndexer = class {
   queueState() {
     return { ...this.state, errors: [...this.state.errors], warnings: [...this.state.warnings] };
   }
+  subscribe(listener) {
+    this.listeners.add(listener);
+    listener(this.queueState());
+    return () => this.listeners.delete(listener);
+  }
+  pause() {
+    this.queue.pause();
+    this.syncQueueState();
+  }
+  resume() {
+    this.queue.resume();
+    this.syncQueueState();
+    void this.drainQueue();
+  }
   async fullRebuild() {
     const started = Date.now();
     await this.options.store.reset();
-    if (!this.options.vault) {
+    if (!this.options.source) {
       this.state.lastIndexDuration = Date.now() - started;
       return;
     }
-    const files = this.options.vault.getMarkdownFiles();
-    for (const file of files) this.queue.set(file.path, file);
+    this.queue.enqueueMany(this.options.source.listMarkdownFiles());
+    this.syncQueueState();
     await this.drainQueue();
     await this.options.store.setMeta("schemaVersion", INDEX_SCHEMA_VERSION);
     await this.options.store.setMeta("parserVersion", PARSER_VERSION);
@@ -856,14 +799,14 @@ var SourceIndexer = class {
     this.state.lastIndexDuration = Date.now() - started;
   }
   async scanVault() {
-    if (!this.options.vault) return;
+    if (!this.options.source) return;
     const started = Date.now();
-    const current = new Map(this.options.vault.getMarkdownFiles().map((file) => [file.path, file]));
+    const current = new Map(this.options.source.listMarkdownFiles().map((file) => [file.path, file]));
     const existing = await this.options.store.listSourceFiles();
     for (const file of current.values()) {
       const previous = await this.options.store.getSourceFile(file.path);
       if (!previous || previous.status !== "indexed" || previous.mtime !== file.stat.mtime || previous.size !== file.stat.size) {
-        this.queue.set(file.path, file);
+        this.queue.enqueue(file);
       }
     }
     for (const record of existing) {
@@ -871,12 +814,13 @@ var SourceIndexer = class {
         await this.options.store.deleteFileIndex(record.path);
       }
     }
+    this.syncQueueState();
     await this.drainQueue();
     this.state.lastIndexDuration = Date.now() - started;
   }
   enqueueFile(file, debounceMs = 250) {
-    this.queue.set(file.path, file);
-    this.state.pending = this.queue.size;
+    this.queue.enqueue(file);
+    this.syncQueueState();
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       void this.drainQueue();
@@ -885,6 +829,7 @@ var SourceIndexer = class {
   async deleteFile(path) {
     await this.options.store.deleteFileIndex(path);
     await this.options.store.markProjectionDirty({ dependencies: [path] });
+    this.syncQueueState();
   }
   async reindexSnapshot(snapshot) {
     await this.indexSnapshot(snapshot);
@@ -901,33 +846,24 @@ var SourceIndexer = class {
     };
   }
   async drainQueue() {
-    if (this.running) return;
-    this.running = true;
     const started = Date.now();
     try {
-      while (this.queue.size > 0) {
-        const batch = Array.from(this.queue.values()).slice(0, Math.max(1, this.options.batchSize));
-        for (const item of batch) this.queue.delete(item.path);
-        this.state.pending = this.queue.size;
-        for (const item of batch) {
-          try {
-            const snapshot = await this.toSnapshot(item);
-            const previous = await this.options.store.getSourceFile(snapshot.path);
-            const hash = await stableHash(snapshot.content);
-            if (previous && previous.contentHash === hash && previous.parserVersion === PARSER_VERSION && previous.contractFingerprint === contractFingerprint()) {
-              continue;
-            }
-            await this.indexSnapshot(snapshot);
-            this.state.completed += 1;
-          } catch (error) {
-            this.state.errors.push(error instanceof Error ? error.message : String(error));
+      await this.queue.drain(async (item) => {
+        try {
+          const snapshot = await this.toSnapshot(item);
+          const previous = await this.options.store.getSourceFile(snapshot.path);
+          const hash = await stableHash(snapshot.content);
+          if (previous && previous.contentHash === hash && previous.parserVersion === PARSER_VERSION && previous.contractFingerprint === contractFingerprint()) {
+            return;
           }
+          await this.indexSnapshot(snapshot);
+        } catch (error) {
+          this.state.errors.push(error instanceof Error ? error.message : String(error));
         }
-        await nextTick();
-      }
+      });
     } finally {
       this.state.lastIndexDuration = Date.now() - started;
-      this.running = false;
+      this.syncQueueState();
     }
   }
   async indexSnapshot(snapshot) {
@@ -940,24 +876,22 @@ var SourceIndexer = class {
   }
   async toSnapshot(item) {
     if ("content" in item) return item;
-    if (!this.options.vault) throw new Error("Vault is required to read TFile content");
-    const content = await this.options.vault.cachedRead(item);
-    const metadata = this.options.metadataCache?.getFileCache(item)?.frontmatter ?? {};
-    return {
-      path: item.path,
-      basename: item.basename,
-      stat: {
-        mtime: item.stat.mtime,
-        size: item.stat.size
-      },
-      content,
-      frontmatter: metadata
+    if (!this.options.source) throw new Error("SourceAdapter is required to read file content");
+    return this.options.source.readFile(item.path);
+  }
+  syncQueueState() {
+    const queueState = this.queue.state();
+    this.state = {
+      ...this.state,
+      pending: queueState.pending,
+      running: queueState.running,
+      paused: queueState.paused,
+      completed: queueState.completed,
+      failed: queueState.failed
     };
+    for (const listener of this.listeners) listener(this.queueState());
   }
 };
-function nextTick() {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
 
 // src/index/index-store.ts
 var STORE_NAMES = [
@@ -1354,6 +1288,286 @@ async function createIndexStore(vaultIndexId) {
   return { store, backend: "memory" };
 }
 
+// src/projection/projection-engine.ts
+var ProjectionRegistry = class {
+  definitions = /* @__PURE__ */ new Map();
+  register(definition) {
+    this.definitions.set(definition.namespace, definition);
+  }
+  get(namespace) {
+    return this.definitions.get(namespace);
+  }
+  list() {
+    return Array.from(this.definitions.values());
+  }
+};
+var ProjectionEngine = class {
+  constructor(store, registry) {
+    this.store = store;
+    this.registry = registry;
+  }
+  async rebuildAll() {
+    for (const definition of this.registry.list()) {
+      await this.rebuildDefinition(definition);
+    }
+  }
+  async recomputeDirty(limit = 50) {
+    const dirty = await this.store.queryProjections({ dirty: true });
+    const namespaces = new Set(dirty.slice(0, limit).map((record) => record.namespace));
+    let count = 0;
+    for (const namespace of namespaces) {
+      const definition = this.registry.get(namespace);
+      if (definition) {
+        await this.rebuildDefinition(definition);
+        count += 1;
+      }
+    }
+    return count;
+  }
+  async markDirtyForFile(path) {
+    await this.store.markProjectionDirty({ dependencies: [path] });
+  }
+  async rebuildDefinition(definition) {
+    if (definition.objectType) {
+      const objects = await this.store.queryObjects({ objectType: definition.objectType });
+      for (const object of objects) {
+        for (const projection of await definition.compute(this.store, object)) {
+          await this.store.upsertProjection({ ...projection, dirty: false });
+        }
+      }
+      return;
+    }
+    for (const projection of await definition.compute(this.store)) {
+      await this.store.upsertProjection({ ...projection, dirty: false });
+    }
+  }
+};
+function projectionId(namespace, key) {
+  return `${namespace}:${key}`;
+}
+function projectionVersion(namespace) {
+  return `${namespace}@${PROJECTION_VERSIONS[namespace]}`;
+}
+
+// src/projection/builtin-projections.ts
+function createDefaultProjectionRegistry() {
+  const registry = new ProjectionRegistry();
+  registry.register({
+    namespace: "walletSummary",
+    version: projectionVersion("walletSummary"),
+    objectType: "wallet",
+    compute: async (store, object) => object ? [await objectSummaryProjection(store, object, "walletSummary")] : []
+  });
+  registry.register({
+    namespace: "personSummary",
+    version: projectionVersion("personSummary"),
+    objectType: "person",
+    compute: async (store, object) => object ? [await objectSummaryProjection(store, object, "personSummary")] : []
+  });
+  registry.register({
+    namespace: "projectSummary",
+    version: projectionVersion("projectSummary"),
+    objectType: "project",
+    compute: async (store, object) => object ? [await objectSummaryProjection(store, object, "projectSummary")] : []
+  });
+  registry.register({
+    namespace: "taskSummary",
+    version: projectionVersion("taskSummary"),
+    objectType: "task",
+    compute: async (store, object) => object ? [await objectSummaryProjection(store, object, "taskSummary")] : []
+  });
+  registry.register({
+    namespace: "financeDailySummary",
+    version: projectionVersion("financeDailySummary"),
+    compute: async (store) => {
+      const walletExtensions = await store.queryExtensions({ namespace: "wallet" });
+      const byDay = /* @__PURE__ */ new Map();
+      for (const extension of walletExtensions) {
+        const day = String(extension.payload.billDate ?? "undated");
+        const amount = Number(extension.payload.amount ?? 0);
+        byDay.set(day, (byDay.get(day) ?? 0) + amount);
+      }
+      return Array.from(byDay.entries()).map(([day, amount]) => ({
+        projectionId: projectionId("financeDailySummary", day),
+        namespace: "financeDailySummary",
+        key: day,
+        ownerType: "global",
+        payload: { day, amount },
+        dependencies: walletExtensions.map((extension) => String(extension.payload.sourcePath)).filter(Boolean),
+        dirty: false,
+        computedAt: Date.now(),
+        version: projectionVersion("financeDailySummary")
+      }));
+    }
+  });
+  registry.register({
+    namespace: "livingCostSummary",
+    version: projectionVersion("livingCostSummary"),
+    compute: async (store) => {
+      const livingCost = await store.queryExtensions({ namespace: "livingCost" });
+      return [{
+        projectionId: projectionId("livingCostSummary", "global"),
+        namespace: "livingCostSummary",
+        key: "global",
+        ownerType: "global",
+        payload: {
+          count: livingCost.length,
+          totalDays: livingCost.reduce((sum, extension) => sum + Number(extension.payload.days ?? 0), 0)
+        },
+        dependencies: livingCost.map((extension) => String(extension.payload.sourcePath)).filter(Boolean),
+        dirty: false,
+        computedAt: Date.now(),
+        version: projectionVersion("livingCostSummary")
+      }];
+    }
+  });
+  return registry;
+}
+async function objectSummaryProjection(store, object, namespace) {
+  const links = await store.queryLinks({ targetPath: object.sourcePath });
+  const atoms = links.length ? await store.queryAtoms({ atomIds: links.map((link) => link.atomId) }) : [];
+  const extensions = atoms.length ? await store.queryExtensions({ ownerIds: atoms.map((atom) => atom.atomId) }) : [];
+  const walletExtensions = extensions.filter((extension) => extension.namespace === "wallet");
+  const config = (await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }))[0]?.payload ?? {};
+  const total = sumAmounts(walletExtensions);
+  const creditLimit = Number(config.creditLimit ?? 0);
+  const liabilities = Math.abs(Math.min(0, total));
+  const availableCredit = creditLimit > 0 ? Math.max(0, creditLimit - liabilities) : null;
+  return {
+    projectionId: projectionId(namespace, object.objectId),
+    namespace,
+    key: object.objectId,
+    ownerType: "object",
+    ownerId: object.objectId,
+    payload: {
+      objectId: object.objectId,
+      objectType: object.objectType,
+      name: object.name,
+      sourcePath: object.sourcePath,
+      atomCount: atoms.length,
+      totalAmount: total,
+      balance: total + Number(config.initialBalance ?? 0),
+      liabilities,
+      creditLimit,
+      availableCredit,
+      futureBillCount: walletExtensions.filter((extension) => {
+        const date = Date.parse(String(extension.payload.billingDate ?? extension.payload.billDate ?? ""));
+        return Number.isFinite(date) && date > Date.now();
+      }).length,
+      lastActivityAt: Math.max(0, ...atoms.map((atom) => atom.occurredAt ?? 0))
+    },
+    dependencies: [object.sourcePath, ...atoms.map((atom) => atom.sourcePath)],
+    dirty: false,
+    computedAt: Date.now(),
+    version: namespaceVersion(namespace)
+  };
+}
+function sumAmounts(extensions) {
+  return extensions.reduce((sum, extension) => sum + Number(extension.payload.amount ?? 0), 0);
+}
+function namespaceVersion(namespace) {
+  switch (namespace) {
+    case "walletSummary":
+      return projectionVersion("walletSummary");
+    case "personSummary":
+      return projectionVersion("personSummary");
+    case "projectSummary":
+      return projectionVersion("projectSummary");
+    case "taskSummary":
+      return projectionVersion("taskSummary");
+    default:
+      return `${namespace}@1`;
+  }
+}
+
+// src/source/ObsidianSourceAdapter.ts
+var ObsidianSourceAdapter = class {
+  constructor(app) {
+    this.app = app;
+  }
+  listMarkdownFiles() {
+    return this.app.vault.getMarkdownFiles().map(fileInfoFromTFile);
+  }
+  async readFile(path) {
+    const file = this.findMarkdownFile(path);
+    if (!file) throw new Error(`Markdown file not found: ${path}`);
+    const content = await this.app.vault.cachedRead(file);
+    const parsed = parseFrontmatter(content);
+    return {
+      path: file.path,
+      basename: file.basename,
+      stat: {
+        mtime: file.stat.mtime,
+        size: file.stat.size
+      },
+      content,
+      frontmatter: this.app.metadataCache.getFileCache(file)?.frontmatter ?? parsed.frontmatter
+    };
+  }
+  statFile(path) {
+    const file = this.findMarkdownFile(path);
+    return file ? fileInfoFromTFile(file) : null;
+  }
+  getCurrentFile() {
+    const file = this.app.workspace.getActiveFile();
+    return file ? fileInfoFromTFile(file) : null;
+  }
+  onVaultEvent(callback) {
+    const refs = [
+      this.app.vault.on("create", (file) => {
+        const info = markdownInfo(file);
+        if (info) callback({ type: "create", file: info });
+      }),
+      this.app.vault.on("modify", (file) => {
+        const info = markdownInfo(file);
+        if (info) callback({ type: "modify", file: info });
+      }),
+      this.app.vault.on("delete", (file) => {
+        const info = markdownInfo(file);
+        if (info) callback({ type: "delete", file: info });
+      }),
+      this.app.vault.on("rename", (file, oldPath) => {
+        const info = markdownInfo(file);
+        if (info || oldPath.endsWith(".md")) {
+          callback({ type: "rename", file: info ?? fallbackInfo(oldPath), oldPath });
+        }
+      })
+    ];
+    return () => {
+      for (const ref of refs) this.app.vault.offref(ref);
+    };
+  }
+  findMarkdownFile(path) {
+    const file = this.app.vault.getAbstractFileByPath(path);
+    return isMarkdownFile(file) ? file : null;
+  }
+};
+function fileInfoFromTFile(file) {
+  return {
+    path: file.path,
+    basename: file.basename,
+    extension: file.extension,
+    stat: {
+      mtime: file.stat.mtime,
+      size: file.stat.size
+    }
+  };
+}
+function markdownInfo(file) {
+  return isMarkdownFile(file) ? fileInfoFromTFile(file) : null;
+}
+function isMarkdownFile(file) {
+  return !!file && "extension" in file && file.extension === "md";
+}
+function fallbackInfo(path) {
+  return {
+    path,
+    basename: path.split("/").pop()?.replace(/\.md$/i, "") ?? path,
+    extension: "md",
+    stat: { mtime: 0, size: 0 }
+  };
+}
+
 // src/view/view-registry.ts
 var ViewRegistry = class {
   renderers = /* @__PURE__ */ new Map();
@@ -1372,12 +1586,17 @@ var ViewRegistry = class {
 };
 function parseViewBlock(source) {
   const lines = source.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const name = lines[0] ?? "diagnostics";
+  let name = "diagnostics";
   const params = {};
-  for (const line of lines.slice(1)) {
+  for (const line of lines) {
     const [key, ...rest] = line.split(":");
-    if (key && rest.length) params[key.trim()] = rest.join(":").trim();
+    if (key && rest.length) {
+      params[key.trim()] = rest.join(":").trim();
+    } else if (line) {
+      name = line;
+    }
   }
+  if (params.type) name = params.type;
   return { name, params };
 }
 
@@ -1471,7 +1690,7 @@ function pathDate(path) {
 }
 
 // src/view/views.ts
-function registerDefaultViews(registry, diagnostics) {
+function registerDefaultViews(registry, diagnostics, actions = {}) {
   registry.register("diagnostics", async (container) => {
     const snapshot = await diagnostics();
     container.addClass("lifeos-diagnostics");
@@ -1483,14 +1702,42 @@ function registerDefaultViews(registry, diagnostics) {
       extensions: snapshot.extensions,
       projections: snapshot.projections,
       dirty: snapshot.dirtyProjections,
-      queue: snapshot.queuePending
+      queue: snapshot.queuePending,
+      failed: snapshot.queueFailed ?? 0
     });
     const panel = container.createDiv({ cls: "lifeos-panel" });
+    panel.createEl("div", { text: `backend ${snapshot.storeBackend ?? "unknown"}` });
+    panel.createEl("div", { text: `queue ${snapshot.queueRunning ? "running" : "idle"}${snapshot.queuePaused ? " paused" : ""}` });
     panel.createEl("div", { text: `parser ${snapshot.parserVersion}` });
     panel.createEl("div", { text: snapshot.contractFingerprint });
     panel.createEl("div", { text: `last index ${snapshot.lastIndexDuration}ms` });
     for (const warning of snapshot.warnings) panel.createEl("div", { text: warning });
     for (const error of snapshot.errors) panel.createEl("div", { text: error });
+    const buttons = container.createDiv({ cls: "lifeos-filterbar" });
+    buttons.createEl("button", { text: "Rebuild index" }).addEventListener("click", async () => {
+      await actions.rebuild?.();
+    });
+    buttons.createEl("button", { text: "Clear index" }).addEventListener("click", async () => {
+      await actions.clear?.();
+    });
+  });
+  registry.register("legacy-compare", async (container, context) => {
+    const [wallets, persons, projects, tasks] = await Promise.all([
+      context.consumers.wallet.collection(),
+      context.consumers.person.collection(),
+      context.consumers.project.collection(),
+      context.consumers.task.compass()
+    ]);
+    ViewKit.renderMetricCards(container, {
+      wallets: wallets.items.length,
+      persons: persons.items.length,
+      projects: projects.items.length,
+      tasks: tasks.items.length
+    });
+    container.createDiv({
+      cls: "lifeos-panel",
+      text: "Legacy DataviewJS comparison is manual in this alpha; indexed consumer counts are shown here without invoking 11 scripts."
+    });
   });
   registry.register("wallet-collection", async (container, context) => {
     const dataset = await context.consumers.wallet.collection();
@@ -1528,28 +1775,259 @@ function registerDefaultViews(registry, diagnostics) {
     const dataset = await context.consumers.task.compass();
     ViewKit.renderDataTable(container, dataset, ["name", "atomCount", "lastActivityAt", "sourcePath"]);
   });
+  registry.register("person-profile", async (container, context, params) => {
+    const dataset = await context.consumers.person.timeline(params.id ?? "");
+    ViewKit.renderTimeline(context.app, container, dataset.items);
+  });
+  registry.register("project-profile", async (container, context, params) => {
+    const dataset = await context.consumers.project.profile(params.id ?? "");
+    ViewKit.renderTimeline(context.app, container, dataset.items);
+  });
+  registry.register("living-cost", async (container, context) => {
+    const dataset = await context.consumers.livingCost.summary();
+    ViewKit.renderDataTable(container, dataset, ["count", "totalDays"]);
+  });
+  registry.register("finance-analysis", async (container, context) => {
+    const dataset = await context.consumers.finance.dailySummary();
+    ViewKit.renderDataTable(container, dataset, ["day", "amount"]);
+  });
 }
 
-// src/main.ts
-var DIAGNOSTICS_VIEW_TYPE = "lifeos-index-diagnostics";
-var LifeOSPlugin = class extends import_obsidian2.Plugin {
-  settings = DEFAULT_SETTINGS;
+// src/debug/legacy-compare.ts
+async function compareLegacyAndIndexed(store, consumers) {
+  const stats = await store.stats();
+  const [wallets, persons, projects, tasks] = await Promise.all([
+    consumers.wallet.collection(),
+    consumers.person.collection(),
+    consumers.project.collection(),
+    consumers.task.compass()
+  ]);
+  return {
+    indexed: {
+      sources: stats.sourceFiles,
+      atoms: stats.atoms,
+      objects: stats.objects,
+      extensions: stats.extensions,
+      projections: stats.projections
+    },
+    consumers: {
+      wallets: wallets.items.length,
+      persons: persons.items.length,
+      projects: projects.items.length,
+      tasks: tasks.items.length
+    },
+    legacy: {
+      available: false,
+      note: "Legacy DataviewJS runs in Markdown context; this diagnostic records indexed counts for manual comparison without invoking 11 scripts."
+    }
+  };
+}
+
+// src/core/LifeOSRuntime.ts
+var LifeOSRuntime = class {
+  constructor(app, settings) {
+    this.app = app;
+    this.settings = settings;
+    this.source = new ObsidianSourceAdapter(app);
+  }
   store;
   storeBackend = "memory";
   indexer;
   projectionEngine;
   consumers;
   views = new ViewRegistry();
+  source;
+  started = false;
+  unregisterVaultEvents = null;
+  async start() {
+    if (this.started) return;
+    const created = await createIndexStore(this.settings.vaultIndexId);
+    this.store = created.store;
+    this.storeBackend = created.backend;
+    await this.store.setMeta("schemaVersion", INDEX_SCHEMA_VERSION);
+    await this.store.setMeta("parserVersion", PARSER_VERSION);
+    await this.store.setMeta("contractFingerprint", contractFingerprint());
+    await this.store.setMeta("storeBackend", this.storeBackend);
+    this.consumers = new LifeOSConsumers(this.store);
+    this.projectionEngine = new ProjectionEngine(this.store, createDefaultProjectionRegistry());
+    this.indexer = new SourceIndexer({
+      source: this.source,
+      store: this.store,
+      batchSize: this.settings.maxIndexBatchSize,
+      getDiagnosticsBase: () => ({
+        schemaVersion: INDEX_SCHEMA_VERSION,
+        parserVersion: PARSER_VERSION,
+        contractFingerprint: contractFingerprint(),
+        sourceFiles: 0,
+        atoms: 0,
+        objects: 0,
+        extensions: 0,
+        projections: 0,
+        dirtyProjections: 0,
+        storeBackend: this.storeBackend
+      })
+    });
+    registerDefaultViews(this.views, () => this.diagnostics(), {
+      rebuild: () => this.rebuildAll(),
+      clear: () => this.clearIndex()
+    });
+    this.unregisterVaultEvents = this.source.onVaultEvent((event) => this.handleVaultEvent(event));
+    this.started = true;
+    if (this.settings.enableBackgroundIndex) {
+      await this.indexer.scanVault();
+      await this.projectionEngine.rebuildAll();
+    }
+  }
+  async stop() {
+    this.unregisterVaultEvents?.();
+    this.unregisterVaultEvents = null;
+    await this.store?.close();
+    this.started = false;
+  }
+  status() {
+    return {
+      started: this.started,
+      backend: this.storeBackend,
+      queue: this.indexer?.queueState() ?? null
+    };
+  }
+  subscribe(listener) {
+    return this.indexer.subscribe(listener);
+  }
+  async rebuildAll() {
+    await this.indexer.fullRebuild();
+    await this.projectionEngine.rebuildAll();
+  }
+  async clearIndex() {
+    await this.store.reset();
+  }
+  async reindexCurrentFile() {
+    const file = this.source.getCurrentFile();
+    if (!file) return false;
+    this.indexer.enqueueFile(file, 0);
+    return true;
+  }
+  async diagnostics() {
+    const queue = this.indexer.queueState();
+    return diagnosticsSnapshot(this.store, {
+      queuePending: queue.pending,
+      queueCompleted: queue.completed,
+      queueRunning: queue.running,
+      queuePaused: queue.paused,
+      queueFailed: queue.failed,
+      lastIndexDuration: queue.lastIndexDuration,
+      errors: queue.errors,
+      warnings: queue.warnings,
+      storeBackend: this.storeBackend
+    });
+  }
+  async compareLegacy() {
+    return compareLegacyAndIndexed(this.store, this.consumers);
+  }
+  handleVaultEvent(event) {
+    if (event.type === "delete") {
+      void this.indexer.deleteFile(event.file.path);
+      return;
+    }
+    if (event.type === "rename") {
+      void this.indexer.deleteFile(event.oldPath);
+      if (this.settings.enableBackgroundIndex) this.indexer.enqueueFile(event.file);
+      return;
+    }
+    if (this.settings.enableBackgroundIndex) this.indexer.enqueueFile(event.file);
+  }
+};
+
+// src/settings/defaults.ts
+var DEFAULT_SETTINGS = {
+  diaryScope: ["01 \u65E5\u8BB0"],
+  eventScope: ["02 \u4E8B\u4EF6"],
+  personScope: ["03 \u4EBA\u7269"],
+  projectScope: ["04 \u9879\u76EE"],
+  walletScope: ["\u94B1\u5305\u5408\u96C6.md", "\u8D26\u672C.md"],
+  taskScope: ["04 \u9879\u76EE"],
+  maxIndexBatchSize: 25,
+  enableBackgroundIndex: true,
+  debugMode: false,
+  enableLegacyViews: true,
+  vaultIndexId: ""
+};
+
+// src/settings/SettingsTab.ts
+var import_obsidian = require("obsidian");
+var LifeOSSettingTab = class extends import_obsidian.PluginSettingTab {
+  constructor(app, plugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
+  display() {
+    const { containerEl } = this;
+    containerEl.empty();
+    containerEl.createEl("h2", { text: "LifeOS IndexedDB Runtime" });
+    scopeSetting(containerEl, "Diary scope", this.plugin.settings.diaryScope, async (value) => {
+      this.plugin.settings.diaryScope = splitScope(value);
+      await this.plugin.saveSettings();
+    });
+    scopeSetting(containerEl, "Event scope", this.plugin.settings.eventScope, async (value) => {
+      this.plugin.settings.eventScope = splitScope(value);
+      await this.plugin.saveSettings();
+    });
+    scopeSetting(containerEl, "Person scope", this.plugin.settings.personScope, async (value) => {
+      this.plugin.settings.personScope = splitScope(value);
+      await this.plugin.saveSettings();
+    });
+    scopeSetting(containerEl, "Project scope", this.plugin.settings.projectScope, async (value) => {
+      this.plugin.settings.projectScope = splitScope(value);
+      await this.plugin.saveSettings();
+    });
+    scopeSetting(containerEl, "Wallet scope", this.plugin.settings.walletScope, async (value) => {
+      this.plugin.settings.walletScope = splitScope(value);
+      await this.plugin.saveSettings();
+    });
+    scopeSetting(containerEl, "Task scope", this.plugin.settings.taskScope, async (value) => {
+      this.plugin.settings.taskScope = splitScope(value);
+      await this.plugin.saveSettings();
+    });
+    new import_obsidian.Setting(containerEl).setName("Max index batch size").addText((text) => text.setValue(String(this.plugin.settings.maxIndexBatchSize)).onChange(async (value) => {
+      this.plugin.settings.maxIndexBatchSize = Math.max(1, Number(value) || DEFAULT_SETTINGS.maxIndexBatchSize);
+      await this.plugin.saveSettings();
+    }));
+    new import_obsidian.Setting(containerEl).setName("Enable background index").addToggle((toggle) => toggle.setValue(this.plugin.settings.enableBackgroundIndex).onChange(async (value) => {
+      this.plugin.settings.enableBackgroundIndex = value;
+      await this.plugin.saveSettings();
+    }));
+    new import_obsidian.Setting(containerEl).setName("Enable legacy views").addToggle((toggle) => toggle.setValue(this.plugin.settings.enableLegacyViews).onChange(async (value) => {
+      this.plugin.settings.enableLegacyViews = value;
+      await this.plugin.saveSettings();
+    }));
+    new import_obsidian.Setting(containerEl).setName("Debug mode").addToggle((toggle) => toggle.setValue(this.plugin.settings.debugMode).onChange(async (value) => {
+      this.plugin.settings.debugMode = value;
+      await this.plugin.saveSettings();
+    }));
+  }
+};
+function scopeSetting(containerEl, name, value, onChange) {
+  new import_obsidian.Setting(containerEl).setName(name).addText((text) => text.setValue(value.join(", ")).onChange(onChange));
+}
+function splitScope(value) {
+  return value.split(",").map((item) => item.trim()).filter(Boolean);
+}
+
+// src/main.ts
+var DIAGNOSTICS_VIEW_TYPE = "lifeos-index-diagnostics";
+var LifeOSPlugin = class extends import_obsidian2.Plugin {
+  settings = DEFAULT_SETTINGS;
+  runtime;
   async onload() {
     await this.loadSettings();
     this.addSettingTab(new LifeOSSettingTab(this.app, this));
+    this.runtime = new LifeOSRuntime(this.app, this.settings);
     this.registerView(DIAGNOSTICS_VIEW_TYPE, (leaf) => new DiagnosticsView(leaf, this));
     this.addCommand({
       id: "lifeos-rebuild-index",
       name: "LifeOS: rebuild index",
       callback: async () => {
-        await this.indexer.fullRebuild();
-        await this.projectionEngine.rebuildAll();
+        await this.runtime.rebuildAll();
         new import_obsidian2.Notice("LifeOS index rebuilt");
       }
     });
@@ -1557,7 +2035,7 @@ var LifeOSPlugin = class extends import_obsidian2.Plugin {
       id: "lifeos-clear-index",
       name: "LifeOS: clear index",
       callback: async () => {
-        await this.store.reset();
+        await this.runtime.clearIndex();
         new import_obsidian2.Notice("LifeOS index cleared");
       }
     });
@@ -1565,9 +2043,8 @@ var LifeOSPlugin = class extends import_obsidian2.Plugin {
       id: "lifeos-reindex-current-file",
       name: "LifeOS: reindex current file",
       checkCallback: (checking) => {
-        const file = this.app.workspace.getActiveFile();
-        if (!file) return false;
-        if (!checking) this.indexer.enqueueFile(file, 0);
+        if (!this.app.workspace.getActiveFile()) return false;
+        if (!checking) void this.runtime.reindexCurrentFile();
         return true;
       }
     });
@@ -1581,83 +2058,43 @@ var LifeOSPlugin = class extends import_obsidian2.Plugin {
       name: "LifeOS: export diagnostics",
       callback: () => this.exportDiagnostics()
     });
-    this.addCommand({
-      id: "lifeos-insert-view-block",
-      name: "LifeOS: insert view block",
-      checkCallback: (checking) => {
-        const view = this.app.workspace.getActiveViewOfType(import_obsidian2.MarkdownView);
-        if (!view) return false;
-        if (!checking) {
-          const editor = view.editor;
-          editor.replaceSelection("```lifeos-view\ndiagnostics\n```\n");
-        }
-        return true;
-      }
-    });
+    for (const viewType of ["wallet-collection", "person-compass", "project-compass", "task-compass", "wallet-profile", "person-profile", "project-profile", "living-cost", "finance-analysis"]) {
+      this.addCommand({
+        id: `lifeos-insert-${viewType}`,
+        name: `LifeOS: insert ${viewType} view`,
+        checkCallback: (checking) => this.insertViewBlock(checking, viewType)
+      });
+    }
     this.registerMarkdownCodeBlockProcessor("lifeos-view", async (source, el) => {
       const block = parseViewBlock(source);
-      await this.views.render(block.name, el, { app: this.app, consumers: this.consumers }, block.params);
+      await this.runtime.views.render(block.name, el, { app: this.app, consumers: this.runtime.consumers }, block.params);
     });
-    this.registerEvent(this.app.vault.on("create", (file) => {
-      if (file instanceof import_obsidian2.TFile && file.extension === "md" && this.settings.enableBackgroundIndex && this.indexer) this.indexer.enqueueFile(file);
-    }));
-    this.registerEvent(this.app.vault.on("modify", (file) => {
-      if (file instanceof import_obsidian2.TFile && file.extension === "md" && this.settings.enableBackgroundIndex && this.indexer) this.indexer.enqueueFile(file);
-    }));
-    this.registerEvent(this.app.vault.on("delete", (file) => {
-      if (file instanceof import_obsidian2.TFile && file.extension === "md" && this.indexer) void this.indexer.deleteFile(file.path);
-    }));
-    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
-      if (oldPath.endsWith(".md") && this.indexer) void this.indexer.deleteFile(oldPath);
-      if (file instanceof import_obsidian2.TFile && file.extension === "md" && this.settings.enableBackgroundIndex && this.indexer) this.indexer.enqueueFile(file);
-    }));
     this.app.workspace.onLayoutReady(() => {
-      void this.initializeRuntime();
+      void this.runtime.start();
     });
   }
   async onunload() {
-    await this.store?.close();
+    await this.runtime?.stop();
   }
   async loadSettings() {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const loaded = await this.loadData();
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
+    if (!this.settings.vaultIndexId) {
+      this.settings.vaultIndexId = this.makeVaultIndexId();
+      await this.saveSettings();
+    }
   }
   async saveSettings() {
     await this.saveData(this.settings);
   }
-  async runtimeDiagnostics() {
-    const queue = this.indexer.queueState();
-    return diagnosticsSnapshot(this.store, {
-      queuePending: queue.pending,
-      queueCompleted: queue.completed,
-      lastIndexDuration: queue.lastIndexDuration,
-      errors: queue.errors,
-      warnings: queue.warnings
-    });
-  }
-  async initializeRuntime() {
-    const created = await createIndexStore(this.vaultIndexId());
-    this.store = created.store;
-    this.storeBackend = created.backend;
-    await this.store.setMeta("schemaVersion", INDEX_SCHEMA_VERSION);
-    await this.store.setMeta("parserVersion", PARSER_VERSION);
-    await this.store.setMeta("contractFingerprint", contractFingerprint());
-    this.consumers = new LifeOSConsumers(this.store);
-    this.projectionEngine = new ProjectionEngine(this.store, createDefaultProjectionRegistry());
-    this.indexer = new SourceIndexer({
-      vault: this.app.vault,
-      metadataCache: this.app.metadataCache,
-      store: this.store,
-      batchSize: this.settings.maxIndexBatchSize,
-      getDiagnosticsBase: asyncBase(this)
-    });
-    registerDefaultViews(this.views, () => this.runtimeDiagnostics());
-    if (this.settings.enableBackgroundIndex) {
-      await this.indexer.scanVault();
-      await this.projectionEngine.rebuildAll();
-    }
-  }
-  vaultIndexId() {
-    return btoa(unescape(encodeURIComponent(this.app.vault.getName()))).replace(/[^A-Za-z0-9_-]/g, "");
+  insertViewBlock(checking, viewType) {
+    const view = this.app.workspace.getActiveViewOfType(import_obsidian2.MarkdownView);
+    if (!view) return false;
+    if (!checking) view.editor.replaceSelection(`\`\`\`lifeos-view
+type: ${viewType}
+\`\`\`
+`);
+    return true;
   }
   async openDiagnostics() {
     const leaf = this.app.workspace.getLeaf(true);
@@ -1665,11 +2102,14 @@ var LifeOSPlugin = class extends import_obsidian2.Plugin {
     this.app.workspace.revealLeaf(leaf);
   }
   async exportDiagnostics() {
-    const snapshot = await this.runtimeDiagnostics();
+    const snapshot = await this.runtime.diagnostics();
     const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
     const path = `lifeos-diagnostics-${stamp}.json`;
     await this.app.vault.adapter.write(path, JSON.stringify(snapshot, null, 2));
     new import_obsidian2.Notice(`LifeOS diagnostics exported: ${path}`);
+  }
+  makeVaultIndexId() {
+    return btoa(unescape(encodeURIComponent(this.app.vault.getName()))).replace(/[^A-Za-z0-9_-]/g, "");
   }
 };
 var DiagnosticsView = class extends import_obsidian2.ItemView {
@@ -1684,22 +2124,9 @@ var DiagnosticsView = class extends import_obsidian2.ItemView {
     return "LifeOS diagnostics";
   }
   async onOpen() {
-    await this.plugin.views.render("diagnostics", this.containerEl.children[1], {
+    await this.plugin.runtime.views.render("diagnostics", this.containerEl.children[1], {
       app: this.plugin.app,
-      consumers: this.plugin.consumers
+      consumers: this.plugin.runtime.consumers
     });
   }
 };
-function asyncBase(plugin) {
-  return () => ({
-    schemaVersion: INDEX_SCHEMA_VERSION,
-    parserVersion: PARSER_VERSION,
-    contractFingerprint: contractFingerprint(),
-    sourceFiles: 0,
-    atoms: 0,
-    objects: 0,
-    extensions: 0,
-    projections: 0,
-    dirtyProjections: 0
-  });
-}

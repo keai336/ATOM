@@ -1,0 +1,148 @@
+import type { App } from "obsidian";
+import { LifeOSConsumers } from "../consumer/consumers";
+import { INDEX_SCHEMA_VERSION, PARSER_VERSION, contractFingerprint } from "../constants";
+import { diagnosticsSnapshot } from "../diagnostics";
+import type { IndexStore } from "../index/index-store";
+import { SourceIndexer, type IndexerQueueState, type IndexStatusListener } from "../index/source-indexer";
+import { createIndexStore } from "../index/store-factory";
+import { createDefaultProjectionRegistry } from "../projection/builtin-projections";
+import { ProjectionEngine } from "../projection/projection-engine";
+import { ObsidianSourceAdapter } from "../source/ObsidianSourceAdapter";
+import type { SourceAdapter, VaultEvent } from "../source/SourceAdapter";
+import type { DiagnosticsSnapshot } from "../types";
+import { ViewRegistry } from "../view/view-registry";
+import { registerDefaultViews } from "../view/views";
+import type { LifeOSSettings } from "../settings/types";
+import { compareLegacyAndIndexed } from "../debug/legacy-compare";
+
+export interface RuntimeStatus {
+  started: boolean;
+  backend: "indexeddb" | "memory";
+  queue: IndexerQueueState | null;
+}
+
+export class LifeOSRuntime {
+  store!: IndexStore;
+  storeBackend: "indexeddb" | "memory" = "memory";
+  indexer!: SourceIndexer;
+  projectionEngine!: ProjectionEngine;
+  consumers!: LifeOSConsumers;
+  views = new ViewRegistry();
+  source: SourceAdapter;
+  private started = false;
+  private unregisterVaultEvents: (() => void) | null = null;
+
+  constructor(
+    private readonly app: App,
+    private readonly settings: LifeOSSettings
+  ) {
+    this.source = new ObsidianSourceAdapter(app);
+  }
+
+  async start(): Promise<void> {
+    if (this.started) return;
+    const created = await createIndexStore(this.settings.vaultIndexId);
+    this.store = created.store;
+    this.storeBackend = created.backend;
+    await this.store.setMeta("schemaVersion", INDEX_SCHEMA_VERSION);
+    await this.store.setMeta("parserVersion", PARSER_VERSION);
+    await this.store.setMeta("contractFingerprint", contractFingerprint());
+    await this.store.setMeta("storeBackend", this.storeBackend);
+    this.consumers = new LifeOSConsumers(this.store);
+    this.projectionEngine = new ProjectionEngine(this.store, createDefaultProjectionRegistry());
+    this.indexer = new SourceIndexer({
+      source: this.source,
+      store: this.store,
+      batchSize: this.settings.maxIndexBatchSize,
+      getDiagnosticsBase: () => ({
+        schemaVersion: INDEX_SCHEMA_VERSION,
+        parserVersion: PARSER_VERSION,
+        contractFingerprint: contractFingerprint(),
+        sourceFiles: 0,
+        atoms: 0,
+        objects: 0,
+        extensions: 0,
+        projections: 0,
+        dirtyProjections: 0,
+        storeBackend: this.storeBackend
+      })
+    });
+    registerDefaultViews(this.views, () => this.diagnostics(), {
+      rebuild: () => this.rebuildAll(),
+      clear: () => this.clearIndex()
+    });
+    this.unregisterVaultEvents = this.source.onVaultEvent((event) => this.handleVaultEvent(event));
+    this.started = true;
+    if (this.settings.enableBackgroundIndex) {
+      await this.indexer.scanVault();
+      await this.projectionEngine.rebuildAll();
+    }
+  }
+
+  async stop(): Promise<void> {
+    this.unregisterVaultEvents?.();
+    this.unregisterVaultEvents = null;
+    await this.store?.close();
+    this.started = false;
+  }
+
+  status(): RuntimeStatus {
+    return {
+      started: this.started,
+      backend: this.storeBackend,
+      queue: this.indexer?.queueState() ?? null
+    };
+  }
+
+  subscribe(listener: IndexStatusListener): () => void {
+    return this.indexer.subscribe(listener);
+  }
+
+  async rebuildAll(): Promise<void> {
+    await this.indexer.fullRebuild();
+    await this.projectionEngine.rebuildAll();
+  }
+
+  async clearIndex(): Promise<void> {
+    await this.store.reset();
+  }
+
+  async reindexCurrentFile(): Promise<boolean> {
+    const file = this.source.getCurrentFile();
+    if (!file) return false;
+    this.indexer.enqueueFile(file, 0);
+    return true;
+  }
+
+  async diagnostics(): Promise<DiagnosticsSnapshot> {
+    const queue = this.indexer.queueState();
+    return diagnosticsSnapshot(this.store, {
+      queuePending: queue.pending,
+      queueCompleted: queue.completed,
+      queueRunning: queue.running,
+      queuePaused: queue.paused,
+      queueFailed: queue.failed,
+      lastIndexDuration: queue.lastIndexDuration,
+      errors: queue.errors,
+      warnings: queue.warnings,
+      storeBackend: this.storeBackend
+    });
+  }
+
+  async compareLegacy() {
+    return compareLegacyAndIndexed(this.store, this.consumers);
+  }
+
+  private handleVaultEvent(event: VaultEvent): void {
+    if (event.type === "delete") {
+      void this.indexer.deleteFile(event.file.path);
+      return;
+    }
+    if (event.type === "rename") {
+      void this.indexer.deleteFile(event.oldPath);
+      if (this.settings.enableBackgroundIndex) this.indexer.enqueueFile(event.file);
+      return;
+    }
+    if (this.settings.enableBackgroundIndex) this.indexer.enqueueFile(event.file);
+  }
+}

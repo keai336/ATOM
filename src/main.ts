@@ -1,37 +1,27 @@
-import { ItemView, MarkdownView, Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
-import { LifeOSConsumers } from "./consumer/consumers";
-import { INDEX_SCHEMA_VERSION, PARSER_VERSION, contractFingerprint } from "./constants";
-import { diagnosticsSnapshot } from "./diagnostics";
-import { createDefaultProjectionRegistry } from "./projection/builtin-projections";
-import { ProjectionEngine } from "./projection/projection-engine";
-import { DEFAULT_SETTINGS, LifeOSSettingTab, type LifeOSSettings } from "./settings";
-import { SourceIndexer } from "./index/source-indexer";
-import { createIndexStore } from "./index/store-factory";
-import type { IndexStore } from "./index/index-store";
-import { parseViewBlock, ViewRegistry } from "./view/view-registry";
-import { registerDefaultViews } from "./view/views";
+import { ItemView, MarkdownView, Notice, Plugin, WorkspaceLeaf } from "obsidian";
+import { LifeOSRuntime } from "./core/LifeOSRuntime";
+import { DEFAULT_SETTINGS } from "./settings/defaults";
+import { LifeOSSettingTab } from "./settings/SettingsTab";
+import type { LifeOSSettings } from "./settings/types";
+import { parseViewBlock } from "./view/view-registry";
 
 const DIAGNOSTICS_VIEW_TYPE = "lifeos-index-diagnostics";
 
 export default class LifeOSPlugin extends Plugin {
   settings: LifeOSSettings = DEFAULT_SETTINGS;
-  store!: IndexStore;
-  storeBackend: "indexeddb" | "memory" = "memory";
-  indexer!: SourceIndexer;
-  projectionEngine!: ProjectionEngine;
-  consumers!: LifeOSConsumers;
-  views = new ViewRegistry();
+  runtime!: LifeOSRuntime;
 
   async onload(): Promise<void> {
     await this.loadSettings();
     this.addSettingTab(new LifeOSSettingTab(this.app, this));
+    this.runtime = new LifeOSRuntime(this.app, this.settings);
     this.registerView(DIAGNOSTICS_VIEW_TYPE, (leaf) => new DiagnosticsView(leaf, this));
+
     this.addCommand({
       id: "lifeos-rebuild-index",
       name: "LifeOS: rebuild index",
       callback: async () => {
-        await this.indexer.fullRebuild();
-        await this.projectionEngine.rebuildAll();
+        await this.runtime.rebuildAll();
         new Notice("LifeOS index rebuilt");
       }
     });
@@ -39,7 +29,7 @@ export default class LifeOSPlugin extends Plugin {
       id: "lifeos-clear-index",
       name: "LifeOS: clear index",
       callback: async () => {
-        await this.store.reset();
+        await this.runtime.clearIndex();
         new Notice("LifeOS index cleared");
       }
     });
@@ -47,9 +37,8 @@ export default class LifeOSPlugin extends Plugin {
       id: "lifeos-reindex-current-file",
       name: "LifeOS: reindex current file",
       checkCallback: (checking) => {
-        const file = this.app.workspace.getActiveFile();
-        if (!file) return false;
-        if (!checking) this.indexer.enqueueFile(file, 0);
+        if (!this.app.workspace.getActiveFile()) return false;
+        if (!checking) void this.runtime.reindexCurrentFile();
         return true;
       }
     });
@@ -63,92 +52,46 @@ export default class LifeOSPlugin extends Plugin {
       name: "LifeOS: export diagnostics",
       callback: () => this.exportDiagnostics()
     });
-    this.addCommand({
-      id: "lifeos-insert-view-block",
-      name: "LifeOS: insert view block",
-      checkCallback: (checking) => {
-        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-        if (!view) return false;
-        if (!checking) {
-          const editor = view.editor;
-          editor.replaceSelection("```lifeos-view\ndiagnostics\n```\n");
-        }
-        return true;
-      }
-    });
+    for (const viewType of ["wallet-collection", "person-compass", "project-compass", "task-compass", "wallet-profile", "person-profile", "project-profile", "living-cost", "finance-analysis"]) {
+      this.addCommand({
+        id: `lifeos-insert-${viewType}`,
+        name: `LifeOS: insert ${viewType} view`,
+        checkCallback: (checking) => this.insertViewBlock(checking, viewType)
+      });
+    }
 
     this.registerMarkdownCodeBlockProcessor("lifeos-view", async (source, el) => {
       const block = parseViewBlock(source);
-      await this.views.render(block.name, el, { app: this.app, consumers: this.consumers }, block.params);
+      await this.runtime.views.render(block.name, el, { app: this.app, consumers: this.runtime.consumers }, block.params);
     });
 
-    this.registerEvent(this.app.vault.on("create", (file) => {
-      if (file instanceof TFile && file.extension === "md" && this.settings.enableBackgroundIndex && this.indexer) this.indexer.enqueueFile(file);
-    }));
-    this.registerEvent(this.app.vault.on("modify", (file) => {
-      if (file instanceof TFile && file.extension === "md" && this.settings.enableBackgroundIndex && this.indexer) this.indexer.enqueueFile(file);
-    }));
-    this.registerEvent(this.app.vault.on("delete", (file) => {
-      if (file instanceof TFile && file.extension === "md" && this.indexer) void this.indexer.deleteFile(file.path);
-    }));
-    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
-      if (oldPath.endsWith(".md") && this.indexer) void this.indexer.deleteFile(oldPath);
-      if (file instanceof TFile && file.extension === "md" && this.settings.enableBackgroundIndex && this.indexer) this.indexer.enqueueFile(file);
-    }));
-
     this.app.workspace.onLayoutReady(() => {
-      void this.initializeRuntime();
+      void this.runtime.start();
     });
   }
 
   async onunload(): Promise<void> {
-    await this.store?.close();
+    await this.runtime?.stop();
   }
 
   async loadSettings(): Promise<void> {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const loaded = await this.loadData();
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
+    if (!this.settings.vaultIndexId) {
+      this.settings.vaultIndexId = this.makeVaultIndexId();
+      await this.saveSettings();
+    }
   }
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
   }
 
-  async runtimeDiagnostics() {
-    const queue = this.indexer.queueState();
-    return diagnosticsSnapshot(this.store, {
-      queuePending: queue.pending,
-      queueCompleted: queue.completed,
-      lastIndexDuration: queue.lastIndexDuration,
-      errors: queue.errors,
-      warnings: queue.warnings
-    });
-  }
-
-  private async initializeRuntime(): Promise<void> {
-    const created = await createIndexStore(this.vaultIndexId());
-    this.store = created.store;
-    this.storeBackend = created.backend;
-    await this.store.setMeta("schemaVersion", INDEX_SCHEMA_VERSION);
-    await this.store.setMeta("parserVersion", PARSER_VERSION);
-    await this.store.setMeta("contractFingerprint", contractFingerprint());
-    this.consumers = new LifeOSConsumers(this.store);
-    this.projectionEngine = new ProjectionEngine(this.store, createDefaultProjectionRegistry());
-    this.indexer = new SourceIndexer({
-      vault: this.app.vault,
-      metadataCache: this.app.metadataCache,
-      store: this.store,
-      batchSize: this.settings.maxIndexBatchSize,
-      getDiagnosticsBase: asyncBase(this)
-    });
-    registerDefaultViews(this.views, () => this.runtimeDiagnostics());
-    if (this.settings.enableBackgroundIndex) {
-      await this.indexer.scanVault();
-      await this.projectionEngine.rebuildAll();
-    }
-  }
-
-  private vaultIndexId(): string {
-    return btoa(unescape(encodeURIComponent(this.app.vault.getName()))).replace(/[^A-Za-z0-9_-]/g, "");
+  private insertViewBlock(checking: boolean, viewType: string): boolean {
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view) return false;
+    if (!checking) view.editor.replaceSelection(`\`\`\`lifeos-view\ntype: ${viewType}\n\`\`\`\n`);
+    return true;
   }
 
   private async openDiagnostics(): Promise<void> {
@@ -158,11 +101,15 @@ export default class LifeOSPlugin extends Plugin {
   }
 
   private async exportDiagnostics(): Promise<void> {
-    const snapshot = await this.runtimeDiagnostics();
+    const snapshot = await this.runtime.diagnostics();
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const path = `lifeos-diagnostics-${stamp}.json`;
     await this.app.vault.adapter.write(path, JSON.stringify(snapshot, null, 2));
     new Notice(`LifeOS diagnostics exported: ${path}`);
+  }
+
+  private makeVaultIndexId(): string {
+    return btoa(unescape(encodeURIComponent(this.app.vault.getName()))).replace(/[^A-Za-z0-9_-]/g, "");
   }
 }
 
@@ -180,23 +127,10 @@ class DiagnosticsView extends ItemView {
   }
 
   async onOpen(): Promise<void> {
-    await this.plugin.views.render("diagnostics", this.containerEl.children[1] as HTMLElement, {
+    await this.plugin.runtime.views.render("diagnostics", this.containerEl.children[1] as HTMLElement, {
       app: this.plugin.app,
-      consumers: this.plugin.consumers
+      consumers: this.plugin.runtime.consumers
     });
   }
 }
 
-function asyncBase(plugin: LifeOSPlugin) {
-  return () => ({
-    schemaVersion: INDEX_SCHEMA_VERSION,
-    parserVersion: PARSER_VERSION,
-    contractFingerprint: contractFingerprint(),
-    sourceFiles: 0,
-    atoms: 0,
-    objects: 0,
-    extensions: 0,
-    projections: 0,
-    dirtyProjections: 0
-  });
-}

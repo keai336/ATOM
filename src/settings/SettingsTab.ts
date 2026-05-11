@@ -1,29 +1,6 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
-import type LifeOSPlugin from "./main";
-
-export interface LifeOSSettings {
-  diaryScope: string[];
-  eventScope: string[];
-  personScope: string[];
-  projectScope: string[];
-  walletScope: string[];
-  taskScope: string[];
-  maxIndexBatchSize: number;
-  enableBackgroundIndex: boolean;
-  debugMode: boolean;
-}
-
-export const DEFAULT_SETTINGS: LifeOSSettings = {
-  diaryScope: ["01 日记"],
-  eventScope: ["02 事件"],
-  personScope: ["03 人物"],
-  projectScope: ["04 项目"],
-  walletScope: ["钱包合集.md", "账本.md"],
-  taskScope: ["04 项目"],
-  maxIndexBatchSize: 25,
-  enableBackgroundIndex: true,
-  debugMode: false
-};
+import type LifeOSPlugin from "../main";
+import { DEFAULT_SETTINGS } from "./defaults";
 
 export class LifeOSSettingTab extends PluginSettingTab {
   constructor(app: App, private readonly plugin: LifeOSPlugin) {
@@ -72,6 +49,14 @@ export class LifeOSSettingTab extends PluginSettingTab {
         .setValue(this.plugin.settings.enableBackgroundIndex)
         .onChange(async (value) => {
           this.plugin.settings.enableBackgroundIndex = value;
+          await this.plugin.saveSettings();
+        }));
+    new Setting(containerEl)
+      .setName("Enable legacy views")
+      .addToggle((toggle) => toggle
+        .setValue(this.plugin.settings.enableLegacyViews)
+        .onChange(async (value) => {
+          this.plugin.settings.enableLegacyViews = value;
           await this.plugin.saveSettings();
         }));
     new Setting(containerEl)

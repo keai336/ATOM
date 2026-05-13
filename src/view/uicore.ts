@@ -29,6 +29,7 @@ export interface MobileCardSpec<T extends Record<string, unknown>> {
   subtitle?: (item: T) => string;
   stats?: Array<{ label: string; value: (item: T) => string }>;
   sourcePath?: (item: T) => string | undefined;
+  sourceLine?: (item: T) => number | undefined;
 }
 
 export interface RosterSpec<T extends FilterableItem & Record<string, unknown>> {
@@ -36,6 +37,9 @@ export interface RosterSpec<T extends FilterableItem & Record<string, unknown>> 
   items: T[];
   columns: Array<RosterColumn<T>>;
   mobileCard: MobileCardSpec<T>;
+  app?: App;
+  sourcePath?: (item: T) => string | undefined;
+  sourceLine?: (item: T) => number | undefined;
   filters?: FacetPolicy;
   sort?: FilterSortOption[];
   pageSize?: number;
@@ -546,7 +550,10 @@ export class LifeOSUICore {
 function renderRosterRows<T extends FilterableItem & Record<string, unknown>>(container: HTMLElement, rows: T[], spec: RosterSpec<T>): void {
   container.empty();
   const tableHost = container.createDiv({ cls: "lifeos-roster-table" });
-  ViewKit.renderDataTable(tableHost, { kind: "uicore.roster", generatedAt: Date.now(), source: "query", items: rows }, spec.columns);
+  ViewKit.renderDataTable(tableHost, { kind: "uicore.roster", generatedAt: Date.now(), source: "query", items: rows }, spec.columns, {
+    app: spec.app,
+    source: (item) => rosterSource(item, spec)
+  });
   const cards = container.createDiv({ cls: "lifeos-roster-cards" });
   if (!rows.length) {
     ViewKit.renderEmptyState(cards, "暂无数据", "当前筛选条件下没有可显示的记录。");
@@ -557,12 +564,21 @@ function renderRosterRows<T extends FilterableItem & Record<string, unknown>>(co
     pageSize: spec.pageSize ?? 20,
     label: spec.title,
     listClass: "lifeos-roster-card-list",
-    renderItem: (list, item) => renderMobileCard(list, item, spec.mobileCard)
+    renderItem: (list, item) => renderMobileCard(list, item, spec.mobileCard, spec.app, rosterSource(item, spec))
   });
 }
 
-function renderMobileCard<T extends Record<string, unknown>>(container: HTMLElement, item: T, spec: MobileCardSpec<T>): void {
+function renderMobileCard<T extends Record<string, unknown>>(
+  container: HTMLElement,
+  item: T,
+  spec: MobileCardSpec<T>,
+  app?: App,
+  source?: { sourcePath?: string; line?: number }
+): void {
   const card = container.createDiv({ cls: "lifeos-roster-card" });
+  if (app && source?.sourcePath) {
+    ViewKit.bindSourceOpen(app, card, { sourcePath: source.sourcePath, line: source.line });
+  }
   card.createDiv({ cls: "lifeos-roster-card-title", text: spec.title(item) });
   const subtitle = spec.subtitle?.(item);
   if (subtitle) card.createDiv({ cls: "lifeos-roster-card-subtitle", text: subtitle });
@@ -574,6 +590,22 @@ function renderMobileCard<T extends Record<string, unknown>>(container: HTMLElem
       row.createDiv({ cls: "lifeos-roster-card-stat-value", text: stat.value(item) });
     }
   }
+}
+
+function rosterSource<T extends FilterableItem & Record<string, unknown>>(item: T, spec: RosterSpec<T>): { sourcePath?: string; line?: number } | undefined {
+  const sourcePath = spec.sourcePath?.(item) ?? spec.mobileCard.sourcePath?.(item) ?? stringValue(item.sourcePath);
+  if (!sourcePath) return undefined;
+  const line = spec.sourceLine?.(item) ?? spec.mobileCard.sourceLine?.(item) ?? numberValue(item.line);
+  return { sourcePath, line };
+}
+
+function stringValue(value: unknown): string | undefined {
+  const text = String(value ?? "").trim();
+  return text || undefined;
+}
+
+function numberValue(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
 function facetMaxVisible(policy: FacetPolicy | undefined): number | undefined {

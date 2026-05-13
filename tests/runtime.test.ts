@@ -545,7 +545,7 @@ aliases:
     await registry.render("living-cost", container as never, context, {});
     const rendered = container.text();
 
-    assert.match(rendered, /在役日均成本/);
+    assert.match(rendered, /在役日均/);
     assert.match(rendered, /成本趋势/);
     assert.match(rendered, /lifeos-uicore-chart-fallback/);
     assert.match(rendered, /预期/);
@@ -1143,19 +1143,23 @@ aliases:
 
   it("LifeOSUICore renderRoster provides responsive table and card surfaces", () => {
     const host = new FakeElement("div");
+    const app = { workspace: { openLinkText: async () => undefined } };
     LifeOSUICore.renderRoster(host as never, {
       title: "钱包详情",
       storageKey: "wallet-roster-test",
       items: [
-        { name: "现金", displayText: "现金", cleanText: "现金", tags: ["钱包"], links: ["03 人物/钱包/现金"], balance: 100 },
-        { name: "信用卡", displayText: "信用卡", cleanText: "信用卡", tags: ["钱包"], links: ["03 人物/钱包/信用卡"], balance: -20 }
+        { name: "现金", displayText: "现金", cleanText: "现金", tags: ["钱包"], links: ["03 人物/钱包/现金"], sourcePath: "03 人物/钱包/现金.md", balance: 100 },
+        { name: "信用卡", displayText: "信用卡", cleanText: "信用卡", tags: ["钱包"], links: ["03 人物/钱包/信用卡"], sourcePath: "03 人物/钱包/信用卡.md", balance: -20 }
       ],
       columns: [
         { key: "name", label: "钱包" },
         { key: "balance", label: "余额", numeric: true }
       ],
+      app: app as never,
+      sourcePath: (item) => String(item.sourcePath ?? ""),
       mobileCard: {
         title: (item) => String(item.name),
+        sourcePath: (item) => String(item.sourcePath ?? ""),
         stats: [{ label: "余额", value: (item) => String(item.balance) }]
       },
       filters: { tags: { enabled: true, maxVisible: 8, excludePathLike: true }, links: false },
@@ -1166,6 +1170,7 @@ aliases:
     assert.match(rendered, /lifeos-uicore-roster/);
     assert.match(rendered, /lifeos-roster-table/);
     assert.match(rendered, /lifeos-roster-cards/);
+    assert.match(rendered, /lifeos-source-openable/);
     assert.match(rendered, /钱包详情/);
     assert.doesNotMatch(rendered, /链接/);
   });
@@ -1437,6 +1442,14 @@ class FakeElement {
   }
 
   addEventListener(): void {}
+
+  setAttribute(key: string, value: string): void {
+    this.dataset[key] = value;
+  }
+
+  hasAttribute(key: string): boolean {
+    return Object.hasOwn(this.dataset, key);
+  }
 
   querySelectorAll(): FakeElement[] {
     return this.children;

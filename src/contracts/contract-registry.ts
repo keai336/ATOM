@@ -14,11 +14,39 @@ export interface ContractDefinition<T extends AtomRecord | ObjectRecord = AtomRe
   normalize?(payload: Record<string, unknown>): Record<string, unknown>;
 }
 
+export type ContractRegistryChange = {
+  type: "register" | "unregister";
+  namespace: string;
+  definition?: ContractDefinition;
+};
+
+export type ContractRegistryChangeListener = (change: ContractRegistryChange, registry: ContractRegistry) => void;
+
 export class ContractRegistry {
-  private readonly definitions: ContractDefinition[] = [];
+  private readonly definitions = new Map<string, ContractDefinition>();
+  private readonly listeners = new Set<ContractRegistryChangeListener>();
+  private fingerprintCache: string | null = null;
 
   register(definition: ContractDefinition): void {
-    this.definitions.push(definition);
+    this.definitions.set(definition.namespace, definition);
+    this.invalidate({ type: "register", namespace: definition.namespace, definition });
+  }
+
+  unregister(namespace: string): boolean {
+    const definition = this.definitions.get(namespace);
+    if (!definition) return false;
+    this.definitions.delete(namespace);
+    this.invalidate({ type: "unregister", namespace, definition });
+    return true;
+  }
+
+  has(namespace: string): boolean {
+    return this.definitions.has(namespace);
+  }
+
+  onChange(listener: ContractRegistryChangeListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
   }
 
   apply(atoms: AtomRecord[], objects: ObjectRecord[], context: ContractContext = { now: Date.now() }): ExtensionRecord[] {
@@ -33,19 +61,21 @@ export class ContractRegistry {
   }
 
   fingerprint(): string {
-    return this.definitions
+    if (this.fingerprintCache) return this.fingerprintCache;
+    this.fingerprintCache = [...this.definitions.values()]
       .map((definition) => `${definition.namespace}@${definition.version}`)
       .sort()
       .join("|");
+    return this.fingerprintCache;
   }
 
   list(): ContractDefinition[] {
-    return [...this.definitions];
+    return [...this.definitions.values()];
   }
 
   private applyRecord(ownerType: OwnerType, record: AtomRecord | ObjectRecord, context: ContractContext): ExtensionRecord[] {
     const ownerId = ownerType === "atom" ? (record as AtomRecord).atomId : (record as ObjectRecord).objectId;
-    return this.definitions
+    return [...this.definitions.values()]
       .filter((definition) => definition.ownerType === ownerType && definition.appliesTo(record))
       .map((definition) => {
         try {
@@ -83,5 +113,9 @@ export class ContractRegistry {
         }
       });
   }
-}
 
+  private invalidate(change: ContractRegistryChange): void {
+    this.fingerprintCache = null;
+    for (const listener of this.listeners) listener(change, this);
+  }
+}

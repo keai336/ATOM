@@ -9,6 +9,11 @@ export interface TableColumn {
   numeric?: boolean;
 }
 
+export interface DataTableOptions<T extends Record<string, unknown> = Record<string, unknown>> {
+  app?: App;
+  source?: (item: T) => { sourcePath?: string; line?: number } | undefined;
+}
+
 export interface ModuleShellOptions {
   title: string;
   count?: number;
@@ -125,7 +130,12 @@ export class ViewKit {
     let container: HTMLElement;
     let parts: DisplayPart[];
     let fallback: string;
-    if (appOrContainer instanceof HTMLElement || (appOrContainer !== null && typeof appOrContainer === "object" && "empty" in appOrContainer && typeof (appOrContainer as unknown as HTMLElement).createEl === "function")) {
+    const isDomElement = typeof HTMLElement !== "undefined" && appOrContainer instanceof HTMLElement;
+    const isObsidianElementLike = appOrContainer !== null
+      && typeof appOrContainer === "object"
+      && "empty" in appOrContainer
+      && typeof (appOrContainer as unknown as HTMLElement).createEl === "function";
+    if (isDomElement || isObsidianElementLike) {
       // Legacy signature: (container, parts, fallback?)
       app = null;
       container = appOrContainer as unknown as HTMLElement;
@@ -133,7 +143,7 @@ export class ViewKit {
       fallback = (partsOrFallback as string) ?? "";
     } else {
       // New signature: (app, container, parts, fallback?)
-      app = appOrContainer;
+      app = appOrContainer as App | null;
       container = containerOrParts as HTMLElement;
       parts = (partsOrFallback as DisplayPart[]) ?? [];
       fallback = maybeFallback ?? "";
@@ -171,11 +181,17 @@ export class ViewKit {
     this.bindSourceOpen(app, ref, item);
   }
 
-  static bindSourceOpen(app: App, element: HTMLElement, item: Pick<AtomRecord, "sourcePath" | "line">): void {
-    if (!item.sourcePath) return;
+  static bindSourceOpen(app: App, element: HTMLElement, item: { sourcePath?: string; line?: number }): void {
+    const sourcePath = item.sourcePath;
+    if (!sourcePath) return;
     element.addClass("lifeos-source-openable");
+    const tag = element.tagName?.toLowerCase?.() ?? "";
+    if (!["a", "button", "input", "select", "textarea"].includes(tag)) {
+      element.setAttribute?.("role", "button");
+      if (!element.hasAttribute?.("tabindex")) element.setAttribute?.("tabindex", "0");
+    }
     const open = () => {
-      void app.workspace.openLinkText(item.sourcePath, item.sourcePath, false, { eState: { line: item.line } });
+      void app.workspace.openLinkText(sourcePath, sourcePath, false, { eState: { line: item.line } });
     };
     element.addEventListener("click", (event) => {
       event.preventDefault();
@@ -252,7 +268,12 @@ export class ViewKit {
     }
   }
 
-  static renderDataTable(container: HTMLElement, dataset: LifeOSDataset<Record<string, unknown>>, columns: Array<string | TableColumn>): void {
+  static renderDataTable<T extends Record<string, unknown> = Record<string, unknown>>(
+    container: HTMLElement,
+    dataset: LifeOSDataset<T>,
+    columns: Array<string | TableColumn>,
+    options: DataTableOptions<T> = {}
+  ): void {
     if (!dataset.items.length) {
       this.renderEmptyState(container, "暂无数据", "请先执行 LifeOS: rebuild index，或检查页面 Frontmatter supertag 与记录链接。");
       return;
@@ -264,6 +285,10 @@ export class ViewKit {
     const body = table.createEl("tbody");
     for (const item of dataset.items) {
       const row = body.createEl("tr");
+      const source = options.source?.(item);
+      if (options.app && source?.sourcePath) {
+        this.bindSourceOpen(options.app, row, source);
+      }
       for (const column of normalized) {
         const value = column.format ? column.format(item[column.key], item) : String(item[column.key] ?? "");
         row.createEl("td", { cls: column.numeric ? "lifeos-number" : undefined, text: value });

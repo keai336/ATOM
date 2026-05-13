@@ -41,8 +41,7 @@ var AtomQueryService = class {
     return this.store.queryAtoms({ occurredAfter: start, occurredBefore: end });
   }
   async byLinkedObject(targetPath) {
-    const links = await this.store.queryLinks({ targetPath });
-    return links.length ? this.store.queryAtoms({ atomIds: links.map((link) => link.atomId) }) : [];
+    return linkedAtomsForTargets(this.store, [targetPath]);
   }
   async byTag(tag) {
     const tags = await this.store.queryTags({ tag });
@@ -55,6 +54,23 @@ var AtomQueryService = class {
     return atoms.map((atom) => ({ atom, extensions: byOwner.get(atom.atomId) ?? [] }));
   }
 };
+async function linkedAtomsForObject(store, object) {
+  return linkedAtomsForTargets(store, objectTargetValues(object));
+}
+async function profileAtomsForObject(store, object) {
+  const linkedAtoms = await linkedAtomsForObject(store, object);
+  if (object.objectType === "wallet" || !linkedAtoms.length) return linkedAtoms;
+  const linkedSourcePaths = new Set(linkedAtoms.map((atom) => atom.sourcePath).filter(Boolean));
+  const allAtoms = await store.queryAtoms({});
+  return allAtoms.filter((atom) => linkedSourcePaths.has(atom.sourcePath));
+}
+async function linkedAtomsForTargets(store, targets) {
+  const targetSet = targetCandidates(targets);
+  if (!targetSet.size) return [];
+  const links = await linksForTargetCandidates(store, targetSet);
+  const atomIds = Array.from(new Set(links.filter((link) => link.role !== "source" && linkMatchesTargetSet(link, targetSet)).map((link) => link.atomId)));
+  return atomIds.length ? store.queryAtoms({ atomIds }) : [];
+}
 var ObjectQueryService = class {
   constructor(store) {
     this.store = store;
@@ -86,6 +102,52 @@ function groupBy(items, key) {
   }
   return map;
 }
+function objectTargetValues(object) {
+  return [
+    object.sourcePath,
+    object.name,
+    ...object.aliases,
+    basenameWithoutMd(object.sourcePath)
+  ];
+}
+function targetCandidates(values) {
+  const candidates = /* @__PURE__ */ new Set();
+  for (const value of values) {
+    if (!value) continue;
+    const raw = value.replace(/\\/g, "/").replace(/^\/+/, "").replace(/\.md$/i, "").trim();
+    if (raw) candidates.add(raw);
+    const normalized = normalizeTarget(value);
+    if (normalized) candidates.add(normalized);
+    const basename = basenameWithoutMd(value);
+    if (basename) {
+      candidates.add(basename);
+      candidates.add(normalizeTarget(basename));
+    }
+  }
+  return candidates;
+}
+function linkMatchesTargetSet(link, targets) {
+  return [link.targetPath, link.targetName, link.alias].filter((value) => !!value).some((value) => targets.has(normalizeTarget(value)) || targets.has(normalizeTarget(basenameWithoutMd(value))));
+}
+async function linksForTargetCandidates(store, targets) {
+  const candidates = [...targets];
+  const rows = await Promise.all(candidates.flatMap((target) => [
+    store.queryLinks({ targetPath: `${target}.md` }),
+    store.queryLinks({ targetName: target }),
+    store.queryLinks({ targetName: basenameWithoutMd(target) })
+  ]));
+  const byId = /* @__PURE__ */ new Map();
+  for (const link of rows.flat()) byId.set(link.id, link);
+  return [...byId.values()];
+}
+function normalizeTarget(value) {
+  return value.replace(/\\/g, "/").replace(/^\/+/, "").replace(/\.md$/i, "").trim().toLowerCase();
+}
+function basenameWithoutMd(value) {
+  const normalized = value.replace(/\\/g, "/");
+  const basename = normalized.split("/").filter(Boolean).pop() ?? normalized;
+  return basename.replace(/\.md$/i, "");
+}
 
 // src/consumer/consumers.ts
 var WalletConsumer = class {
@@ -97,32 +159,77 @@ var WalletConsumer = class {
   atoms;
   objects;
   async collection() {
-    const dataset = await projectionDataset(this.store, "walletSummary");
-    const totalBalance = dataset.items.reduce((sum, item) => sum + Number(item.balance ?? item.totalAmount ?? 0), 0);
+    const dataset = await liveObjectSummaryDataset(this.store, "walletSummary", "wallet");
+    const totalBalance = dataset.items.reduce((sum2, item) => sum2 + Number(item.balance ?? item.totalAmount ?? 0), 0);
+    const cashBalance = dataset.items.reduce((sum2, item) => {
+      const explicit = Number(item.positiveBalance);
+      if (Number.isFinite(explicit)) return sum2 + explicit;
+      return sum2 + Math.max(0, Number(item.balance ?? item.totalAmount ?? 0));
+    }, 0);
+    const liabilities = dataset.items.reduce((sum2, item) => sum2 + Number(item.liabilities ?? 0), 0);
+    const availableCredit = dataset.items.reduce((sum2, item) => sum2 + Number(item.availableCredit ?? 0), 0);
+    const futureBillCount = dataset.items.reduce((sum2, item) => sum2 + Number(item.futureBillCount ?? 0), 0);
+    const futureBills = await walletCollectionFutureBills(this.store);
+    const futureInflow = futureBills.filter((bill) => bill.value > 0).reduce((sum2, bill) => sum2 + bill.value, 0);
+    const futureOutflow = futureBills.filter((bill) => bill.value < 0).reduce((sum2, bill) => sum2 + bill.value, 0);
     return {
       ...dataset,
-      metrics: { wallets: dataset.items.length, totalBalance }
+      cashBalance,
+      futureBills,
+      metrics: {
+        wallets: dataset.items.length,
+        totalBalance,
+        cashBalance,
+        liabilities,
+        availableCredit,
+        futureBillCount,
+        futureInflow,
+        futureOutflow
+      }
     };
   }
   async profile(selector) {
     const object = await resolveObject(this.store, selector, "wallet");
     const projection = object ? (await this.store.queryProjections({ namespace: "walletSummary", ownerId: object.objectId }))[0] ?? null : null;
-    const atoms = object ? await this.atoms.byLinkedObject(object.sourcePath) : [];
+    const atoms = object ? await linkedAtomsForObject(this.store, object) : await atomsForSelector(this.store, selector);
     const atomExtensions = atoms.length ? await this.store.queryExtensions({ ownerType: "atom", ownerIds: atoms.map((atom) => atom.atomId) }) : [];
     const objectExtensions = object ? await this.store.queryExtensions({ ownerType: "object", ownerId: object.objectId }) : [];
     const walletExtensions = atomExtensions.filter((extension) => extension.namespace === "wallet");
-    const recentBills = atoms.filter((atom) => atom.atomType === "bill").sort(sortByRecent).slice(0, 20);
+    const config = objectExtensions.find((extension) => extension.namespace === "walletConfig")?.payload ?? {};
+    const atomIds = atoms.map((atom) => atom.atomId);
+    const [tags, links] = atomIds.length ? await Promise.all([
+      this.store.queryTags({ atomIds }),
+      this.store.queryLinks({ atomIds })
+    ]) : [[], []];
+    const tagsByAtom = groupBy2(tags, (tag) => tag.atomId);
+    const linksByAtom = groupBy2(links, (link) => link.atomId);
+    const atomsById = new Map(atoms.map((atom) => [atom.atomId, atom]));
+    const repaymentBills = walletRepaymentBills(walletExtensions, atomsById, tagsByAtom, config);
+    const summary = walletSummaryFromExtensions(walletExtensions, config, Date.now(), repaymentBills);
+    const enrichedAtoms = atoms.map((atom) => ({
+      ...atom,
+      tags: (tagsByAtom.get(atom.atomId) ?? []).map((tag) => tag.tag),
+      links: (linksByAtom.get(atom.atomId) ?? []).map((link) => link.targetName || link.targetPath),
+      date: atom.occurredAt,
+      amount: Number(atom.value.amount ?? 0),
+      time: Number(atom.value.time ?? 0),
+      emotion: Number(atom.value.emotion ?? 0)
+    }));
+    const recentBills = enrichedAtoms.filter((atom) => atom.atomType === "bill").sort(sortByRecent).slice(0, 20);
     return {
       kind: "wallet.profile",
       generatedAt: Date.now(),
       items: [{
         object,
         projection,
-        config: objectExtensions.find((extension) => extension.namespace === "walletConfig")?.payload ?? {},
+        config,
         kpis: walletKpis(walletExtensions),
+        summary,
+        repaymentBills,
+        upcomingBills: repaymentBills.filter((bill) => Date.parse(String(bill.date)) >= startOfDay(/* @__PURE__ */ new Date()).getTime()).sort((left, right) => Date.parse(String(left.date)) - Date.parse(String(right.date))).slice(0, 20),
         recentBills,
-        transactions: atoms.filter((atom) => atom.atomType === "bill"),
-        relatedEvents: atoms.filter((atom) => atom.atomType === "event"),
+        transactions: enrichedAtoms.filter((atom) => atom.atomType === "bill"),
+        relatedEvents: enrichedAtoms.filter((atom) => atom.atomType === "event"),
         extensions: [...objectExtensions, ...atomExtensions]
       }],
       source: projection ? "projection" : "query"
@@ -138,7 +245,7 @@ var PersonConsumer = class {
   objects;
   atoms;
   collection() {
-    return projectionDataset(this.store, "personSummary");
+    return liveObjectSummaryDataset(this.store, "personSummary", "person");
   }
   async timeline(selector) {
     return profileTimeline(this.store, selector, "person.timeline", "person");
@@ -156,7 +263,7 @@ var ProjectConsumer = class {
   objects;
   atoms;
   collection() {
-    return projectionDataset(this.store, "projectSummary");
+    return liveObjectSummaryDataset(this.store, "projectSummary", "project");
   }
   async profile(selector) {
     return objectProfileDataset(this.store, this.objects, this.atoms, selector, "project.profile", "projectConfig", "project");
@@ -171,10 +278,22 @@ var TaskConsumer = class {
   objects;
   atoms;
   compass() {
-    return projectionDataset(this.store, "taskSummary");
+    return liveObjectSummaryDataset(this.store, "taskSummary", "task");
   }
   async profile(selector) {
     return objectProfileDataset(this.store, this.objects, this.atoms, selector, "task.profile", "taskConfig", "task");
+  }
+};
+var ObjectConsumer = class {
+  constructor(store) {
+    this.store = store;
+    this.objects = new ObjectQueryService(store);
+    this.atoms = new AtomQueryService(store);
+  }
+  objects;
+  atoms;
+  async profile(selector) {
+    return objectProfileDataset(this.store, this.objects, this.atoms, selector, "object.profile");
   }
 };
 var FinanceConsumer = class {
@@ -190,8 +309,8 @@ var FinanceConsumer = class {
   async overview() {
     const walletExtensions = await this.nonTransferWalletExtensions();
     const amounts = walletExtensions.map((extension) => Number(extension.payload.amount ?? 0));
-    const income = amounts.filter((amount) => amount > 0).reduce((sum, amount) => sum + amount, 0);
-    const expense = amounts.filter((amount) => amount < 0).reduce((sum, amount) => sum + amount, 0);
+    const income = amounts.filter((amount) => amount > 0).reduce((sum2, amount) => sum2 + amount, 0);
+    const expense = amounts.filter((amount) => amount < 0).reduce((sum2, amount) => sum2 + amount, 0);
     return {
       kind: "finance.overview",
       generatedAt: Date.now(),
@@ -200,12 +319,113 @@ var FinanceConsumer = class {
       source: "query"
     };
   }
+  async analysisWindow(range = {}) {
+    const rows = (await this.financeRows()).filter((row) => inDateWindow(row.day, range.startDate, range.endDate));
+    const amounts = rows.map((row) => row.amount);
+    const income = amounts.filter((amount) => amount > 0).reduce((sum2, amount) => sum2 + amount, 0);
+    const expense = amounts.filter((amount) => amount < 0).reduce((sum2, amount) => sum2 + amount, 0);
+    const byDay = /* @__PURE__ */ new Map();
+    const byCategory = /* @__PURE__ */ new Map();
+    const byAccount = /* @__PURE__ */ new Map();
+    for (const row of rows) {
+      byDay.set(row.day, (byDay.get(row.day) ?? 0) + row.amount);
+      byCategory.set(row.category, (byCategory.get(row.category) ?? 0) + row.amount);
+      const accountKey = row.walletPath || row.method || "\u672A\u5F52\u5C5E\u8D26\u6237";
+      const account = byAccount.get(accountKey) ?? {
+        method: row.method || "\u672A\u5F52\u5C5E\u8D26\u6237",
+        walletPath: row.walletPath,
+        income: 0,
+        expense: 0,
+        net: 0,
+        count: 0
+      };
+      if (row.amount > 0) account.income += row.amount;
+      if (row.amount < 0) account.expense += row.amount;
+      account.net += row.amount;
+      account.count += 1;
+      byAccount.set(accountKey, account);
+    }
+    return {
+      overview: {
+        kind: "finance.overview.window",
+        generatedAt: Date.now(),
+        items: [{ income, expense, net: income + expense, count: amounts.length, ...range }],
+        metrics: { income, expense, net: income + expense, count: amounts.length },
+        source: "query"
+      },
+      daily: {
+        kind: "financeDailySummary.window",
+        generatedAt: Date.now(),
+        items: Array.from(byDay.entries()).sort(([left], [right]) => left.localeCompare(right)).map(([day, amount]) => ({ day, amount })),
+        source: "query"
+      },
+      category: {
+        kind: "financeCategorySummary.window",
+        generatedAt: Date.now(),
+        items: Array.from(byCategory.entries()).map(([category, amount]) => ({ category, amount })),
+        source: "query"
+      },
+      account: {
+        kind: "financeAccountSummary.window",
+        generatedAt: Date.now(),
+        items: Array.from(byAccount.values()).sort((left, right) => Math.abs(right.net) - Math.abs(left.net)),
+        source: "query"
+      },
+      trend: {
+        kind: "financeTrend.window",
+        generatedAt: Date.now(),
+        items: financeTrendItems(rows, range),
+        source: "query"
+      },
+      transactions: {
+        kind: "financeTransactions.window",
+        generatedAt: Date.now(),
+        items: rows.sort((left, right) => right.day.localeCompare(left.day) || Math.abs(right.amount) - Math.abs(left.amount)),
+        metrics: { count: rows.length },
+        source: "query"
+      }
+    };
+  }
   async nonTransferWalletExtensions() {
     const walletExtensions = await this.store.queryExtensions({ namespace: "wallet" });
     if (!walletExtensions.length) return [];
-    const tags = await this.store.queryTags({});
+    const tags = await this.store.queryTags({ atomIds: walletExtensions.map((extension) => extension.ownerId) });
     const transferAtomIds = new Set(tags.filter((tag) => tag.tag === "\u8F6C\u8D26").map((tag) => tag.atomId));
     return walletExtensions.filter((extension) => !transferAtomIds.has(extension.ownerId));
+  }
+  async financeRows() {
+    const walletExtensions = await this.store.queryExtensions({ namespace: "wallet" });
+    const atoms = walletExtensions.length ? await this.store.queryAtoms({ atomIds: walletExtensions.map((extension) => extension.ownerId) }) : [];
+    const tags = atoms.length ? await this.store.queryTags({ atomIds: atoms.map((atom) => atom.atomId) }) : [];
+    const links = atoms.length ? await this.store.queryLinks({ atomIds: atoms.map((atom) => atom.atomId) }) : [];
+    const atomById = new Map(atoms.map((atom) => [atom.atomId, atom]));
+    const tagsByAtom = /* @__PURE__ */ new Map();
+    for (const tag of tags) tagsByAtom.set(tag.atomId, [...tagsByAtom.get(tag.atomId) ?? [], tag.tag]);
+    const linksByAtom = groupBy2(links, (link) => link.atomId);
+    return walletExtensions.map((extension) => {
+      const atom = atomById.get(extension.ownerId);
+      const atomTags = tagsByAtom.get(extension.ownerId) ?? [];
+      const walletLink = (linksByAtom.get(extension.ownerId) ?? []).find((link) => link.role === "wallet");
+      const walletPath = walletLink?.targetPath ?? String(extension.payload.walletTarget ?? "");
+      const amount = Number(extension.payload.amount ?? 0);
+      return {
+        atomId: extension.ownerId,
+        amount,
+        absAmount: Math.abs(amount),
+        day: normalizeDateString(String(dateFromTimestamp(atom?.occurredAt) ?? extension.payload.billingDate ?? extension.payload.billDate ?? "")) || "undated",
+        category: financeCategory(atomTags),
+        method: walletLink?.targetName || basenameWithoutMd2(walletPath) || "\u672A\u5F52\u5C5E\u8D26\u6237",
+        walletPath,
+        sourcePath: atom?.sourcePath ?? "",
+        line: atom?.line,
+        occurredAt: atom?.occurredAt,
+        displayText: atom?.displayText ?? atom?.cleanText ?? atom?.text ?? "",
+        cleanText: atom?.cleanText ?? atom?.text ?? "",
+        tags: atomTags,
+        displayParts: atom?.displayParts ?? [],
+        isTransfer: atomTags.includes("\u8F6C\u8D26")
+      };
+    }).filter((row) => !row.isTransfer);
   }
 };
 var LivingCostConsumer = class {
@@ -217,16 +437,40 @@ var LivingCostConsumer = class {
   }
   async items() {
     const extensions = await this.store.queryExtensions({ namespace: "livingCost" });
+    const atoms = extensions.length ? await this.store.queryAtoms({ atomIds: extensions.map((extension) => extension.ownerId) }) : [];
+    const tags = atoms.length ? await this.store.queryTags({ atomIds: atoms.map((atom) => atom.atomId) }) : [];
+    const atomById = new Map(atoms.map((atom) => [atom.atomId, atom]));
+    const tagsByAtom = groupBy2(tags, (tag) => tag.atomId);
+    const items = dedupeLivingCostItems(extensions.map((extension) => {
+      const atom = atomById.get(extension.ownerId);
+      return livingCostItem(extension.payload, atom, tagsByAtom.get(extension.ownerId)?.map((tag) => tag.tag) ?? []);
+    }));
     return {
       kind: "livingCost.items",
       generatedAt: Date.now(),
-      items: extensions.map((extension) => extension.payload),
+      items,
       metrics: {
-        count: extensions.length,
-        totalDays: extensions.reduce((sum, extension) => sum + Number(extension.payload.days ?? 0), 0)
+        count: items.length,
+        activeCount: items.filter((item) => item.isActive).length,
+        totalDays: items.reduce((sum2, item) => sum2 + Number(item.days ?? 0), 0),
+        activeDailyCost: items.reduce((sum2, item) => sum2 + Number(item.todayCost ?? 0), 0)
       },
       source: "query"
     };
+  }
+};
+var ActivityConsumer = class {
+  constructor(store) {
+    this.store = store;
+  }
+  async all() {
+    return activityDataset(this.store, "activity.all", await this.store.queryAtoms({}));
+  }
+  async events() {
+    return activityDataset(this.store, "activity.events", await this.store.queryAtoms({ atomType: "event" }));
+  }
+  async diary(sourcePath) {
+    return activityDataset(this.store, "activity.diary", sourcePath ? await this.store.queryAtoms({ sourcePath }) : []);
   }
 };
 var LifeOSConsumers = class {
@@ -234,15 +478,19 @@ var LifeOSConsumers = class {
   person;
   project;
   task;
+  object;
   finance;
   livingCost;
+  activity;
   constructor(store) {
     this.wallet = new WalletConsumer(store);
     this.person = new PersonConsumer(store);
     this.project = new ProjectConsumer(store);
     this.task = new TaskConsumer(store);
+    this.object = new ObjectConsumer(store);
     this.finance = new FinanceConsumer(store);
     this.livingCost = new LivingCostConsumer(store);
+    this.activity = new ActivityConsumer(store);
   }
 };
 async function projectionDataset(store, namespace) {
@@ -256,8 +504,7 @@ async function projectionDataset(store, namespace) {
 }
 async function profileTimeline(store, selector, kind, objectType) {
   const object = await resolveObject(store, selector, objectType);
-  const links = object ? await store.queryLinks({ targetPath: object.sourcePath }) : [];
-  const atoms = links.length ? await store.queryAtoms({ atomIds: links.map((link) => link.atomId) }) : [];
+  const atoms = object ? await profileAtomsForObject(store, object) : await atomsForSelector(store, selector);
   return {
     kind,
     generatedAt: Date.now(),
@@ -268,17 +515,20 @@ async function profileTimeline(store, selector, kind, objectType) {
 async function objectProfileDataset(store, objects, atoms, selector, kind, configNamespace, objectType) {
   const object = await resolveObject(store, selector, objectType);
   const projection = object ? (await store.queryProjections({ ownerId: object.objectId }))[0] ?? null : null;
-  const relatedAtoms = object ? await atoms.byLinkedObject(object.sourcePath) : [];
+  const relatedAtoms = object ? await profileAtomsForObject(store, object) : await atomsForSelector(store, selector);
   const atomExtensions = relatedAtoms.length ? await store.queryExtensions({ ownerType: "atom", ownerIds: relatedAtoms.map((atom) => atom.atomId) }) : [];
   const objectExtensions = object ? await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }) : [];
-  const timeline = relatedAtoms.sort(sortByRecent);
+  const configKey = configNamespace ?? configNamespaceForObjectType(object?.objectType);
+  const config = configKey ? objectExtensions.find((extension) => extension.namespace === configKey)?.payload ?? {} : {};
+  const timeline = await enrichAtomsWithFacets(store, relatedAtoms.sort(sortByRecent));
   return {
     kind,
     generatedAt: Date.now(),
     items: [{
       object,
       projection,
-      config: objectExtensions.find((extension) => extension.namespace === configNamespace)?.payload ?? {},
+      config,
+      birthday: configKey === "personConfig" ? birthdayInfo(config) : null,
       timeline,
       transactions: timeline.filter((atom) => atom.atomType === "bill"),
       events: timeline.filter((atom) => atom.atomType === "event"),
@@ -287,6 +537,200 @@ async function objectProfileDataset(store, objects, atoms, selector, kind, confi
     metrics: profileMetrics(object, timeline, atomExtensions),
     source: projection ? "projection" : "query"
   };
+}
+function configNamespaceForObjectType(objectType) {
+  switch (objectType) {
+    case "wallet":
+      return "walletConfig";
+    case "person":
+      return "personConfig";
+    case "project":
+      return "projectConfig";
+    case "task":
+      return "taskConfig";
+    default:
+      return null;
+  }
+}
+async function enrichAtomsWithFacets(store, atoms) {
+  if (!atoms.length) return [];
+  const atomIds = atoms.map((atom) => atom.atomId);
+  const [tags, links] = await Promise.all([
+    store.queryTags({ atomIds }),
+    store.queryLinks({ atomIds })
+  ]);
+  const tagsByAtom = groupBy2(tags, (tag) => tag.atomId);
+  const linksByAtom = groupBy2(links, (link) => link.atomId);
+  return atoms.map((atom) => ({
+    ...atom,
+    tags: (tagsByAtom.get(atom.atomId) ?? []).map((tag) => tag.tag),
+    links: (linksByAtom.get(atom.atomId) ?? []).map((link) => link.targetName || link.targetPath),
+    date: atom.occurredAt
+  }));
+}
+async function activityDataset(store, kind, atoms) {
+  const items = (await enrichAtomsWithFacets(store, atoms.sort(sortByRecent))).map((atom) => ({
+    ...atom,
+    amount: Number(atom.value.amount ?? 0),
+    time: Number(atom.value.time ?? 0),
+    emotion: Number(atom.value.emotion ?? 0)
+  }));
+  const transactionItems = items.filter((atom) => atom.atomType === "bill" && !(atom.tags ?? []).includes("\u8F6C\u8D26"));
+  const emotionValues = items.map((atom) => Number(atom.emotion ?? 0)).filter((value) => value !== 0);
+  return {
+    kind,
+    generatedAt: Date.now(),
+    items,
+    metrics: {
+      count: items.length,
+      events: items.filter((atom) => atom.atomType === "event").length,
+      transactions: transactionItems.length,
+      totalTime: items.reduce((sum2, atom) => sum2 + Number(atom.time ?? 0), 0),
+      net: transactionItems.reduce((sum2, atom) => sum2 + Number(atom.amount ?? 0), 0),
+      emotionCount: emotionValues.length,
+      averageEmotion: emotionValues.length ? emotionValues.reduce((sum2, value) => sum2 + value, 0) / emotionValues.length : 0
+    },
+    source: "query"
+  };
+}
+async function liveObjectSummaryDataset(store, namespace, objectType) {
+  const objects = await store.queryObjects({ objectType });
+  if (!objects.length) return projectionDataset(store, namespace);
+  const items = await Promise.all(objects.map((object) => liveObjectSummary(store, object)));
+  return {
+    kind: namespace,
+    generatedAt: Date.now(),
+    items,
+    source: "query"
+  };
+}
+async function liveObjectSummary(store, object) {
+  const atoms = await profileAtomsForObject(store, object);
+  const extensions = atoms.length ? await store.queryExtensions({ ownerType: "atom", ownerIds: atoms.map((atom) => atom.atomId) }) : [];
+  const walletExtensions = extensions.filter((extension) => extension.namespace === "wallet");
+  const config = (await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }))[0]?.payload ?? {};
+  const tags = atoms.length ? await store.queryTags({ atomIds: atoms.map((atom) => atom.atomId) }) : [];
+  const atomIds = new Set(atoms.map((atom) => atom.atomId));
+  const tagsByAtom = groupBy2(tags.filter((tag) => atomIds.has(tag.atomId)), (tag) => tag.atomId);
+  const atomsById = new Map(atoms.map((atom) => [atom.atomId, atom]));
+  const repaymentBills = walletRepaymentBills(walletExtensions, atomsById, tagsByAtom, config);
+  const walletSummary = walletSummaryFromExtensions(walletExtensions, config, Date.now(), repaymentBills);
+  const eventAtoms = atoms.filter((atom) => atom.atomType === "event");
+  const billAtoms = atoms.filter((atom) => atom.atomType === "bill");
+  const totalAmount = walletExtensions.reduce((sum2, extension) => sum2 + Number(extension.payload.amount ?? 0), 0);
+  const totalTime = eventAtoms.reduce((sum2, atom) => sum2 + Number(atom.value.time ?? 0), 0);
+  const emotionValues = eventAtoms.map((atom) => Number(atom.value.emotion ?? 0)).filter((value) => value !== 0);
+  const averageEmotion = emotionValues.length ? emotionValues.reduce((sum2, value) => sum2 + value, 0) / emotionValues.length : 0;
+  const creditLimit = Number(config.creditLimit ?? 0);
+  const projectFields = object.objectType === "project" ? {
+    status: String(config.status ?? "\u672A\u8BBE\u7F6E"),
+    progress: finiteNumberOrNull(config.progress),
+    budget: finiteNumberOrNull(config.budget)
+  } : {};
+  return {
+    objectId: object.objectId,
+    objectType: object.objectType,
+    name: object.name,
+    sourcePath: object.sourcePath,
+    atomCount: atoms.length,
+    eventCount: eventAtoms.length,
+    transactionCount: billAtoms.length,
+    totalTime,
+    averageEmotion,
+    totalAmount,
+    balance: walletSummary.currentBalance,
+    liabilities: Math.abs(walletSummary.debt),
+    creditLimit,
+    availableCredit: walletSummary.availableCredit,
+    futureBillCount: repaymentBills.filter((bill) => Date.parse(String(bill.date)) >= startOfDay(/* @__PURE__ */ new Date()).getTime()).length,
+    birthday: object.objectType === "person" ? birthdayInfo(config) : null,
+    lastActivityAt: Math.max(0, ...atoms.map((atom) => atom.occurredAt ?? 0)),
+    ...projectFields
+  };
+}
+function finiteNumberOrNull(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+function livingCostItem(payload, atom, tags) {
+  const today = startOfDay(/* @__PURE__ */ new Date());
+  const start = atom?.occurredAt ? startOfDay(new Date(atom.occurredAt)) : null;
+  const amount = Number(atom?.value.amount ?? 0);
+  const cost = Math.abs(amount);
+  const days = Number(payload.days ?? 0);
+  const rawActualDays = payload.actualDays === null || payload.actualDays === void 0 ? null : Number(payload.actualDays);
+  const declaredActualDays = Number.isFinite(rawActualDays) ? rawActualDays : null;
+  const declaredRetiredDate = parseDateString(String(payload.retiredDate ?? ""));
+  let actualDays = declaredActualDays;
+  let retiredDate = declaredRetiredDate;
+  if (retiredDate && start && actualDays === null) actualDays = Math.max(0, daysBetween(start, retiredDate));
+  if (!retiredDate && start && actualDays !== null) retiredDate = addDays(start, actualDays);
+  const hasRetirementPlan = actualDays !== null || !!retiredDate || payload.retired === true || payload.lifetime === true;
+  const elapsed = start ? Math.max(0, daysBetween(start, today)) : 0;
+  const isRetired = hasRetirementPlan && (retiredDate ? retiredDate.getTime() <= today.getTime() : actualDays !== null ? elapsed >= actualDays : payload.retired === true || payload.lifetime === true);
+  const progressBaseDays = hasRetirementPlan && actualDays && actualDays > 0 ? actualDays : days;
+  const dailyCost = days > 0 ? cost / days : 0;
+  const actualDailyCost = hasRetirementPlan ? actualDays && actualDays > 0 ? cost / actualDays : 0 : elapsed > days && elapsed > 0 ? cost / elapsed : dailyCost;
+  const isActive = !isRetired && elapsed >= 1 && cost > 0 && days > 0;
+  const progressDays = isRetired ? actualDays ?? elapsed : elapsed;
+  return {
+    ...payload,
+    atomId: atom?.atomId ?? "",
+    name: atom?.displayText ?? atom?.cleanText ?? atom?.text ?? "\u672A\u547D\u540D\u751F\u6D3B\u6210\u672C",
+    displayText: atom?.displayText ?? atom?.cleanText ?? atom?.text ?? "",
+    sourcePath: atom?.sourcePath ?? "",
+    line: atom?.line,
+    occurredAt: atom?.occurredAt,
+    amount,
+    cost,
+    tags,
+    days,
+    actualDays,
+    retiredDate: retiredDate ? formatDateKey(retiredDate) : null,
+    isLifetime: payload.lifetime === true,
+    isRetired,
+    isActive,
+    elapsed,
+    dailyCost,
+    actualDailyCost,
+    todayCost: isActive ? actualDailyCost : 0,
+    progressBaseDays,
+    progressDays,
+    progress: progressBaseDays > 0 ? progressDays / progressBaseDays : 0,
+    remaining: isRetired ? 0 : progressBaseDays - elapsed
+  };
+}
+function dedupeLivingCostItems(items) {
+  const seen = /* @__PURE__ */ new Set();
+  return items.filter((item) => {
+    const key = [
+      item.sourcePath,
+      item.displayText || item.name,
+      Number(item.amount ?? 0),
+      Number(item.days ?? 0)
+    ].join("|");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+function parseDateString(value) {
+  if (!value.trim()) return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return startOfDay(parsed);
+}
+function addDays(date, days) {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return startOfDay(next);
+}
+function daysBetween(start, end) {
+  return Math.floor((end.getTime() - start.getTime()) / 864e5);
+}
+async function atomsForSelector(store, selector) {
+  const normalized = normalizeSelector(selector);
+  return linkedAtomsForTargets(store, [normalized.path, normalized.name, normalized.id].filter((value) => !!value));
 }
 async function resolveObject(store, selector, objectType) {
   const normalized = normalizeSelector(selector);
@@ -304,7 +748,7 @@ async function resolveObject(store, selector, objectType) {
   const candidates = await store.queryObjects(objectType ? { objectType } : {});
   return candidates.find((object) => {
     const aliases = object.aliases.map(normalizeComparableName);
-    return normalizeComparableName(object.name) === targetName || aliases.includes(targetName) || normalizeComparableName(basenameWithoutMd(object.sourcePath)) === targetName;
+    return normalizeComparableName(object.name) === targetName || aliases.includes(targetName) || normalizeComparableName(basenameWithoutMd2(object.sourcePath)) === targetName;
   }) ?? null;
 }
 function normalizeSelector(selector) {
@@ -324,24 +768,233 @@ function pathCandidates(value) {
   return normalized.toLowerCase().endsWith(".md") ? [normalized] : [normalized, `${normalized}.md`];
 }
 function normalizeComparableName(value) {
-  return basenameWithoutMd(value).trim().toLowerCase();
+  return basenameWithoutMd2(value).trim().toLowerCase();
 }
-function basenameWithoutMd(value) {
+function basenameWithoutMd2(value) {
   const normalized = value.replace(/\\/g, "/");
   const basename = normalized.split("/").filter(Boolean).pop() ?? normalized;
   return basename.replace(/\.md$/i, "");
 }
+function groupBy2(items, key) {
+  const map = /* @__PURE__ */ new Map();
+  for (const item of items) {
+    const value = key(item);
+    map.set(value, [...map.get(value) ?? [], item]);
+  }
+  return map;
+}
 function walletKpis(extensions) {
   const amounts = extensions.map((extension) => Number(extension.payload.amount ?? 0));
-  const income = amounts.filter((amount) => amount > 0).reduce((sum, amount) => sum + amount, 0);
-  const expense = amounts.filter((amount) => amount < 0).reduce((sum, amount) => sum + amount, 0);
+  const income = amounts.filter((amount) => amount > 0).reduce((sum2, amount) => sum2 + amount, 0);
+  const expense = amounts.filter((amount) => amount < 0).reduce((sum2, amount) => sum2 + amount, 0);
   return { income, expense, net: income + expense, count: amounts.length };
+}
+function walletSummaryFromExtensions(extensions, config, now = Date.now(), repaymentBills = []) {
+  const amounts = extensions.map((extension) => Number(extension.payload.amount ?? 0));
+  const net = amounts.reduce((sum2, amount) => sum2 + amount, 0);
+  const creditLimit = Number(config.creditLimit ?? 0);
+  const currentBalance = net;
+  const positiveBalance = Math.max(0, currentBalance);
+  const debt = Math.min(0, currentBalance);
+  let futureInflow = 0;
+  let futureOutflow = 0;
+  for (const bill of repaymentBills) {
+    const date = Date.parse(bill.date);
+    if (!Number.isFinite(date) || date < now) continue;
+    const amount = Number(bill.value ?? 0);
+    if (amount > 0) futureInflow += amount;
+    else if (amount < 0) futureOutflow += amount;
+  }
+  return {
+    positiveBalance,
+    debt,
+    currentBalance,
+    netWorth: currentBalance,
+    creditLimit,
+    availableCredit: creditLimit + currentBalance,
+    futureInflow,
+    futureOutflow,
+    billCount: repaymentBills.length
+  };
+}
+function walletRepaymentBills(extensions, atomsById, tagsByAtom, config) {
+  const bills = [];
+  for (const extension of extensions) {
+    const atom = atomsById.get(extension.ownerId);
+    if (!atom) continue;
+    const tags = tagsByAtom.get(atom.atomId)?.map((tag) => tag.tag) ?? [];
+    const hasLoanTag = tags.includes("\u8D37\u6B3E");
+    const explicit = parseManualRepaymentRecords(atom.rawText);
+    const multiRule = typeof extension.payload.multiRule === "string" ? extension.payload.multiRule : null;
+    if (!hasLoanTag && !explicit.length && !multiRule) continue;
+    const baseDate = String(extension.payload.billingDate ?? extension.payload.billDate ?? dateFromTimestamp(atom.occurredAt) ?? "");
+    const amount = Number(extension.payload.amount ?? atom.value.amount ?? 0);
+    const firstRepaymentDate = calculateNextRepaymentDate(baseDate, repaymentTerms(config));
+    const records = multiRule ? parseInstallmentRecords(multiRule, firstRepaymentDate, amount) : explicit.length ? explicit : hasLoanTag && amount < 0 ? [{ date: firstRepaymentDate, value: amount, type: "default" }] : [];
+    for (const record of records) {
+      if (!record.date || !Number.isFinite(record.value) || record.value === 0) continue;
+      bills.push({
+        atomId: atom.atomId,
+        date: normalizeDateString(record.date),
+        value: record.value,
+        walletTarget: String(extension.payload.walletTarget ?? ""),
+        sourcePath: atom.sourcePath,
+        line: atom.line,
+        description: atom.cleanText,
+        displayText: atom.displayText,
+        type: record.type
+      });
+    }
+  }
+  return bills.sort((left, right) => Date.parse(left.date) - Date.parse(right.date));
+}
+async function walletCollectionFutureBills(store) {
+  const walletExtensions = await store.queryExtensions({ namespace: "wallet" });
+  if (!walletExtensions.length) return [];
+  const atomIds = walletExtensions.map((extension) => extension.ownerId);
+  const atoms = await store.queryAtoms({ atomIds });
+  const tags = await store.queryTags({ atomIds });
+  const links = await store.queryLinks({ atomIds });
+  const objects = await store.queryObjects({ objectType: "wallet" });
+  const atomById = new Map(atoms.map((atom) => [atom.atomId, atom]));
+  const tagsByAtom = groupBy2(tags, (tag) => tag.atomId);
+  const linksByAtom = groupBy2(links, (link) => link.atomId);
+  const configByPath = /* @__PURE__ */ new Map();
+  for (const object of objects) {
+    const config = (await store.queryExtensions({ ownerType: "object", ownerId: object.objectId })).find((extension) => extension.namespace === "walletConfig")?.payload ?? {};
+    configByPath.set(object.sourcePath, config);
+    configByPath.set(object.name, config);
+    for (const alias of object.aliases) configByPath.set(alias, config);
+  }
+  const extensionsByWallet = /* @__PURE__ */ new Map();
+  for (const extension of walletExtensions) {
+    const atomLinks = linksByAtom.get(extension.ownerId) ?? [];
+    const walletLink = atomLinks.find((link) => link.role === "wallet");
+    const walletPath = walletLink?.targetPath ?? String(extension.payload.walletTarget ?? "");
+    extensionsByWallet.set(walletPath, [...extensionsByWallet.get(walletPath) ?? [], extension]);
+  }
+  const bills = [];
+  for (const [walletPath, extensions] of extensionsByWallet) {
+    const config = configByPath.get(walletPath) ?? configByPath.get(basenameWithoutMd2(walletPath)) ?? {};
+    const repaymentBills = walletRepaymentBills(extensions, atomById, tagsByAtom, config);
+    for (const bill of repaymentBills) {
+      const date = Date.parse(bill.date);
+      if (!Number.isFinite(date) || date < startOfDay(/* @__PURE__ */ new Date()).getTime()) continue;
+      bills.push({
+        atomId: bill.atomId,
+        date: bill.date,
+        value: bill.value,
+        wallet: basenameWithoutMd2(walletPath || bill.walletTarget),
+        walletPath: walletPath || bill.walletTarget,
+        sourcePath: bill.sourcePath,
+        line: bill.line,
+        description: bill.description,
+        displayText: bill.displayText,
+        type: bill.type
+      });
+    }
+  }
+  return bills.sort((left, right) => Date.parse(left.date) - Date.parse(right.date));
+}
+function parseManualRepaymentRecords(text) {
+  const explicit = text.match(/\d{4}(?:[-/]?\d{2}){2}@[-+]?\d+(?:\.\d+)?/g) ?? [];
+  const repayDirectives = text.match(/\b(?:REPAY|还款)\s*:\s*[^\s;,，]+/gi)?.map((item) => item.replace(/^\b(?:REPAY|还款)\s*:\s*/i, "")) ?? [];
+  return [...explicit, ...repayDirectives.flatMap((item) => item.split("#"))].map((item) => {
+    const [dateRaw, valueRaw] = item.split("@");
+    return { date: normalizeDateString(dateRaw), value: Number(valueRaw ?? 0), type: "manual" };
+  }).filter((record) => record.date && Number.isFinite(record.value));
+}
+function parseInstallmentRecords(rule, firstRepaymentDate, transactionValue) {
+  const cleanRule = rule.replace(/^MULTI\s*:\s*/i, "");
+  const parts = cleanRule.split(";");
+  const [countRaw, totalRaw] = (parts[0] ?? "").split("@");
+  const count = Number(countRaw);
+  const total = totalRaw === void 0 ? transactionValue : Number(totalRaw);
+  if (!Number.isFinite(count) || count <= 0 || !Number.isFinite(total)) return [];
+  let startDate = parseDate(firstRepaymentDate) ?? /* @__PURE__ */ new Date();
+  for (const part of parts.slice(1)) {
+    const [key, value] = part.split("=");
+    if (key?.trim() === "\u5F00\u59CB\u65E5\u671F" && value) startDate = parseDate(value.trim()) ?? startDate;
+  }
+  const totalCents = Math.round(total * 100);
+  const baseCents = Math.floor(totalCents / count);
+  const remainder = totalCents - baseCents * count;
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(startDate);
+    date.setMonth(startDate.getMonth() + index);
+    const cents = index === 0 ? baseCents + remainder : baseCents;
+    return { date: formatDateKey(date), value: Number((cents / 100).toFixed(2)), type: "installment" };
+  });
+}
+function calculateNextRepaymentDate(dateValue, terms) {
+  const input = parseDate(dateValue) ?? /* @__PURE__ */ new Date();
+  const [startDay, closeDay, repaymentDay] = terms;
+  let year = input.getFullYear();
+  let month = input.getMonth();
+  if (input.getDate() >= startDay) month += 1;
+  const closeDate = new Date(year, month, closeDay);
+  const repaymentDate = new Date(closeDate);
+  repaymentDate.setDate(repaymentDay);
+  if (repaymentDate.getTime() < closeDate.getTime()) repaymentDate.setMonth(repaymentDate.getMonth() + 1);
+  return formatDateKey(repaymentDate);
+}
+function repaymentTerms(config) {
+  const terms = Array.isArray(config.repaymentTerms) ? config.repaymentTerms.map(Number).filter(Number.isFinite) : [];
+  if (terms.length >= 3) return [terms[0], terms[1], terms[2]];
+  const billingDay = Number(config.billingDay ?? 14);
+  const repaymentDay = Number(config.repaymentDay ?? terms[0] ?? 15);
+  return [15, Number.isFinite(billingDay) ? billingDay : 14, Number.isFinite(repaymentDay) ? repaymentDay : 15];
+}
+function normalizeDateString(value) {
+  const date = parseDate(value ?? "");
+  return date ? formatDateKey(date) : "";
+}
+function parseDate(value) {
+  if (!value) return null;
+  const normalized = value.trim().replace(/\//g, "-").replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) return null;
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+function dateFromTimestamp(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return formatDateKey(date);
+}
+function inDateWindow(day, startDate, endDate) {
+  const date = parseDate(day);
+  if (!date) return !startDate && !endDate;
+  const start = parseDate(startDate ?? "");
+  const end = parseDate(endDate ?? "");
+  if (start && date < start) return false;
+  if (end && date > end) return false;
+  return true;
+}
+function financeCategory(tags) {
+  return tags.find((tag) => !["\u8BB0\u8D26", "\u8F6C\u8D26"].includes(tag)) ?? "\u672A\u5206\u7C7B";
+}
+function financeTrendItems(rows, range) {
+  const byDay = /* @__PURE__ */ new Map();
+  for (const row of rows) {
+    const day = row.day || "undated";
+    const bucket = byDay.get(day) ?? { day, income: 0, expense: 0, net: 0, count: 0 };
+    if (row.amount > 0) bucket.income += row.amount;
+    if (row.amount < 0) bucket.expense += row.amount;
+    bucket.net += row.amount;
+    bucket.count += 1;
+    byDay.set(day, bucket);
+  }
+  const items = Array.from(byDay.values()).sort((left, right) => left.day.localeCompare(right.day));
+  if (items.length || !range.startDate || !range.endDate) return items;
+  return [];
 }
 function profileMetrics(object, atoms, extensions) {
   const wallet = walletKpis(extensions.filter((extension) => extension.namespace === "wallet"));
-  const totalTime = atoms.reduce((sum, atom) => sum + Number(atom.value.time ?? 0), 0);
+  const totalTime = atoms.reduce((sum2, atom) => sum2 + Number(atom.value.time ?? 0), 0);
   const emotionValues = atoms.map((atom) => Number(atom.value.emotion ?? 0)).filter((value) => value !== 0);
-  const averageEmotion = emotionValues.length ? emotionValues.reduce((sum, value) => sum + value, 0) / emotionValues.length : 0;
+  const averageEmotion = emotionValues.length ? emotionValues.reduce((sum2, value) => sum2 + value, 0) / emotionValues.length : 0;
   return {
     object: object?.name ?? "",
     atoms: atoms.length,
@@ -355,27 +1008,321 @@ function profileMetrics(object, atoms, extensions) {
 function sortByRecent(left, right) {
   return (right.occurredAt ?? 0) - (left.occurredAt ?? 0);
 }
+function birthdayInfo(config, todayInput = /* @__PURE__ */ new Date()) {
+  const manualTarget = stringProp(config, ["\u4ECA\u5E74\u751F\u65E5", "TargetBirthday"]);
+  const today = startOfDay(todayInput);
+  if (manualTarget) {
+    const target2 = parseDateLike(manualTarget, today.getFullYear());
+    if (target2 && target2 >= today) return birthdayPayload(manualTarget, target2, today, false, true);
+  }
+  const birthday = stringProp(config, ["birthday", "\u751F\u65E5"]);
+  if (!birthday) return null;
+  const type = stringProp(config, ["\u751F\u65E5\u7C7B\u578B", "Type", "birthdayType"]);
+  const isLunar = !!type && !["\u9633\u5386", "\u516C\u5386", "Solar", "solar"].includes(type);
+  if (isLunar) {
+    const next = nextLunarBirthday(birthday, today);
+    return next ? birthdayPayload(birthday, next, today, true, false) : { original: birthday, error: "\u519C\u5386\u683C\u5F0F\u9519\u8BEF" };
+  }
+  const target = parseBirthdayDate(birthday, today.getFullYear());
+  if (!target) return { original: birthday, error: "\u751F\u65E5\u683C\u5F0F\u9519\u8BEF" };
+  if (target < today) target.setFullYear(today.getFullYear() + 1);
+  return birthdayPayload(birthday, target, today, false, false);
+}
+function birthdayPayload(original, target, today, isLunar, isManual) {
+  return {
+    original,
+    targetDate: formatDateKey(target),
+    days: Math.ceil((target.getTime() - today.getTime()) / 864e5),
+    isLunar,
+    isManual
+  };
+}
+function stringProp(config, keys) {
+  for (const key of keys) {
+    const value = config[key];
+    if (value !== void 0 && value !== null && String(value).trim()) return String(value).trim();
+  }
+  return null;
+}
+function parseDateLike(value, currentYear) {
+  const parts = value.match(/\d+/g)?.map(Number) ?? [];
+  if (parts.length < 2) return null;
+  const [year, month, day] = parts.length >= 3 ? parts : [currentYear, parts[0], parts[1]];
+  const date = new Date(year, month - 1, day);
+  if (Number.isNaN(date.getTime())) return null;
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+function parseBirthdayDate(value, currentYear) {
+  const parts = value.match(/\d+/g)?.map(Number) ?? [];
+  if (parts.length < 2) return null;
+  const month = parts[parts.length - 2];
+  const day = parts[parts.length - 1];
+  const date = new Date(currentYear, month - 1, day);
+  if (Number.isNaN(date.getTime())) return null;
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+function nextLunarBirthday(value, today) {
+  const parts = value.match(/\d+/g)?.map(Number) ?? [];
+  if (parts.length < 2) return null;
+  const month = parts[parts.length - 2];
+  const day = parts[parts.length - 1];
+  const todayLunar = solar2Lunar(today);
+  let targetYear = todayLunar.year;
+  if (todayLunar.month > month || todayLunar.month === month && todayLunar.day > day) targetYear += 1;
+  let target = lunar2Solar(targetYear, month, day);
+  if (target < today) target = lunar2Solar(targetYear + 1, month, day);
+  return target;
+}
+function startOfDay(value) {
+  const date = new Date(value);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+function formatDateKey(value) {
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+}
+var LUNAR_INFO = [
+  19416,
+  19168,
+  42352,
+  21717,
+  53856,
+  55632,
+  91476,
+  22176,
+  39632,
+  21970,
+  19168,
+  42422,
+  42192,
+  53840,
+  119381,
+  46400,
+  54944,
+  44450,
+  38320,
+  84343,
+  18800,
+  42160,
+  46261,
+  27216,
+  27968,
+  109396,
+  11104,
+  38256,
+  21234,
+  18800,
+  25958,
+  54432,
+  59984,
+  28309,
+  23248,
+  11104,
+  100067,
+  37600,
+  116951,
+  51536,
+  54432,
+  120998,
+  46416,
+  22176,
+  107956,
+  9680,
+  37584,
+  53938,
+  43344,
+  46423,
+  27808,
+  46416,
+  86869,
+  19872,
+  42448,
+  83315,
+  21200,
+  43432,
+  59728,
+  27296,
+  44710,
+  43856,
+  19296,
+  43748,
+  42352,
+  21088,
+  62051,
+  55632,
+  23383,
+  22176,
+  38608,
+  19925,
+  19152,
+  42192,
+  54484,
+  53840,
+  54616,
+  46400,
+  46496,
+  103846,
+  38320,
+  18864,
+  43380,
+  42160,
+  45690,
+  27216,
+  27968,
+  44870,
+  43872,
+  38256,
+  19189,
+  18800,
+  25776,
+  29859,
+  59984,
+  27480,
+  21952,
+  43872,
+  38613,
+  37600,
+  51552,
+  55636,
+  54432,
+  55888,
+  30034,
+  22176,
+  43959,
+  9680,
+  37584,
+  51893,
+  43344,
+  46240,
+  47780,
+  44368,
+  21977,
+  19360,
+  42416,
+  86390,
+  21168,
+  43312,
+  31060,
+  27296,
+  44368,
+  23378,
+  19296,
+  42726,
+  42208,
+  53856,
+  60005,
+  54576,
+  23200,
+  30371,
+  38608,
+  19415,
+  19152,
+  42192,
+  118966,
+  53840,
+  54560,
+  56645,
+  46496,
+  22224,
+  21938,
+  18864,
+  42359,
+  42160,
+  43600,
+  111189,
+  27936,
+  44448
+];
+function leapMonth(year) {
+  return LUNAR_INFO[year - 1900] & 15;
+}
+function monthDays(year, month) {
+  return LUNAR_INFO[year - 1900] & 65536 >> month ? 30 : 29;
+}
+function leapDays(year) {
+  return leapMonth(year) ? LUNAR_INFO[year - 1900] & 65536 ? 30 : 29 : 0;
+}
+function lunarYearDays(year) {
+  let sum2 = 348;
+  for (let mask = 32768; mask > 8; mask >>= 1) sum2 += LUNAR_INFO[year - 1900] & mask ? 1 : 0;
+  return sum2 + leapDays(year);
+}
+function lunar2Solar(year, month, day) {
+  let offset = 0;
+  for (let current = 1900; current < year; current += 1) offset += lunarYearDays(current);
+  const leap = leapMonth(year);
+  for (let current = 1; current < month; current += 1) {
+    offset += monthDays(year, current);
+    if (current === leap) offset += leapDays(year);
+  }
+  offset += day - 1;
+  const date = new Date(new Date(1900, 0, 31).getTime() + offset * 864e5 + 432e5);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+function solar2Lunar(value) {
+  let temp = 0;
+  const baseDate = new Date(1900, 0, 31);
+  let offset = Math.floor((value.getTime() - baseDate.getTime()) / 864e5);
+  let index = 1900;
+  for (; index < 2050 && offset > 0; index += 1) {
+    temp = lunarYearDays(index);
+    offset -= temp;
+  }
+  if (offset < 0) {
+    offset += temp;
+    index -= 1;
+  }
+  const year = index;
+  const leap = leapMonth(index);
+  let isLeap = false;
+  for (index = 1; index < 13 && offset > 0; index += 1) {
+    if (leap > 0 && index === leap + 1 && !isLeap) {
+      index -= 1;
+      isLeap = true;
+      temp = leapDays(year);
+    } else {
+      temp = monthDays(year, index);
+    }
+    if (isLeap && index === leap + 1) isLeap = false;
+    offset -= temp;
+  }
+  if (offset === 0 && leap > 0 && index === leap + 1) {
+    if (isLeap) isLeap = false;
+    else {
+      isLeap = true;
+      index -= 1;
+    }
+  }
+  if (offset < 0) {
+    offset += temp;
+    index -= 1;
+  }
+  return { year, month: index, day: offset + 1 };
+}
 
 // src/constants.ts
-var INDEX_SCHEMA_VERSION = 1;
-var PARSER_VERSION = "0.1.0";
+var INDEX_SCHEMA_VERSION = 2;
+var PARSER_VERSION = "0.1.13";
 var CONTRACT_VERSIONS = {
-  wallet: "1",
-  livingCost: "1",
+  wallet: "2",
+  livingCost: "2",
   source: "1",
-  walletConfig: "1",
+  walletConfig: "3",
   projectConfig: "1",
-  personConfig: "1",
+  personConfig: "2",
   taskConfig: "1"
 };
 var PROJECTION_VERSIONS = {
-  walletSummary: "1",
-  personSummary: "1",
-  projectSummary: "1",
-  taskSummary: "1",
-  financeDailySummary: "1",
+  walletSummary: "8",
+  personSummary: "7",
+  projectSummary: "6",
+  taskSummary: "6",
+  financeDailySummary: "5",
   financeCategorySummary: "1",
-  livingCostSummary: "1"
+  livingCostSummary: "6"
 };
 function contractFingerprint() {
   return Object.entries(CONTRACT_VERSIONS).map(([namespace, version]) => `${namespace}@${version}`).sort().join("|");
@@ -491,7 +1438,7 @@ function createDefaultContractRegistry() {
       const amount = typeof atom.value.amount === "number" ? atom.value.amount : null;
       const billingDate = typeof atom.value.billDate === "string" ? atom.value.billDate : null;
       const multiRule = atom.rawText.match(/\bMULTI\s*:\s*([^\s;,，]+)/i)?.[1] ?? null;
-      const walletTarget = atom.displayParts.find((part) => part.type === "link")?.target ?? null;
+      const walletTarget = atom.rawText.match(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/)?.[1] ?? null;
       const repaymentRecords = parseRepaymentRecords(atom.rawText);
       return {
         payload: {
@@ -546,9 +1493,10 @@ function createDefaultContractRegistry() {
   });
   registry.register(objectConfigContract("walletConfig", "wallet", CONTRACT_VERSIONS.walletConfig, (object) => ({
     walletKind: readProp(object, ["\u7C7B\u578B", "walletType", "type"]),
-    creditLimit: numberProp(object, ["\u4FE1\u7528\u989D\u5EA6", "creditLimit"]),
+    creditLimit: numberProp(object, ["\u4FE1\u7528\u989D\u5EA6", "\u4FE1\u7528", "creditLimit"]),
     billingDay: numberProp(object, ["\u8D26\u5355\u65E5", "billingDay"]),
     repaymentDay: numberProp(object, ["\u8FD8\u6B3E\u65E5", "repaymentDay"]),
+    repaymentTerms: repaymentTermsProp(object),
     initialBalance: numberProp(object, ["\u521D\u59CB\u4F59\u989D", "initialBalance"])
   })));
   registry.register(objectConfigContract("projectConfig", "project", CONTRACT_VERSIONS.projectConfig, (object) => ({
@@ -559,6 +1507,7 @@ function createDefaultContractRegistry() {
   })));
   registry.register(objectConfigContract("personConfig", "person", CONTRACT_VERSIONS.personConfig, (object) => ({
     birthday: readProp(object, ["\u751F\u65E5", "birthday"]),
+    birthdayType: readProp(object, ["\u751F\u65E5\u7C7B\u578B", "birthdayType", "Type"]),
     relation: readProp(object, ["\u5173\u7CFB", "relation"]),
     importance: numberProp(object, ["\u91CD\u8981\u5EA6", "importance"])
   })));
@@ -604,6 +1553,13 @@ function numberProp(object, keys) {
   const value = readProp(object, keys);
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
+}
+function repaymentTermsProp(object) {
+  const value = readProp(object, ["\u8FD8\u6B3E\u65E5", "repaymentTerms"]);
+  const numbers = Array.isArray(value) ? value.map(Number).filter(Number.isFinite) : typeof value === "string" ? value.split(/[,，\s]+/).map(Number).filter(Number.isFinite) : Number.isFinite(Number(value)) ? [Number(value)] : [];
+  if (numbers.length >= 3) return numbers.slice(0, 3);
+  if (numbers.length === 1) return [15, 14, numbers[0]];
+  return null;
 }
 
 // src/indexer/IndexQueue.ts
@@ -835,7 +1791,13 @@ var MarkdownParserRuntime = class {
     const atoms = [];
     const links = [];
     const tags = [];
-    const roots = extractMarkdownListTree(snapshot.content);
+    const frontmatterAtom = this.parseFrontmatterAtom(snapshot, sourceHash);
+    if (frontmatterAtom) {
+      atoms.push(frontmatterAtom.atom);
+      links.push(...frontmatterAtom.links);
+      tags.push(...frontmatterAtom.tags);
+    }
+    const roots = extractMarkdownListTree(parseFrontmatter(snapshot.content).body);
     for (const node of flattenListTree(roots)) {
       const withoutBlock = node.text;
       if (!withoutBlock) continue;
@@ -844,25 +1806,34 @@ var MarkdownParserRuntime = class {
       const protocolText = node.children.filter((child) => isProtocolOnlyLine(child.text)).map((child) => child.text).join(" ");
       const inheritedLinks = nearestAncestorLinks(node);
       const ownLinks = linkParts(withoutBlock);
-      const hasJournalSignal = hasJournalTag(withoutBlock) || hasInlineMoney(withoutBlock);
+      const hasInlineMoneySignal = hasInlineCurrencyAmount(withoutBlock);
+      const hasInheritedJournalSignal = ancestorHasJournalTag(node);
+      const hasJournalSignal = hasJournalTag(withoutBlock) || hasInheritedJournalSignal || hasInlineMoneySignal;
       const hasEventSignal = !!valueChild && !hasJournalSignal;
-      const defaultLeafEvent = !hasJournalSignal && !hasEventSignal && ownLinks.length > 0 && node.children.length === 0;
-      if (!hasJournalSignal && !hasEventSignal && !defaultLeafEvent) continue;
+      const hasLegacyInheritedNoteSignal = inheritedLinks.length > 0 && /<--/.test(withoutBlock);
+      const defaultLinkedEvent = !hasJournalSignal && !hasEventSignal && (ownLinks.length > 0 || hasLegacyInheritedNoteSignal) && !hasCompleteEventChild(node) && !isSuppressedDetailEvent(node);
+      if ((hasJournalTag(withoutBlock) || hasInheritedJournalSignal) && !valueChild && !hasInlineMoneySignal) continue;
+      if (!hasJournalSignal && !hasEventSignal && !defaultLinkedEvent) continue;
       const rawForContracts = [withoutBlock, valueChild?.text, protocolText].filter(Boolean).join(" ");
       const atomType = hasJournalSignal ? "bill" : "event";
       const atomId = `atom:${stableHashSync(`${snapshot.path}:${node.blockId ?? node.line}:${withoutBlock}:${PARSER_VERSION}`)}`;
       const displayParts = toDisplayParts(displaySourceText(withoutBlock, atomType, node, inheritedLinks));
       const displayText = partsToText(displayParts);
-      const value = atomType === "bill" ? parseBillValue(withoutBlock, valueChild?.text) : parseEventValue(valueChild?.text);
+      const value = atomType === "bill" ? parseBillValue(rawForContracts, valueChild?.text) : parseEventValue(valueChild?.text);
+      if (atomType === "bill" && !hasNonZeroVector(value)) continue;
+      if (atomType === "event" && valueChild && !hasNonZeroVector(value)) continue;
+      const cleanText = cleanSourceText(withoutBlock, atomType, node);
+      if (atomType === "event" && !cleanText && !displayText) continue;
+      if (atomType === "event" && isLinkOnly(withoutBlock) && node.children.some((child) => /<--/.test(child.text))) continue;
       const atom = {
         atomId,
         atomType,
         sourcePath: snapshot.path,
         blockId: node.blockId,
         line: node.line,
-        occurredAt: extractDate(rawForContracts, snapshot.path),
+        occurredAt: extractDate(rawForContracts, snapshot.path) ?? timestampFrom(readFrontmatter(snapshot.frontmatter, ["\u521B\u5EFA\u65F6\u95F4", "created", "createdAt"])),
         text: withoutBlock,
-        cleanText: cleanSourceText(withoutBlock, atomType, node),
+        cleanText,
         displayText,
         displayParts,
         value,
@@ -876,27 +1847,96 @@ var MarkdownParserRuntime = class {
     }
     return { atoms, links, tags };
   }
+  parseFrontmatterAtom(snapshot, sourceHash) {
+    const frontmatter = snapshot.frontmatter;
+    const rawValue = readFrontmatter(frontmatter, ["\u503C", "value"]);
+    const related = arrayFromUnknown(readFrontmatter(frontmatter, ["\u5173\u8054", "related"]));
+    const projects = arrayFromUnknown(readFrontmatter(frontmatter, ["\u9879\u76EE", "projects", "project"]));
+    const rawCategoryTags = readFrontmatter(frontmatter, ["\u6807\u7B7E", "category", "categories"]);
+    const categoryTags = arrayFromUnknown(rawCategoryTags).map(trimTag2).filter(Boolean);
+    const hasStructuredFields = rawValue !== void 0 || rawCategoryTags !== void 0 || related.length > 0 || projects.length > 0;
+    if (!hasStructuredFields) return null;
+    const isJournal = frontmatterTags(frontmatter).includes("\u8BB0\u8D26");
+    const numbers = numericValues(rawValue);
+    if (isJournal && (numbers.length === 0 || numbers.every((number) => number === 0))) return null;
+    const atomType = isJournal ? "bill" : "event";
+    const created = readFrontmatter(frontmatter, ["\u521B\u5EFA\u65F6\u95F4", "created", "createdAt"]);
+    const billingDate = readFrontmatter(frontmatter, ["\u5165\u8D26\u65E5", "billDate", "billingDate"]);
+    const serviceDays = readFrontmatter(frontmatter, ["\u670D\u52A1\u5929\u6570", "lifeDays", "serviceDays"]);
+    const repaymentInfo = readFrontmatter(frontmatter, ["\u8FD8\u6B3E\u4FE1\u606F", "repaymentInfo"]);
+    const occurredAt = timestampFrom(billingDate) ?? timestampFrom(created) ?? extractDate("", snapshot.path);
+    const linkText = [...related, ...projects].map(String).filter(Boolean).join(" ");
+    const tagText = categoryTags.map((tag) => `#${tag}`).join(" ");
+    const directives = [
+      billingDate ? `BILL:${String(billingDate).slice(0, 10)}` : "",
+      serviceDays ? `LIFE:${serviceDays}` : "",
+      repaymentInfo ? String(repaymentInfo) : ""
+    ].filter(Boolean).join(" ");
+    const rawText = normalizeText([snapshot.basename, linkText, tagText, rawValue, directives].filter((part) => part !== void 0 && part !== null && String(part).trim()).map(String).join(" "));
+    const atomId = `atom:${stableHashSync(`${snapshot.path}:-1:${snapshot.basename}:${PARSER_VERSION}`)}`;
+    const value = atomType === "bill" ? { amount: numbers[0] ?? null, billDate: billingDate ? String(billingDate).slice(0, 10) : null } : { money: 0, time: numbers[0] ?? 0, emotion: numbers[1] ?? 0, valueDefaulted: numbers.length === 0 };
+    const atom = {
+      atomId,
+      atomType,
+      sourcePath: snapshot.path,
+      line: -1,
+      occurredAt,
+      text: snapshot.basename,
+      cleanText: snapshot.basename,
+      displayText: snapshot.basename,
+      displayParts: [{ type: "text", text: snapshot.basename }],
+      value,
+      rawText,
+      sourceHash,
+      parserVersion: PARSER_VERSION
+    };
+    const links = extractLinks(atomId, rawText, atomType);
+    const tags = categoryTags.map((tag, position) => ({
+      id: `${atomId}:tag:${position}`,
+      atomId,
+      tag,
+      role: "content"
+    }));
+    return { atom, links, tags };
+  }
 };
+function hasNonZeroVector(value) {
+  return Number(value.amount ?? 0) !== 0 || Number(value.money ?? 0) !== 0 || Number(value.time ?? 0) !== 0 || Number(value.emotion ?? 0) !== 0;
+}
 function parseFrontmatter(content) {
   if (!content.startsWith("---")) return { frontmatter: {}, body: content };
   const end = content.indexOf("\n---", 3);
   if (end < 0) return { frontmatter: {}, body: content };
   const yaml = content.slice(3, end).trim();
   const frontmatter = {};
-  for (const line of yaml.split(/\r?\n/)) {
+  const lines = yaml.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
     const match = line.match(/^([A-Za-z0-9_\u4e00-\u9fa5-]+):\s*(.*)$/);
     if (!match) continue;
     const key = match[1];
     const value = match[2].trim();
-    if (value.startsWith("[") && value.endsWith("]")) {
-      frontmatter[key] = value.slice(1, -1).split(",").map((item) => item.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
+    if (!value) {
+      const items = [];
+      while (index + 1 < lines.length) {
+        const itemMatch = lines[index + 1].match(/^\s*-\s*(.+?)\s*$/);
+        if (!itemMatch) break;
+        items.push(unquoteYamlScalar(itemMatch[1]));
+        index += 1;
+      }
+      frontmatter[key] = items;
+    } else if (value.startsWith("[") && value.endsWith("]")) {
+      frontmatter[key] = value.slice(1, -1).split(",").map((item) => unquoteYamlScalar(item.trim())).filter(Boolean);
     } else if (value.includes(",")) {
-      frontmatter[key] = value.split(",").map((item) => item.trim()).filter(Boolean);
+      frontmatter[key] = value.split(",").map((item) => unquoteYamlScalar(item.trim())).filter(Boolean);
     } else {
-      frontmatter[key] = value.replace(/^["']|["']$/g, "");
+      frontmatter[key] = unquoteYamlScalar(value);
     }
   }
   return { frontmatter, body: content.slice(end + 4) };
+}
+function unquoteYamlScalar(value) {
+  return value.replace(/^["']|["']$/g, "");
 }
 function stripProtocolText(text) {
   return text.replace(/\bBILL\s*:\s*[\d-]{8,10}/gi, "").replace(/\bLIFE\s*:\s*\d+(?:@@|@[^\s;,，]*)?/gi, "").replace(/\bMULTI\s*:\s*[^\s;,，]+/gi, "").replace(/\bSOURCE\s*:\s*\[\[[^\]]+\]\]/gi, "").replace(/\s+/g, " ").trim();
@@ -918,23 +1958,37 @@ function parseEventValue(valueText) {
   return { money: 0, time: 0, emotion: 0, valueDefaulted: true };
 }
 function isValueLine(text) {
-  return /^\s*[+-]?\d+(?:\.\d+)?(?:\s*,\s*[+-]?\d+(?:\.\d+)?)?\s*$/.test(text);
+  const clean = stripTags(stripProtocolText(text)).replace(/\[\[.*?\]\]/g, "").replace(/[\[\]]/g, "").replace(/^[,，]\s*|\s*[,，]$/g, "").trim();
+  return /^-?\d+(?:\.\d+)?(?:\s*[,，\s]\s*-?\d+(?:\.\d+)?){0,2}$/.test(clean);
 }
 function isProtocolOnlyLine(text) {
-  const withoutProtocols = stripProtocolText(text).trim();
-  return withoutProtocols.length === 0 && /\b(?:BILL|LIFE|MULTI|SOURCE)\s*:/i.test(text);
+  const withoutProtocols = stripProtocolText(text).replace(/[;；,，]/g, " ").trim();
+  return withoutProtocols.length === 0 && /\b(?:BILL|LIFE|MULTI|SOURCE)\s*:/i.test(text) || /^\s*(?:\d{4}(?:[-/]?\d{2}){2}@[-+]?\d+(?:\.\d+)?)(?:#\d{4}(?:[-/]?\d{2}){2}@[-+]?\d+(?:\.\d+)?)*\s*$/.test(text) || /^\s*(?:REPAY|还款)\s*:\s*[^\s;,，]+/i.test(text);
+}
+var INLINE_TAG_REGEX = /#[^\s#[\]]+/gu;
+function inlineTagNames(text) {
+  return [...String(text || "").matchAll(INLINE_TAG_REGEX)].map((match) => match[0].replace(/^#/, "").replace(/\[\[[\s\S]*$/, "").replace(/[\[\]]/g, "").trim()).filter(Boolean);
 }
 function hasJournalTag(text) {
-  return /(^|\s)#记账(?=\s|$|\[\[)/u.test(text);
+  return inlineTagNames(text).includes("\u8BB0\u8D26");
 }
-function hasInlineMoney(text) {
-  return /[+-]?\d+(?:\.\d+)?\s*(?:元|CNY|RMB)/i.test(text);
+function ancestorHasJournalTag(node) {
+  let parent = node.parent;
+  while (parent) {
+    if (hasDirectValueChild(parent)) return false;
+    if (hasJournalTag(parent.text)) return true;
+    parent = parent.parent;
+  }
+  return false;
+}
+function hasInlineCurrencyAmount(text) {
+  return /(?:^|\s)[+-]?\d+(?:\.\d+)?\s+(?:元|CNY|RMB)(?=\s|$|[;；,，])/i.test(stripProtocolText(text));
 }
 function inheritedTagText(node, text) {
   const parts = [text];
   let parent = node.parent;
   while (parent) {
-    if (!hasJournalTag(parent.text)) parts.push(parent.text);
+    if (!hasJournalTag(parent.text) || !hasDirectValueChild(parent)) parts.push(parent.text);
     parent = parent.parent;
   }
   return parts.join(" ");
@@ -962,7 +2016,7 @@ function displaySourceText(text, atomType, node, inheritedLinks) {
   return withoutTags;
 }
 function stripTags(text) {
-  return text.replace(/(^|\s)#[\p{L}\p{N}_/-]+/gu, " ");
+  return text.replace(INLINE_TAG_REGEX, " ");
 }
 function normalizeText(text) {
   return text.replace(/\s+/g, " ").trim();
@@ -976,6 +2030,19 @@ function removeWalletAndSourceLinks(text) {
 }
 function isLinkOnly(text) {
   return normalizeText(stripTags(text).replace(/\[\[[^\]]+\]\]/g, "")).length === 0 && linkParts(text).length > 0;
+}
+function semanticText(text) {
+  return normalizeText(stripTags(stripProtocolText(text)).replace(/\[\[[^\]]+\]\]/g, ""));
+}
+function hasDirectValueChild(node) {
+  return (node.children ?? []).some((child) => isValueLine(child.text));
+}
+function hasCompleteEventChild(node) {
+  return (node.children ?? []).some((child) => !isValueLine(child.text) && hasDirectValueChild(child) && !hasJournalTag(child.text));
+}
+function isSuppressedDetailEvent(node) {
+  const parent = node.parent;
+  return !!parent && semanticText(parent.text).length > 0 && !hasCompleteEventChild(parent);
 }
 function nearestAncestorLinks(node) {
   let parent = node.parent;
@@ -1042,6 +2109,7 @@ function extractLinks(atomId, text, atomType, inheritedLinks = []) {
     });
     position += 1;
   }
+  const hasOwnLinks = links.length > 0;
   for (const inherited of inheritedLinks) {
     if (links.some((link) => link.targetName === inherited.target)) continue;
     links.push({
@@ -1050,7 +2118,7 @@ function extractLinks(atomId, text, atomType, inheritedLinks = []) {
       targetPath: `${inherited.target}.md`,
       targetName: inherited.target,
       alias: inherited.alias,
-      role: "object",
+      role: atomType === "bill" && !hasOwnLinks && position === 0 ? "wallet" : "object",
       position
     });
     position += 1;
@@ -1059,14 +2127,12 @@ function extractLinks(atomId, text, atomType, inheritedLinks = []) {
 }
 function extractTags(atomId, text) {
   const tags = [];
-  const regex = /(^|\s)#([\p{L}\p{N}_/-]+)/gu;
-  let match;
   let position = 0;
-  while ((match = regex.exec(text)) !== null) {
+  for (const tag of inlineTagNames(text)) {
     tags.push({
       id: `${atomId}:tag:${position}`,
       atomId,
-      tag: match[2],
+      tag,
       role: "content"
     });
     position += 1;
@@ -1074,15 +2140,41 @@ function extractTags(atomId, text) {
   return tags;
 }
 function extractDate(text, path) {
-  const match = text.match(/\b(\d{4}-\d{2}-\d{2})\b/) ?? path.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+  const explicit = text.match(/(?:^|\s)@(\d{4}[-/]?\d{2}[-/]?\d{2}|\d{8})\b/);
+  const match = explicit ? [explicit[0], normalizeDateToken(explicit[1])] : path.match(/\b(\d{4}-\d{2}-\d{2})\b/);
   if (!match) return void 0;
   const time = Date.parse(match[1]);
   return Number.isFinite(time) ? time : void 0;
+}
+function normalizeDateToken(value) {
+  const clean = value.replace(/\//g, "-");
+  if (/^\d{8}$/.test(clean)) return `${clean.slice(0, 4)}-${clean.slice(4, 6)}-${clean.slice(6, 8)}`;
+  return clean;
+}
+function readFrontmatter(frontmatter, keys) {
+  for (const key of keys) {
+    if (frontmatter[key] !== void 0) return frontmatter[key];
+  }
+  return void 0;
+}
+function arrayFromUnknown(value) {
+  if (value === void 0 || value === null || value === "") return [];
+  if (Array.isArray(value)) return value;
+  return [value];
+}
+function numericValues(value) {
+  if (value === void 0 || value === null || value === "") return [];
+  if (Array.isArray(value)) return value.map(Number).filter(Number.isFinite);
+  if (typeof value === "number") return Number.isFinite(value) ? [value] : [];
+  return String(value).replace(INLINE_TAG_REGEX, "").replace(/\[\[.*?\]\]/g, "").replace(/[\[\]]/g, "").split(/[,，\s]+/).map(Number).filter(Number.isFinite);
 }
 function arrayFrom(value) {
   if (Array.isArray(value)) return value.map(String);
   if (typeof value === "string" && value.length > 0) return value.split(",").map((item) => item.trim()).filter(Boolean);
   return [];
+}
+function trimTag2(tag) {
+  return String(tag).trim().replace(/^#/, "");
 }
 function timestampFrom(value) {
   if (!value) return void 0;
@@ -1153,7 +2245,7 @@ var SourceIndexer = class {
     const existing = await this.options.store.listSourceFiles();
     for (const file of current.values()) {
       const previous = await this.options.store.getSourceFile(file.path);
-      if (!previous || previous.status !== "indexed" || previous.mtime !== file.stat.mtime || previous.size !== file.stat.size) {
+      if (needsReindex(previous, file)) {
         this.queue.enqueue(file);
       }
     }
@@ -1212,6 +2304,7 @@ var SourceIndexer = class {
     } finally {
       this.state.lastIndexDuration = Date.now() - started;
       this.syncQueueState();
+      await this.options.afterDrain?.();
     }
   }
   async indexSnapshot(snapshot) {
@@ -1240,6 +2333,9 @@ var SourceIndexer = class {
     for (const listener of this.listeners) listener(this.queueState());
   }
 };
+function needsReindex(previous, file) {
+  return !previous || previous.status !== "indexed" || previous.mtime !== file.stat.mtime || previous.size !== file.stat.size || previous.parserVersion !== PARSER_VERSION || previous.contractFingerprint !== contractFingerprint() || previous.schemaVersion !== INDEX_SCHEMA_VERSION;
+}
 
 // src/index/index-store.ts
 var STORE_NAMES = [
@@ -1259,10 +2355,10 @@ function matchAtom(record, query = {}) {
   return (!query.atomType || record.atomType === query.atomType) && (!query.sourcePath || record.sourcePath === query.sourcePath) && (!query.atomIds || query.atomIds.includes(record.atomId)) && (query.occurredAfter === void 0 || (record.occurredAt ?? 0) >= query.occurredAfter) && (query.occurredBefore === void 0 || (record.occurredAt ?? Number.MAX_SAFE_INTEGER) <= query.occurredBefore);
 }
 function matchLink(record, query = {}) {
-  return (!query.atomId || record.atomId === query.atomId) && (!query.atomIds || query.atomIds.includes(record.atomId)) && (!query.targetPath || record.targetPath === query.targetPath) && (!query.role || record.role === query.role);
+  return (!query.atomId || record.atomId === query.atomId) && (!query.atomIds || query.atomIds.includes(record.atomId)) && (!query.targetPath || record.targetPath === query.targetPath) && (!query.targetName || record.targetName === query.targetName) && (!query.role || record.role === query.role);
 }
 function matchTag(record, query = {}) {
-  return (!query.atomId || record.atomId === query.atomId) && (!query.tag || record.tag === query.tag) && (!query.role || record.role === query.role);
+  return (!query.atomId || record.atomId === query.atomId) && (!query.atomIds || query.atomIds.includes(record.atomId)) && (!query.tag || record.tag === query.tag) && (!query.role || record.role === query.role);
 }
 function matchExtension(record, query = {}) {
   return (!query.ownerType || record.ownerType === query.ownerType) && (!query.ownerId || record.ownerId === query.ownerId) && (!query.ownerIds || query.ownerIds.includes(record.ownerId)) && (!query.namespace || record.namespace === query.namespace) && (!query.version || record.version === query.version);
@@ -1291,46 +2387,49 @@ var IndexedDbIndexStore = class {
       request.onsuccess = () => resolve(request.result);
       request.onupgradeneeded = () => {
         const db = request.result;
-        ensureObjectStore(db, "sourceFiles", "path", [
+        const tx = request.transaction;
+        if (!tx) throw new Error("IndexedDB upgrade transaction unavailable");
+        ensureObjectStore(db, tx, "sourceFiles", "path", [
           "mtime",
           "contentHash",
           "status"
         ]);
-        ensureObjectStore(db, "objects", "objectId", [
+        ensureObjectStore(db, tx, "objects", "objectId", [
           "objectType",
           "supertag",
           "sourcePath",
           "name"
         ]);
-        ensureObjectStore(db, "atoms", "atomId", [
+        ensureObjectStore(db, tx, "atoms", "atomId", [
           "atomType",
           "sourcePath",
           "occurredAt",
           "sourceHash"
         ]);
-        ensureObjectStore(db, "atomLinks", "id", [
+        ensureObjectStore(db, tx, "atomLinks", "id", [
           "atomId",
           "targetPath",
+          "targetName",
           "role"
         ]);
-        ensureObjectStore(db, "atomTags", "id", [
+        ensureObjectStore(db, tx, "atomTags", "id", [
           "atomId",
           "tag",
           "role"
         ]);
-        ensureObjectStore(db, "extensions", "extensionId", [
+        ensureObjectStore(db, tx, "extensions", "extensionId", [
           "ownerId",
           "ownerType",
           "namespace",
           "version"
         ]);
-        ensureObjectStore(db, "projections", "projectionId", [
+        ensureObjectStore(db, tx, "projections", "projectionId", [
           "namespace",
           "key",
           "ownerId",
           "dirty"
         ]);
-        ensureObjectStore(db, "meta", "key", []);
+        ensureObjectStore(db, tx, "meta", "key", []);
       };
     });
   }
@@ -1362,17 +2461,17 @@ var IndexedDbIndexStore = class {
     return this.all("sourceFiles");
   }
   async replaceFileIndex(sourcePath, data) {
+    await this.deleteFromStore("objects", (record) => record.sourcePath === sourcePath);
+    const deletedAtomIds = /* @__PURE__ */ new Set();
+    await this.deleteFromStore("atoms", (record) => {
+      if (record.sourcePath !== sourcePath) return false;
+      deletedAtomIds.add(record.atomId);
+      return true;
+    });
+    await this.deleteFromStore("atomLinks", (record) => deletedAtomIds.has(record.atomId));
+    await this.deleteFromStore("atomTags", (record) => deletedAtomIds.has(record.atomId));
+    await this.deleteFromStore("extensions", (record) => deletedAtomIds.has(record.ownerId) || record.payload.sourcePath === sourcePath);
     await this.transaction(["sourceFiles", "objects", "atoms", "atomLinks", "atomTags", "extensions"], "readwrite", (stores) => {
-      deleteByPredicate(stores.get("objects"), (record) => record.sourcePath === sourcePath);
-      const deletedAtomIds = /* @__PURE__ */ new Set();
-      deleteByPredicate(stores.get("atoms"), (record) => {
-        if (record.sourcePath !== sourcePath) return false;
-        deletedAtomIds.add(record.atomId);
-        return true;
-      });
-      deleteByPredicate(stores.get("atomLinks"), (record) => deletedAtomIds.has(record.atomId));
-      deleteByPredicate(stores.get("atomTags"), (record) => deletedAtomIds.has(record.atomId));
-      deleteByPredicate(stores.get("extensions"), (record) => deletedAtomIds.has(record.ownerId) || record.payload.sourcePath === sourcePath);
       stores.get("sourceFiles")?.put(data.sourceFile);
       for (const object of data.objects) stores.get("objects")?.put(object);
       for (const atom of data.atoms) stores.get("atoms")?.put(atom);
@@ -1403,22 +2502,59 @@ var IndexedDbIndexStore = class {
     });
   }
   async queryObjects(query = {}) {
-    return (await this.all("objects")).filter((record) => matchObject(record, query));
+    if (query.objectIds?.length) return (await this.getMany("objects", query.objectIds)).filter((record) => matchObject(record, query));
+    const indexed = await this.firstIndexedQuery("objects", [
+      ["sourcePath", query.sourcePath],
+      ["objectType", query.objectType],
+      ["supertag", query.supertag]
+    ]);
+    return indexed.filter((record) => matchObject(record, query));
   }
   async queryAtoms(query = {}) {
-    return (await this.all("atoms")).filter((record) => matchAtom(record, query));
+    if (query.atomIds?.length) return (await this.getMany("atoms", query.atomIds)).filter((record) => matchAtom(record, query));
+    const indexed = await this.firstIndexedQuery("atoms", [
+      ["sourcePath", query.sourcePath],
+      ["atomType", query.atomType]
+    ]);
+    return indexed.filter((record) => matchAtom(record, query));
   }
   async queryLinks(query = {}) {
-    return (await this.all("atomLinks")).filter((record) => matchLink(record, query));
+    if (query.atomIds?.length) return (await this.getManyByIndex("atomLinks", "atomId", query.atomIds)).filter((record) => matchLink(record, query));
+    const indexed = await this.firstIndexedQuery("atomLinks", [
+      ["atomId", query.atomId],
+      ["targetPath", query.targetPath],
+      ["targetName", query.targetName],
+      ["role", query.role]
+    ]);
+    return indexed.filter((record) => matchLink(record, query));
   }
   async queryTags(query = {}) {
-    return (await this.all("atomTags")).filter((record) => matchTag(record, query));
+    if (query.atomIds?.length) return (await this.getManyByIndex("atomTags", "atomId", query.atomIds)).filter((record) => matchTag(record, query));
+    const indexed = await this.firstIndexedQuery("atomTags", [
+      ["atomId", query.atomId],
+      ["tag", query.tag],
+      ["role", query.role]
+    ]);
+    return indexed.filter((record) => matchTag(record, query));
   }
   async queryExtensions(query = {}) {
-    return (await this.all("extensions")).filter((record) => matchExtension(record, query));
+    if (query.ownerIds?.length) return (await this.getManyByIndex("extensions", "ownerId", query.ownerIds)).filter((record) => matchExtension(record, query));
+    const indexed = await this.firstIndexedQuery("extensions", [
+      ["ownerId", query.ownerId],
+      ["namespace", query.namespace],
+      ["ownerType", query.ownerType],
+      ["version", query.version]
+    ]);
+    return indexed.filter((record) => matchExtension(record, query));
   }
   async queryProjections(query = {}) {
-    return (await this.all("projections")).filter((record) => matchProjection(record, query));
+    const indexed = await this.firstIndexedQuery("projections", [
+      ["ownerId", query.ownerId],
+      ["namespace", query.namespace],
+      ["key", query.key],
+      ["dirty", query.dirty]
+    ]);
+    return indexed.filter((record) => matchProjection(record, query));
   }
   async upsertProjection(record) {
     await this.put("projections", record);
@@ -1456,11 +2592,33 @@ var IndexedDbIndexStore = class {
   async get(storeName, key) {
     return this.request(this.requireDb().transaction(storeName, "readonly").objectStore(storeName).get(key)).then((result) => result ?? null);
   }
+  async getMany(storeName, keys) {
+    const rows = [];
+    for (const key of keys) {
+      const row = await this.get(storeName, key);
+      if (row) rows.push(row);
+    }
+    return rows;
+  }
   async put(storeName, value) {
     await this.request(this.requireDb().transaction(storeName, "readwrite").objectStore(storeName).put(value));
   }
   async all(storeName) {
     return this.request(this.requireDb().transaction(storeName, "readonly").objectStore(storeName).getAll());
+  }
+  async allByIndex(storeName, indexName, value) {
+    const store = this.requireDb().transaction(storeName, "readonly").objectStore(storeName);
+    if (!store.indexNames.contains(indexName)) return this.all(storeName);
+    return this.request(store.index(indexName).getAll(value));
+  }
+  async getManyByIndex(storeName, indexName, values) {
+    const rows = await Promise.all([...new Set(values)].map((value) => this.allByIndex(storeName, indexName, value)));
+    return rows.flat();
+  }
+  async firstIndexedQuery(storeName, candidates) {
+    const candidate = candidates.find(([, value]) => value !== void 0 && value !== null);
+    if (!candidate) return this.all(storeName);
+    return this.allByIndex(storeName, candidate[0], candidate[1]);
   }
   async request(request) {
     return new Promise((resolve, reject) => {
@@ -1479,23 +2637,29 @@ var IndexedDbIndexStore = class {
       tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
     });
   }
+  async deleteFromStore(storeName, predicate) {
+    const tx = this.requireDb().transaction(storeName, "readwrite");
+    const store = tx.objectStore(storeName);
+    const cursorRequest = store.openCursor();
+    cursorRequest.onsuccess = () => {
+      const cursor = cursorRequest.result;
+      if (!cursor) return;
+      if (predicate(cursor.value)) cursor.delete();
+      cursor.continue();
+    };
+    await new Promise((resolve, reject) => {
+      cursorRequest.onerror = () => reject(cursorRequest.error ?? new Error("IndexedDB cursor failed"));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("IndexedDB transaction failed"));
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
+    });
+  }
 };
-function ensureObjectStore(db, name, keyPath, indexes) {
-  if (db.objectStoreNames.contains(name)) return;
-  const store = db.createObjectStore(name, { keyPath });
+function ensureObjectStore(db, tx, name, keyPath, indexes) {
+  const store = db.objectStoreNames.contains(name) ? tx.objectStore(name) : db.createObjectStore(name, { keyPath });
   for (const indexName of indexes) {
     if (!store.indexNames.contains(indexName)) store.createIndex(indexName, indexName, { unique: false });
   }
-}
-function deleteByPredicate(store, predicate) {
-  if (!store) return;
-  const cursorRequest = store.openCursor();
-  cursorRequest.onsuccess = () => {
-    const cursor = cursorRequest.result;
-    if (!cursor) return;
-    if (predicate(cursor.value)) cursor.delete();
-    cursor.continue();
-  };
 }
 
 // src/index/memory-index-store.ts
@@ -1773,16 +2937,26 @@ function createDefaultProjectionRegistry() {
     version: projectionVersion("livingCostSummary"),
     compute: async (store) => {
       const livingCost = await store.queryExtensions({ namespace: "livingCost" });
+      const atoms = livingCost.length ? await store.queryAtoms({ atomIds: livingCost.map((extension) => extension.ownerId) }) : [];
+      const atomById = new Map(atoms.map((atom) => [atom.atomId, atom]));
+      const dedupedLivingCost = dedupeLivingCostExtensions(livingCost, atomById);
+      const totalAmount = dedupedLivingCost.reduce((sum2, extension) => {
+        const atom = atomById.get(extension.ownerId);
+        return sum2 + Number(atom?.value.amount ?? 0);
+      }, 0);
+      const totalDays = dedupedLivingCost.reduce((sum2, extension) => sum2 + Number(extension.payload.days ?? 0), 0);
       return [{
         projectionId: projectionId("livingCostSummary", "global"),
         namespace: "livingCostSummary",
         key: "global",
         ownerType: "global",
         payload: {
-          count: livingCost.length,
-          totalDays: livingCost.reduce((sum, extension) => sum + Number(extension.payload.days ?? 0), 0)
+          count: dedupedLivingCost.length,
+          totalDays,
+          totalAmount,
+          dailyAverage: totalDays > 0 ? totalAmount / totalDays : 0
         },
-        dependencies: livingCost.map((extension) => String(extension.payload.sourcePath)).filter(Boolean),
+        dependencies: dedupedLivingCost.map((extension) => String(extension.payload.sourcePath)).filter(Boolean),
         dirty: false,
         computedAt: Date.now(),
         version: projectionVersion("livingCostSummary")
@@ -1791,10 +2965,25 @@ function createDefaultProjectionRegistry() {
   });
   return registry;
 }
+function dedupeLivingCostExtensions(extensions, atomById) {
+  const seen = /* @__PURE__ */ new Set();
+  return extensions.filter((extension) => {
+    const atom = atomById.get(extension.ownerId);
+    const key = [
+      atom?.sourcePath ?? "",
+      atom?.displayText ?? atom?.cleanText ?? atom?.text ?? "",
+      Number(atom?.value.amount ?? 0),
+      Number(extension.payload.days ?? 0)
+    ].join("|");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 async function financeRows(store) {
   const walletExtensions = await store.queryExtensions({ namespace: "wallet" });
   const atoms = walletExtensions.length ? await store.queryAtoms({ atomIds: walletExtensions.map((extension) => extension.ownerId) }) : [];
-  const tags = atoms.length ? await store.queryTags({}) : [];
+  const tags = atoms.length ? await store.queryTags({ atomIds: atoms.map((atom) => atom.atomId) }) : [];
   const atomById = new Map(atoms.map((atom) => [atom.atomId, atom]));
   const tagsByAtom = /* @__PURE__ */ new Map();
   for (const tag of tags) {
@@ -1806,7 +2995,7 @@ async function financeRows(store) {
     return {
       atomId: extension.ownerId,
       amount: Number(extension.payload.amount ?? 0),
-      day: String(extension.payload.billingDate ?? extension.payload.billDate ?? "undated"),
+      day: String(dateFromTimestamp2(atom?.occurredAt) ?? extension.payload.billingDate ?? extension.payload.billDate ?? "undated"),
       category: atomTags.find((tag) => !["\u8BB0\u8D26", "\u8F6C\u8D26"].includes(tag)) ?? "uncategorized",
       sourcePath: String(extension.payload.sourcePath ?? atom?.sourcePath ?? ""),
       isTransfer: atomTags.includes("\u8F6C\u8D26")
@@ -1814,12 +3003,16 @@ async function financeRows(store) {
   });
 }
 async function objectSummaryProjection(store, object, namespace) {
-  const links = await store.queryLinks({ targetPath: object.sourcePath });
-  const atoms = links.length ? await store.queryAtoms({ atomIds: links.map((link) => link.atomId) }) : [];
+  const atoms = await profileAtomsForObject(store, object);
   const extensions = atoms.length ? await store.queryExtensions({ ownerIds: atoms.map((atom) => atom.atomId) }) : [];
   const walletExtensions = extensions.filter((extension) => extension.namespace === "wallet");
   const config = (await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }))[0]?.payload ?? {};
   const total = sumAmounts(walletExtensions);
+  const eventAtoms = atoms.filter((atom) => atom.atomType === "event");
+  const billAtoms = atoms.filter((atom) => atom.atomType === "bill");
+  const totalTime = eventAtoms.reduce((sum2, atom) => sum2 + Number(atom.value.time ?? 0), 0);
+  const emotionValues = eventAtoms.map((atom) => Number(atom.value.emotion ?? 0)).filter((value) => value !== 0);
+  const averageEmotion = emotionValues.length ? emotionValues.reduce((sum2, value) => sum2 + value, 0) / emotionValues.length : 0;
   const creditLimit = Number(config.creditLimit ?? 0);
   const liabilities = Math.abs(Math.min(0, total));
   const availableCredit = creditLimit > 0 ? Math.max(0, creditLimit - liabilities) : null;
@@ -1835,8 +3028,12 @@ async function objectSummaryProjection(store, object, namespace) {
       name: object.name,
       sourcePath: object.sourcePath,
       atomCount: atoms.length,
+      eventCount: eventAtoms.length,
+      transactionCount: billAtoms.length,
+      totalTime,
+      averageEmotion,
       totalAmount: total,
-      balance: total + Number(config.initialBalance ?? 0),
+      balance: total,
       liabilities,
       creditLimit,
       availableCredit,
@@ -1853,7 +3050,7 @@ async function objectSummaryProjection(store, object, namespace) {
   };
 }
 function sumAmounts(extensions) {
-  return extensions.reduce((sum, extension) => sum + Number(extension.payload.amount ?? 0), 0);
+  return extensions.reduce((sum2, extension) => sum2 + Number(extension.payload.amount ?? 0), 0);
 }
 function namespaceVersion(namespace) {
   switch (namespace) {
@@ -1868,6 +3065,12 @@ function namespaceVersion(namespace) {
     default:
       return `${namespace}@1`;
   }
+}
+function dateFromTimestamp2(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 // src/source/ObsidianSourceAdapter.ts
@@ -1958,38 +3161,6 @@ function fallbackInfo(path) {
   };
 }
 
-// src/view/view-registry.ts
-var ViewRegistry = class {
-  renderers = /* @__PURE__ */ new Map();
-  register(name, renderer) {
-    this.renderers.set(name, renderer);
-  }
-  async render(name, container, context, params = {}) {
-    const renderer = this.renderers.get(name);
-    container.empty();
-    if (!renderer) {
-      container.createDiv({ text: `Unknown LifeOS view: ${name}` });
-      return;
-    }
-    await renderer(container, context, params);
-  }
-};
-function parseViewBlock(source) {
-  const lines = source.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  let name = "diagnostics";
-  const params = {};
-  for (const line of lines) {
-    const [key, ...rest] = line.split(":");
-    if (key && rest.length) {
-      params[key.trim()] = rest.join(":").trim();
-    } else if (line) {
-      name = line;
-    }
-  }
-  if (params.type) name = params.type;
-  return { name, params };
-}
-
 // src/view/filter-bar.ts
 function applyFilterBar(items, state = {}) {
   const matchMode = state.matchMode ?? "and";
@@ -2006,6 +3177,19 @@ function applyFilterBar(items, state = {}) {
   const sort = state.sort;
   if (!sort) return filtered;
   return filtered.sort((left, right) => compareValues(readSortValue(left, sort), readSortValue(right, sort), sort.direction));
+}
+function saveFilterState(storage, key, state) {
+  storage?.setItem(key, JSON.stringify(state));
+}
+function loadFilterState(storage, key) {
+  if (!storage) return {};
+  const raw = storage.getItem(key);
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return {};
+  }
 }
 function searchPredicate(search) {
   const needle = search?.trim().toLowerCase();
@@ -2027,7 +3211,7 @@ function chipsPredicate(field, chips, matchMode) {
   };
 }
 function datePredicate(startDate, endDate) {
-  const start = startDate ? startOfDay(startDate) : null;
+  const start = startDate ? startOfDay2(startDate) : null;
   const end = endDate ? endOfDay(endDate) : null;
   if (start === null && end === null) return null;
   return (item) => {
@@ -2062,7 +3246,7 @@ function itemDate(item) {
   }
   return null;
 }
-function startOfDay(value) {
+function startOfDay2(value) {
   const date = new Date(value);
   date.setHours(0, 0, 0, 0);
   return date.getTime();
@@ -2074,14 +3258,15 @@ function endOfDay(value) {
 }
 
 // src/view/view-kit.ts
+var DEFAULT_PROGRESSIVE_PAGE_SIZE = 50;
 var ViewKit = class {
   static renderDisplayParts(container, parts, fallback = "") {
     container.empty();
-    const safeParts = parts.length ? parts : [{ type: "text", text: fallback }];
+    const safeParts = parts.length ? parts : [{ type: "text", text: fallback || "\u672A\u547D\u540D\u8BB0\u5F55" }];
     for (const part of safeParts) {
       if (part.type === "link") {
         container.createEl("a", {
-          cls: "internal-link",
+          cls: "internal-link lifeos-display-link",
           text: part.text,
           attr: { "data-href": part.target, href: part.target }
         });
@@ -2092,12 +3277,28 @@ var ViewKit = class {
   }
   static renderSourceRef(app, container, item) {
     const date = item.occurredAt ? formatDate(item.occurredAt) : pathDate(item.sourcePath);
-    const ref = container.createEl("span", {
+    const ref = container.createEl("button", {
       cls: "lifeos-source-ref",
-      text: `R:${date}`
+      text: `\u6765\u6E90 ${date}`,
+      attr: { type: "button", title: item.sourcePath }
     });
-    ref.addEventListener("click", () => {
+    this.bindSourceOpen(app, ref, item);
+  }
+  static bindSourceOpen(app, element, item) {
+    if (!item.sourcePath) return;
+    element.addClass("lifeos-source-openable");
+    const open = () => {
       void app.workspace.openLinkText(item.sourcePath, item.sourcePath, false, { eState: { line: item.line } });
+    };
+    element.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      open();
+    });
+    element.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      open();
     });
   }
   static renderMetricCards(container, metrics) {
@@ -2108,66 +3309,1235 @@ var ViewKit = class {
       card.createDiv({ cls: "lifeos-metric-value", text: String(value) });
     }
   }
+  static renderEmptyState(container, title, detail = "") {
+    const empty = container.createDiv({ cls: "lifeos-empty" });
+    empty.createDiv({ cls: "lifeos-empty-title", text: title });
+    if (detail) empty.createDiv({ cls: "lifeos-empty-detail", text: detail });
+  }
+  static renderModuleShell(container, options) {
+    const shell = container.createDiv({ cls: "lifeos-module" });
+    const header = shell.createDiv({ cls: "lifeos-module-header" });
+    const titleWrap = header.createDiv({ cls: "lifeos-module-title-wrap" });
+    const titleEl = titleWrap.createDiv({ cls: "lifeos-module-title", text: options.title });
+    const metaEl = titleWrap.createDiv({ cls: "lifeos-module-meta" });
+    if (options.actionLabel && options.onAction) {
+      header.createEl("button", { cls: "lifeos-module-action", text: options.actionLabel }).addEventListener("click", options.onAction);
+    }
+    const body = shell.createDiv({ cls: "lifeos-module-body" });
+    const setCount = (count = options.count, detail = options.detail) => {
+      const meta = moduleMeta(count, detail, options.countSuffix);
+      metaEl.textContent = meta;
+      metaEl.style.display = meta ? "" : "none";
+    };
+    Object.assign(body, { shell, header, titleEl, metaEl, body, setCount });
+    setCount(options.count, options.detail);
+    return body;
+  }
+  static renderSegmentedControl(container, options) {
+    container.empty();
+    const bar = container.createDiv({
+      cls: "lifeos-segmented",
+      attr: { role: "tablist", "aria-label": options.ariaLabel ?? "\u89C6\u56FE\u7B5B\u9009" }
+    });
+    for (const item of options.options) {
+      const active = item.key === options.value;
+      const button = bar.createEl("button", {
+        cls: `lifeos-segment${active ? " is-active" : ""}`,
+        attr: {
+          type: "button",
+          role: "tab",
+          "aria-selected": active ? "true" : "false",
+          "data-value": item.key
+        }
+      });
+      button.createEl("span", { text: item.label });
+      if (item.count !== void 0) button.createEl("span", { cls: "lifeos-segment-count", text: String(item.count) });
+      button.addEventListener("click", () => {
+        if (!active) options.onChange(item.key);
+      });
+    }
+  }
   static renderDataTable(container, dataset, columns) {
+    if (!dataset.items.length) {
+      this.renderEmptyState(container, "\u6682\u65E0\u6570\u636E", "\u8BF7\u5148\u6267\u884C LifeOS: rebuild index\uFF0C\u6216\u68C0\u67E5\u9875\u9762 Frontmatter supertag \u4E0E\u8BB0\u5F55\u94FE\u63A5\u3002");
+      return;
+    }
+    const normalized = columns.map((column) => typeof column === "string" ? { key: column, label: column } : column);
     const table = container.createEl("table", { cls: "lifeos-table" });
     const head = table.createEl("thead").createEl("tr");
-    for (const column of columns) head.createEl("th", { text: column });
+    for (const column of normalized) head.createEl("th", { text: column.label });
     const body = table.createEl("tbody");
     for (const item of dataset.items) {
       const row = body.createEl("tr");
-      for (const column of columns) row.createEl("td", { text: String(item[column] ?? "") });
+      for (const column of normalized) {
+        const value = column.format ? column.format(item[column.key], item) : String(item[column.key] ?? "");
+        row.createEl("td", { cls: column.numeric ? "lifeos-number" : void 0, text: value });
+      }
     }
   }
-  static renderTimeline(app, container, atoms) {
-    const timeline = container.createDiv({ cls: "lifeos-timeline" });
-    for (const atom of atoms) {
-      const item = timeline.createDiv({ cls: "lifeos-timeline-item" });
-      const text = item.createDiv();
-      this.renderDisplayParts(text, atom.displayParts, atom.displayText);
-      this.renderSourceRef(app, item, atom);
+  static renderObjectCards(container, items, options = {}) {
+    if (!items.length) {
+      this.renderEmptyState(container, "\u6682\u65E0\u5BF9\u8C61", "\u7D22\u5F15\u91CC\u8FD8\u6CA1\u6709\u53EF\u5C55\u793A\u7684\u5BF9\u8C61\u3002");
+      return;
+    }
+    const grid = container.createDiv({ cls: "lifeos-card-grid" });
+    for (const item of items) {
+      const card = grid.createDiv({ cls: "lifeos-object-card" });
+      card.createDiv({ cls: "lifeos-object-title", text: String(item[options.titleKey ?? "name"] ?? "\u672A\u547D\u540D") });
+      const subtitle = options.subtitle?.(item);
+      if (subtitle) card.createDiv({ cls: "lifeos-object-subtitle", text: subtitle });
+      if (options.stats?.length) {
+        const stats = card.createDiv({ cls: "lifeos-object-stats" });
+        for (const stat of options.stats) {
+          const statNode = stats.createDiv({ cls: "lifeos-object-stat" });
+          statNode.createDiv({ cls: "lifeos-object-stat-value", text: stat.format ? stat.format(item[stat.key], item) : String(item[stat.key] ?? "") });
+          statNode.createDiv({ cls: "lifeos-object-stat-label", text: stat.label });
+        }
+      }
     }
   }
-  static renderTransactionList(app, container, atoms) {
-    const tableDataset = {
-      kind: "transactions",
-      generatedAt: Date.now(),
-      source: "query",
-      items: atoms.map((atom) => ({
-        date: atom.occurredAt ? formatDate(atom.occurredAt) : "",
-        text: atom.displayText,
-        amount: atom.value.amount ?? "",
-        sourcePath: atom.sourcePath
-      }))
-    };
-    this.renderDataTable(container, tableDataset, ["date", "text", "amount", "sourcePath"]);
-    for (const atom of atoms) {
-      const ref = container.createDiv();
-      this.renderSourceRef(app, ref, atom);
+  static renderRankList(container, options) {
+    const rows = Array.isArray(options.rows) ? options.rows : [];
+    if (!rows.length) {
+      this.renderEmptyState(container, options.emptyText ?? "\u6682\u65E0\u6392\u884C", "\u5F53\u524D\u6570\u636E\u96C6\u4E2D\u6CA1\u6709\u53EF\u6392\u884C\u7684\u8BB0\u5F55\u3002");
+      return;
     }
-  }
-  static renderFilterBar(container, itemsOrInput, onChange, state = {}) {
-    const bar = container.createDiv({ cls: "lifeos-filterbar" });
-    const input = bar.createEl("input", {
-      type: "search",
-      placeholder: "Filter"
+    const list = container.createDiv({ cls: "lifeos-rank-list" });
+    const maxValue = Math.max(1, ...rows.map((row) => Math.abs(rankValue(row))));
+    rows.forEach((row, index) => {
+      const target = row.target ?? row.path ?? "";
+      const label = row.label ?? row.name ?? (target || "\u672A\u547D\u540D");
+      const value = rankValue(row);
+      const pct = Math.max(4, Math.min(100, Math.abs(value) / maxValue * 100));
+      const item = list.createDiv({ cls: "lifeos-rank-row" });
+      item.createDiv({ cls: "lifeos-rank-index", text: String(index + 1) });
+      const main = item.createDiv({ cls: "lifeos-rank-main" });
+      if (target) {
+        const link = main.createEl("a", {
+          cls: "internal-link lifeos-rank-name",
+          text: label,
+          attr: { "data-href": target, href: target }
+        });
+        link.addEventListener("click", () => {
+          void options.app?.workspace.openLinkText(target, target, false);
+        });
+      } else {
+        main.createDiv({ cls: "lifeos-rank-name", text: label });
+      }
+      main.createDiv({ cls: "lifeos-rank-meta", text: options.formatMeta?.(row) ?? defaultRankMeta(row) });
+      const side = item.createDiv({ cls: "lifeos-rank-side" });
+      side.createDiv({ cls: "lifeos-rank-value", text: options.formatValue?.(value, row) ?? defaultRankValue(row) });
+      const track = side.createDiv({ cls: "lifeos-rank-track" });
+      track.createDiv({ cls: "lifeos-rank-bar", attr: { style: `width:${pct.toFixed(1)}%` } });
+      const evidence = (row.evidence ?? []).slice(0, Math.max(1, options.maxEvidence ?? 2));
+      if (evidence.length && options.app) {
+        const evidenceHost = side.createDiv({ cls: "lifeos-rank-evidence" });
+        for (const evidenceItem of evidence) {
+          this.renderSourceRef(options.app, evidenceHost, typeof evidenceItem === "string" ? { sourcePath: evidenceItem } : evidenceItem);
+        }
+      }
     });
-    input.value = state.search ?? "";
-    input.addEventListener("input", () => {
+  }
+  static renderDebugPanel(container, options = {}) {
+    const rows = options.rows?.length ? [...options.rows] : defaultDebugRows(options.dataset, options.interaction);
+    const body = this.renderModuleShell(container, {
+      title: options.title ?? "Debug",
+      count: rows.length,
+      detail: "\u8BCA\u65AD\u4FE1\u606F"
+    });
+    body.addClass("lifeos-debug-body");
+    for (const [key, value] of rows) {
+      const row = body.createDiv({ cls: "lifeos-debug-row" });
+      row.createDiv({ cls: "lifeos-debug-key", text: String(key) });
+      row.createDiv({ cls: "lifeos-debug-value", text: sanitizeDebugValue(formatDebugValue(value)) });
+    }
+  }
+  static renderTimeline(app, container, atoms, pageSize = DEFAULT_PROGRESSIVE_PAGE_SIZE) {
+    const timeline = container.createDiv({ cls: "lifeos-timeline" });
+    this.renderProgressiveList(container, {
+      items: atoms,
+      pageSize,
+      label: "\u65F6\u95F4\u7EBF",
+      list: timeline,
+      emptyText: "\u6682\u65E0\u4E8B\u4EF6",
+      emptyDetail: "\u5F53\u524D\u7B5B\u9009\u6761\u4EF6\u4E0B\u6CA1\u6709\u53EF\u5C55\u793A\u7684\u4E8B\u4EF6\u3002",
+      renderItem: (list, atom) => {
+        const item = list.createDiv({ cls: "lifeos-timeline-item" });
+        this.bindSourceOpen(app, item, atom);
+        item.createDiv({ cls: "lifeos-timeline-date", text: atom.occurredAt ? formatDate(atom.occurredAt) : pathDate(atom.sourcePath) });
+        const text = item.createDiv({ cls: "lifeos-timeline-text" });
+        this.renderDisplayParts(text, atom.displayParts, atom.displayText);
+        const evidence = item.createDiv({ cls: "lifeos-timeline-evidence" });
+        this.renderSourceRef(app, evidence, atom);
+      }
+    });
+  }
+  static renderTransactionList(app, container, atoms, pageSize = DEFAULT_PROGRESSIVE_PAGE_SIZE) {
+    if (!atoms.length) {
+      this.renderEmptyState(container, "\u6682\u65E0\u4EA4\u6613", "\u5F53\u524D\u5BF9\u8C61\u8FD8\u6CA1\u6709\u5173\u8054\u5230\u8D26\u5355\u539F\u5B50\u3002");
+      return;
+    }
+    const list = container.createDiv({ cls: "lifeos-transaction-list" });
+    this.renderProgressiveList(container, {
+      items: atoms,
+      pageSize,
+      label: "\u4EA4\u6613",
+      list,
+      renderItem: (target, atom) => {
+        const amount = Number(atom.value.amount ?? 0);
+        const row = target.createDiv({ cls: `lifeos-transaction-row${amount > 0 ? " is-income" : amount < 0 ? " is-expense" : ""}` });
+        this.bindSourceOpen(app, row, atom);
+        const main = row.createDiv({ cls: "lifeos-transaction-main" });
+        const text = main.createDiv({ cls: "lifeos-transaction-text" });
+        this.renderDisplayParts(text, atom.displayParts, atom.displayText);
+        const meta = main.createDiv({ cls: "lifeos-transaction-meta" });
+        meta.createEl("span", { text: atom.occurredAt ? formatDate(atom.occurredAt) : pathDate(atom.sourcePath) });
+        this.renderSourceRef(app, meta, atom);
+        row.createDiv({ cls: "lifeos-transaction-amount", text: formatMoney(amount) });
+      }
+    });
+  }
+  static atomsToCsv(atoms) {
+    const columns = [
+      ["date", (atom) => atom.occurredAt ? formatDate(atom.occurredAt) : ""],
+      ["type", (atom) => atom.atomType],
+      ["text", (atom) => atom.displayText || atom.cleanText || atom.text],
+      ["amount", (atom) => atom.value.amount ?? ""],
+      ["time", (atom) => atom.value.time ?? ""],
+      ["emotion", (atom) => atom.value.emotion ?? ""],
+      ["tags", (atom) => atomFacetList(atom, "tags").join(" | ")],
+      ["links", (atom) => atomFacetList(atom, "links").join(" | ")],
+      ["source", (atom) => atom.sourcePath],
+      ["line", (atom) => atom.line ?? ""]
+    ];
+    return [
+      columns.map(([label]) => csvCell(label)).join(","),
+      ...atoms.map((atom) => columns.map(([, read]) => csvCell(read(atom))).join(","))
+    ].join("\r\n");
+  }
+  static exportAtomsToCsv(atoms, fileName = "lifeos-export.csv") {
+    const csv = this.atomsToCsv(atoms);
+    triggerCsvDownload(csv, fileName);
+    return csv;
+  }
+  static renderProgressiveRows(container, rows, renderRow, options = {}) {
+    const pageSize = Math.max(1, Number(options.pageSize ?? DEFAULT_PROGRESSIVE_PAGE_SIZE) || DEFAULT_PROGRESSIVE_PAGE_SIZE);
+    let rendered = 0;
+    const footer = rows.length > pageSize ? container.createDiv({ cls: "lifeos-progressive-footer" }) : null;
+    const status = footer?.createDiv({ cls: "lifeos-progressive-status" });
+    const button = footer?.createEl("button", { cls: "lifeos-progressive-button", text: "\u52A0\u8F7D\u66F4\u591A" });
+    const renderNext = () => {
+      const next = rows.slice(rendered, rendered + pageSize);
+      for (const row of next) renderRow(row);
+      rendered += next.length;
+      if (status) status.textContent = `${options.label ?? "\u5217\u8868"} ${Math.min(rendered, rows.length)} / ${rows.length}`;
+      if (button && rendered >= rows.length) button.style.display = "none";
+    };
+    button?.addEventListener("click", renderNext);
+    renderNext();
+  }
+  static renderProgressiveList(container, options) {
+    const rows = Array.isArray(options.items) ? options.items : [];
+    const pageSize = Math.max(1, Number(options.pageSize ?? DEFAULT_PROGRESSIVE_PAGE_SIZE) || DEFAULT_PROGRESSIVE_PAGE_SIZE);
+    const list = options.list ?? container.createDiv({ cls: options.listClass ?? "lifeos-progressive-list" });
+    let rendered = 0;
+    if (!rows.length) {
+      this.renderEmptyState(list, options.emptyText ?? "\u6682\u65E0\u8BB0\u5F55", options.emptyDetail ?? "\u5F53\u524D\u5217\u8868\u6CA1\u6709\u53EF\u5C55\u793A\u7684\u8BB0\u5F55\u3002");
+      return { renderNext: () => void 0, shown: () => 0, total: 0 };
+    }
+    const footerContainer = options.footerHost ?? container;
+    const footer = rows.length > pageSize ? footerContainer.createDiv({ cls: "lifeos-progressive-footer" }) : null;
+    const status = footer?.createDiv({ cls: "lifeos-progressive-status" });
+    const button = footer?.createEl("button", { cls: "lifeos-progressive-button", text: "\u52A0\u8F7D\u66F4\u591A" });
+    const renderNext = () => {
+      const next = rows.slice(rendered, rendered + pageSize);
+      next.forEach((row, offset) => options.renderItem(list, row, rendered + offset));
+      rendered += next.length;
+      if (status) status.textContent = `${options.label ?? "\u5217\u8868"} ${Math.min(rendered, rows.length)} / ${rows.length}`;
+      if (button && rendered >= rows.length) button.style.display = "none";
+    };
+    button?.addEventListener("click", renderNext);
+    renderNext();
+    return { renderNext, shown: () => rendered, total: rows.length };
+  }
+  static renderFilterBar(container, itemsOrInput, onChange, state = {}, options = {}) {
+    container.empty();
+    const storage = options.storage ?? safeSessionStorage();
+    const currentState = { ...state, ...options.storageKey ? loadFilterState(storage, options.storageKey) : {} };
+    const isDatasetMode = Array.isArray(itemsOrInput);
+    const sourceItems = isDatasetMode ? itemsOrInput : [];
+    const collapsible = options.collapsible ?? isDatasetMode;
+    let collapsed = collapsible ? options.collapsedByDefault ?? true : false;
+    const bar = container.createDiv({ cls: `lifeos-filterbar${collapsed ? " is-collapsed" : ""}` });
+    const summary = bar.createDiv({ cls: "lifeos-filterbar-summary" });
+    const toggleButton = collapsible ? summary.createEl("button", {
+      cls: "lifeos-filterbar-toggle",
+      text: collapsed ? "\u7B5B\u9009" : "\u6536\u8D77",
+      attr: { type: "button" }
+    }) : null;
+    const count = summary.createDiv({ cls: "lifeos-filterbar-count" });
+    const content = bar.createDiv({ cls: "lifeos-filterbar-content" });
+    const input = content.createEl("input", {
+      type: "search",
+      placeholder: options.placeholder ?? "\u641C\u7D22"
+    });
+    input.value = currentState.search ?? "";
+    const facetHost = isDatasetMode && options.facets !== false ? content.createDiv({ cls: "lifeos-filterbar-facets" }) : null;
+    const controls = content.createDiv({ cls: "lifeos-filterbar-controls" });
+    let matchModeButton = null;
+    if (facetHost) {
+      matchModeButton = controls.createEl("button", {
+        cls: "lifeos-filterbar-mode",
+        text: (currentState.matchMode ?? "and").toUpperCase(),
+        attr: { type: "button", title: "\u5207\u6362\u6807\u7B7E/\u94FE\u63A5\u5339\u914D\u6A21\u5F0F" }
+      });
+    }
+    const clearButton = controls.createEl("button", {
+      cls: "lifeos-filterbar-clear",
+      text: "\u6E05\u9664",
+      attr: { type: "button" }
+    });
+    const setCollapsed = () => {
+      bar.toggleClass("is-collapsed", collapsed);
+      content.style.display = collapsed ? "none" : "";
+      if (toggleButton) toggleButton.textContent = collapsed ? "\u7B5B\u9009" : "\u6536\u8D77";
+    };
+    toggleButton?.addEventListener("click", () => {
+      collapsed = !collapsed;
+      setCollapsed();
+    });
+    setCollapsed();
+    const emit = () => {
+      if (options.storageKey) saveFilterState(storage, options.storageKey, currentState);
       if (typeof itemsOrInput === "function") {
         itemsOrInput(input.value);
+        count.textContent = input.value ? "\u5DF2\u7B5B\u9009" : "\u5168\u90E8";
         return;
       }
-      const next = { ...state, search: input.value };
-      onChange?.(applyFilterBar(itemsOrInput, next), next);
+      const visible = applyFilterBar(itemsOrInput, currentState);
+      count.textContent = `${visible.length} / ${itemsOrInput.length}`;
+      onChange?.(visible, { ...currentState });
+    };
+    const rerenderFacets = () => {
+      if (!facetHost) return;
+      facetHost.empty();
+      const policy = options.facetPolicy ?? {};
+      const maxChips = policy.maxVisible ?? options.maxFacetChips ?? 8;
+      if (policy.tags !== false) {
+        renderFacetGroup(facetHost, "\u6807\u7B7E", "tags", collectFacetValues(sourceItems, "tags", facetPolicyFor("tags", policy)), currentState, emit, maxChipsFor("tags", policy, maxChips));
+      }
+      if (policy.links !== false) {
+        renderFacetGroup(facetHost, "\u94FE\u63A5", "links", collectFacetValues(sourceItems, "links", facetPolicyFor("links", policy)), currentState, emit, maxChipsFor("links", policy, maxChips));
+      }
+    };
+    input.addEventListener("input", () => {
+      currentState.search = input.value;
+      emit();
     });
+    matchModeButton?.addEventListener("click", () => {
+      currentState.matchMode = (currentState.matchMode ?? "and") === "and" ? "or" : "and";
+      matchModeButton.textContent = currentState.matchMode.toUpperCase();
+      emit();
+    });
+    clearButton.addEventListener("click", () => {
+      input.value = "";
+      delete currentState.search;
+      delete currentState.tags;
+      delete currentState.links;
+      delete currentState.startDate;
+      delete currentState.endDate;
+      delete currentState.sort;
+      currentState.matchMode = "and";
+      if (matchModeButton) matchModeButton.textContent = "AND";
+      for (const field of Array.from(content.querySelectorAll?.("input, select") ?? [])) {
+        if ("value" in field) field.value = "";
+      }
+      rerenderFacets();
+      emit();
+    });
+    if (options.dateRange) {
+      const start = content.createEl("input", { type: "date", attr: { "aria-label": "\u5F00\u59CB\u65E5\u671F" } });
+      const end = content.createEl("input", { type: "date", attr: { "aria-label": "\u7ED3\u675F\u65E5\u671F" } });
+      start.value = currentState.startDate ?? "";
+      end.value = currentState.endDate ?? "";
+      start.addEventListener("input", () => {
+        currentState.startDate = start.value;
+        emit();
+      });
+      end.addEventListener("input", () => {
+        currentState.endDate = end.value;
+        emit();
+      });
+    }
+    if (options.sortFields?.length) {
+      const sortSelect = content.createEl("select", { attr: { "aria-label": "\u6392\u5E8F" } });
+      sortSelect.createEl("option", { text: "\u9ED8\u8BA4", attr: { value: "" } });
+      for (const field of options.sortFields) {
+        sortSelect.createEl("option", { text: field.label, attr: { value: field.key } });
+      }
+      sortSelect.value = currentState.sort?.key ?? "";
+      sortSelect.addEventListener("change", () => {
+        const field = options.sortFields?.find((item) => item.key === sortSelect.value);
+        if (field) {
+          currentState.sort = {
+            key: field.key,
+            direction: field.direction ?? "desc",
+            numeric: field.numeric,
+            absolute: field.absolute
+          };
+        } else {
+          delete currentState.sort;
+        }
+        emit();
+      });
+    }
+    rerenderFacets();
+    if (options.emitInitial) emit();
+    else if (isDatasetMode) count.textContent = `${sourceItems.length} / ${sourceItems.length}`;
+    else count.textContent = input.value ? "\u5DF2\u7B5B\u9009" : "\u5168\u90E8";
   }
 };
+function renderFacetGroup(container, label, field, values, state, emit, maxChips = 24) {
+  if (!values.length) return;
+  const group = container.createDiv({ cls: "lifeos-filterbar-facet-group" });
+  group.createDiv({ cls: "lifeos-filterbar-facet-label", text: label });
+  const selected = new Set(state[field] ?? []);
+  const visibleValues = visibleFacetValues(values, selected, maxChips);
+  for (const value of visibleValues) {
+    const active = selected.has(value);
+    const chip = group.createEl("button", {
+      cls: `lifeos-filterbar-chip${active ? " is-active" : ""}`,
+      text: value,
+      attr: { type: "button" }
+    });
+    chip.addEventListener("click", () => {
+      const next = new Set(state[field] ?? []);
+      if (next.has(value)) next.delete(value);
+      else next.add(value);
+      const values2 = [...next];
+      if (values2.length) state[field] = values2;
+      else delete state[field];
+      chip.toggleClass?.("is-active", next.has(value));
+      emit();
+    });
+  }
+  const hiddenCount = Math.max(0, values.length - visibleValues.length);
+  if (hiddenCount > 0) group.createDiv({ cls: "lifeos-filterbar-more", text: `+${hiddenCount}` });
+}
+function visibleFacetValues(values, selected, maxChips) {
+  const limit = Math.max(1, maxChips);
+  const visible = new Set(values.slice(0, limit));
+  for (const value of selected) {
+    if (values.includes(value)) visible.add(value);
+  }
+  return [...visible].sort((left, right) => values.indexOf(left) - values.indexOf(right));
+}
+function facetPolicyFor(field, policy) {
+  const scoped = policy[field];
+  return {
+    ...policy,
+    ...scoped && typeof scoped === "object" ? scoped : {}
+  };
+}
+function maxChipsFor(field, policy, fallback) {
+  const scoped = policy[field];
+  return scoped && typeof scoped === "object" && scoped.maxVisible ? scoped.maxVisible : fallback;
+}
+function collectFacetValues(items, field, policy = {}) {
+  const counts = /* @__PURE__ */ new Map();
+  const excluded = new Set((policy.excludeValues ?? []).map(normalizeFacetValue).filter(Boolean));
+  for (const item of items) {
+    const values = Array.isArray(item[field]) ? item[field] ?? [] : [];
+    for (const raw of values) {
+      const value = normalizeFacetValue(raw);
+      if (!value) continue;
+      if (excluded.has(value)) continue;
+      if (policy.excludePathLike && isPathLikeFacet(value)) continue;
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], "zh-CN")).map(([value]) => value);
+}
+function normalizeFacetValue(value) {
+  return String(value ?? "").replace(/^#/, "").replace(/\.md$/i, "").trim();
+}
+function isPathLikeFacet(value) {
+  return /[\\/]/.test(value) || /\.md$/i.test(value) || /^\d{2}\s/.test(value);
+}
+function safeSessionStorage() {
+  try {
+    return globalThis.sessionStorage;
+  } catch {
+    return void 0;
+  }
+}
+function moduleMeta(count, detail, countSuffix = " \u6761") {
+  return [
+    count === void 0 ? "" : `${count}${countSuffix}`,
+    detail ?? ""
+  ].filter(Boolean).join(" \xB7 ");
+}
+function rankValue(row) {
+  return Number(row.value ?? row.count ?? row.money ?? row.time ?? 0) || 0;
+}
+function defaultRankMeta(row) {
+  if (row.meta) return row.meta;
+  const parts = [];
+  if (row.count !== void 0) parts.push(`${row.count} \u6B21`);
+  if (row.money !== void 0) parts.push(formatMoney(row.money));
+  if (row.time !== void 0) parts.push(`${formatSignedNumber(row.time)}h`);
+  return parts.join(" \xB7 ");
+}
+function defaultRankValue(row) {
+  if (row.money !== void 0) return formatMoney(row.money);
+  if (row.time !== void 0) return formatSignedNumber(row.time);
+  return formatSignedNumber(rankValue(row));
+}
+function defaultDebugRows(dataset, interaction) {
+  const rows = [];
+  if (dataset) {
+    rows.push(["kind", dataset.kind ?? ""]);
+    rows.push(["source", dataset.source ?? ""]);
+    rows.push(["items", Array.isArray(dataset.items) ? dataset.items.length : 0]);
+    rows.push(["metrics", dataset.metrics ?? {}]);
+    rows.push(["warnings", Array.isArray(dataset.warnings) ? dataset.warnings.length : 0]);
+    rows.push(["errors", Array.isArray(dataset.errors) ? dataset.errors.length : 0]);
+  }
+  if (interaction !== void 0) rows.push(["interaction", interaction]);
+  return rows.length ? rows : [["status", "no debug rows"]];
+}
+function formatDebugValue(value) {
+  if (typeof value === "string") return value;
+  if (value === void 0) return "";
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+function sanitizeDebugValue(value) {
+  return value.replace(/[A-Za-z]:[\\/][^\n\r\t"]+/g, "\u672C\u5730\u8DEF\u5F84").replace(/\\\\[^\\/\s"]+\\[^\n\r\t"]+/g, "\u672C\u5730\u8DEF\u5F84");
+}
 function formatDate(value) {
   const date = new Date(value);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
+function formatMoney(value) {
+  const amount = Number(value ?? 0);
+  if (!Number.isFinite(amount)) return "";
+  return `${amount < 0 ? "-" : ""}\xA5${Math.abs(amount).toFixed(2)}`;
+}
+function formatSignedNumber(value) {
+  const number = Number(value ?? 0);
+  if (!Number.isFinite(number)) return "";
+  return number.toFixed(Number.isInteger(number) ? 0 : 2);
+}
+function formatTimestamp(value) {
+  const number = Number(value ?? 0);
+  return number > 0 ? formatDate(number) : "";
+}
 function pathDate(path) {
   return path.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? path.split("/").pop()?.replace(/\.md$/i, "") ?? path;
+}
+function atomFacetList(atom, key) {
+  const value = atom[key];
+  return Array.isArray(value) ? value.map((item) => String(item ?? "")).filter(Boolean) : [];
+}
+function csvCell(value) {
+  const text = value === null || value === void 0 ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
+  return `"${text.replace(/"/g, '""')}"`;
+}
+function triggerCsvDownload(csv, fileName) {
+  try {
+    if (typeof document === "undefined" || typeof Blob === "undefined" || typeof URL === "undefined") return;
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = sanitizeFileName(fileName);
+    link.style.display = "none";
+    document.body?.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  } catch {
+  }
+}
+function sanitizeFileName(value) {
+  const name = value.trim() || "lifeos-export.csv";
+  return name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_");
+}
+
+// src/view/uicore.ts
+var LifeOSUICore = class _LifeOSUICore {
+  static async renderPageStack(container, spec) {
+    const stack = container.createDiv({ cls: `lifeos-uicore-page-stack ${spec.className ?? ""}`.trim() });
+    for (const module2 of spec.modules) {
+      const priority = module2.priority ?? "secondary";
+      const classes = ["lifeos-uicore-layout-module", `is-${priority}`, module2.className].filter(Boolean).join(" ");
+      const host = stack.createDiv({ cls: classes });
+      if (module2.key) host.dataset.lifeosModule = module2.key;
+      if (module2.title) host.createDiv({ cls: "lifeos-uicore-layout-title", text: module2.title });
+      await module2.render(host);
+    }
+  }
+  static renderBoundedList(container, spec) {
+    const body = ViewKit.renderModuleShell(container, {
+      title: spec.title,
+      count: spec.count ?? spec.items.length,
+      detail: spec.detail,
+      actionLabel: spec.actionLabel,
+      onAction: spec.onAction
+    });
+    addClasses(body, "lifeos-uicore-bounded-list", spec.className);
+    if (!spec.items.length) {
+      ViewKit.renderEmptyState(body, spec.emptyTitle ?? "\u6682\u65E0\u6570\u636E", spec.emptyDetail ?? "\u5F53\u524D\u6CA1\u6709\u53EF\u663E\u793A\u7684\u8BB0\u5F55\u3002");
+      return;
+    }
+    ViewKit.renderProgressiveList(body, {
+      items: spec.items,
+      pageSize: spec.pageSize ?? 20,
+      label: spec.title,
+      listClass: spec.listClass ?? "lifeos-uicore-list",
+      renderItem: spec.renderItem
+    });
+  }
+  static renderChartShell(container, spec) {
+    const body = ViewKit.renderModuleShell(container, {
+      title: spec.title,
+      count: spec.count,
+      detail: spec.detail
+    });
+    addClasses(body, "lifeos-uicore-chart-shell", spec.priority ? `is-${spec.priority}` : void 0, spec.className);
+    if (spec.height) body.style.minHeight = `${spec.height}px`;
+    return body;
+  }
+  static renderDivergingBarChart(container, spec) {
+    const rows = [...spec.rows].filter((row) => Number.isFinite(row.value) && row.value !== 0).sort((left, right) => Math.abs(right.value) - Math.abs(left.value)).slice(0, spec.maxRows ?? 12);
+    const body = _LifeOSUICore.renderChartShell(container, {
+      title: spec.title,
+      count: spec.count ?? rows.length,
+      detail: spec.detail,
+      height: spec.height ?? 260,
+      priority: spec.priority,
+      className: spec.className
+    });
+    if (!rows.length) {
+      ViewKit.renderEmptyState(body, spec.emptyTitle ?? "\u6682\u65E0\u56FE\u8868\u6570\u636E", spec.emptyDetail ?? "\u5F53\u524D\u7A97\u53E3\u5185\u6CA1\u6709\u53EF\u7ED8\u5236\u7684\u8BB0\u5F55\u3002");
+      return;
+    }
+    if (!canRenderSvg()) {
+      renderDivergingBarFallback(body, rows, spec.valueLabel);
+      return;
+    }
+    const svg = document.createElementNS(SVG_NS, "svg");
+    const width = 760;
+    const rowHeight = 28;
+    const height = 44 + rows.length * rowHeight;
+    const axisX = 300;
+    const maxValue = Math.max(1, ...rows.map((row) => Math.abs(row.value)));
+    svg.setAttribute("class", spec.className ?? "lifeos-finance-chart");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", spec.title);
+    svg.appendChild(svgLine(axisX, 18, axisX, height - 14, { class: "lifeos-finance-axis" }));
+    rows.forEach((row, index) => {
+      const y = 32 + index * rowHeight;
+      const positive = row.value >= 0;
+      const barWidth = Math.max(4, Math.abs(row.value) / maxValue * 390);
+      const x = positive ? axisX : axisX - barWidth;
+      svg.appendChild(svgText(axisX - 10, y + 5, truncateLabel(row.label, 24), {
+        class: "lifeos-finance-label",
+        "text-anchor": "end"
+      }));
+      const bar = document.createElementNS(SVG_NS, "rect");
+      bar.setAttribute("class", `lifeos-finance-bar ${positive ? "is-income" : "is-expense"}`);
+      bar.setAttribute("x", String(x));
+      bar.setAttribute("y", String(y - 10));
+      bar.setAttribute("width", String(barWidth));
+      bar.setAttribute("height", "18");
+      bar.setAttribute("rx", "3");
+      const title = document.createElementNS(SVG_NS, "title");
+      title.textContent = [row.label, spec.valueLabel(row.value), row.meta].filter(Boolean).join(" \xB7 ");
+      bar.appendChild(title);
+      if (row.target && spec.onOpenTarget) {
+        bar.setAttribute("tabindex", "0");
+        bar.setAttribute("role", "button");
+        bar.addEventListener("click", () => spec.onOpenTarget?.(row));
+      }
+      svg.appendChild(bar);
+      svg.appendChild(svgText(positive ? x + barWidth + 8 : x - 8, y + 5, spec.valueLabel(row.value), {
+        class: `lifeos-finance-value ${positive ? "is-income" : "is-expense"}`,
+        "text-anchor": positive ? "start" : "end"
+      }));
+    });
+    body.appendChild(svg);
+  }
+  static renderLineChart(container, spec) {
+    const points = spec.points.filter((point) => spec.series.some((series) => Number.isFinite(point.values[series.key])));
+    const body = _LifeOSUICore.renderChartShell(container, {
+      title: spec.title,
+      count: spec.count ?? points.length,
+      detail: spec.detail,
+      height: spec.height ?? 290,
+      priority: spec.priority,
+      className: spec.className
+    });
+    spec.renderControls?.(body);
+    if (!points.length || !spec.series.length) {
+      ViewKit.renderEmptyState(body, spec.emptyTitle ?? "\u6682\u65E0\u8D8B\u52BF\u6570\u636E", spec.emptyDetail ?? "\u5F53\u524D\u7A97\u53E3\u5185\u6CA1\u6709\u53EF\u7ED8\u5236\u7684\u8D8B\u52BF\u8BB0\u5F55\u3002");
+      return;
+    }
+    if (!canRenderSvg()) {
+      renderLineChartFallback(body, points, spec);
+      return;
+    }
+    const width = 760;
+    const height = 260;
+    const padding = { left: 56, right: 24, top: 22, bottom: 36 };
+    const chartWidth = width - padding.left - padding.right;
+    const chartHeight = height - padding.top - padding.bottom;
+    const allValues = points.flatMap((point) => spec.series.map((series) => Number(point.values[series.key] ?? 0)));
+    const scale = spec.scale ?? "diverging";
+    const maxValue = Math.max(1, ...allValues.map((value) => scale === "positive" ? value : Math.abs(value)));
+    const x = (index) => padding.left + index / Math.max(1, points.length - 1) * chartWidth;
+    const y = (value) => scale === "positive" ? padding.top + (maxValue - Math.max(0, value)) / maxValue * chartHeight : padding.top + (maxValue - value) / (maxValue * 2) * chartHeight;
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("class", spec.svgClassName ?? "lifeos-finance-trend-svg");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", spec.title);
+    const axisValues = scale === "positive" ? [0, maxValue / 2, maxValue] : [-maxValue, 0, maxValue];
+    for (const value of axisValues) {
+      const lineY = y(value);
+      svg.appendChild(svgLine(padding.left, lineY, width - padding.right, lineY, {
+        class: spec.gridLineClassName?.(value) ?? (value === 0 ? "lifeos-finance-gridline is-zero" : "lifeos-finance-gridline")
+      }));
+      svg.appendChild(svgText(padding.left - 8, lineY + 4, spec.valueLabel(value), {
+        class: spec.axisLabelClassName ?? "lifeos-finance-axis-label",
+        "text-anchor": "end"
+      }));
+    }
+    for (const series of spec.series) {
+      const line = points.map((point, index) => `${index === 0 ? "M" : "L"} ${x(index).toFixed(1)} ${y(Number(point.values[series.key] ?? 0)).toFixed(1)}`).join(" ");
+      svg.appendChild(svgPath(line, { class: series.className ?? `lifeos-finance-trend-line is-${series.key}` }));
+      points.forEach((point, index) => {
+        const value = Number(point.values[series.key] ?? 0);
+        const circle = svgCircle(x(index), y(value), series.radius ?? (series.key === "net" ? 4 : 3), {
+          class: series.pointClassName ?? `lifeos-finance-trend-point is-${series.key}`
+        });
+        const title = document.createElementNS(SVG_NS, "title");
+        title.textContent = spec.pointLabel?.(point, series) ?? `${point.label ?? point.key} ${series.label} ${spec.valueLabel(value)}`;
+        circle.appendChild(title);
+        svg.appendChild(circle);
+      });
+    }
+    const labelEvery = Math.max(1, Math.ceil(points.length / 6));
+    points.forEach((point, index) => {
+      if (index % labelEvery !== 0 && index !== points.length - 1) return;
+      svg.appendChild(svgText(x(index), height - 10, (point.label ?? point.key).slice(5), {
+        class: spec.axisLabelClassName ?? "lifeos-finance-axis-label",
+        "text-anchor": "middle"
+      }));
+    });
+    body.appendChild(svg);
+    if (spec.legend !== false) renderLineChartLegend(body, spec.series);
+  }
+  static renderDualAxisLineChart(container, spec) {
+    const points = spec.points.filter((point) => Number.isFinite(point.leftValue) || Number.isFinite(point.rightValue));
+    const body = _LifeOSUICore.renderChartShell(container, {
+      title: spec.title,
+      count: spec.count ?? points.length,
+      detail: spec.detail,
+      height: spec.height ?? 290,
+      priority: spec.priority,
+      className: spec.className
+    });
+    if (!points.length) {
+      ViewKit.renderEmptyState(body, spec.emptyTitle ?? "\u6682\u65E0\u8D8B\u52BF\u6570\u636E", spec.emptyDetail ?? "\u5F53\u524D\u7A97\u53E3\u5185\u6CA1\u6709\u53EF\u7ED8\u5236\u7684\u8D8B\u52BF\u8BB0\u5F55\u3002");
+      return body;
+    }
+    if (!canRenderSvg()) {
+      renderDualAxisLineChartFallback(body, points, spec);
+      return body;
+    }
+    const width = 760;
+    const height = 260;
+    const padding = { left: 52, right: 58, top: 22, bottom: 38 };
+    const chartWidth = width - padding.left - padding.right;
+    const chartHeight = height - padding.top - padding.bottom;
+    const leftDomain = spec.leftAxis.domain ?? symmetricDomain(points.map((point) => point.leftValue));
+    const rightDomain = spec.rightAxis.domain ?? symmetricDomain(points.map((point) => point.rightValue));
+    const x = (index) => padding.left + (points.length <= 1 ? 0.5 : index / (points.length - 1)) * chartWidth;
+    const y = (value, domain) => {
+      const span = Math.max(1, domain.max - domain.min);
+      return padding.top + (domain.max - value) / span * chartHeight;
+    };
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("class", spec.svgClassName ?? "lifeos-dual-axis-line-svg");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", spec.title);
+    for (const value of spec.leftAxis.ticks ?? [leftDomain.min, 0, leftDomain.max]) {
+      const lineY = y(value, leftDomain);
+      svg.appendChild(svgLine(padding.left, lineY, width - padding.right, lineY, {
+        class: spec.gridLineClassName?.(value) ?? (value === 0 ? "lifeos-finance-gridline is-zero" : "lifeos-finance-gridline")
+      }));
+      svg.appendChild(svgText(padding.left - 10, lineY + 4, spec.leftAxis.valueLabel(value), {
+        class: spec.leftAxis.axisLabelClassName ?? "lifeos-finance-axis-label",
+        "text-anchor": "end"
+      }));
+    }
+    for (const value of spec.rightAxis.ticks ?? [rightDomain.min, 0, rightDomain.max]) {
+      const lineY = y(value, rightDomain);
+      svg.appendChild(svgText(width - padding.right + 8, lineY + 4, spec.rightAxis.valueLabel(value), {
+        class: spec.rightAxis.axisLabelClassName ?? "lifeos-finance-axis-label",
+        "text-anchor": "start"
+      }));
+    }
+    const labelEvery = Math.max(1, Math.floor(points.length / 8));
+    points.forEach((point, index) => {
+      if (index % labelEvery !== 0 && index !== points.length - 1) return;
+      svg.appendChild(svgText(x(index), height - 12, (point.label ?? point.key).slice(5), {
+        class: spec.leftAxis.axisLabelClassName ?? "lifeos-finance-axis-label",
+        "text-anchor": "middle"
+      }));
+    });
+    const pathFor = (axis) => points.map((point, index) => {
+      const value = axis === "left" ? point.leftValue : point.rightValue;
+      const domain = axis === "left" ? leftDomain : rightDomain;
+      return `${index === 0 ? "M" : "L"} ${x(index).toFixed(1)} ${y(value, domain).toFixed(1)}`;
+    }).join(" ");
+    svg.appendChild(svgPath(pathFor("left"), {
+      class: spec.leftAxis.lineClassName ?? "lifeos-dual-axis-line is-left"
+    }));
+    svg.appendChild(svgPath(pathFor("right"), {
+      class: spec.rightAxis.lineClassName ?? "lifeos-dual-axis-line is-right"
+    }));
+    points.forEach((point, index) => {
+      for (const axis of ["left", "right"]) {
+        const axisSpec = axis === "left" ? spec.leftAxis : spec.rightAxis;
+        const domain = axis === "left" ? leftDomain : rightDomain;
+        const value = axis === "left" ? point.leftValue : point.rightValue;
+        const circle = svgCircle(x(index), y(value, domain), axisSpec.radius ?? 4, {
+          class: axisSpec.pointClassName ?? `lifeos-dual-axis-point is-${axis}`
+        });
+        const title = document.createElementNS(SVG_NS, "title");
+        title.textContent = spec.pointLabel?.(point, axis) ?? `${point.label ?? point.key} ${axisSpec.label} ${axisSpec.valueLabel(value)}`;
+        circle.appendChild(title);
+        svg.appendChild(circle);
+      }
+    });
+    body.appendChild(svg);
+    if (spec.legend !== false) renderDualAxisLegend(body, spec);
+    return body;
+  }
+  static renderHeatmapCell(container, spec) {
+    const value = Number(spec.value ?? 0);
+    const hasData = spec.hasData ?? value !== 0;
+    const classes = [
+      "lifeos-uicore-heatmap-cell",
+      spec.className ?? "lifeos-heatmap-cell",
+      hasData ? "has-data" : "",
+      value < 0 ? "is-negative" : "",
+      spec.empty ? "is-empty" : "",
+      spec.outside ? "is-outside" : ""
+    ].filter(Boolean).join(" ");
+    const cell = container.createDiv({ cls: classes });
+    if (spec.background) cell.style.background = spec.background;
+    if (spec.title) cell.title = spec.title;
+    const labels = Array.isArray(spec.label) ? spec.label : [spec.label];
+    for (const label of labels) {
+      cell.createDiv({ cls: spec.labelClassName ?? "lifeos-uicore-heatmap-cell-label", text: label });
+    }
+    if (hasData && spec.valueLabel) {
+      cell.createDiv({ cls: spec.valueClassName ?? "lifeos-uicore-heatmap-cell-value", text: spec.valueLabel });
+    }
+    if (hasData && spec.onClick) cell.addEventListener("click", spec.onClick);
+    return cell;
+  }
+  static renderGradientLegend(container, items, className) {
+    const legend = container.createDiv({ cls: `lifeos-uicore-gradient-legend ${className ?? ""}`.trim() });
+    for (const itemSpec of items) {
+      const item = legend.createDiv({ cls: `lifeos-uicore-gradient-legend-item ${itemSpec.className ?? ""}`.trim() });
+      item.createDiv({ text: itemSpec.minValue ?? "0" });
+      item.createDiv({ cls: `lifeos-uicore-gradient-legend-bar ${itemSpec.gradientClassName}` });
+      item.createDiv({ text: `${itemSpec.label} ${itemSpec.maxValue}` });
+    }
+    return legend;
+  }
+  static renderRoster(container, spec) {
+    const body = ViewKit.renderModuleShell(container, {
+      title: spec.title,
+      count: spec.items.length,
+      detail: "roster"
+    });
+    body.addClass("lifeos-uicore-roster");
+    const filterHost = body.createDiv({ cls: "lifeos-roster-filter" });
+    const listHost = body.createDiv({ cls: "lifeos-roster-list" });
+    const renderRows = (visible) => renderRosterRows(listHost, visible, spec);
+    ViewKit.renderFilterBar(filterHost, spec.items, (visible) => renderRows(visible), {
+      matchMode: spec.filters?.matchMode === "or" ? "or" : "and"
+    }, {
+      placeholder: spec.placeholder,
+      storageKey: spec.storageKey,
+      emitInitial: true,
+      sortFields: spec.sort,
+      maxFacetChips: facetMaxVisible(spec.filters),
+      facetPolicy: {
+        tags: spec.filters?.tags !== false && spec.filters?.tags?.enabled !== false,
+        links: spec.filters?.links !== false && spec.filters?.links?.enabled !== false,
+        maxVisible: facetMaxVisible(spec.filters),
+        excludeValues: [
+          ...facetExcludeValues(spec.filters?.tags),
+          ...facetExcludeValues(spec.filters?.links)
+        ],
+        excludePathLike: facetExcludePathLike(spec.filters)
+      }
+    });
+  }
+};
+function renderRosterRows(container, rows, spec) {
+  container.empty();
+  const tableHost = container.createDiv({ cls: "lifeos-roster-table" });
+  ViewKit.renderDataTable(tableHost, { kind: "uicore.roster", generatedAt: Date.now(), source: "query", items: rows }, spec.columns);
+  const cards = container.createDiv({ cls: "lifeos-roster-cards" });
+  if (!rows.length) {
+    ViewKit.renderEmptyState(cards, "\u6682\u65E0\u6570\u636E", "\u5F53\u524D\u7B5B\u9009\u6761\u4EF6\u4E0B\u6CA1\u6709\u53EF\u663E\u793A\u7684\u8BB0\u5F55\u3002");
+    return;
+  }
+  ViewKit.renderProgressiveList(cards, {
+    items: rows,
+    pageSize: spec.pageSize ?? 20,
+    label: spec.title,
+    listClass: "lifeos-roster-card-list",
+    renderItem: (list, item) => renderMobileCard(list, item, spec.mobileCard)
+  });
+}
+function renderMobileCard(container, item, spec) {
+  const card = container.createDiv({ cls: "lifeos-roster-card" });
+  card.createDiv({ cls: "lifeos-roster-card-title", text: spec.title(item) });
+  const subtitle = spec.subtitle?.(item);
+  if (subtitle) card.createDiv({ cls: "lifeos-roster-card-subtitle", text: subtitle });
+  if (spec.stats?.length) {
+    const stats = card.createDiv({ cls: "lifeos-roster-card-stats" });
+    for (const stat of spec.stats) {
+      const row = stats.createDiv({ cls: "lifeos-roster-card-stat" });
+      row.createDiv({ cls: "lifeos-roster-card-stat-label", text: stat.label });
+      row.createDiv({ cls: "lifeos-roster-card-stat-value", text: stat.value(item) });
+    }
+  }
+}
+function facetMaxVisible(policy) {
+  const tags = facetConfig(policy?.tags)?.maxVisible;
+  const links = facetConfig(policy?.links)?.maxVisible;
+  return tags ?? links;
+}
+function facetExcludeValues(value) {
+  return facetConfig(value)?.excludeValues ?? [];
+}
+function facetExcludePathLike(policy) {
+  const tagPolicy = facetConfig(policy?.tags)?.excludePathLike;
+  const linkPolicy = facetConfig(policy?.links)?.excludePathLike;
+  return tagPolicy === true || linkPolicy === true;
+}
+function facetConfig(value) {
+  return value && typeof value === "object" ? value : void 0;
+}
+function addClasses(element, ...values) {
+  for (const value of values) {
+    for (const token of String(value ?? "").split(/\s+/).filter(Boolean)) {
+      element.addClass(token);
+    }
+  }
+}
+var SVG_NS = "http://www.w3.org/2000/svg";
+function canRenderSvg() {
+  return typeof document !== "undefined" && typeof document.createElementNS === "function";
+}
+function renderDivergingBarFallback(container, rows, valueLabel) {
+  const list = container.createDiv({ cls: "lifeos-cost-trend-fallback lifeos-uicore-chart-fallback" });
+  for (const row of rows) list.createDiv({ text: `${row.label} ${valueLabel(row.value)}${row.meta ? ` \xB7 ${row.meta}` : ""}` });
+}
+function renderLineChartFallback(container, points, spec) {
+  const list = container.createDiv({ cls: "lifeos-cost-trend-fallback lifeos-uicore-chart-fallback" });
+  for (const point of points) {
+    const values = spec.series.map((series) => `${series.label} ${spec.valueLabel(Number(point.values[series.key] ?? 0))}`).join(" \xB7 ");
+    list.createDiv({ text: `${point.label ?? point.key} ${values}` });
+  }
+  if (spec.legend !== false) renderLineChartLegend(container, spec.series);
+}
+function renderLineChartLegend(container, series) {
+  const legend = container.createDiv({ cls: "lifeos-finance-legend" });
+  for (const itemSpec of series) {
+    const item = legend.createDiv({ cls: `lifeos-finance-legend-item is-${itemSpec.key}` });
+    item.createDiv({ cls: "lifeos-finance-legend-line" });
+    item.createDiv({ text: itemSpec.label });
+  }
+}
+function renderDualAxisLineChartFallback(container, points, spec) {
+  const list = container.createDiv({ cls: "lifeos-cost-trend-fallback lifeos-uicore-chart-fallback" });
+  for (const point of points.slice(-60)) {
+    list.createDiv({
+      text: `${point.label ?? point.key} ${spec.leftAxis.label} ${spec.leftAxis.valueLabel(point.leftValue)} \xB7 ${spec.rightAxis.label} ${spec.rightAxis.valueLabel(point.rightValue)}`
+    });
+  }
+  if (spec.legend !== false) renderDualAxisLegend(container, spec);
+}
+function renderDualAxisLegend(container, spec) {
+  const legend = container.createDiv({ cls: "lifeos-finance-legend lifeos-dual-axis-legend" });
+  const left = legend.createDiv({ cls: "lifeos-finance-legend-item is-left" });
+  left.createDiv({ cls: "lifeos-finance-legend-line" });
+  left.createDiv({ text: spec.leftAxis.label });
+  const right = legend.createDiv({ cls: "lifeos-finance-legend-item is-right" });
+  right.createDiv({ cls: "lifeos-finance-legend-line" });
+  right.createDiv({ text: spec.rightAxis.label });
+}
+function symmetricDomain(values) {
+  const maxAbs = Math.max(1, ...values.filter(Number.isFinite).map((value) => Math.abs(value)));
+  return { min: -maxAbs, max: maxAbs };
+}
+function svgLine(x1, y1, x2, y2, attrs) {
+  const line = document.createElementNS(SVG_NS, "line");
+  line.setAttribute("x1", String(x1));
+  line.setAttribute("y1", String(y1));
+  line.setAttribute("x2", String(x2));
+  line.setAttribute("y2", String(y2));
+  applySvgAttrs(line, attrs);
+  return line;
+}
+function svgPath(d, attrs) {
+  const path = document.createElementNS(SVG_NS, "path");
+  path.setAttribute("d", d);
+  applySvgAttrs(path, attrs);
+  return path;
+}
+function svgCircle(cx, cy, r, attrs) {
+  const circle = document.createElementNS(SVG_NS, "circle");
+  circle.setAttribute("cx", String(cx));
+  circle.setAttribute("cy", String(cy));
+  circle.setAttribute("r", String(r));
+  applySvgAttrs(circle, attrs);
+  return circle;
+}
+function svgText(x, y, text, attrs) {
+  const node = document.createElementNS(SVG_NS, "text");
+  node.setAttribute("x", String(x));
+  node.setAttribute("y", String(y));
+  node.setAttribute("font-size", "11");
+  node.textContent = text;
+  applySvgAttrs(node, attrs);
+  return node;
+}
+function applySvgAttrs(node, attrs) {
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value) node.setAttribute(key, value);
+  }
+}
+function truncateLabel(value, max) {
+  return value.length > max ? `${value.slice(0, Math.max(1, max - 1))}...` : value;
+}
+
+// src/view/view-registry.ts
+var ViewRegistry = class {
+  renderers = /* @__PURE__ */ new Map();
+  register(name, renderer) {
+    this.renderers.set(name, renderer);
+  }
+  unregister(name) {
+    this.renderers.delete(name);
+  }
+  has(name) {
+    return this.renderers.has(name);
+  }
+  async render(name, container, context, params = {}) {
+    const renderer = this.renderers.get(name);
+    container.empty();
+    if (!renderer) {
+      container.createDiv({ text: `Unknown LifeOS view: ${name}` });
+      return;
+    }
+    await renderer(container, context, params);
+  }
+};
+var LifeOSViewExtensionRegistry = class {
+  constructor(registry) {
+    this.registry = registry;
+  }
+  registrations = /* @__PURE__ */ new Map();
+  register(name, renderer, options = {}) {
+    const id = normalizeViewName(name);
+    if (!id) throw new Error("LifeOS view extension id is required.");
+    registerLifeOSView(this.registry, id, renderer);
+    this.registrations.set(id, {
+      id,
+      description: options.description,
+      source: "extension"
+    });
+    return () => this.unregister(id);
+  }
+  unregister(name) {
+    const id = normalizeViewName(name);
+    this.registrations.delete(id);
+    this.registry.unregister(id);
+  }
+  list() {
+    return [...this.registrations.values()].sort((left, right) => left.id.localeCompare(right.id));
+  }
+  has(name) {
+    return this.registrations.has(normalizeViewName(name));
+  }
+};
+function registerLifeOSView(registry, name, renderer) {
+  registry.register(name, async (container, context, params) => {
+    await renderer({
+      app: context.app,
+      consumers: context.consumers,
+      ui: LifeOSUICore,
+      container,
+      params,
+      openSource: (path, line) => openSource(context.app, path, line)
+    });
+  });
+}
+function normalizeViewName(name) {
+  return String(name || "").trim().toLowerCase();
+}
+async function openSource(app, path, line) {
+  await app.workspace.openLinkText(path, path, false, line === void 0 ? void 0 : { eState: { line } });
+}
+function parseViewBlock(source) {
+  const lines = source.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  let name = "diagnostics";
+  const params = {};
+  for (const line of lines) {
+    const [key, ...rest] = line.split(":");
+    if (key && rest.length) {
+      params[key.trim()] = rest.join(":").trim();
+    } else if (line) {
+      name = line;
+    }
+  }
+  if (params.type) name = params.type;
+  return { name, params };
+}
+
+// src/view/view-items.ts
+function atomToViewItem(atom, context = {}) {
+  const displayParts = filterPartsForView(atom.displayParts ?? [], context);
+  const displayText = displayPartsToText(displayParts) || atom.displayText;
+  return {
+    ...atom,
+    displayParts,
+    displayText,
+    date: atom.date ?? atom.occurredAt,
+    amount: Number(atom.amount ?? atom.value?.amount ?? 0),
+    time: Number(atom.time ?? atom.value?.time ?? 0),
+    emotion: Number(atom.emotion ?? atom.value?.emotion ?? 0),
+    tags: normalizeStringList(atom.tags),
+    links: normalizeStringList(atom.links)
+  };
+}
+function atomsToViewItems(atoms, context = {}) {
+  return atoms.map((atom) => atomToViewItem(atom, context));
+}
+function filterPartsForView(parts, context = {}) {
+  const hidden = new Set(normalizeStringList(context.hideSelfLinks));
+  if (!hidden.size) return parts;
+  return parts.filter((part) => {
+    if (part.type !== "link") return true;
+    const candidates = normalizeStringList([part.target, part.alias, part.text]);
+    return !candidates.some((candidate) => hidden.has(candidate));
+  });
+}
+function objectToViewItem(item) {
+  const status = String(item.status ?? "").trim();
+  const objectType = objectTypeLabel(item.objectType);
+  const sourcePath = String(item.sourcePath ?? "").trim();
+  return {
+    ...item,
+    displayText: compactText([
+      item.name,
+      status,
+      sourcePath,
+      item.atomCount,
+      item.totalAmount
+    ]),
+    cleanText: compactText([
+      item.name,
+      status,
+      sourcePath,
+      objectType,
+      item.atomCount,
+      item.eventCount,
+      item.transactionCount,
+      item.totalAmount
+    ]),
+    tags: normalizeStringList([objectType, status]),
+    links: normalizeStringList([item.name, sourcePath])
+  };
+}
+function financeDailyToViewItem(item, formatAmount) {
+  const amount = Number(item.amount ?? 0);
+  const day = String(item.day ?? "");
+  return {
+    ...item,
+    date: day,
+    displayText: compactText([day, formatAmount(amount)]),
+    cleanText: compactText([day, formatAmount(amount)]),
+    tags: amountTags(amount),
+    links: normalizeStringList([day])
+  };
+}
+function financeCategoryToViewItem(item, formatAmount) {
+  const amount = Number(item.amount ?? 0);
+  const category = String(item.category ?? "\u672A\u5206\u7C7B");
+  return {
+    ...item,
+    displayText: compactText([category, formatAmount(amount)]),
+    cleanText: compactText([category, formatAmount(amount)]),
+    tags: normalizeStringList([category, ...amountTags(amount)]),
+    links: normalizeStringList([category])
+  };
+}
+function livingCostToViewItem(item) {
+  return {
+    ...item,
+    date: typeof item.occurredAt === "number" ? item.occurredAt : void 0,
+    displayText: compactText([item.name, item.displayText, ...Array.isArray(item.tags) ? item.tags : []]),
+    cleanText: compactText([item.name, item.displayText, item.sourcePath]),
+    tags: normalizeStringList(item.tags),
+    links: normalizeStringList([item.sourcePath])
+  };
+}
+function amountTags(amount) {
+  if (amount > 0) return ["\u6536\u5165"];
+  if (amount < 0) return ["\u652F\u51FA"];
+  return ["\u96F6\u989D"];
+}
+function normalizeStringList(values) {
+  const list = Array.isArray(values) ? values : values === void 0 || values === null ? [] : [values];
+  return [...new Set(list.map((value) => String(value).replace(/^#/, "").replace(/\.md$/i, "").trim()).filter(Boolean))];
+}
+function displayPartsToText(parts) {
+  return parts.map((part) => part.type === "link" ? part.text : part.text).join("").trim();
+}
+function compactText(values) {
+  return values.map((value) => String(value ?? "").trim()).filter(Boolean).join(" ");
+}
+function objectTypeLabel(type) {
+  switch (type) {
+    case "wallet":
+      return "\u94B1\u5305";
+    case "person":
+      return "\u4EBA\u7269";
+    case "project":
+      return "\u9879\u76EE";
+    case "task":
+      return "\u4EFB\u52A1";
+    default:
+      return "\u5BF9\u8C61";
+  }
 }
 
 // src/view/views.ts
@@ -2210,79 +4580,2091 @@ function registerDefaultViews(registry, diagnostics, actions = {}) {
       context.consumers.task.compass()
     ]);
     ViewKit.renderMetricCards(container, {
-      wallets: wallets.items.length,
-      persons: persons.items.length,
-      projects: projects.items.length,
-      tasks: tasks.items.length
+      \u94B1\u5305: wallets.items.length,
+      \u4EBA\u7269: persons.items.length,
+      \u9879\u76EE: projects.items.length,
+      \u4EFB\u52A1: tasks.items.length
     });
     container.createDiv({
       cls: "lifeos-panel",
-      text: "Legacy DataviewJS comparison is manual in this alpha; indexed consumer counts are shown here without invoking 11 scripts."
+      text: "\u5F53\u524D\u9875\u663E\u793A IndexedDB consumer \u7ED3\u679C\u3002\u65E7 JS ViewCore \u5BF9\u7167\u8BF7\u770B reports \u4E0B\u7684 viewcore parity \u62A5\u544A\u3002"
     });
   });
   registry.register("wallet-collection", async (container, context) => {
     const dataset = await context.consumers.wallet.collection();
-    ViewKit.renderFilterBar(container, dataset.items, (items) => {
-      const filtered = { ...dataset, items };
-      table.empty();
-      ViewKit.renderDataTable(table, filtered, ["name", "totalAmount", "atomCount", "sourcePath"]);
+    const items = dataset.items;
+    ViewKit.renderMetricCards(container, {
+      \u94B1\u5305\u6570: items.length,
+      \u603B\u4F59\u989D: formatMoney(dataset.metrics?.totalBalance ?? 0),
+      \u8D1F\u503A: formatMoney(-Number(dataset.metrics?.liabilities ?? 0)),
+      \u53EF\u7528\u4FE1\u7528: formatMoney(dataset.metrics?.availableCredit ?? 0),
+      \u672A\u6765\u8D26\u5355: String(dataset.metrics?.futureBillCount ?? 0)
     });
-    const table = container.createDiv();
-    ViewKit.renderDataTable(table, dataset, ["name", "totalAmount", "atomCount", "sourcePath"]);
+    renderWalletDashboard(container, context, items, dataset);
+    const rosterItems = items.map(objectSummaryFilterItem);
+    LifeOSUICore.renderRoster(container, {
+      title: "\u94B1\u5305\u8BE6\u60C5",
+      items: rosterItems,
+      columns: walletRosterColumns(),
+      mobileCard: {
+        title: (item) => String(item.name ?? "\u672A\u547D\u540D\u94B1\u5305"),
+        subtitle: (item) => walletRosterSubtitle(item),
+        stats: [
+          { label: "\u4F59\u989D", value: (item) => formatMoney(item.balance) },
+          { label: "\u8D1F\u503A", value: (item) => formatMoney(-Number(item.liabilities ?? 0)) },
+          { label: "\u53EF\u7528\u4FE1\u7528", value: (item) => formatMoney(item.availableCredit) },
+          { label: "\u5173\u8054\u539F\u5B50", value: (item) => String(item.atomCount ?? 0) }
+        ]
+      },
+      filters: { links: false, tags: { maxVisible: 8, excludePathLike: true } },
+      sort: walletRosterSortFields(),
+      pageSize: 20,
+      storageKey: "wallet-collection",
+      placeholder: "\u7B5B\u9009\u94B1\u5305\u6216\u4E1A\u52A1\u6807\u7B7E"
+    });
   });
   registry.register("wallet-profile", async (container, context, params) => {
-    const dataset = await context.consumers.wallet.profile(selectorFromParams(params));
+    const dataset = await context.consumers.wallet.profile(selectorFromParams(params, currentFilePath(context)));
     const profile = dataset.items[0];
     const transactions = Array.isArray(profile.transactions) ? profile.transactions : Array.isArray(profile.atoms) ? profile.atoms : [];
+    if (!profile.object && transactions.length === 0) {
+      ViewKit.renderEmptyState(container, "\u672A\u5339\u914D\u5230\u94B1\u5305\u5BF9\u8C61", "\u8BF7\u5728\u94B1\u5305\u5BF9\u8C61\u9875\u4F7F\u7528\u8BE5\u89C6\u56FE\uFF0C\u6216\u5728 lifeos-view \u4E2D\u663E\u5F0F\u63D0\u4F9B path/name\u3002");
+      return;
+    }
+    const summary = profile.summary ?? profile.projection?.payload ?? {};
     ViewKit.renderMetricCards(container, {
-      transactions: transactions.length,
-      source: dataset.source
+      \u5F53\u524D\u4F59\u989D: formatMoney(summary.currentBalance ?? summary.balance ?? profile.kpis?.net ?? 0),
+      \u8D1F\u503A: formatMoney(summary.debt ?? -Number(summary.liabilities ?? 0)),
+      \u4FE1\u7528\u989D\u5EA6: formatMoney(summary.creditLimit ?? 0),
+      \u53EF\u7528\u989D\u5EA6: formatMoney(summary.availableCredit ?? 0),
+      \u672A\u6765\u6D41\u5165: formatMoney(summary.futureInflow ?? 0),
+      \u672A\u6765\u6D41\u51FA: formatMoney(summary.futureOutflow ?? 0),
+      \u4EA4\u6613\u6570: transactions.length
     });
-    ViewKit.renderTransactionList(context.app, container, transactions);
+    renderWalletProfileSections(container, context, profile);
+    renderDebugPanelIfRequested(container, params, dataset, "WalletProfile Debug");
   });
   registry.register("project-compass", async (container, context) => {
     const dataset = await context.consumers.project.collection();
-    ViewKit.renderDataTable(container, dataset, ["name", "totalAmount", "atomCount", "sourcePath"]);
+    const items = dataset.items;
+    ViewKit.renderMetricCards(container, {
+      \u9879\u76EE\u6570: items.length,
+      \u5173\u8054\u539F\u5B50: sum(items, "atomCount"),
+      \u9879\u76EE\u6536\u652F: formatMoney(sum(items, "totalAmount"))
+    });
+    renderProjectDistributions(container, items);
+    renderProjectRankLists(container, context, items);
+    const rosterItems = items.map(objectSummaryFilterItem);
+    LifeOSUICore.renderRoster(container, {
+      title: "\u9879\u76EE\u8BE6\u60C5",
+      items: rosterItems,
+      columns: projectRosterColumns(),
+      mobileCard: {
+        title: (item) => String(item.name ?? "\u672A\u547D\u540D\u9879\u76EE"),
+        subtitle: (item) => projectRosterSubtitle(item),
+        stats: [
+          { label: "\u72B6\u6001", value: (item) => String(item.status ?? "\u672A\u8BBE\u7F6E") },
+          { label: "\u8FDB\u5EA6", value: (item) => formatProjectProgress(item.progress) },
+          { label: "\u5173\u8054\u539F\u5B50", value: (item) => String(item.atomCount ?? 0) },
+          { label: "\u6536\u652F", value: (item) => formatMoney(item.totalAmount) }
+        ]
+      },
+      filters: { links: false, tags: { maxVisible: 8, excludePathLike: true } },
+      sort: objectSummarySortFields(),
+      pageSize: 20,
+      storageKey: "project-compass",
+      placeholder: "\u7B5B\u9009\u9879\u76EE\u3001\u72B6\u6001\u6216\u4E1A\u52A1\u6807\u7B7E"
+    });
   });
   registry.register("person-compass", async (container, context) => {
     const dataset = await context.consumers.person.collection();
-    ViewKit.renderDataTable(container, dataset, ["name", "atomCount", "lastActivityAt", "sourcePath"]);
+    const items = dataset.items;
+    ViewKit.renderMetricCards(container, {
+      \u4EBA\u7269\u6570: items.length,
+      \u4E92\u52A8\u539F\u5B50: sum(items, "atomCount"),
+      \u603B\u65F6\u957F: formatSignedNumber(sum(items, "totalTime"))
+    });
+    renderBirthdayRadar(container, context, items);
+    renderPersonRankLists(container, context, items);
+    const rosterItems = items.map(objectSummaryFilterItem);
+    LifeOSUICore.renderRoster(container, {
+      title: "\u4EBA\u7269\u8BE6\u60C5",
+      items: rosterItems,
+      columns: personRosterColumns(),
+      mobileCard: {
+        title: (item) => String(item.name ?? "\u672A\u547D\u540D\u4EBA\u7269"),
+        subtitle: (item) => personRosterSubtitle(item),
+        stats: [
+          { label: "\u4E92\u52A8", value: (item) => String(item.atomCount ?? 0) },
+          { label: "\u65F6\u957F", value: (item) => formatSignedNumber(item.totalTime) },
+          { label: "\u60C5\u611F", value: (item) => formatSignedNumber(item.averageEmotion) },
+          { label: "\u6700\u8FD1", value: (item) => formatTimestamp(item.lastActivityAt) }
+        ]
+      },
+      filters: { links: false, tags: { maxVisible: 8, excludePathLike: true } },
+      sort: objectSummarySortFields(),
+      pageSize: 20,
+      storageKey: "person-compass",
+      placeholder: "\u7B5B\u9009\u4EBA\u7269\u6216\u4E1A\u52A1\u6807\u7B7E"
+    });
   });
   registry.register("task-compass", async (container, context) => {
     const dataset = await context.consumers.task.compass();
-    ViewKit.renderDataTable(container, dataset, ["name", "atomCount", "lastActivityAt", "sourcePath"]);
+    const items = dataset.items;
+    ViewKit.renderMetricCards(container, {
+      \u4EFB\u52A1\u6570: items.length,
+      \u5173\u8054\u539F\u5B50: sum(items, "atomCount"),
+      \u6700\u8FD1\u6D3B\u52A8: formatTimestamp(Math.max(0, ...items.map((item) => Number(item.lastActivityAt ?? 0))))
+    });
+    renderTaskRankLists(container, context, items);
+    const rosterItems = items.map(objectSummaryFilterItem);
+    LifeOSUICore.renderRoster(container, {
+      title: "\u4EFB\u52A1\u8BE6\u60C5",
+      items: rosterItems,
+      columns: taskRosterColumns(),
+      mobileCard: {
+        title: (item) => String(item.name ?? "\u672A\u547D\u540D\u4EFB\u52A1"),
+        subtitle: (item) => taskRosterSubtitle(item),
+        stats: [
+          { label: "\u5173\u8054\u539F\u5B50", value: (item) => String(item.atomCount ?? 0) },
+          { label: "\u4E8B\u4EF6", value: (item) => String(item.eventCount ?? 0) },
+          { label: "\u4EA4\u6613", value: (item) => String(item.transactionCount ?? 0) },
+          { label: "\u6700\u8FD1", value: (item) => formatTimestamp(item.lastActivityAt) }
+        ]
+      },
+      filters: { links: false, tags: { maxVisible: 8, excludePathLike: true } },
+      sort: objectSummarySortFields(),
+      pageSize: 20,
+      storageKey: "task-compass",
+      placeholder: "\u7B5B\u9009\u4EFB\u52A1\u3001\u72B6\u6001\u6216\u4E1A\u52A1\u6807\u7B7E"
+    });
+  });
+  registry.register("task-profile", async (container, context, params) => {
+    const dataset = await context.consumers.task.profile(selectorFromParams(params, currentFilePath(context)));
+    const profile = dataset.items[0];
+    if (!profile.object && !(profile.timeline ?? []).length) {
+      ViewKit.renderEmptyState(container, "\u672A\u5339\u914D\u5230\u4EFB\u52A1\u5BF9\u8C61", "\u8BF7\u5728\u4EFB\u52A1\u5BF9\u8C61\u9875\u4F7F\u7528\u8BE5\u89C6\u56FE\uFF0C\u6216\u5728 lifeos-view \u4E2D\u663E\u5F0F\u63D0\u4F9B path/name\u3002");
+      return;
+    }
+    ViewKit.renderMetricCards(container, {
+      \u4E8B\u4EF6: profile.events?.length ?? 0,
+      \u4EA4\u6613: profile.transactions?.length ?? 0,
+      \u603B\u65F6\u957F: formatSignedNumber(dataset.metrics?.totalTime ?? 0),
+      \u51C0\u989D: formatMoney(dataset.metrics?.net ?? 0),
+      \u72B6\u6001: String(profile.config?.status ?? "\u672A\u8BBE\u7F6E"),
+      \u622A\u6B62: String(profile.config?.dueDate ?? "\u672A\u8BBE\u7F6E"),
+      \u4F18\u5148\u7EA7: String(profile.config?.priority ?? "\u672A\u8BBE\u7F6E")
+    });
+    renderObjectIdentityModule(container, context, profile, "\u4EFB\u52A1\u753B\u50CF");
+    renderConfigModule(container, profile, "\u4EFB\u52A1\u5C5E\u6027");
+    renderProfileActivitySections(container, context, profile, {
+      kind: "task-profile",
+      title: "\u4EFB\u52A1\u6D3B\u52A8",
+      emptyTitle: "\u6682\u65E0\u4EFB\u52A1\u6D3B\u52A8",
+      filterPlaceholder: "\u7B5B\u9009\u4EFB\u52A1\u4E8B\u4EF6\u6216\u4EA4\u6613"
+    });
+    renderDebugPanelIfRequested(container, params, dataset, "TaskProfile Debug");
   });
   registry.register("person-profile", async (container, context, params) => {
-    const dataset = await context.consumers.person.timeline(selectorFromParams(params));
-    ViewKit.renderTimeline(context.app, container, dataset.items);
+    const dataset = await context.consumers.person.profile(selectorFromParams(params, currentFilePath(context)));
+    const profile = dataset.items[0];
+    if (!profile.object && !(profile.timeline ?? []).length) {
+      ViewKit.renderEmptyState(container, "\u672A\u5339\u914D\u5230\u4EBA\u7269\u5BF9\u8C61", "\u8BF7\u5728\u4EBA\u7269\u5BF9\u8C61\u9875\u4F7F\u7528\u8BE5\u89C6\u56FE\uFF0C\u6216\u5728 lifeos-view \u4E2D\u663E\u5F0F\u63D0\u4F9B path/name\u3002");
+      return;
+    }
+    ViewKit.renderMetricCards(container, {
+      \u4E8B\u4EF6: profile.events?.length ?? 0,
+      \u4EA4\u6613: profile.transactions?.length ?? 0,
+      \u603B\u65F6\u957F: formatSignedNumber(dataset.metrics?.totalTime ?? 0),
+      \u60C5\u611F\u5747\u503C: formatSignedNumber(dataset.metrics?.averageEmotion ?? 0),
+      \u751F\u65E5\u5012\u6570: formatBirthday(profile.birthday)
+    });
+    renderProfileActivitySections(container, context, profile, {
+      kind: "person-profile",
+      title: "\u5F80\u6765\u6D3B\u52A8",
+      emptyTitle: "\u6682\u65E0\u5F80\u6765\u8BB0\u5F55",
+      filterPlaceholder: "\u7B5B\u9009\u4EBA\u7269\u4E8B\u4EF6\u6216\u4EA4\u6613"
+    });
+    renderDebugPanelIfRequested(container, params, dataset, "PersonProfile Debug");
   });
   registry.register("project-profile", async (container, context, params) => {
-    const dataset = await context.consumers.project.profile(selectorFromParams(params));
+    const dataset = await context.consumers.project.profile(selectorFromParams(params, currentFilePath(context)));
     const profile = dataset.items[0];
+    if (!profile.object && !(profile.timeline ?? []).length) {
+      ViewKit.renderEmptyState(container, "\u672A\u5339\u914D\u5230\u9879\u76EE\u5BF9\u8C61", "\u8BF7\u5728\u9879\u76EE\u5BF9\u8C61\u9875\u4F7F\u7528\u8BE5\u89C6\u56FE\uFF0C\u6216\u5728 lifeos-view \u4E2D\u663E\u5F0F\u63D0\u4F9B path/name\u3002");
+      return;
+    }
     ViewKit.renderMetricCards(container, {
-      events: profile.events?.length ?? 0,
-      transactions: profile.transactions?.length ?? 0,
-      source: dataset.source
+      \u4E8B\u4EF6: profile.events?.length ?? 0,
+      \u4EA4\u6613: profile.transactions?.length ?? 0,
+      \u603B\u65F6\u957F: formatSignedNumber(dataset.metrics?.totalTime ?? 0),
+      \u51C0\u989D: formatMoney(dataset.metrics?.net ?? 0),
+      \u72B6\u6001: String(profile.config?.status ?? profile.config?.["\u72B6\u6001"] ?? "\u672A\u8BBE\u7F6E"),
+      \u9884\u7B97: formatMoney(profile.config?.budget ?? profile.config?.["\u9884\u7B97"] ?? 0),
+      \u8FDB\u5EA6: `${formatSignedNumber(profile.config?.progress ?? profile.config?.["\u8FDB\u5EA6"] ?? 0)}%`
     });
-    ViewKit.renderTimeline(context.app, container, profile.timeline ?? []);
+    renderProfileActivitySections(container, context, profile, {
+      kind: "project-profile",
+      title: "\u9879\u76EE\u6D3B\u52A8",
+      emptyTitle: "\u6682\u65E0\u9879\u76EE\u6D3B\u52A8",
+      filterPlaceholder: "\u7B5B\u9009\u9879\u76EE\u4E8B\u4EF6\u6216\u4EA4\u6613"
+    });
+    renderDebugPanelIfRequested(container, params, dataset, "ProjectProfile Debug");
+  });
+  registry.register("object-profile", async (container, context, params) => {
+    const dataset = await context.consumers.object.profile(selectorFromParams(params, currentFilePath(context)));
+    const profile = dataset.items[0];
+    if (!profile.object && !(profile.timeline ?? []).length) {
+      ViewKit.renderEmptyState(container, "\u672A\u5339\u914D\u5230\u5BF9\u8C61", "\u8BF7\u5728\u5BF9\u8C61\u9875\u4F7F\u7528\u8BE5\u89C6\u56FE\uFF0C\u6216\u5728 lifeos-view \u4E2D\u663E\u5F0F\u63D0\u4F9B path/name\u3002");
+      return;
+    }
+    ViewKit.renderMetricCards(container, {
+      \u7C7B\u578B: objectTypeLabel2(profile.object?.objectType),
+      \u539F\u5B50: dataset.metrics?.atoms ?? profile.timeline?.length ?? 0,
+      \u4E8B\u4EF6: profile.events?.length ?? 0,
+      \u4EA4\u6613: profile.transactions?.length ?? 0,
+      \u603B\u65F6\u957F: formatSignedNumber(dataset.metrics?.totalTime ?? 0),
+      \u51C0\u989D: formatMoney(dataset.metrics?.net ?? 0)
+    });
+    renderObjectIdentityModule(container, context, profile, "\u5BF9\u8C61\u753B\u50CF");
+    renderConfigModule(container, profile, "\u5BF9\u8C61\u5C5E\u6027");
+    renderProfileActivitySections(container, context, profile, {
+      kind: "object-profile",
+      title: "\u5BF9\u8C61\u6D3B\u52A8",
+      emptyTitle: "\u6682\u65E0\u5BF9\u8C61\u6D3B\u52A8",
+      filterPlaceholder: "\u7B5B\u9009\u5BF9\u8C61\u4E8B\u4EF6\u6216\u4EA4\u6613"
+    });
+    renderDebugPanelIfRequested(container, params, dataset, "ObjectProfile Debug");
   });
   registry.register("living-cost", async (container, context) => {
     const dataset = await context.consumers.livingCost.summary();
-    ViewKit.renderDataTable(container, dataset, ["count", "totalDays"]);
+    const item = dataset.items[0] ?? {};
+    const items = await context.consumers.livingCost.items();
+    const livingItems = items.items;
+    await LifeOSUICore.renderPageStack(container, {
+      modules: [
+        {
+          key: "living-metrics",
+          priority: "primary",
+          render: (host) => ViewKit.renderMetricCards(host, {
+            \u9879\u76EE\u6570: String(item.count ?? 0),
+            \u8986\u76D6\u5929\u6570: String(item.totalDays ?? 0),
+            \u603B\u91D1\u989D: formatMoney(item.totalAmount ?? 0),
+            \u65E5\u5747: formatMoney(item.dailyAverage ?? 0),
+            \u5728\u5F79\u65E5\u5747: `${formatMoney(items.metrics?.activeDailyCost ?? 0)}/\u5929`
+          })
+        },
+        { key: "living-trends", priority: "primary", render: (host) => renderLivingCostTrends(host, context, livingItems) },
+        { key: "living-summary", priority: "secondary", render: (host) => renderLivingCostSummaryModule(host, dataset) },
+        { key: "living-details", priority: "secondary", render: (host) => renderLivingCostDetailSection(host, context, livingItems) }
+      ]
+    });
   });
   registry.register("finance-analysis", async (container, context) => {
-    const dataset = await context.consumers.finance.dailySummary();
-    ViewKit.renderDataTable(container, dataset, ["day", "amount"]);
-    const category = await context.consumers.finance.categoryBreakdown();
-    ViewKit.renderDataTable(container, category, ["category", "amount"]);
+    const window2 = defaultFinanceWindow();
+    const analysis = await context.consumers.finance.analysisWindow(window2);
+    const overview = analysis.overview;
+    await LifeOSUICore.renderPageStack(container, {
+      modules: [
+        {
+          key: "finance-metrics",
+          priority: "primary",
+          render: (host) => {
+            host.createDiv({ cls: "lifeos-view-meta", text: `\u7EDF\u8BA1\u7A97\u53E3 ${window2.startDate} ~ ${window2.endDate}` });
+            ViewKit.renderMetricCards(host, {
+              \u6536\u5165: formatMoney(overview.metrics?.income ?? 0),
+              \u652F\u51FA: formatMoney(overview.metrics?.expense ?? 0),
+              \u51C0\u6D41\u91CF: formatMoney(overview.metrics?.net ?? 0),
+              \u4EA4\u6613\u6570: String(overview.metrics?.count ?? 0)
+            });
+          }
+        },
+        { key: "finance-dashboard", priority: "primary", render: (host) => renderFinanceDashboard(host, context, analysis) },
+        { key: "finance-category", priority: "secondary", render: (host) => renderFinanceCategoryBreakdown(host, context, analysis.category, window2) },
+        { key: "finance-daily", priority: "secondary", render: (host) => renderFinanceDailySummary(host, analysis.daily, window2) }
+      ]
+    });
+  });
+  registry.register("diary-profile", async (container, context, params) => {
+    const sourcePath = params.path ?? currentFilePath(context) ?? "";
+    if (!sourcePath) {
+      ViewKit.renderEmptyState(container, "\u672A\u5339\u914D\u5230\u65E5\u8BB0\u6587\u4EF6", "\u8BF7\u5728\u65E5\u8BB0\u6587\u4EF6\u4E2D\u4F7F\u7528\u8BE5\u89C6\u56FE\uFF0C\u6216\u663E\u5F0F\u4F20\u5165 path\u3002");
+      return;
+    }
+    const [dataset, allActivity, livingCost] = await Promise.all([
+      context.consumers.activity.diary(sourcePath),
+      context.consumers.activity.all(),
+      context.consumers.livingCost.items()
+    ]);
+    const items = activityFilterAtoms(dataset.items);
+    const allItems = activityFilterAtoms(allActivity.items);
+    renderDiaryProfile(context, container, sourcePath, items, allItems, livingCost.items);
+    renderDebugPanelIfRequested(container, params, dataset, "DiaryProfile Debug");
+  });
+  registry.register("event-stream", async (container, context) => {
+    const dataset = await context.consumers.activity.events();
+    const items = activityFilterAtoms(dataset.items);
+    ViewKit.renderMetricCards(container, {
+      \u4E8B\u4EF6: items.length,
+      \u603B\u65F6\u957F: formatSignedNumber(sum(items, "time")),
+      \u60C5\u7EEA\u5747\u503C: formatSignedNumber(averageNonZero(items, "emotion")),
+      \u6765\u6E90\u6587\u4EF6: new Set(items.map((atom) => atom.sourcePath)).size
+    });
+    renderFilterableTimelineSection(container, context, {
+      title: "\u4E8B\u4EF6\u6D41",
+      emptyTitle: "\u6682\u65E0\u4E8B\u4EF6",
+      items,
+      storageKey: "event-stream:events",
+      placeholder: "\u7B5B\u9009\u4E8B\u4EF6"
+    });
+  });
+  registry.register("calendar-heatmap", async (container, context) => {
+    const dataset = await context.consumers.activity.all();
+    const items = activityFilterAtoms(dataset.items);
+    renderFilterableAggregate(container, items, "calendar-heatmap", "\u7B5B\u9009\u65E5\u5386\u539F\u5B50", (body, visible) => {
+      renderCalendarHeatmap(body, context, visible);
+    });
+  });
+  registry.register("emotion-chart", async (container, context) => {
+    const dataset = await context.consumers.activity.events();
+    const items = activityFilterAtoms(dataset.items).filter((atom) => Number(atom.emotion ?? 0) !== 0);
+    renderFilterableAggregate(container, items, "emotion-chart", "\u7B5B\u9009\u60C5\u7EEA\u8BB0\u5F55", (body, visible) => {
+      renderEmotionTrend(body, context, visible);
+    });
   });
 }
-function selectorFromParams(params) {
+function renderObjectIdentityModule(container, context, profile, title) {
+  const object = profile.object;
+  const body = ViewKit.renderModuleShell(container, {
+    title,
+    count: profile.timeline?.length ?? 0,
+    detail: object ? `${objectTypeLabel2(object.objectType)} \xB7 ${object.supertag || "\u672A\u6807\u8BB0"}` : "\u6309\u9009\u62E9\u5668\u5339\u914D"
+  });
+  const head = body.createDiv({ cls: "lifeos-object-profile-head" });
+  const main = head.createDiv({ cls: "lifeos-object-profile-main" });
+  main.createDiv({ cls: "lifeos-object-profile-title", text: object?.name ?? "\u672A\u547D\u540D\u5BF9\u8C61" });
+  main.createDiv({ cls: "lifeos-object-profile-meta", text: object?.sourcePath ?? "\u65E0\u5BF9\u8C61\u6E90\u6587\u4EF6" });
+  if (object?.sourcePath) {
+    const source = head.createDiv({ cls: "lifeos-object-profile-source" });
+    ViewKit.renderSourceRef(context.app, source, {
+      sourcePath: object.sourcePath,
+      occurredAt: profile.timeline?.[0]?.occurredAt
+    });
+  }
+}
+function renderConfigModule(container, profile, title) {
+  const entries = configEntries(profile.config);
+  const body = ViewKit.renderModuleShell(container, {
+    title,
+    count: entries.length,
+    detail: "\u5BF9\u8C61 Frontmatter \u4E0E\u5951\u7EA6\u5B57\u6BB5"
+  });
+  if (!entries.length) {
+    ViewKit.renderEmptyState(body, "\u6682\u65E0\u5BF9\u8C61\u5C5E\u6027", "\u5F53\u524D\u5BF9\u8C61\u6CA1\u6709\u53EF\u5C55\u793A\u7684\u5951\u7EA6\u5B57\u6BB5\u3002");
+    return;
+  }
+  const grid = body.createDiv({ cls: "lifeos-property-grid" });
+  for (const [key, value] of entries) {
+    const row = grid.createDiv({ cls: "lifeos-property-row" });
+    row.createDiv({ cls: "lifeos-property-key", text: key });
+    row.createDiv({ cls: "lifeos-property-value", text: value });
+  }
+}
+function renderProfileActivitySections(container, context, profile, options) {
+  const activity = atomsToViewItems(profile.timeline ?? [], {
+    hideSelfLinks: [profile.object?.sourcePath, profile.object?.name]
+  });
+  const host = container.createDiv({ cls: "lifeos-profile-activity" });
+  host.createDiv({ cls: "lifeos-section-title", text: options.title });
+  const identity = profile.object?.sourcePath ?? profile.object?.name ?? "unknown";
+  const events = activity.filter((atom) => atom.atomType === "event");
+  const transactions = activity.filter((atom) => atom.atomType === "bill");
+  renderFilterableTimelineSection(host, context, {
+    title: "\u4E8B\u4EF6\u65F6\u95F4\u7EBF",
+    emptyTitle: options.emptyTitle,
+    items: events,
+    storageKey: `${options.kind}:${identity}:events`,
+    placeholder: `${options.filterPlaceholder} \xB7 \u4E8B\u4EF6`
+  });
+  renderFilterableTransactionSection(host, context, {
+    title: "\u4EA4\u6613\u5217\u8868",
+    items: transactions,
+    storageKey: `${options.kind}:${identity}:transactions`,
+    placeholder: `${options.filterPlaceholder} \xB7 \u4EA4\u6613`
+  });
+}
+function activityFilterAtoms(items) {
+  return atomsToViewItems(items);
+}
+function renderDiaryProfile(context, container, sourcePath, items, allItems, livingItems) {
+  const diaryDay = diaryDayKey(sourcePath, items);
+  renderDiaryRelatedStrip(context, container, sourcePath, diaryDay, items, allItems);
+  const filterHost = container.createDiv();
+  const dashboard = container.createDiv({ cls: "lifeos-diary-dashboard" });
+  const columns = container.createDiv({ cls: "lifeos-diary-columns" });
+  const storageKey = `diary-profile:${sourcePath}`;
+  const renderVisible = (visible) => {
+    dashboard.empty();
+    columns.empty();
+    renderDiaryDashboard(dashboard, visible, livingItems, diaryDay);
+    renderDiaryColumns(context, columns, visible);
+  };
+  ViewKit.renderFilterBar(filterHost, items, (visible) => {
+    renderVisible(visible);
+  }, {}, {
+    placeholder: "\u7B5B\u9009\u65E5\u8BB0\u8BB0\u5F55",
+    storageKey,
+    dateRange: true,
+    emitInitial: true,
+    sortFields: [
+      { key: "occurredAt", label: "\u6309\u65E5\u671F", numeric: true, direction: "desc" },
+      { key: "time", label: "\u6309\u65F6\u95F4", numeric: true, direction: "desc" },
+      { key: "emotion", label: "\u6309\u60C5\u7EEA", numeric: true, absolute: true, direction: "desc" },
+      { key: "amount", label: "\u6309\u91D1\u989D", numeric: true, absolute: true, direction: "desc" }
+    ]
+  });
+}
+function renderDiaryRelatedStrip(context, container, sourcePath, diaryDay, items, allItems) {
+  const related = /* @__PURE__ */ new Map();
+  if (diaryDay) {
+    for (const item of allItems) {
+      if (item.sourcePath === sourcePath || dayKey(item.occurredAt) !== diaryDay) continue;
+      related.set(`source:${item.sourcePath}`, {
+        label: pathBaseName(item.sourcePath),
+        target: item.sourcePath,
+        kind: "\u6765\u6E90"
+      });
+    }
+  }
+  for (const item of items) {
+    for (const link of item.links ?? []) {
+      const target = String(link ?? "").trim();
+      if (!target || target === pathBaseName(sourcePath) || target === sourcePath) continue;
+      related.set(`link:${target}`, {
+        label: pathBaseName(target),
+        target,
+        kind: "\u5173\u8054"
+      });
+    }
+  }
+  const strip = container.createDiv({ cls: "lifeos-diary-related" });
+  strip.createDiv({ cls: "lifeos-diary-related-label", text: diaryDay ? `\u4ECA\u65E5\u5173\u8054 ${diaryDay}` : "\u4ECA\u65E5\u5173\u8054" });
+  const list = strip.createDiv({ cls: "lifeos-diary-related-list" });
+  const rows = [...related.values()].slice(0, 24);
+  if (!rows.length) {
+    list.createDiv({ cls: "lifeos-diary-related-empty", text: "\u6682\u65E0\u5173\u8054\u6587\u4EF6" });
+    return;
+  }
+  for (const row of rows) {
+    const link = list.createEl("button", {
+      cls: "lifeos-diary-related-item",
+      text: `${row.kind} \xB7 ${row.label}`
+    });
+    link.addEventListener("click", () => {
+      void context.app.workspace.openLinkText(row.target, row.target, false);
+    });
+  }
+}
+function renderDiaryDashboard(container, items, livingItems, diaryDay) {
+  const events = items.filter((atom) => atom.atomType === "event");
+  const bills = items.filter((atom) => atom.atomType === "bill");
+  const transfer = (atom) => (atom.tags ?? []).includes("\u8F6C\u8D26");
+  const expenses = bills.filter((atom) => atom.amount < 0 && !transfer(atom));
+  const income = bills.filter((atom) => atom.amount > 0 && !transfer(atom));
+  const net = sum(income, "amount") + sum(expenses, "amount");
+  const living = diaryLivingCost(livingItems, diaryDay);
+  renderDiaryKpi(container, "\u4E13\u6CE8\u6295\u5165", formatSignedNumber(sum(events, "time")), `${events.length} \u6761\u4E8B\u4EF6`);
+  renderDiaryKpi(container, "\u60C5\u7EEA\u5747\u503C", formatSignedNumber(averageNonZero(events, "emotion")), `${events.filter((atom) => atom.emotion !== 0).length} \u6761\u60C5\u7EEA`);
+  renderDiaryKpi(container, "\u4ECA\u65E5\u652F\u51FA", formatMoney(sum(expenses, "amount")), `${expenses.length} \u6761\u652F\u51FA`);
+  renderDiaryKpi(container, "\u51C0\u6536\u652F", formatMoney(net), `${income.length} \u6536\u5165 / ${expenses.length} \u652F\u51FA`);
+  renderDiaryKpi(container, "\u65E5\u5747\u6210\u672C", formatMoney(living.daily), living.detail, living.tooltip);
+}
+function renderDiaryKpi(container, label, value, detail, tooltip = "") {
+  const card = container.createDiv({ cls: "lifeos-diary-kpi", attr: tooltip ? { title: tooltip } : void 0 });
+  card.createDiv({ cls: "lifeos-diary-kpi-value", text: value });
+  card.createDiv({ cls: "lifeos-diary-kpi-label", text: label });
+  card.createDiv({ cls: "lifeos-diary-kpi-detail", text: detail });
+}
+function renderDiaryColumns(context, container, items) {
+  const events = items.filter((atom) => atom.atomType === "event");
+  const bills = items.filter((atom) => atom.atomType === "bill");
+  const left = container.createDiv({ cls: "lifeos-diary-column" });
+  const right = container.createDiv({ cls: "lifeos-diary-column" });
+  renderTimelineModule(context, left, "\u65E5\u8BB0\u4E8B\u4EF6", events);
+  renderTransactionModule(context, right, "\u65E5\u8BB0\u8D26\u5355", bills);
+}
+function diaryLivingCost(items, diaryDay) {
+  const asOf = diaryDay ? parseDayKey(diaryDay) : /* @__PURE__ */ new Date();
+  const day = asOf ?? /* @__PURE__ */ new Date();
+  const active = items.map((item) => livingCostAtDate(item, day)).filter((item) => !!item);
+  const daily = active.reduce((sum2, item) => sum2 + item.daily, 0);
+  const tooltip = active.length ? active.sort((left, right) => right.daily - left.daily).map((item) => `${item.name} ${formatMoney(item.daily)}/\u5929 ${item.elapsed}/${item.days}\u5929`).join("\n") : "\u6682\u65E0\u5728\u5F79\u751F\u6D3B\u6210\u672C\u9879";
+  return {
+    daily,
+    detail: active.length ? `\u5728\u5F79 ${active.length} \u9879` : "\u6682\u65E0\u5728\u5F79\u9879\u76EE",
+    tooltip
+  };
+}
+function livingCostAtDate(item, asOf) {
+  const startMs = Number(item.occurredAt ?? 0);
+  const start = Number.isFinite(startMs) && startMs > 0 ? startOfLocalDay(new Date(startMs)) : null;
+  const cost = Number(item.cost ?? Math.abs(Number(item.amount ?? 0)));
+  const days = Number(item.days ?? 0);
+  if (!start || !Number.isFinite(cost) || cost <= 0 || !Number.isFinite(days) || days <= 0) return null;
+  const current = startOfLocalDay(asOf);
+  if (current < start) return null;
+  const retiredDate = typeof item.retiredDate === "string" && item.retiredDate ? parseDayKey(item.retiredDate) : null;
+  const rawActualDays = item.actualDays === null || item.actualDays === void 0 ? null : Number(item.actualDays);
+  const actualDays = Number.isFinite(rawActualDays) && rawActualDays !== null ? rawActualDays : null;
+  const elapsed = Math.max(0, Math.floor((current.getTime() - start.getTime()) / 864e5));
+  const isRetired = retiredDate ? current >= retiredDate : actualDays !== null ? elapsed >= actualDays : false;
+  if (isRetired) return null;
+  const denominator = actualDays && actualDays > 0 ? actualDays : elapsed > days && elapsed > 0 ? elapsed : days;
+  return {
+    name: String(item.name ?? item.displayText ?? "\u751F\u6D3B\u6210\u672C"),
+    daily: denominator > 0 ? cost / denominator : 0,
+    elapsed,
+    days: denominator
+  };
+}
+function diaryDayKey(sourcePath, items) {
+  const pathMatch = sourcePath.match(/(\d{4})[-/](\d{2})[-/](\d{2})/);
+  if (pathMatch) return `${pathMatch[1]}-${pathMatch[2]}-${pathMatch[3]}`;
+  const firstDated = items.find((item) => item.occurredAt);
+  return firstDated ? dayKey(firstDated.occurredAt) : null;
+}
+function pathBaseName(path) {
+  return String(path).replace(/\\/g, "/").split("/").pop()?.replace(/\.md$/i, "") ?? path;
+}
+function startOfLocalDay(date) {
+  const copy = new Date(date);
+  copy.setHours(0, 0, 0, 0);
+  return copy;
+}
+function configEntries(config) {
+  const hidden = /* @__PURE__ */ new Set(["props"]);
+  return Object.entries(config ?? {}).filter(([key, value]) => !hidden.has(key) && value !== null && value !== void 0 && value !== "").map(([key, value]) => [key, formatConfigValue(value)]).filter(([, value]) => value !== "");
+}
+function formatConfigValue(value) {
+  if (Array.isArray(value)) return value.map(formatConfigValue).filter(Boolean).join(", ");
+  if (typeof value === "boolean") return value ? "\u662F" : "\u5426";
+  if (typeof value === "object" && value !== null) return JSON.stringify(value);
+  return String(value ?? "");
+}
+function objectTypeLabel2(type) {
+  switch (type) {
+    case "wallet":
+      return "\u94B1\u5305";
+    case "person":
+      return "\u4EBA\u7269";
+    case "project":
+      return "\u9879\u76EE";
+    case "task":
+      return "\u4EFB\u52A1";
+    default:
+      return "\u5BF9\u8C61";
+  }
+}
+function renderFilterableAggregate(container, items, storageKey, placeholder, render) {
+  const filterHost = container.createDiv();
+  const body = container.createDiv({ cls: "lifeos-aggregate-body" });
+  ViewKit.renderFilterBar(filterHost, items, (visible) => {
+    body.empty();
+    render(body, visible);
+  }, {}, {
+    placeholder,
+    storageKey,
+    dateRange: true,
+    emitInitial: true,
+    sortFields: [
+      { key: "occurredAt", label: "\u6309\u65E5\u671F", numeric: true, direction: "desc" },
+      { key: "time", label: "\u6309\u65F6\u95F4", numeric: true, direction: "desc" },
+      { key: "emotion", label: "\u6309\u60C5\u7EEA", numeric: true, absolute: true, direction: "desc" },
+      { key: "amount", label: "\u6309\u91D1\u989D", numeric: true, absolute: true, direction: "desc" }
+    ]
+  });
+}
+function renderCalendarHeatmap(container, context, items) {
+  const byDay = groupActivityByDay(items);
+  ViewKit.renderMetricCards(container, {
+    \u5929\u6570: byDay.length,
+    \u539F\u5B50: items.length,
+    \u65F6\u95F4: formatSignedNumber(sum(items, "time")),
+    \u51C0\u503C: formatMoney(sum(items, "amount"))
+  });
+  const body = LifeOSUICore.renderChartShell(container, {
+    title: "\u65E5\u5386\u70ED\u529B",
+    count: byDay.length,
+    detail: "\u8303\u56F4/\u7C92\u5EA6\u5BFC\u822A \xB7 \u51C0\u503C\u4E0E\u4E13\u6CE8\u53CC\u70ED\u529B"
+  });
+  if (!byDay.length) {
+    ViewKit.renderEmptyState(body, "\u6682\u65E0\u65E5\u5386\u6570\u636E", "\u5F53\u524D\u7B5B\u9009\u8303\u56F4\u5185\u6CA1\u6709\u5E26\u65E5\u671F\u7684\u539F\u5B50\u3002");
+    return;
+  }
+  const latest = byDay.reduce((max, day) => Math.max(max, Date.parse(`${day.day}T00:00:00`)), 0);
+  const state = {
+    scope: "month",
+    grain: "day",
+    mode: "all",
+    cursor: new Date(latest || Date.now())
+  };
+  const controls = body.createDiv({ cls: "lifeos-calendar-controls" });
+  const stage = body.createDiv({ cls: "lifeos-calendar-stage" });
+  const render = () => {
+    normalizeCalendarState(state);
+    controls.empty();
+    stage.empty();
+    renderCalendarControls(controls, state, render);
+    renderCalendarNavigator(controls, state, render);
+    const period = calendarPeriod(state);
+    const visibleDays = byDay.filter((day) => isDayInPeriod(day.day, period));
+    if (!visibleDays.length) {
+      ViewKit.renderEmptyState(stage, "\u5F53\u524D\u8303\u56F4\u6682\u65E0\u8BB0\u5F55", `${calendarPeriodLabel(state)} \u5185\u6CA1\u6709\u5339\u914D\u5F53\u524D\u7B5B\u9009\u6761\u4EF6\u7684\u539F\u5B50\u3002`);
+      return;
+    }
+    renderCalendarStats(stage, visibleDays, period);
+    if (state.mode === "all" || state.mode === "net") {
+      renderCalendarHeatmapSection(stage, context, "\u51C0\u503C\u70ED\u529B\u56FE", "net", state, visibleDays);
+    }
+    if (state.mode === "all" || state.mode === "time") {
+      renderCalendarHeatmapSection(stage, context, "\u4E13\u6CE8\u70ED\u529B\u56FE", "time", state, visibleDays);
+    }
+  };
+  render();
+  const recent = [...items].sort((left, right) => (right.occurredAt ?? 0) - (left.occurredAt ?? 0)).slice(0, 20);
+  renderTimelineModule(context, container, "\u70ED\u529B\u6765\u6E90", recent);
+}
+function renderEmotionTrend(container, context, items) {
+  const byDay = groupActivityByDay(items);
+  const series = buildEmotionSeries(byDay);
+  ViewKit.renderMetricCards(container, {
+    \u8BB0\u5F55: items.length,
+    \u5929\u6570: byDay.length,
+    \u60C5\u7EEA\u5747\u503C: formatSignedNumber(averageNonZero(items, "emotion")),
+    \u603B\u65F6\u957F: formatSignedNumber(sum(items, "time"))
+  });
+  if (!byDay.length) {
+    LifeOSUICore.renderDualAxisLineChart(container, {
+      title: "\u60C5\u7EEA\u8D8B\u52BF",
+      count: 0,
+      detail: "\u5F53\u65E5\u60C5\u7EEA\u4E0E E-I \u7D2F\u79EF",
+      points: [],
+      leftAxis: { label: "\u5F53\u65E5\u60C5\u7EEA", valueLabel: formatSignedNumber },
+      rightAxis: { label: "E-I \u7D2F\u79EF\u8BC4\u5206", valueLabel: formatSignedNumber },
+      emptyTitle: "\u6682\u65E0\u60C5\u7EEA\u8BB0\u5F55",
+      emptyDetail: "\u5F53\u524D\u7B5B\u9009\u8303\u56F4\u5185\u6CA1\u6709\u975E\u96F6\u60C5\u7EEA\u503C\u3002"
+    });
+    return;
+  }
+  const body = LifeOSUICore.renderDualAxisLineChart(container, {
+    title: "\u60C5\u7EEA\u8D8B\u52BF",
+    count: byDay.length,
+    detail: "\u5F53\u65E5\u60C5\u7EEA\u4E0E E-I \u7D2F\u79EF",
+    className: "lifeos-emotion-chart",
+    svgClassName: "lifeos-emotion-svg",
+    points: series.map((point) => ({
+      key: point.day,
+      label: point.day,
+      leftValue: point.average,
+      rightValue: point.cumulative,
+      meta: { count: point.count }
+    })),
+    leftAxis: {
+      label: "\u5F53\u65E5\u60C5\u7EEA",
+      valueLabel: formatSignedNumber,
+      domain: { min: -3, max: 3 },
+      ticks: [-3, -2, -1, 0, 1, 2, 3],
+      lineClassName: "lifeos-emotion-line is-daily",
+      pointClassName: "lifeos-emotion-point is-daily",
+      axisLabelClassName: "lifeos-emotion-axis is-daily",
+      radius: 5
+    },
+    rightAxis: {
+      label: "E-I \u7D2F\u79EF\u8BC4\u5206",
+      valueLabel: formatSignedNumber,
+      lineClassName: "lifeos-emotion-line is-ei",
+      pointClassName: "lifeos-emotion-point is-ei",
+      axisLabelClassName: "lifeos-emotion-axis is-ei",
+      radius: 4
+    },
+    gridLineClassName: (value) => value === 0 ? "lifeos-emotion-gridline is-zero" : "lifeos-emotion-gridline",
+    pointLabel: (point, axis) => axis === "left" ? `${point.label ?? point.key} \u5F53\u65E5\u60C5\u7EEA ${formatSignedNumber(point.leftValue)} (${Number(point.meta?.count ?? 0)} \u6761)` : `${point.label ?? point.key} E-I \u7D2F\u79EF\u8BC4\u5206 ${formatSignedNumber(point.rightValue)}`
+  });
+  renderEmotionSummary(body, series);
+  renderTimelineModule(context, container, "\u60C5\u7EEA\u6765\u6E90", items.slice(0, 20));
+}
+function buildEmotionSeries(days) {
+  let cumulative = 0;
+  return [...days].sort((left, right) => left.day.localeCompare(right.day)).map((day) => {
+    cumulative += sum(day.items, "emotion");
+    return {
+      day: day.day,
+      average: day.averageEmotion,
+      count: day.count,
+      cumulative,
+      items: day.items
+    };
+  });
+}
+function renderEmotionSummary(container, points) {
+  const averages = points.map((point) => point.average);
+  const current = points.at(-1)?.cumulative ?? 0;
+  const summary = container.createDiv({ cls: "lifeos-emotion-summary" });
+  renderEmotionStat(summary, "\u60C5\u7EEA\u8BB0\u5F55\u6570", String(points.reduce((total, point) => total + point.count, 0)), "");
+  renderEmotionStat(summary, "\u5F53\u524D E-I", formatSignedNumber(current), current >= 0 ? "is-positive" : "is-negative");
+  renderEmotionStat(summary, "\u6700\u9AD8\u60C5\u7EEA", formatSignedNumber(Math.max(...averages)), "is-positive");
+  renderEmotionStat(summary, "\u6700\u4F4E\u60C5\u7EEA", formatSignedNumber(Math.min(...averages)), "is-negative");
+}
+function renderEmotionStat(container, label, value, cls) {
+  const stat = container.createDiv({ cls: `lifeos-emotion-stat ${cls}`.trim() });
+  stat.createDiv({ cls: "lifeos-emotion-stat-value", text: value });
+  stat.createDiv({ cls: "lifeos-emotion-stat-label", text: label });
+}
+function renderCalendarControls(container, state, render) {
+  const scopeHost = container.createDiv();
+  const grainHost = container.createDiv();
+  const modeHost = container.createDiv();
+  ViewKit.renderSegmentedControl(scopeHost, {
+    value: state.scope,
+    ariaLabel: "\u65E5\u5386\u70ED\u529B\u8303\u56F4",
+    options: [
+      { key: "month", label: "\u6708" },
+      { key: "week", label: "\u5468" },
+      { key: "year", label: "\u5E74" }
+    ],
+    onChange: (value) => {
+      state.scope = value;
+      render();
+    }
+  });
+  ViewKit.renderSegmentedControl(grainHost, {
+    value: state.grain,
+    ariaLabel: "\u65E5\u5386\u70ED\u529B\u7C92\u5EA6",
+    options: calendarGrainOptions(state.scope),
+    onChange: (value) => {
+      state.grain = value;
+      render();
+    }
+  });
+  ViewKit.renderSegmentedControl(modeHost, {
+    value: state.mode,
+    ariaLabel: "\u65E5\u5386\u70ED\u529B\u6A21\u5F0F",
+    options: [
+      { key: "all", label: "\u5168\u90E8" },
+      { key: "net", label: "\u51C0\u503C" },
+      { key: "time", label: "\u4E13\u6CE8" }
+    ],
+    onChange: (value) => {
+      state.mode = value;
+      render();
+    }
+  });
+}
+function renderCalendarNavigator(container, state, render) {
+  const nav = container.createDiv({ cls: "lifeos-calendar-nav" });
+  nav.createEl("button", { text: "\u4E0A\u4E00" }).addEventListener("click", () => {
+    state.cursor = shiftCalendarCursor(state.cursor, state.scope, -1);
+    render();
+  });
+  nav.createDiv({ cls: "lifeos-calendar-nav-label", text: calendarPeriodLabel(state) });
+  nav.createEl("button", { text: "\u4E0B\u4E00" }).addEventListener("click", () => {
+    state.cursor = shiftCalendarCursor(state.cursor, state.scope, 1);
+    render();
+  });
+}
+function renderCalendarStats(container, days, period) {
+  const stats = container.createDiv({ cls: "lifeos-calendar-stats" });
+  stats.createDiv({ text: `${formatDayKey(period.start)} \u81F3 ${formatDayKey(period.end)}` });
+  stats.createDiv({ text: `${days.length} \u5929\u6709\u8BB0\u5F55` });
+  stats.createDiv({ text: `\u51C0\u503C ${formatMoney(days.reduce((total, day) => total + day.net, 0))}` });
+  stats.createDiv({ text: `\u4E13\u6CE8 ${formatSignedNumber(days.reduce((total, day) => total + day.totalTime, 0))}` });
+}
+function renderCalendarHeatmapSection(container, context, title, series, state, days) {
+  const total = days.reduce((sum2, day) => sum2 + calendarSeriesValue(day, series), 0);
+  const body = LifeOSUICore.renderChartShell(container, {
+    title,
+    count: days.filter((day) => calendarSeriesValue(day, series) !== 0).length,
+    detail: `${calendarScopeLabel(state.scope)} \xB7 ${calendarGrainLabel(state.grain)} \xB7 \u5408\u8BA1 ${formatCalendarSeriesValue(total, series)}`
+  });
+  const grain = effectiveCalendarGrain(state);
+  if (grain === "day" && state.scope === "month") {
+    renderCalendarMonthGrid(body, context, days, series, state.cursor);
+  } else if (grain === "day" && state.scope === "week") {
+    renderCalendarWeekGrid(body, context, days, series, state.cursor);
+  } else if (grain === "day") {
+    renderCalendarYearGrid(body, context, days, series, state.cursor.getFullYear());
+  } else {
+    renderCalendarBars(body, days, series, state);
+  }
+  renderCalendarLegend(body, days, series);
+}
+function renderCalendarMonthGrid(container, context, days, series, cursor) {
+  const dayMap = new Map(days.map((day) => [day.day, day]));
+  const maxAbs = maxCalendarAbs(days, series);
+  const grid = container.createDiv({ cls: "lifeos-calendar-month-grid" });
+  for (const label of ["\u4E00", "\u4E8C", "\u4E09", "\u56DB", "\u4E94", "\u516D", "\u65E5"]) {
+    grid.createDiv({ cls: "lifeos-calendar-dow", text: label });
+  }
+  const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+  const startOffset = (first.getDay() + 6) % 7;
+  for (let i = 0; i < startOffset; i++) grid.createDiv({ cls: "lifeos-calendar-cell is-empty" });
+  const daysInMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
+  for (let date = 1; date <= daysInMonth; date++) {
+    const key = formatDayKey(new Date(cursor.getFullYear(), cursor.getMonth(), date));
+    renderCalendarDayCell(grid, context, key, dayMap.get(key), series, maxAbs, String(date));
+  }
+}
+function renderCalendarWeekGrid(container, context, days, series, cursor) {
+  const dayMap = new Map(days.map((day) => [day.day, day]));
+  const maxAbs = maxCalendarAbs(days, series);
+  const grid = container.createDiv({ cls: "lifeos-calendar-week-grid" });
+  const start = startOfIsoWeek(cursor);
+  for (let offset = 0; offset < 7; offset++) {
+    const date = addDays2(start, offset);
+    const key = formatDayKey(date);
+    const label = `${["\u5468\u4E00", "\u5468\u4E8C", "\u5468\u4E09", "\u5468\u56DB", "\u5468\u4E94", "\u5468\u516D", "\u5468\u65E5"][offset]}
+${date.getMonth() + 1}/${date.getDate()}`;
+    renderCalendarDayCell(grid, context, key, dayMap.get(key), series, maxAbs, label);
+  }
+}
+function renderCalendarYearGrid(container, context, days, series, year) {
+  const dayMap = new Map(days.map((day) => [day.day, day]));
+  const maxAbs = maxCalendarAbs(days, series);
+  const wrap = container.createDiv({ cls: "lifeos-calendar-year-wrap" });
+  const monthLabels = wrap.createDiv({ cls: "lifeos-calendar-year-months" });
+  for (let month = 0; month < 12; month++) monthLabels.createDiv({ text: `${month + 1}\u6708` });
+  const grid = wrap.createDiv({ cls: "lifeos-calendar-year-grid" });
+  const start = startOfIsoWeek(new Date(year, 0, 1));
+  const end = new Date(year, 11, 31);
+  for (let week = 0; week < 54; week++) {
+    const column = grid.createDiv({ cls: "lifeos-calendar-year-column" });
+    for (let offset = 0; offset < 7; offset++) {
+      const date = addDays2(start, week * 7 + offset);
+      const key = formatDayKey(date);
+      if (date.getFullYear() !== year || date > end) {
+        column.createDiv({ cls: "lifeos-calendar-year-cell is-outside" });
+        continue;
+      }
+      renderCalendarDayCell(column, context, key, dayMap.get(key), series, maxAbs, String(date.getDate()), "lifeos-calendar-year-cell");
+    }
+  }
+}
+function renderCalendarBars(container, days, series, state) {
+  const grain = effectiveCalendarGrain(state);
+  const rows = aggregateCalendarDays(days, grain, series);
+  const maxAbs = Math.max(1, ...rows.map((row) => Math.abs(row.value)));
+  const chart = container.createDiv({ cls: `lifeos-calendar-bars is-${series}` });
+  for (const row of rows) {
+    const column = chart.createDiv({ cls: "lifeos-calendar-bar-column" });
+    const track = column.createDiv({ cls: "lifeos-calendar-bar-track" });
+    const fill = track.createDiv({ cls: `lifeos-calendar-bar-fill ${row.value < 0 ? "is-negative" : "is-positive"}` });
+    fill.style.height = `${Math.max(4, Math.min(100, Math.abs(row.value) / maxAbs * 100)).toFixed(1)}%`;
+    fill.style.background = calendarHeatColor(series, row.value, maxAbs);
+    column.createDiv({ cls: "lifeos-calendar-bar-value", text: formatCalendarSeriesValue(row.value, series) });
+    column.createDiv({ cls: "lifeos-calendar-bar-label", text: row.label });
+  }
+}
+function renderCalendarDayCell(container, context, dayKey2, bucket, series, maxAbs, label, cellClass = "lifeos-calendar-cell") {
+  const value = bucket ? calendarSeriesValue(bucket, series) : 0;
+  LifeOSUICore.renderHeatmapCell(container, {
+    label: label.includes("\n") ? label.split("\n") : [label],
+    value,
+    valueLabel: bucket && value !== 0 ? formatCalendarSeriesValue(value, series) : void 0,
+    background: calendarHeatColor(series, value, maxAbs),
+    title: bucket ? calendarTooltip(bucket, series) : `${dayKey2}: \u65E0\u8BB0\u5F55`,
+    className: cellClass,
+    labelClassName: "lifeos-uicore-heatmap-cell-label lifeos-calendar-cell-label",
+    valueClassName: "lifeos-uicore-heatmap-cell-value lifeos-calendar-cell-value",
+    hasData: Boolean(bucket && value !== 0),
+    onClick: bucket && value !== 0 ? () => openCalendarBucketSource(context.app, bucket, series) : void 0
+  });
+}
+function renderCalendarLegend(container, days, series) {
+  if (series === "net") {
+    const maxIncome = Math.max(0, ...days.map((day) => day.net));
+    const maxExpense = Math.max(0, ...days.map((day) => Math.abs(Math.min(0, day.net))));
+    LifeOSUICore.renderGradientLegend(container, [
+      {
+        label: "\u652F\u51FA",
+        maxValue: formatMoney(-maxExpense),
+        gradientClassName: "lifeos-calendar-gradient-expense lifeos-uicore-gradient-expense",
+        className: "lifeos-calendar-legend-item"
+      },
+      {
+        label: "\u6536\u5165",
+        maxValue: formatMoney(maxIncome),
+        gradientClassName: "lifeos-calendar-gradient-income lifeos-uicore-gradient-income",
+        className: "lifeos-calendar-legend-item"
+      }
+    ], "lifeos-calendar-legend");
+    return;
+  }
+  LifeOSUICore.renderGradientLegend(container, [
+    {
+      label: "\u4E13\u6CE8",
+      maxValue: formatSignedNumber(Math.max(0, ...days.map((day) => day.totalTime))),
+      gradientClassName: "lifeos-calendar-gradient-time lifeos-uicore-gradient-time",
+      className: "lifeos-calendar-legend-item"
+    }
+  ], "lifeos-calendar-legend");
+}
+function calendarGrainOptions(scope) {
+  if (scope === "year") return [{ key: "day", label: "\u65E5" }, { key: "week", label: "\u5468" }, { key: "month", label: "\u6708" }];
+  if (scope === "month") return [{ key: "day", label: "\u65E5" }, { key: "week", label: "\u5468" }];
+  return [{ key: "day", label: "\u65E5" }];
+}
+function normalizeCalendarState(state) {
+  const allowed = new Set(calendarGrainOptions(state.scope).map((option) => option.key));
+  if (!allowed.has(state.grain)) state.grain = "day";
+}
+function effectiveCalendarGrain(state) {
+  normalizeCalendarState(state);
+  return state.grain;
+}
+function shiftCalendarCursor(cursor, scope, amount) {
+  if (scope === "year") return new Date(cursor.getFullYear() + amount, cursor.getMonth(), 1);
+  if (scope === "week") return addDays2(cursor, amount * 7);
+  return new Date(cursor.getFullYear(), cursor.getMonth() + amount, 1);
+}
+function calendarPeriod(state) {
+  if (state.scope === "year") {
+    return {
+      start: new Date(state.cursor.getFullYear(), 0, 1),
+      end: new Date(state.cursor.getFullYear(), 11, 31, 23, 59, 59, 999)
+    };
+  }
+  if (state.scope === "week") {
+    const start = startOfIsoWeek(state.cursor);
+    return { start, end: endOfDay2(addDays2(start, 6)) };
+  }
+  return {
+    start: new Date(state.cursor.getFullYear(), state.cursor.getMonth(), 1),
+    end: new Date(state.cursor.getFullYear(), state.cursor.getMonth() + 1, 0, 23, 59, 59, 999)
+  };
+}
+function calendarPeriodLabel(state) {
+  if (state.scope === "year") return `${state.cursor.getFullYear()}\u5E74`;
+  if (state.scope === "week") {
+    const week = getIsoWeek(state.cursor);
+    return `${week.year}\u5E74 \u7B2C${week.week}\u5468`;
+  }
+  return `${state.cursor.getFullYear()}\u5E74${state.cursor.getMonth() + 1}\u6708`;
+}
+function calendarScopeLabel(scope) {
+  if (scope === "year") return "\u5E74";
+  if (scope === "week") return "\u5468";
+  return "\u6708";
+}
+function calendarGrainLabel(grain) {
+  if (grain === "month") return "\u6708\u7C92\u5EA6";
+  if (grain === "week") return "\u5468\u7C92\u5EA6";
+  return "\u65E5\u7C92\u5EA6";
+}
+function isDayInPeriod(day, period) {
+  const date = parseDayKey(day);
+  return Boolean(date && date >= period.start && date <= period.end);
+}
+function calendarSeriesValue(day, series) {
+  return series === "time" ? day.totalTime : day.net;
+}
+function maxCalendarAbs(days, series) {
+  return Math.max(1, ...days.map((day) => Math.abs(calendarSeriesValue(day, series))));
+}
+function calendarHeatColor(series, value, maxAbs) {
+  if (!value) return "var(--background-secondary)";
+  const pct = Math.max(12, Math.min(70, 12 + Math.abs(value) / Math.max(1, maxAbs) * 58));
+  const color = series === "time" ? "var(--color-blue)" : value > 0 ? "var(--color-green)" : "var(--color-red)";
+  return `color-mix(in srgb, ${color} ${pct.toFixed(1)}%, var(--background-secondary))`;
+}
+function formatCalendarSeriesValue(value, series) {
+  return series === "time" ? formatSignedNumber(value) : formatMoney(value);
+}
+function calendarTooltip(bucket, series) {
+  const value = calendarSeriesValue(bucket, series);
+  const samples = bucket.items.filter((item) => Math.abs(series === "time" ? item.time : item.amount) > 0).slice(0, 3).map((item) => item.displayText || item.cleanText || item.text).filter(Boolean);
+  return [
+    `${bucket.day}: ${formatCalendarSeriesValue(value, series)}`,
+    `${bucket.count} \u6761\u8BB0\u5F55`,
+    ...samples.map((sample) => `- ${sample}`)
+  ].join("\n");
+}
+function openCalendarBucketSource(app, bucket, series) {
+  const source = bucket.items.find((item) => Math.abs(series === "time" ? item.time : item.amount) > 0) ?? bucket.items[0];
+  if (!source?.sourcePath) return;
+  void app.workspace.openLinkText(source.sourcePath, source.sourcePath, false, { eState: { line: source.line } });
+}
+function aggregateCalendarDays(days, grain, series) {
+  const rows = /* @__PURE__ */ new Map();
+  for (const day of days) {
+    const date = parseDayKey(day.day);
+    if (!date) continue;
+    const key = grain === "month" ? day.day.slice(0, 7) : isoWeekKey(date);
+    const label = grain === "month" ? `${date.getMonth() + 1}\u6708` : isoWeekKey(date).split("-")[1];
+    const current = rows.get(key) ?? { label, value: 0 };
+    current.value += calendarSeriesValue(day, series);
+    rows.set(key, current);
+  }
+  return [...rows.entries()].map(([key, row]) => ({ key, ...row })).sort((left, right) => left.key.localeCompare(right.key));
+}
+function startOfIsoWeek(date) {
+  const copy = new Date(date);
+  copy.setHours(0, 0, 0, 0);
+  copy.setDate(copy.getDate() - (copy.getDay() + 6) % 7);
+  return copy;
+}
+function endOfDay2(date) {
+  const copy = new Date(date);
+  copy.setHours(23, 59, 59, 999);
+  return copy;
+}
+function addDays2(date, days) {
+  const copy = new Date(date);
+  copy.setDate(copy.getDate() + days);
+  return copy;
+}
+function getIsoWeek(date) {
+  const copy = new Date(date);
+  copy.setHours(0, 0, 0, 0);
+  copy.setDate(copy.getDate() + 3 - (copy.getDay() + 6) % 7);
+  const year = copy.getFullYear();
+  const firstThursday = new Date(year, 0, 4);
+  const week = 1 + Math.round(((copy.getTime() - firstThursday.getTime()) / 864e5 - 3 + (firstThursday.getDay() + 6) % 7) / 7);
+  return { year, week };
+}
+function isoWeekKey(date) {
+  const week = getIsoWeek(date);
+  return `${week.year}-W${String(week.week).padStart(2, "0")}`;
+}
+function parseDayKey(day) {
+  const parsed = /* @__PURE__ */ new Date(`${day}T00:00:00`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+function formatDayKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+function renderWalletProfileSections(container, context, profile) {
+  renderUpcomingBillsModule(container, context, profile.upcomingBills ?? []);
+  renderWalletTransactionSection(container, context, profile);
+  const relatedEvents = profile.relatedEvents ?? [];
+  if (relatedEvents.length) renderTimelineModule(context, container, "\u5173\u8054\u4E8B\u4EF6", relatedEvents);
+}
+function renderWalletDashboard(container, context, items, dataset) {
+  const grid = container.createDiv({ cls: "lifeos-chart-grid lifeos-wallet-dashboard" });
+  const assetRows = items.map((item) => ({
+    label: String(item.name ?? "\u672A\u547D\u540D\u94B1\u5305"),
+    value: Number(item.balance ?? 0),
+    meta: `\u8D1F\u503A ${formatMoney(-Number(item.liabilities ?? 0))} \xB7 \u53EF\u7528 ${formatMoney(item.availableCredit ?? 0)}`,
+    target: String(item.sourcePath ?? "")
+  }));
+  renderBarChartModule(grid, context, {
+    title: "\u94B1\u5305\u8D44\u4EA7\u5206\u5E03",
+    detail: `\u73B0\u91D1\u53E3\u5F84 ${formatMoney(dataset.cashBalance ?? 0)}`,
+    rows: assetRows,
+    valueLabel: formatMoney,
+    className: "lifeos-finance-chart is-wallet"
+  });
+  const debtRows = items.map((item) => ({
+    label: String(item.name ?? "\u672A\u547D\u540D\u94B1\u5305"),
+    value: -Number(item.liabilities ?? 0),
+    meta: `\u672A\u6765\u8D26\u5355 ${Number(item.futureBillCount ?? 0)} \u7B14`,
+    target: String(item.sourcePath ?? "")
+  })).filter((row) => row.value !== 0);
+  renderBarChartModule(grid, context, {
+    title: "\u8D1F\u503A\u4E0E\u6388\u4FE1",
+    detail: debtRows.length ? "\u6309\u8D1F\u503A\u7EDD\u5BF9\u503C\u6392\u5E8F" : "\u6682\u65E0\u8D1F\u503A",
+    rows: debtRows,
+    valueLabel: formatMoney,
+    className: "lifeos-finance-chart is-debt"
+  });
+  const billRows = [...dataset.futureBills ?? []].sort((left, right) => String(left.date ?? "").localeCompare(String(right.date ?? ""))).slice(0, 12).map((bill) => ({
+    label: `${formatShortDate(bill.date)} ${bill.wallet ?? "\u94B1\u5305"}`,
+    value: Number(bill.value ?? 0),
+    meta: String(bill.displayText ?? bill.description ?? ""),
+    target: String(bill.sourcePath ?? ""),
+    line: bill.line,
+    occurredAt: dateToTime(bill.date)
+  }));
+  renderBarChartModule(grid, context, {
+    title: "\u672A\u6765\u73B0\u91D1\u6D41",
+    detail: `${billRows.length} \u7B14\u8FD1\u671F\u8D26\u5355`,
+    rows: billRows,
+    valueLabel: formatMoney,
+    className: "lifeos-finance-chart is-cashflow"
+  });
+}
+function renderFinanceDashboard(container, context, analysis) {
+  const grid = container.createDiv({ cls: "lifeos-chart-grid lifeos-finance-dashboard" });
+  renderFinanceTrendChart(grid, analysis.trend.items);
+  renderBarChartModule(grid, context, {
+    title: "\u5206\u7C7B\u6536\u652F\u56FE",
+    detail: "\u6309\u91D1\u989D\u7EDD\u5BF9\u503C\u6392\u5E8F",
+    rows: analysis.category.items.map((item) => ({
+      label: String(item.category ?? "\u672A\u5206\u7C7B"),
+      value: Number(item.amount ?? 0),
+      meta: Number(item.amount ?? 0) >= 0 ? "\u6536\u5165\u5206\u7C7B" : "\u652F\u51FA\u5206\u7C7B"
+    })),
+    valueLabel: formatMoney,
+    className: "lifeos-finance-chart is-category"
+  });
+  renderBarChartModule(grid, context, {
+    title: "\u8D26\u6237\u73B0\u91D1\u6D41",
+    detail: "\u70B9\u51FB\u8D26\u6237\u6253\u5F00\u94B1\u5305\u5BF9\u8C61",
+    rows: analysis.account.items.map((item) => ({
+      label: String(item.method ?? "\u672A\u5F52\u5C5E\u8D26\u6237"),
+      value: Number(item.net ?? 0),
+      meta: `\u6536\u5165 ${formatMoney(item.income ?? 0)} \xB7 \u652F\u51FA ${formatMoney(item.expense ?? 0)} \xB7 ${Number(item.count ?? 0)} \u7B14`,
+      target: String(item.walletPath ?? "")
+    })),
+    valueLabel: formatMoney,
+    className: "lifeos-finance-chart is-account"
+  });
+  const topRows = analysis.transactions.items.slice(0, 10).map((item) => ({
+    label: String(item.displayText ?? item.cleanText ?? item.day ?? "\u4EA4\u6613"),
+    value: Number(item.amount ?? 0),
+    meta: `${String(item.day ?? "")} \xB7 ${String(item.method ?? "")}`,
+    target: String(item.sourcePath ?? ""),
+    line: typeof item.line === "number" ? item.line : void 0,
+    occurredAt: typeof item.occurredAt === "number" ? item.occurredAt : void 0
+  }));
+  renderBarChartModule(grid, context, {
+    title: "TOP \u4EA4\u6613",
+    detail: "\u70B9\u51FB\u6253\u5F00\u6765\u6E90\u8BB0\u5F55",
+    rows: topRows,
+    valueLabel: formatMoney,
+    className: "lifeos-finance-chart is-top"
+  });
+}
+function renderBarChartModule(container, context, options) {
+  LifeOSUICore.renderDivergingBarChart(container, {
+    title: options.title,
+    detail: options.detail,
+    height: 260,
+    className: options.className,
+    rows: options.rows,
+    valueLabel: options.valueLabel,
+    onOpenTarget: (row) => {
+      if (!row.target) return;
+      void context.app.workspace.openLinkText(row.target, row.target, false, { eState: { line: row.line } });
+    }
+  });
+}
+function renderFinanceTrendChart(container, rows) {
+  const points = rows.filter((row) => row.day && row.day !== "undated").map((row) => ({
+    key: String(row.day),
+    label: String(row.day),
+    values: {
+      income: Number(row.income ?? 0),
+      expense: Number(row.expense ?? 0),
+      net: Number(row.net ?? 0)
+    },
+    meta: { count: Number(row.count ?? 0) }
+  }));
+  LifeOSUICore.renderLineChart(container, {
+    title: "\u73B0\u91D1\u6D41\u8D8B\u52BF",
+    count: points.length,
+    detail: "\u6536\u5165/\u652F\u51FA/\u51C0\u6D41\u91CF \xB7 hover \u67E5\u770B\u6BCF\u65E5\u503C",
+    height: 290,
+    className: "lifeos-finance-trend",
+    svgClassName: "lifeos-finance-trend-svg",
+    points,
+    series: [
+      { key: "income", label: "\u6536\u5165" },
+      { key: "expense", label: "\u652F\u51FA" },
+      { key: "net", label: "\u51C0\u6D41\u91CF", radius: 4 }
+    ],
+    valueLabel: formatMoney,
+    emptyTitle: "\u6682\u65E0\u8D8B\u52BF\u6570\u636E",
+    emptyDetail: "\u5F53\u524D\u7A97\u53E3\u5185\u6CA1\u6709\u5E26\u65E5\u671F\u7684\u8D22\u52A1\u8BB0\u5F55\u3002",
+    pointLabel: (point, series) => `${point.label ?? point.key} ${financeTrendLabel(series.key)} ${formatMoney(point.values[series.key] ?? 0)} \xB7 ${Number(point.meta?.count ?? 0)} \u7B14`
+  });
+}
+function financeTrendLabel(key) {
+  if (key === "income") return "\u6536\u5165";
+  if (key === "expense") return "\u652F\u51FA";
+  return "\u51C0\u6D41\u91CF";
+}
+function renderPersonRankLists(container, context, items) {
+  const grid = container.createDiv({ cls: "lifeos-rank-grid" });
+  renderRankModule(grid, context, "\u4E92\u52A8\u65F6\u957F\u6392\u884C", rankRows(items, "totalTime", {
+    valueAsTime: true,
+    meta: (item) => `${Number(item.atomCount ?? 0)} \u6761\u4E92\u52A8`
+  }));
+  renderRankModule(grid, context, "\u60C5\u7EEA\u6392\u884C", rankRows(items, "averageEmotion", {
+    absolute: true,
+    meta: (item) => `\u6700\u8FD1 ${formatTimestamp(item.lastActivityAt)}`
+  }));
+}
+function renderProjectRankLists(container, context, items) {
+  const grid = container.createDiv({ cls: "lifeos-rank-grid" });
+  renderRankModule(grid, context, "\u6295\u5165\u6392\u884C", rankRows(items, "totalTime", {
+    valueAsTime: true,
+    meta: (item) => `${Number(item.eventCount ?? 0)} \u4E2A\u4E8B\u4EF6`
+  }));
+  renderRankModule(grid, context, "\u8D44\u91D1\u6392\u884C", rankRows(items, "totalAmount", {
+    valueAsMoney: true,
+    absolute: true,
+    meta: (item) => `${Number(item.transactionCount ?? 0)} \u7B14\u4EA4\u6613`
+  }));
+  renderRankModule(grid, context, "\u8FDB\u5EA6\u6392\u884C", rankRows(items, "progress", {
+    meta: (item) => String(item.status ?? "\u672A\u8BBE\u7F6E")
+  }));
+}
+function renderTaskRankLists(container, context, items) {
+  const grid = container.createDiv({ cls: "lifeos-rank-grid" });
+  renderRankModule(grid, context, "\u4EFB\u52A1\u6D3B\u52A8\u6392\u884C", rankRows(items, "atomCount", {
+    meta: (item) => `\u6700\u8FD1 ${formatTimestamp(item.lastActivityAt)}`
+  }));
+}
+function renderRankModule(container, context, title, rows) {
+  const body = ViewKit.renderModuleShell(container, {
+    title,
+    count: rows.length,
+    detail: "\u6309\u5F53\u524D\u7D22\u5F15\u805A\u5408"
+  });
+  ViewKit.renderRankList(body, { app: context.app, rows });
+}
+function rankRows(items, key, options = {}) {
+  return [...items].map((item) => {
+    const raw = Number(item[key] ?? 0);
+    const value = Number.isFinite(raw) ? raw : 0;
+    return {
+      label: String(item.name ?? item.sourcePath ?? "\u672A\u547D\u540D"),
+      target: String(item.sourcePath ?? ""),
+      value: options.absolute ? Math.abs(value) : value,
+      money: options.valueAsMoney ? value : void 0,
+      time: options.valueAsTime ? value : void 0,
+      count: options.valueAsMoney || options.valueAsTime ? void 0 : value,
+      meta: options.meta?.(item),
+      evidence: String(item.sourcePath ?? "") ? [String(item.sourcePath)] : []
+    };
+  }).sort((left, right) => Math.abs(Number(right.value ?? 0)) - Math.abs(Number(left.value ?? 0))).slice(0, 10);
+}
+function renderUpcomingBillsModule(container, context, bills) {
+  const body = ViewKit.renderModuleShell(container, {
+    title: "\u8FD1\u671F\u8D26\u5355",
+    count: bills.length,
+    detail: "\u6309\u8FD8\u6B3E\u65E5\u671F\u6392\u5E8F"
+  });
+  if (!bills.length) {
+    ViewKit.renderEmptyState(body, "\u8FD1\u671F\u65E0\u5F85\u529E\u8D26\u5355", "\u5F53\u524D\u94B1\u5305\u6CA1\u6709\u672A\u6765\u8D26\u5355\u6216\u8FD8\u6B3E\u63D0\u9192\u3002");
+    return;
+  }
+  const list = body.createDiv({ cls: "lifeos-bill-list" });
+  for (const bill of bills) {
+    const amount = Number(bill.value ?? 0);
+    const row = list.createDiv({ cls: "lifeos-bill-row" });
+    if (bill.sourcePath) {
+      ViewKit.bindSourceOpen(context.app, row, {
+        sourcePath: bill.sourcePath,
+        line: bill.line
+      });
+    }
+    row.createDiv({ cls: "lifeos-bill-date", text: formatShortDate(bill.date) });
+    const main = row.createDiv({ cls: "lifeos-bill-main" });
+    main.createDiv({ cls: "lifeos-bill-title", text: String(bill.displayText ?? bill.description ?? "\u672A\u547D\u540D\u8D26\u5355") });
+    main.createDiv({ cls: "lifeos-bill-meta", text: [bill.type, bill.date].filter(Boolean).join(" \xB7 ") });
+    row.createDiv({
+      cls: `lifeos-bill-amount ${amount >= 0 ? "is-income" : "is-expense"}`,
+      text: formatMoney(amount)
+    });
+    if (bill.sourcePath) {
+      const source = row.createDiv({ cls: "lifeos-bill-source" });
+      ViewKit.renderSourceRef(context.app, source, {
+        sourcePath: bill.sourcePath,
+        line: bill.line,
+        occurredAt: dateToTime(bill.date)
+      });
+    }
+  }
+}
+function renderWalletTransactionSection(container, context, profile) {
+  const transactions = atomsToViewItems(profile.transactions ?? [], {
+    hideSelfLinks: [profile.object?.sourcePath, profile.object?.name]
+  });
+  const host = container.createDiv({ cls: "lifeos-wallet-transactions" });
+  host.createDiv({ cls: "lifeos-section-title", text: "\u4EA4\u6613\u660E\u7EC6" });
+  const identity = profile.object?.sourcePath ?? profile.object?.name ?? "unknown";
+  renderFilterableTransactionSection(host, context, {
+    title: "\u5168\u90E8\u4EA4\u6613",
+    items: transactions,
+    storageKey: `wallet-profile:${identity}:transactions`,
+    placeholder: "\u7B5B\u9009\u94B1\u5305\u4EA4\u6613"
+  });
+}
+function renderBirthdayRadar(container, context, items, limit = 30) {
+  const upcoming = items.map((item) => {
+    const birthday = item.birthday && typeof item.birthday === "object" ? item.birthday : null;
+    const days = Number(birthday?.days);
+    return birthday && !birthday.error && Number.isFinite(days) ? { item, birthday, days } : null;
+  }).filter((entry) => !!entry).sort((left, right) => left.days - right.days);
+  const top = upcoming.slice(0, Math.max(1, limit));
+  const body = ViewKit.renderModuleShell(container, {
+    title: "\u751F\u65E5\u96F7\u8FBE",
+    count: top.length,
+    detail: upcoming.length ? `Top ${top.length}/${upcoming.length}` : "\u8FD1\u671F\u751F\u65E5"
+  });
+  if (!upcoming.length) {
+    ViewKit.renderEmptyState(body, "\u8FD1\u671F\u6CA1\u6709\u751F\u65E5\u8BB0\u5F55", "\u4EBA\u7269\u5BF9\u8C61\u7F3A\u5C11\u751F\u65E5\u5B57\u6BB5\uFF0C\u6216\u751F\u65E5\u683C\u5F0F\u6682\u4E0D\u53EF\u8BC6\u522B\u3002");
+    return;
+  }
+  const list = body.createDiv({ cls: "lifeos-birthday-list" });
+  for (const entry of top) {
+    const { item, birthday, days } = entry;
+    const urgency = birthdayUrgency(days);
+    const targetDate = String(birthday.targetDate ?? "");
+    const original = String(birthday.original ?? "");
+    const targetLabel = targetDate.match(/\d{4}-\d{2}-\d{2}/) ? targetDate.slice(5) : targetDate;
+    const progress = Math.max(0, Math.min(100, (90 - days) / 90 * 100));
+    const card = list.createDiv({ cls: `lifeos-birthday-card is-${urgency}` });
+    card.createDiv({ cls: "lifeos-birthday-countdown", text: days <= 0 ? "\u4ECA\u5929" : `D-${days}` });
+    const main = card.createDiv({ cls: "lifeos-birthday-main" });
+    const title = main.createDiv({ cls: "lifeos-birthday-title" });
+    const sourcePath = String(item.sourcePath ?? "");
+    const link = title.createEl("a", {
+      cls: "internal-link lifeos-birthday-name",
+      text: String(item.name ?? (sourcePath || "\u672A\u547D\u540D\u4EBA\u7269")),
+      attr: { "data-href": sourcePath, href: sourcePath }
+    });
+    link.addEventListener("click", () => {
+      if (sourcePath) void context.app.workspace.openLinkText(sourcePath, sourcePath, false);
+    });
+    if (birthday.isLunar) title.createDiv({ cls: "lifeos-birthday-badge", text: "\u519C" });
+    main.createDiv({
+      cls: "lifeos-birthday-meta",
+      text: birthday.isLunar ? `\u519C\u5386 ${original} -> ${targetLabel} \xB7 \u8FD8\u6709 ${days} \u5929` : `${original || targetLabel} \xB7 \u8FD8\u6709 ${days} \u5929`
+    });
+    const progressTrack = main.createDiv({ cls: "lifeos-birthday-progress" });
+    progressTrack.createDiv({
+      cls: "lifeos-birthday-progress-bar",
+      attr: { style: `width:${progress.toFixed(1)}%` }
+    });
+  }
+}
+function renderProjectDistributions(container, items) {
+  const grid = container.createDiv({ cls: "lifeos-distribution-grid" });
+  renderStatusDistribution(grid, items);
+  renderProgressDistribution(grid, items);
+}
+function defaultFinanceWindow(today = /* @__PURE__ */ new Date()) {
+  const end = new Date(today);
+  end.setHours(0, 0, 0, 0);
+  const start = new Date(end);
+  start.setDate(start.getDate() - 30);
+  return { startDate: dateInputValue(start), endDate: dateInputValue(end) };
+}
+function dateInputValue(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+function renderFinanceDailySummary(container, dataset, window2) {
+  const rows = dataset.items.map((item) => financeDailyToViewItem(item, formatMoney));
+  const shell = container.createDiv({ cls: "lifeos-filtered-module" });
+  const filterHost = shell.createDiv();
+  const body = shell.createDiv({ cls: "lifeos-activity-body" });
+  const renderRows = (visible) => {
+    body.empty();
+    const total = visible.reduce((sum2, item) => sum2 + Number(item.amount ?? 0), 0);
+    const moduleBody = ViewKit.renderModuleShell(body, {
+      title: "\u65E5\u6C47\u603B",
+      count: visible.length,
+      detail: `${window2 ? `${window2.startDate} ~ ${window2.endDate} \xB7 ` : ""}\u7B5B\u9009\u5408\u8BA1 ${formatMoney(total)}`
+    });
+    const tableHost = moduleBody.createDiv({ cls: "lifeos-table-scroll" });
+    ViewKit.renderDataTable(tableHost, { ...dataset, items: visible }, [
+      { key: "day", label: "\u65E5\u671F" },
+      { key: "amount", label: "\u91D1\u989D", format: formatMoney, numeric: true }
+    ]);
+  };
+  ViewKit.renderFilterBar(filterHost, rows, (visible) => renderRows(visible), {
+    startDate: window2?.startDate,
+    endDate: window2?.endDate
+  }, {
+    placeholder: "\u7B5B\u9009\u65E5\u671F\u6216\u91D1\u989D",
+    storageKey: window2 ? `finance-analysis:daily:${window2.startDate}:${window2.endDate}` : "finance-analysis:daily",
+    dateRange: true,
+    emitInitial: true,
+    sortFields: [
+      { key: "day", label: "\u6309\u65E5\u671F", direction: "desc" },
+      { key: "amount", label: "\u6309\u91D1\u989D", numeric: true, absolute: true, direction: "desc" }
+    ]
+  });
+}
+function renderFinanceCategoryBreakdown(container, context, dataset, window2) {
+  const rows = dataset.items.map((item) => financeCategoryToViewItem(item, formatMoney));
+  const shell = container.createDiv({ cls: "lifeos-filtered-module" });
+  const filterHost = shell.createDiv();
+  const body = shell.createDiv({ cls: "lifeos-activity-body" });
+  const renderRows = (visible) => {
+    body.empty();
+    const total = visible.reduce((sum2, item) => sum2 + Number(item.amount ?? 0), 0);
+    const moduleBody = ViewKit.renderModuleShell(body, {
+      title: "\u5206\u7C7B\u6392\u884C",
+      count: visible.length,
+      detail: `${window2 ? `${window2.startDate} ~ ${window2.endDate} \xB7 ` : ""}\u7B5B\u9009\u5408\u8BA1 ${formatMoney(total)}`
+    });
+    const rankRows2 = visible.map((item) => ({
+      label: String(item.category ?? "\u672A\u5206\u7C7B"),
+      value: Math.abs(Number(item.amount ?? 0)),
+      money: Number(item.amount ?? 0),
+      meta: Number(item.amount ?? 0) >= 0 ? "\u6536\u5165\u5206\u7C7B" : "\u652F\u51FA\u5206\u7C7B"
+    })).sort((left, right) => Math.abs(Number(right.money ?? 0)) - Math.abs(Number(left.money ?? 0)));
+    ViewKit.renderRankList(moduleBody, { app: context.app, rows: rankRows2 });
+    const tableHost = moduleBody.createDiv({ cls: "lifeos-table-scroll" });
+    ViewKit.renderDataTable(tableHost, { ...dataset, items: visible }, [
+      { key: "category", label: "\u5206\u7C7B" },
+      { key: "amount", label: "\u91D1\u989D", format: formatMoney, numeric: true }
+    ]);
+  };
+  ViewKit.renderFilterBar(filterHost, rows, (visible) => renderRows(visible), {}, {
+    placeholder: "\u7B5B\u9009\u5206\u7C7B",
+    storageKey: "finance-analysis:category",
+    emitInitial: true,
+    sortFields: [
+      { key: "category", label: "\u6309\u5206\u7C7B", direction: "asc" },
+      { key: "amount", label: "\u6309\u91D1\u989D", numeric: true, absolute: true, direction: "desc" }
+    ]
+  });
+}
+function renderLivingCostSummaryModule(container, dataset) {
+  const body = ViewKit.renderModuleShell(container, {
+    title: "\u751F\u6D3B\u6210\u672C\u603B\u89C8",
+    count: dataset.items.length,
+    detail: "\u7531 LIFE \u539F\u5B50\u6295\u5F71"
+  });
+  ViewKit.renderDataTable(body, dataset, [
+    { key: "count", label: "\u9879\u76EE\u6570" },
+    { key: "totalDays", label: "\u8986\u76D6\u5929\u6570" },
+    { key: "totalAmount", label: "\u603B\u91D1\u989D", format: formatMoney, numeric: true },
+    { key: "dailyAverage", label: "\u65E5\u5747", format: formatMoney, numeric: true }
+  ]);
+}
+function renderLivingCostTrends(container, context, items) {
+  renderLivingCostTrendModule(container, items);
+  const grid = container.createDiv({ cls: "lifeos-distribution-grid" });
+  const active = items.filter((item) => item.isActive).sort((left, right) => Number(right.todayCost ?? 0) - Number(left.todayCost ?? 0));
+  const activeBody = ViewKit.renderModuleShell(grid, {
+    title: "\u5728\u5F79\u65E5\u5747\u6210\u672C",
+    count: active.length,
+    detail: `${formatMoney(active.reduce((sum2, item) => sum2 + Number(item.todayCost ?? 0), 0))}/\u5929`
+  });
+  if (!active.length) {
+    ViewKit.renderEmptyState(activeBody, "\u6682\u65E0\u5728\u5F79\u751F\u6D3B\u6210\u672C", "\u5F53\u524D LIFE \u6761\u76EE\u5C1A\u672A\u8FDB\u5165\u670D\u5F79\u671F\uFF0C\u6216\u5DF2\u5168\u90E8\u9000\u5F79\u3002");
+  } else {
+    const list = activeBody.createDiv({ cls: "lifeos-cost-list" });
+    for (const item of active.slice(0, 20)) renderLivingCostRow(context, list, item);
+  }
+  const lifecycleBody = ViewKit.renderModuleShell(grid, {
+    title: "\u751F\u547D\u5468\u671F\u72B6\u6001",
+    count: items.length,
+    detail: "\u5728\u5F79/\u9000\u5F79/\u672A\u5F00\u59CB"
+  });
+  const counts = /* @__PURE__ */ new Map();
+  for (const item of items) {
+    const status = item.isActive ? "\u5728\u5F79" : item.isRetired ? "\u5DF2\u9000\u5F79" : "\u672A\u5F00\u59CB";
+    counts.set(status, (counts.get(status) ?? 0) + 1);
+  }
+  renderDistributionRows(lifecycleBody, [...counts.entries()], items.length, livingCostStatusClassName);
+}
+function renderLivingCostTrendModule(container, items) {
+  const host = container.createDiv();
+  let mode = "week";
+  const render = () => {
+    host.empty();
+    const trend = buildLivingCostTrend(items, mode);
+    const hasValue = trend.some((point) => point.expected !== 0 || point.actual !== 0);
+    LifeOSUICore.renderLineChart(host, {
+      title: "\u6210\u672C\u8D8B\u52BF",
+      count: items.length,
+      detail: "\u9884\u671F/\u5B9E\u9645\u65E5\u5747 \xB7 \u5468/\u6708/\u5E74",
+      height: 310,
+      className: "lifeos-living-cost-trend",
+      svgClassName: "lifeos-cost-trend-svg",
+      gridLineClassName: () => "lifeos-cost-trend-gridline",
+      axisLabelClassName: "lifeos-cost-trend-axis",
+      scale: "positive",
+      legend: false,
+      points: hasValue ? trend.map((point) => ({
+        key: point.label,
+        label: point.label,
+        values: { expected: point.expected, actual: point.actual }
+      })) : [],
+      series: [
+        { key: "expected", label: "\u9884\u671F", className: "lifeos-cost-trend-line is-expected", pointClassName: "lifeos-cost-trend-point is-expected", radius: 4 },
+        { key: "actual", label: "\u5B9E\u9645", className: "lifeos-cost-trend-line is-actual", pointClassName: "lifeos-cost-trend-point is-actual", radius: 4 }
+      ],
+      valueLabel: formatMoney,
+      emptyTitle: "\u6682\u65E0\u8D8B\u52BF\u6570\u636E",
+      emptyDetail: "\u5F53\u524D LIFE \u6761\u76EE\u7F3A\u5C11\u53EF\u8BA1\u7B97\u7684\u5F00\u59CB\u65E5\u671F\u3001\u91D1\u989D\u6216\u670D\u5F79\u5929\u6570\u3002",
+      pointLabel: (point, series) => `${point.label ?? point.key} ${series.label} ${formatMoney(point.values[series.key] ?? 0)}/\u5929`,
+      renderControls: (body) => {
+        ViewKit.renderSegmentedControl(body.createDiv(), {
+          value: mode,
+          ariaLabel: "\u751F\u6D3B\u6210\u672C\u8D8B\u52BF\u5468\u671F",
+          options: [
+            { key: "week", label: "\u5468" },
+            { key: "month", label: "\u6708" },
+            { key: "year", label: "\u5E74" }
+          ],
+          onChange: (next) => {
+            mode = next;
+            render();
+          }
+        });
+        const legend = body.createDiv({ cls: "lifeos-cost-trend-legend" });
+        legend.createDiv({ cls: "lifeos-cost-trend-legend-item is-expected", text: "\u9884\u671F" });
+        legend.createDiv({ cls: "lifeos-cost-trend-legend-item is-actual", text: "\u5B9E\u9645" });
+      }
+    });
+  };
+  render();
+}
+function buildLivingCostTrend(items, mode) {
+  const today = startOfLocalDay(/* @__PURE__ */ new Date());
+  const trendItems = items.map(normalizeLivingCostTrendItem).filter((item) => !!item);
+  const ranges = [];
+  if (mode === "week") {
+    for (let index = 11; index >= 0; index -= 1) {
+      const end = addDays2(today, -index * 7);
+      const start = addDays2(end, -6);
+      ranges.push({ label: `${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`, start, end });
+    }
+  } else {
+    const months = mode === "month" ? 6 : 12;
+    for (let index = months - 1; index >= 0; index -= 1) {
+      const cursor = new Date(today);
+      cursor.setMonth(today.getMonth() - index);
+      const start = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+      const end = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
+      ranges.push({ label: `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}`, start, end });
+    }
+  }
+  return ranges.map((range) => ({
+    label: range.label,
+    expected: trendItems.reduce((total, item) => total + livingCostPeriodAverage(item, range.start, range.end, false, today), 0),
+    actual: trendItems.reduce((total, item) => total + livingCostPeriodAverage(item, range.start, range.end, true, today), 0)
+  }));
+}
+function normalizeLivingCostTrendItem(item) {
+  const startMs = Number(item.occurredAt ?? 0);
+  const start = Number.isFinite(startMs) && startMs > 0 ? startOfLocalDay(new Date(startMs)) : null;
+  const cost = Number(item.cost ?? Math.abs(Number(item.amount ?? 0)));
+  const days = Number(item.days ?? 0);
+  if (!start || !Number.isFinite(cost) || cost <= 0 || !Number.isFinite(days) || days <= 0) return null;
+  const rawActualDays = item.actualDays === null || item.actualDays === void 0 ? null : Number(item.actualDays);
+  const actualDays = Number.isFinite(rawActualDays) && rawActualDays !== null && rawActualDays > 0 ? rawActualDays : null;
+  const declaredRetiredDate = typeof item.retiredDate === "string" && item.retiredDate ? parseDayKey(item.retiredDate) : null;
+  return {
+    start,
+    cost,
+    days,
+    actualDays,
+    retiredDate: declaredRetiredDate ?? (actualDays ? addDays2(start, actualDays) : null)
+  };
+}
+function livingCostPeriodAverage(item, periodStart, periodEnd, useActual, today) {
+  const activeStart = addDays2(item.start, 1);
+  const hasRetirementPlan = item.actualDays !== null || !!item.retiredDate;
+  const activeEnd = hasRetirementPlan ? item.retiredDate ?? addDays2(item.start, item.actualDays ?? item.days) : today;
+  const expectedRate = item.cost / item.days;
+  let rate = expectedRate;
+  if (useActual) {
+    if (hasRetirementPlan) {
+      rate = item.actualDays && item.actualDays > 0 ? item.cost / item.actualDays : 0;
+    } else {
+      const reference = periodEnd < today ? periodEnd : today;
+      const elapsedAtEnd = Math.max(0, Math.floor((startOfLocalDay(reference).getTime() - item.start.getTime()) / 864e5));
+      rate = elapsedAtEnd > item.days && elapsedAtEnd > 0 ? item.cost / elapsedAtEnd : expectedRate;
+    }
+  }
+  const overlapStart = Math.max(activeStart.getTime(), startOfLocalDay(periodStart).getTime());
+  const overlapEnd = Math.min(startOfLocalDay(activeEnd).getTime(), startOfLocalDay(periodEnd).getTime());
+  const overlapDays = Math.max(0, Math.floor((overlapEnd - overlapStart) / 864e5) + 1);
+  if (overlapDays <= 0) return 0;
+  const periodDays = Math.max(1, Math.floor((startOfLocalDay(periodEnd).getTime() - startOfLocalDay(periodStart).getTime()) / 864e5) + 1);
+  return overlapDays / periodDays * rate;
+}
+function renderLivingCostDetailSection(container, context, items) {
+  const normalized = items.map(livingCostToViewItem);
+  const allTags = [...new Set(normalized.flatMap((item) => item.tags))].filter(Boolean).sort((left, right) => left.localeCompare(right, "zh-CN")).slice(0, 8);
+  const shell = container.createDiv({ cls: "lifeos-filtered-module" });
+  const statusHost = shell.createDiv({ cls: "lifeos-living-status-switch" });
+  const segmentHost = shell.createDiv();
+  const filterHost = shell.createDiv();
+  const body = shell.createDiv({ cls: "lifeos-activity-body" });
+  let status = "all";
+  let tag = "all";
+  let filterVisible = normalized;
+  const statusMatches = (item) => {
+    if (status === "active") return !!item.isActive;
+    if (status === "retired") return !!item.isRetired;
+    if (status === "pending") return !item.isActive && !item.isRetired;
+    return true;
+  };
+  const tagMatches = (item) => tag === "all" || item.tags.includes(tag);
+  const renderStatusSegments = () => {
+    ViewKit.renderSegmentedControl(statusHost, {
+      value: status,
+      ariaLabel: "\u751F\u6D3B\u6210\u672C\u751F\u547D\u5468\u671F\u7B5B\u9009",
+      options: [
+        { key: "all", label: "\u5168\u90E8", count: filterVisible.length },
+        { key: "active", label: "\u5728\u5F79", count: filterVisible.filter((item) => item.isActive).length },
+        { key: "retired", label: "\u5DF2\u9000\u5F79", count: filterVisible.filter((item) => item.isRetired).length },
+        { key: "pending", label: "\u672A\u5F00\u59CB", count: filterVisible.filter((item) => !item.isActive && !item.isRetired).length }
+      ],
+      onChange: (next) => {
+        status = next;
+        renderStatusSegments();
+        renderSegments();
+        renderBody();
+      }
+    });
+  };
+  const renderSegments = () => {
+    const statusVisible = filterVisible.filter(statusMatches);
+    ViewKit.renderSegmentedControl(segmentHost, {
+      value: tag,
+      ariaLabel: "\u751F\u6D3B\u6210\u672C\u6807\u7B7E\u7B5B\u9009",
+      options: [
+        { key: "all", label: "\u5168\u90E8\u6807\u7B7E", count: statusVisible.length },
+        ...allTags.map((tagName) => ({
+          key: tagName,
+          label: tagName,
+          count: statusVisible.filter((item) => item.tags.includes(tagName)).length
+        }))
+      ],
+      onChange: (next) => {
+        tag = next;
+        renderSegments();
+        renderBody();
+      }
+    });
+  };
+  const renderBody = () => {
+    body.empty();
+    const visible = filterVisible.filter(statusMatches).filter(tagMatches);
+    const active = visible.filter((item) => item.isActive).length;
+    const retired = visible.filter((item) => item.isRetired).length;
+    const totalTodayCost = visible.reduce((sum2, item) => sum2 + Number(item.todayCost ?? 0), 0);
+    LifeOSUICore.renderBoundedList(body, {
+      title: "\u6210\u672C\u9879\u76EE\u660E\u7EC6",
+      items: visible,
+      detail: `${active} \u9879\u5728\u5F79 \xB7 ${retired} \u9879\u9000\u5F79 \xB7 ${formatMoney(totalTodayCost)}/\u5929`,
+      listClass: "lifeos-cost-list",
+      pageSize: 20,
+      emptyTitle: "\u6682\u65E0\u751F\u6D3B\u6210\u672C",
+      emptyDetail: "\u5F53\u524D\u7B5B\u9009\u6761\u4EF6\u4E0B\u6CA1\u6709\u5339\u914D\u7684 LIFE \u6210\u672C\u6761\u76EE\u3002",
+      renderItem: (list, item) => renderLivingCostRow(context, list, item)
+    });
+  };
+  renderStatusSegments();
+  renderSegments();
+  ViewKit.renderFilterBar(filterHost, normalized, (visible) => {
+    filterVisible = visible;
+    renderStatusSegments();
+    renderSegments();
+    renderBody();
+  }, {}, {
+    placeholder: "\u7B5B\u9009\u6210\u672C\u3001\u6765\u6E90\u6216\u6807\u7B7E",
+    storageKey: "living-cost:details",
+    dateRange: true,
+    emitInitial: true,
+    facetPolicy: { links: false, tags: { maxVisible: 6, excludePathLike: true } },
+    sortFields: [
+      { key: "todayCost", label: "\u6309\u65E5\u5747", numeric: true, absolute: true, direction: "desc" },
+      { key: "cost", label: "\u6309\u603B\u4EF7", numeric: true, absolute: true, direction: "desc" },
+      { key: "occurredAt", label: "\u6309\u5F00\u59CB", numeric: true, direction: "desc" },
+      { key: "progress", label: "\u6309\u8FDB\u5EA6", numeric: true, direction: "desc" }
+    ]
+  });
+}
+function renderLivingCostRow(context, container, item) {
+  const row = container.createDiv({ cls: "lifeos-cost-row" });
+  const sourcePath = String(item.sourcePath ?? "");
+  if (sourcePath) {
+    ViewKit.bindSourceOpen(context.app, row, {
+      sourcePath,
+      line: typeof item.line === "number" ? item.line : void 0
+    });
+  }
+  const main = row.createDiv({ cls: "lifeos-cost-main" });
+  main.createDiv({ cls: "lifeos-cost-title", text: String(item.name ?? "\u672A\u547D\u540D\u751F\u6D3B\u6210\u672C") });
+  const elapsed = Number(item.elapsed ?? 0);
+  const baseDays = Number(item.progressBaseDays ?? item.days ?? 0);
+  const remaining = Number(item.remaining ?? 0);
+  main.createDiv({
+    cls: "lifeos-cost-meta",
+    text: `${elapsed}/${baseDays} \u5929 \xB7 \u5269\u4F59 ${Math.max(0, Math.ceil(remaining))} \u5929`
+  });
+  const progressTrack = main.createDiv({ cls: "lifeos-cost-progress" });
+  progressTrack.createDiv({
+    cls: "lifeos-cost-progress-bar",
+    attr: { style: `width:${Math.max(4, Math.min(100, Number(item.progress ?? 0) * 100)).toFixed(1)}%` }
+  });
+  const side = row.createDiv({ cls: "lifeos-cost-side" });
+  side.createDiv({ cls: "lifeos-cost-daily", text: `${formatMoney(item.todayCost ?? item.actualDailyCost ?? item.dailyCost ?? 0)}/\u5929` });
+  if (sourcePath) {
+    ViewKit.renderSourceRef(context.app, side, {
+      sourcePath,
+      line: typeof item.line === "number" ? item.line : void 0,
+      occurredAt: typeof item.occurredAt === "number" ? item.occurredAt : void 0
+    });
+  }
+}
+function livingCostStatusClassName(label) {
+  if (label === "\u5728\u5F79") return "is-active";
+  if (label === "\u5DF2\u9000\u5F79") return "is-paused";
+  return "is-muted";
+}
+function renderStatusDistribution(container, items) {
+  const body = ViewKit.renderModuleShell(container, {
+    title: "\u72B6\u6001\u5206\u5E03",
+    count: items.length,
+    detail: "\u6309\u9879\u76EE\u72B6\u6001\u6C47\u603B"
+  });
+  const counts = /* @__PURE__ */ new Map();
+  for (const item of items) {
+    const status = String(item.status ?? "\u672A\u8BBE\u7F6E").trim() || "\u672A\u8BBE\u7F6E";
+    counts.set(status, (counts.get(status) ?? 0) + 1);
+  }
+  renderDistributionRows(body, [...counts.entries()].sort((left, right) => right[1] - left[1]), items.length, statusClassName);
+}
+function renderProgressDistribution(container, items) {
+  const body = ViewKit.renderModuleShell(container, {
+    title: "\u8FDB\u5EA6\u5206\u5E03",
+    count: items.length,
+    detail: "\u6309\u9879\u76EE\u8FDB\u5EA6\u5206\u6BB5"
+  });
+  const buckets = /* @__PURE__ */ new Map([
+    ["100%+", 0],
+    ["80-99%", 0],
+    ["50-79%", 0],
+    ["1-49%", 0],
+    ["\u672A\u8BBE\u7F6E", 0]
+  ]);
+  for (const item of items) {
+    const progress = projectProgressValue(item.progress);
+    const bucket = progress === null ? "\u672A\u8BBE\u7F6E" : progress >= 100 ? "100%+" : progress >= 80 ? "80-99%" : progress >= 50 ? "50-79%" : progress > 0 ? "1-49%" : "\u672A\u8BBE\u7F6E";
+    buckets.set(bucket, (buckets.get(bucket) ?? 0) + 1);
+  }
+  renderDistributionRows(body, [...buckets.entries()].filter(([, count]) => count > 0), items.length, progressClassName);
+}
+function renderDistributionRows(container, entries, total, className) {
+  if (!entries.length) {
+    ViewKit.renderEmptyState(container, "\u6682\u65E0\u5206\u5E03\u6570\u636E", "\u5F53\u524D\u96C6\u5408\u8FD8\u6CA1\u6709\u53EF\u7EDF\u8BA1\u7684\u72B6\u6001\u6216\u8FDB\u5EA6\u3002");
+    return;
+  }
+  const list = container.createDiv({ cls: "lifeos-distribution-list" });
+  for (const [label, count] of entries) {
+    const percent = total > 0 ? count / total * 100 : 0;
+    const row = list.createDiv({ cls: `lifeos-distribution-row ${className(label)}` });
+    row.createDiv({ cls: "lifeos-distribution-label", text: label });
+    row.createDiv({ cls: "lifeos-distribution-count", text: `${count} \xB7 ${percent.toFixed(0)}%` });
+    const track = row.createDiv({ cls: "lifeos-distribution-track" });
+    track.createDiv({
+      cls: "lifeos-distribution-bar",
+      attr: { style: `width:${Math.max(4, percent).toFixed(1)}%` }
+    });
+  }
+}
+function statusClassName(status) {
+  if (/完成|done/i.test(status)) return "is-done";
+  if (/搁置|暂停|归档|paused/i.test(status)) return "is-paused";
+  if (/规划|计划|planned/i.test(status)) return "is-planned";
+  return "is-active";
+}
+function progressClassName(label) {
+  if (label === "100%+") return "is-done";
+  if (label === "80-99%") return "is-warning";
+  if (label === "\u672A\u8BBE\u7F6E") return "is-muted";
+  return "is-active";
+}
+function formatProjectProgress(value) {
+  const progress = projectProgressValue(value);
+  return progress === null ? "\u672A\u8BBE\u7F6E" : `${formatSignedNumber(progress)}%`;
+}
+function projectProgressValue(value) {
+  if (value === null || value === void 0 || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+function birthdayUrgency(days) {
+  if (days <= 3) return "critical";
+  if (days <= 7) return "urgent";
+  if (days <= 30) return "soon";
+  if (days <= 90) return "normal";
+  return "distant";
+}
+function renderFilterableTimelineSection(container, context, options) {
+  const shell = container.createDiv({ cls: "lifeos-filtered-module" });
+  const filterHost = shell.createDiv();
+  const body = shell.createDiv({ cls: "lifeos-activity-body" });
+  let visible = options.items;
+  const renderBody = () => {
+    body.empty();
+    LifeOSUICore.renderBoundedList(body, {
+      title: options.title,
+      items: visible,
+      detail: "\u72EC\u7ACB\u7B5B\u9009\u72B6\u6001",
+      listClass: "lifeos-profile-timeline-list",
+      pageSize: 50,
+      emptyTitle: options.emptyTitle,
+      emptyDetail: "\u5F53\u524D\u4E8B\u4EF6\u7B5B\u9009\u6761\u4EF6\u4E0B\u6CA1\u6709\u5339\u914D\u8BB0\u5F55\u3002",
+      renderItem: (list, atom) => ViewKit.renderTimeline(context.app, list, [atom])
+    });
+  };
+  ViewKit.renderFilterBar(filterHost, options.items, (items) => {
+    visible = items;
+    renderBody();
+  }, {}, {
+    placeholder: options.placeholder,
+    storageKey: options.storageKey,
+    dateRange: true,
+    emitInitial: true,
+    sortFields: [
+      { key: "occurredAt", label: "\u6309\u65E5\u671F", numeric: true, direction: "desc" },
+      { key: "time", label: "\u6309\u65F6\u95F4", numeric: true, direction: "desc" },
+      { key: "emotion", label: "\u6309\u60C5\u7EEA", numeric: true, absolute: true, direction: "desc" }
+    ]
+  });
+}
+function renderFilterableTransactionSection(container, context, options) {
+  const shell = container.createDiv({ cls: "lifeos-filtered-module" });
+  const segmentHost = shell.createDiv();
+  const filterHost = shell.createDiv();
+  const body = shell.createDiv({ cls: "lifeos-activity-body" });
+  let segment = "all";
+  let visible = options.items;
+  const renderBody = () => {
+    segmentHost.empty();
+    const income = visible.filter((atom) => Number(atom.value.amount ?? 0) > 0);
+    const expense = visible.filter((atom) => Number(atom.value.amount ?? 0) < 0);
+    ViewKit.renderSegmentedControl(segmentHost, {
+      value: segment,
+      ariaLabel: `${options.title}\u65B9\u5411\u7B5B\u9009`,
+      options: [
+        { key: "all", label: "\u5168\u90E8", count: visible.length },
+        { key: "income", label: "\u6536\u5165", count: income.length },
+        { key: "expense", label: "\u652F\u51FA", count: expense.length }
+      ],
+      onChange: (next) => {
+        segment = next;
+        renderBody();
+      }
+    });
+    body.empty();
+    if (segment === "income") {
+      renderTransactionModule(context, body, "\u6536\u5165\u4EA4\u6613", income);
+      return;
+    }
+    if (segment === "expense") {
+      renderTransactionModule(context, body, "\u652F\u51FA\u4EA4\u6613", expense);
+      return;
+    }
+    renderTransactionModule(context, body, options.title, visible);
+  };
+  ViewKit.renderFilterBar(filterHost, options.items, (items) => {
+    visible = items;
+    renderBody();
+  }, {}, {
+    placeholder: options.placeholder,
+    storageKey: options.storageKey,
+    dateRange: true,
+    emitInitial: true,
+    sortFields: [
+      { key: "occurredAt", label: "\u6309\u65E5\u671F", numeric: true, direction: "desc" },
+      { key: "amount", label: "\u6309\u91D1\u989D", numeric: true, absolute: true, direction: "desc" }
+    ]
+  });
+}
+function renderTimelineModule(context, container, title, atoms) {
+  LifeOSUICore.renderBoundedList(container, {
+    title,
+    items: atoms,
+    detail: "\u6309\u6700\u8FD1\u6D3B\u52A8\u6392\u5E8F",
+    actionLabel: "\u5BFC\u51FA CSV",
+    onAction: () => ViewKit.exportAtomsToCsv(atoms, exportFileName(title)),
+    listClass: "lifeos-profile-timeline-list",
+    pageSize: 50,
+    emptyTitle: "\u6682\u65E0\u4E8B\u4EF6",
+    emptyDetail: "\u5F53\u524D\u5BF9\u8C61\u8FD8\u6CA1\u6709\u5173\u8054\u4E8B\u4EF6\u3002",
+    renderItem: (list, atom) => ViewKit.renderTimeline(context.app, list, [atom])
+  });
+}
+function renderTransactionModule(context, container, title, atoms) {
+  const total = atoms.reduce((sum2, atom) => sum2 + Number(atom.value.amount ?? 0), 0);
+  LifeOSUICore.renderBoundedList(container, {
+    title,
+    items: atoms,
+    detail: `\u5408\u8BA1 ${formatMoney(total)}`,
+    actionLabel: "\u5BFC\u51FA CSV",
+    onAction: () => ViewKit.exportAtomsToCsv(atoms, exportFileName(title)),
+    listClass: "lifeos-profile-transaction-list",
+    pageSize: 50,
+    emptyTitle: "\u6682\u65E0\u4EA4\u6613",
+    emptyDetail: "\u5F53\u524D\u5BF9\u8C61\u8FD8\u6CA1\u6709\u5173\u8054\u4EA4\u6613\u3002",
+    renderItem: (list, atom) => ViewKit.renderTransactionList(context.app, list, [atom])
+  });
+}
+function formatShortDate(value) {
+  if (!value) return "-";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return `${String(parsed.getMonth() + 1).padStart(2, "0")}/${String(parsed.getDate()).padStart(2, "0")}`;
+}
+function dateToTime(value) {
+  if (!value) return void 0;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : void 0;
+}
+function selectorFromParams(params, fallbackPath) {
   return {
     id: params.id,
-    path: params.path ?? params.sourcePath,
+    path: params.path ?? params.sourcePath ?? fallbackPath,
     name: params.name
   };
+}
+function currentFilePath(context) {
+  return context.app.workspace?.getActiveFile?.()?.path;
+}
+function renderDebugPanelIfRequested(container, params, dataset, title) {
+  if (!isDebugEnabled(params.debug)) return;
+  ViewKit.renderDebugPanel(container, {
+    title,
+    dataset,
+    interaction: params
+  });
+}
+function isDebugEnabled(value) {
+  return /^(1|true|yes|on)$/i.test(String(value ?? "").trim());
+}
+var objectSummaryFilterItem = objectToViewItem;
+function objectSummarySortFields() {
+  return [
+    { key: "lastActivityAt", label: "\u6309\u6700\u8FD1\u6D3B\u52A8", numeric: true, direction: "desc" },
+    { key: "atomCount", label: "\u6309\u5173\u8054\u539F\u5B50", numeric: true, direction: "desc" },
+    { key: "eventCount", label: "\u6309\u4E8B\u4EF6", numeric: true, direction: "desc" },
+    { key: "transactionCount", label: "\u6309\u4EA4\u6613", numeric: true, direction: "desc" },
+    { key: "totalAmount", label: "\u6309\u6536\u652F", numeric: true, absolute: true, direction: "desc" }
+  ];
+}
+function walletRosterColumns() {
+  return [
+    { key: "name", label: "\u94B1\u5305" },
+    { key: "balance", label: "\u4F59\u989D", format: formatMoney, numeric: true },
+    { key: "liabilities", label: "\u8D1F\u503A", format: (value) => formatMoney(-Number(value ?? 0)), numeric: true },
+    { key: "availableCredit", label: "\u53EF\u7528\u4FE1\u7528", format: formatMoney, numeric: true },
+    { key: "futureBillCount", label: "\u672A\u6765\u8D26\u5355" },
+    { key: "atomCount", label: "\u5173\u8054\u539F\u5B50" }
+  ];
+}
+function walletRosterSortFields() {
+  return [
+    { key: "balance", label: "\u6309\u4F59\u989D", numeric: true, absolute: true, direction: "desc" },
+    { key: "liabilities", label: "\u6309\u8D1F\u503A", numeric: true, absolute: true, direction: "desc" },
+    { key: "availableCredit", label: "\u6309\u53EF\u7528\u4FE1\u7528", numeric: true, absolute: true, direction: "desc" },
+    { key: "atomCount", label: "\u6309\u5173\u8054\u539F\u5B50", numeric: true, direction: "desc" }
+  ];
+}
+function walletRosterSubtitle(item) {
+  const futureBillCount = Number(item.futureBillCount ?? 0);
+  if (futureBillCount > 0) return `${futureBillCount} \u4E2A\u672A\u6765\u8D26\u5355`;
+  const transactionCount = Number(item.transactionCount ?? 0);
+  if (transactionCount > 0) return `${transactionCount} \u7B14\u4EA4\u6613`;
+  return String(item.objectType ?? "wallet");
+}
+function projectRosterColumns() {
+  return [
+    { key: "name", label: "\u9879\u76EE" },
+    { key: "status", label: "\u72B6\u6001" },
+    { key: "progress", label: "\u8FDB\u5EA6", format: formatProjectProgress },
+    { key: "atomCount", label: "\u5173\u8054\u539F\u5B50" },
+    { key: "eventCount", label: "\u4E8B\u4EF6" },
+    { key: "transactionCount", label: "\u4EA4\u6613" },
+    { key: "totalAmount", label: "\u6536\u652F", format: formatMoney, numeric: true },
+    { key: "lastActivityAt", label: "\u6700\u8FD1\u6D3B\u52A8", format: formatTimestamp }
+  ];
+}
+function personRosterColumns() {
+  return [
+    { key: "name", label: "\u4EBA\u7269" },
+    { key: "atomCount", label: "\u4E92\u52A8" },
+    { key: "totalTime", label: "\u65F6\u957F", format: formatSignedNumber, numeric: true },
+    { key: "averageEmotion", label: "\u60C5\u611F", format: formatSignedNumber, numeric: true },
+    { key: "lastActivityAt", label: "\u6700\u8FD1", format: formatTimestamp },
+    { key: "birthday", label: "\u751F\u65E5", format: formatBirthday }
+  ];
+}
+function taskRosterColumns() {
+  return [
+    { key: "name", label: "\u540D\u79F0" },
+    { key: "status", label: "\u72B6\u6001" },
+    { key: "atomCount", label: "\u5173\u8054\u539F\u5B50" },
+    { key: "eventCount", label: "\u4E8B\u4EF6" },
+    { key: "transactionCount", label: "\u4EA4\u6613" },
+    { key: "lastActivityAt", label: "\u6700\u8FD1\u6D3B\u52A8", format: formatTimestamp }
+  ];
+}
+function projectRosterSubtitle(item) {
+  const status = String(item.status ?? "").trim();
+  const progress = formatProjectProgress(item.progress);
+  return compactSubtitle([status || "\u672A\u8BBE\u7F6E\u72B6\u6001", progress]);
+}
+function personRosterSubtitle(item) {
+  const birthday = formatBirthday(item.birthday);
+  if (birthday !== "\u672A\u8BBE\u7F6E") return `\u751F\u65E5 ${birthday}`;
+  const interactionCount = Number(item.atomCount ?? 0);
+  return interactionCount > 0 ? `${interactionCount} \u6B21\u4E92\u52A8` : String(item.objectType ?? "person");
+}
+function taskRosterSubtitle(item) {
+  const status = String(item.status ?? "").trim();
+  const dueDate = String(item.dueDate ?? item.deadline ?? "").trim();
+  return compactSubtitle([status || "\u672A\u8BBE\u7F6E\u72B6\u6001", dueDate ? `\u622A\u6B62 ${dueDate}` : ""]);
+}
+function compactSubtitle(values) {
+  return values.map((value) => value.trim()).filter(Boolean).join(" \xB7 ");
+}
+function formatBirthday(value) {
+  if (!value || typeof value !== "object") return "\u672A\u8BBE\u7F6E";
+  const info = value;
+  if (info.error) return String(info.error);
+  if (info.days === void 0) return "\u672A\u8BBE\u7F6E";
+  const suffix = info.isLunar ? " \u519C\u5386" : "";
+  return `${info.days} \u5929 (${String(info.targetDate ?? "")}${suffix})`;
+}
+function sum(items, key) {
+  return items.reduce((total, item) => total + Number(item[key] ?? 0), 0);
+}
+function averageNonZero(items, key) {
+  const values = items.map((item) => Number(item[key] ?? 0)).filter((value) => value !== 0);
+  return values.length ? values.reduce((total, value) => total + value, 0) / values.length : 0;
+}
+function groupActivityByDay(items) {
+  const buckets = /* @__PURE__ */ new Map();
+  for (const item of items) {
+    const day = dayKey(item.occurredAt);
+    if (!day) continue;
+    buckets.set(day, [...buckets.get(day) ?? [], item]);
+  }
+  return [...buckets.entries()].map(([day, rows]) => ({
+    day,
+    count: rows.length,
+    totalTime: sum(rows, "time"),
+    net: sum(rows, "amount"),
+    averageEmotion: averageNonZero(rows, "emotion"),
+    items: rows
+  })).sort((left, right) => right.day.localeCompare(left.day));
+}
+function dayKey(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return null;
+  const date = new Date(number);
+  if (Number.isNaN(date.getTime())) return null;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+function exportFileName(title) {
+  return `lifeos-${title}-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.csv`;
 }
 
 // src/debug/legacy-compare.ts
@@ -2328,8 +6710,10 @@ var LifeOSRuntime = class {
   projectionEngine;
   consumers;
   views = new ViewRegistry();
+  extensions = new LifeOSViewExtensionRegistry(this.views);
   source;
   started = false;
+  initialScanStarted = false;
   unregisterVaultEvents = null;
   async start() {
     if (this.started) return;
@@ -2346,6 +6730,7 @@ var LifeOSRuntime = class {
       source: this.source,
       store: this.store,
       batchSize: this.settings.maxIndexBatchSize,
+      afterDrain: () => this.projectionEngine.rebuildAll(),
       getDiagnosticsBase: () => ({
         schemaVersion: INDEX_SCHEMA_VERSION,
         parserVersion: PARSER_VERSION,
@@ -2366,8 +6751,7 @@ var LifeOSRuntime = class {
     this.unregisterVaultEvents = this.source.onVaultEvent((event) => this.handleVaultEvent(event));
     this.started = true;
     if (this.settings.enableBackgroundIndex) {
-      await this.indexer.scanVault();
-      await this.projectionEngine.rebuildAll();
+      this.scheduleInitialScan();
     }
   }
   async stop() {
@@ -2396,8 +6780,17 @@ var LifeOSRuntime = class {
   async reindexCurrentFile() {
     const file = this.source.getCurrentFile();
     if (!file) return false;
-    this.indexer.enqueueFile(file, 0);
+    const snapshot = await this.source.readFile(file.path);
+    await this.indexer.reindexSnapshot(snapshot);
+    await this.projectionEngine.rebuildAll();
     return true;
+  }
+  scheduleInitialScan() {
+    if (this.initialScanStarted) return;
+    this.initialScanStarted = true;
+    window.setTimeout(() => {
+      void this.indexer.scanVault().then(() => this.projectionEngine.rebuildAll()).catch((error) => console.error("LifeOS background index failed", error));
+    }, 0);
   }
   async diagnostics() {
     const queue = this.indexer.queueState();
@@ -2416,6 +6809,9 @@ var LifeOSRuntime = class {
   async compareLegacy() {
     return compareLegacyAndIndexed(this.store, this.consumers);
   }
+  registerViewExtension(name, renderer, options) {
+    return this.extensions.register(name, renderer, options);
+  }
   handleVaultEvent(event) {
     if (event.type === "delete") {
       void this.indexer.deleteFile(event.file.path);
@@ -2432,16 +6828,9 @@ var LifeOSRuntime = class {
 
 // src/settings/defaults.ts
 var DEFAULT_SETTINGS = {
-  diaryScope: ["01 \u65E5\u8BB0"],
-  eventScope: ["02 \u4E8B\u4EF6"],
-  personScope: ["03 \u4EBA\u7269"],
-  projectScope: ["04 \u9879\u76EE"],
-  walletScope: ["\u94B1\u5305\u5408\u96C6.md", "\u8D26\u672C.md"],
-  taskScope: ["04 \u9879\u76EE"],
   maxIndexBatchSize: 25,
   enableBackgroundIndex: true,
   debugMode: false,
-  enableLegacyViews: true,
   vaultIndexId: ""
 };
 
@@ -2456,30 +6845,6 @@ var LifeOSSettingTab = class extends import_obsidian.PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     containerEl.createEl("h2", { text: "LifeOS IndexedDB Runtime" });
-    scopeSetting(containerEl, "Diary scope", this.plugin.settings.diaryScope, async (value) => {
-      this.plugin.settings.diaryScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    scopeSetting(containerEl, "Event scope", this.plugin.settings.eventScope, async (value) => {
-      this.plugin.settings.eventScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    scopeSetting(containerEl, "Person scope", this.plugin.settings.personScope, async (value) => {
-      this.plugin.settings.personScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    scopeSetting(containerEl, "Project scope", this.plugin.settings.projectScope, async (value) => {
-      this.plugin.settings.projectScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    scopeSetting(containerEl, "Wallet scope", this.plugin.settings.walletScope, async (value) => {
-      this.plugin.settings.walletScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    scopeSetting(containerEl, "Task scope", this.plugin.settings.taskScope, async (value) => {
-      this.plugin.settings.taskScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
     new import_obsidian.Setting(containerEl).setName("Max index batch size").addText((text) => text.setValue(String(this.plugin.settings.maxIndexBatchSize)).onChange(async (value) => {
       this.plugin.settings.maxIndexBatchSize = Math.max(1, Number(value) || DEFAULT_SETTINGS.maxIndexBatchSize);
       await this.plugin.saveSettings();
@@ -2488,22 +6853,12 @@ var LifeOSSettingTab = class extends import_obsidian.PluginSettingTab {
       this.plugin.settings.enableBackgroundIndex = value;
       await this.plugin.saveSettings();
     }));
-    new import_obsidian.Setting(containerEl).setName("Enable legacy views").addToggle((toggle) => toggle.setValue(this.plugin.settings.enableLegacyViews).onChange(async (value) => {
-      this.plugin.settings.enableLegacyViews = value;
-      await this.plugin.saveSettings();
-    }));
     new import_obsidian.Setting(containerEl).setName("Debug mode").addToggle((toggle) => toggle.setValue(this.plugin.settings.debugMode).onChange(async (value) => {
       this.plugin.settings.debugMode = value;
       await this.plugin.saveSettings();
     }));
   }
 };
-function scopeSetting(containerEl, name, value, onChange) {
-  new import_obsidian.Setting(containerEl).setName(name).addText((text) => text.setValue(value.join(", ")).onChange(onChange));
-}
-function splitScope(value) {
-  return value.split(",").map((item) => item.trim()).filter(Boolean);
-}
 
 // src/main.ts
 var DIAGNOSTICS_VIEW_TYPE = "lifeos-index-diagnostics";
@@ -2519,6 +6874,7 @@ var LifeOSPlugin = class extends import_obsidian2.Plugin {
       id: "lifeos-rebuild-index",
       name: "LifeOS: rebuild index",
       callback: async () => {
+        if (!this.runtime.status().started) await this.runtime.start();
         await this.runtime.rebuildAll();
         new import_obsidian2.Notice("LifeOS index rebuilt");
       }
@@ -2527,6 +6883,7 @@ var LifeOSPlugin = class extends import_obsidian2.Plugin {
       id: "lifeos-clear-index",
       name: "LifeOS: clear index",
       callback: async () => {
+        if (!this.runtime.status().started) await this.runtime.start();
         await this.runtime.clearIndex();
         new import_obsidian2.Notice("LifeOS index cleared");
       }
@@ -2550,7 +6907,7 @@ var LifeOSPlugin = class extends import_obsidian2.Plugin {
       name: "LifeOS: export diagnostics",
       callback: () => this.exportDiagnostics()
     });
-    for (const viewType of ["wallet-collection", "person-compass", "project-compass", "task-compass", "wallet-profile", "person-profile", "project-profile", "living-cost", "finance-analysis"]) {
+    for (const viewType of ["wallet-collection", "person-compass", "project-compass", "task-compass", "wallet-profile", "person-profile", "project-profile", "task-profile", "object-profile", "living-cost", "finance-analysis", "diary-profile", "event-stream", "calendar-heatmap", "emotion-chart"]) {
       this.addCommand({
         id: `lifeos-insert-${viewType}`,
         name: `LifeOS: insert ${viewType} view`,
@@ -2558,6 +6915,8 @@ var LifeOSPlugin = class extends import_obsidian2.Plugin {
       });
     }
     this.registerMarkdownCodeBlockProcessor("lifeos-view", async (source, el) => {
+      if (!this.runtime.status().started) await this.runtime.start();
+      el.addClass("lifeos-view");
       const block = parseViewBlock(source);
       await this.runtime.views.render(block.name, el, { app: this.app, consumers: this.runtime.consumers }, block.params);
     });
@@ -2570,14 +6929,19 @@ var LifeOSPlugin = class extends import_obsidian2.Plugin {
   }
   async loadSettings() {
     const loaded = await this.loadData();
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
+    this.settings = normalizeSettings(loaded);
     if (!this.settings.vaultIndexId) {
       this.settings.vaultIndexId = this.makeVaultIndexId();
+      await this.saveSettings();
+    } else if (JSON.stringify(loaded) !== JSON.stringify(this.settings)) {
       await this.saveSettings();
     }
   }
   async saveSettings() {
     await this.saveData(this.settings);
+  }
+  registerLifeOSView(name, renderer, options) {
+    return this.runtime.registerViewExtension(name, renderer, options);
   }
   insertViewBlock(checking, viewType) {
     const view = this.app.workspace.getActiveViewOfType(import_obsidian2.MarkdownView);
@@ -2595,15 +6959,112 @@ type: ${viewType}
   }
   async exportDiagnostics() {
     const snapshot = await this.runtime.diagnostics();
+    const [sourceFiles, objects, atoms, extensions, projections] = await Promise.all([
+      this.runtime.store.listSourceFiles(),
+      this.runtime.store.queryObjects({}),
+      this.runtime.store.queryAtoms({}),
+      this.runtime.store.queryExtensions({}),
+      this.runtime.store.queryProjections({})
+    ]);
+    const details = {
+      sourceFiles: sourceFiles.map((file) => ({
+        path: file.path,
+        status: file.status,
+        mtime: file.mtime,
+        size: file.size,
+        contentHash: file.contentHash,
+        parserVersion: file.parserVersion,
+        schemaVersion: file.schemaVersion
+      })),
+      objects: objects.map((object) => ({
+        type: object.objectType,
+        supertag: object.supertag,
+        name: object.name,
+        sourcePath: object.sourcePath
+      })),
+      atoms: atoms.map((atom) => ({
+        type: atom.atomType,
+        sourcePath: atom.sourcePath,
+        line: atom.line,
+        text: atom.text,
+        value: atom.value
+      })),
+      extensions: extensions.map((extension) => ({
+        namespace: extension.namespace,
+        ownerType: extension.ownerType,
+        ownerId: extension.ownerId,
+        version: extension.version,
+        payload: extension.payload
+      })),
+      projections: projections.map((projection) => ({
+        namespace: projection.namespace,
+        key: projection.key,
+        ownerId: projection.ownerId,
+        dirty: projection.dirty,
+        payload: projection.payload
+      }))
+    };
+    const samplePaths = [
+      "01 \u65E5\u8BB0/2026-05-11 \u63D2\u4EF6\u9A8C\u6536\u6837\u4F8B.md",
+      "02 \u4E8B\u4EF6/\u5E74\u5EA6\u4F1A\u5458.md",
+      "03 \u4EBA\u7269/\u94B1\u5305/\u6837\u4F8B\u4FE1\u7528\u5361.md",
+      "03 \u4EBA\u7269/\u4EBA/\u5C0F\u660E.md",
+      "04 \u9879\u76EE/\u9A8C\u6536\u9879\u76EE.md"
+    ];
+    const parser = new MarkdownParserRuntime();
+    const samples = [];
+    for (const samplePath of samplePaths) {
+      try {
+        const sample = await this.runtime.source.readFile(samplePath);
+        const parsed = await parser.parse(sample);
+        samples.push({
+          path: sample.path,
+          basename: sample.basename,
+          stat: sample.stat,
+          frontmatter: sample.frontmatter,
+          contentStart: sample.content.slice(0, 500),
+          parsedCounts: {
+            objects: parsed.objects.length,
+            atoms: parsed.atoms.length,
+            links: parsed.links.length,
+            tags: parsed.tags.length
+          },
+          parsedObjects: parsed.objects.map((object) => ({
+            type: object.objectType,
+            supertag: object.supertag,
+            name: object.name
+          })),
+          parsedAtoms: parsed.atoms.map((atom) => ({
+            type: atom.atomType,
+            line: atom.line,
+            text: atom.text,
+            value: atom.value
+          }))
+        });
+      } catch (error) {
+        samples.push({
+          path: samplePath,
+          error: error instanceof Error ? error.message : String(error)
+        });
+      }
+    }
     const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
     const path = `lifeos-diagnostics-${stamp}.json`;
-    await this.app.vault.adapter.write(path, JSON.stringify(snapshot, null, 2));
+    await this.app.vault.adapter.write(path, JSON.stringify({ ...snapshot, details, samples }, null, 2));
     new import_obsidian2.Notice(`LifeOS diagnostics exported: ${path}`);
   }
   makeVaultIndexId() {
     return btoa(unescape(encodeURIComponent(this.app.vault.getName()))).replace(/[^A-Za-z0-9_-]/g, "");
   }
 };
+function normalizeSettings(loaded) {
+  return {
+    maxIndexBatchSize: Math.max(1, Number(loaded?.maxIndexBatchSize) || DEFAULT_SETTINGS.maxIndexBatchSize),
+    enableBackgroundIndex: typeof loaded?.enableBackgroundIndex === "boolean" ? loaded.enableBackgroundIndex : DEFAULT_SETTINGS.enableBackgroundIndex,
+    debugMode: typeof loaded?.debugMode === "boolean" ? loaded.debugMode : DEFAULT_SETTINGS.debugMode,
+    vaultIndexId: typeof loaded?.vaultIndexId === "string" ? loaded.vaultIndexId : DEFAULT_SETTINGS.vaultIndexId
+  };
+}
 var DiagnosticsView = class extends import_obsidian2.ItemView {
   constructor(leaf, plugin) {
     super(leaf);

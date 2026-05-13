@@ -1,6 +1,7 @@
 import type { IndexStore } from "../index/index-store";
 import type {
   AtomQuery,
+  AtomLinkRecord,
   AtomRecord,
   ExtensionQuery,
   ExtensionRecord,
@@ -25,8 +26,7 @@ export class AtomQueryService {
   }
 
   async byLinkedObject(targetPath: string): Promise<AtomRecord[]> {
-    const links = await this.store.queryLinks({ targetPath });
-    return links.length ? this.store.queryAtoms({ atomIds: links.map((link) => link.atomId) }) : [];
+    return linkedAtomsForTargets(this.store, [targetPath]);
   }
 
   async byTag(tag: string): Promise<AtomRecord[]> {
@@ -40,6 +40,29 @@ export class AtomQueryService {
     const byOwner = groupBy(extensions, (extension) => extension.ownerId);
     return atoms.map((atom) => ({ atom, extensions: byOwner.get(atom.atomId) ?? [] }));
   }
+}
+
+export async function linkedAtomsForObject(store: IndexStore, object: ObjectRecord): Promise<AtomRecord[]> {
+  return linkedAtomsForTargets(store, objectTargetValues(object));
+}
+
+export async function profileAtomsForObject(store: IndexStore, object: ObjectRecord): Promise<AtomRecord[]> {
+  const linkedAtoms = await linkedAtomsForObject(store, object);
+  if (object.objectType === "wallet" || !linkedAtoms.length) return linkedAtoms;
+
+  const linkedSourcePaths = new Set(linkedAtoms.map((atom) => atom.sourcePath).filter(Boolean));
+  const allAtoms = await store.queryAtoms({});
+  return allAtoms.filter((atom) => linkedSourcePaths.has(atom.sourcePath));
+}
+
+export async function linkedAtomsForTargets(store: IndexStore, targets: string[]): Promise<AtomRecord[]> {
+  const targetSet = targetCandidates(targets);
+  if (!targetSet.size) return [];
+  const links = await linksForTargetCandidates(store, targetSet);
+  const atomIds = Array.from(new Set(links
+    .filter((link) => link.role !== "source" && linkMatchesTargetSet(link, targetSet))
+    .map((link) => link.atomId)));
+  return atomIds.length ? store.queryAtoms({ atomIds }) : [];
 }
 
 export class ObjectQueryService {
@@ -93,4 +116,63 @@ function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
     map.set(value, [...(map.get(value) ?? []), item]);
   }
   return map;
+}
+
+function objectTargetValues(object: ObjectRecord): string[] {
+  return [
+    object.sourcePath,
+    object.name,
+    ...object.aliases,
+    basenameWithoutMd(object.sourcePath)
+  ];
+}
+
+function targetCandidates(values: string[]): Set<string> {
+  const candidates = new Set<string>();
+  for (const value of values) {
+    if (!value) continue;
+    const raw = value.replace(/\\/g, "/").replace(/^\/+/, "").replace(/\.md$/i, "").trim();
+    if (raw) candidates.add(raw);
+    const normalized = normalizeTarget(value);
+    if (normalized) candidates.add(normalized);
+    const basename = basenameWithoutMd(value);
+    if (basename) {
+      candidates.add(basename);
+      candidates.add(normalizeTarget(basename));
+    }
+  }
+  return candidates;
+}
+
+function linkMatchesTargetSet(link: AtomLinkRecord, targets: Set<string>): boolean {
+  return [link.targetPath, link.targetName, link.alias]
+    .filter((value): value is string => !!value)
+    .some((value) => targets.has(normalizeTarget(value)) || targets.has(normalizeTarget(basenameWithoutMd(value))));
+}
+
+async function linksForTargetCandidates(store: IndexStore, targets: Set<string>): Promise<AtomLinkRecord[]> {
+  const candidates = [...targets];
+  const rows = await Promise.all(candidates.flatMap((target) => [
+    store.queryLinks({ targetPath: `${target}.md` }),
+    store.queryLinks({ targetName: target }),
+    store.queryLinks({ targetName: basenameWithoutMd(target) })
+  ]));
+  const byId = new Map<string, AtomLinkRecord>();
+  for (const link of rows.flat()) byId.set(link.id, link);
+  return [...byId.values()];
+}
+
+function normalizeTarget(value: string): string {
+  return value
+    .replace(/\\/g, "/")
+    .replace(/^\/+/, "")
+    .replace(/\.md$/i, "")
+    .trim()
+    .toLowerCase();
+}
+
+function basenameWithoutMd(value: string): string {
+  const normalized = value.replace(/\\/g, "/");
+  const basename = normalized.split("/").filter(Boolean).pop() ?? normalized;
+  return basename.replace(/\.md$/i, "");
 }

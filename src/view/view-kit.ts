@@ -1,18 +1,160 @@
 import type { App } from "obsidian";
 import type { AtomRecord, DisplayPart, LifeOSDataset } from "../types";
-import { applyFilterBar, type FilterBarState, type FilterableItem } from "./filter-bar";
+import { applyFilterBar, loadFilterState, saveFilterState, type FilterBarState, type FilterableItem, type FilterStorage } from "./filter-bar";
+
+export interface TableColumn {
+  key: string;
+  label: string;
+  format?: (value: unknown, item: Record<string, unknown>) => string;
+  numeric?: boolean;
+}
+
+export interface ModuleShellOptions {
+  title: string;
+  count?: number;
+  detail?: string;
+  countSuffix?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
+export interface ModuleShellHandle {
+  shell: HTMLElement;
+  header: HTMLElement;
+  titleEl: HTMLElement;
+  metaEl: HTMLElement;
+  body: HTMLElement;
+  setCount: (count?: number, detail?: string) => void;
+}
+
+export type ModuleShellBody = HTMLElement & ModuleShellHandle;
+
+export interface SegmentedOption {
+  key: string;
+  label: string;
+  count?: number;
+}
+
+export interface FilterSortOption {
+  key: string;
+  label: string;
+  numeric?: boolean;
+  absolute?: boolean;
+  direction?: "asc" | "desc";
+}
+
+export interface FilterBarRenderOptions {
+  placeholder?: string;
+  storage?: FilterStorage;
+  storageKey?: string;
+  sortFields?: FilterSortOption[];
+  dateRange?: boolean;
+  emitInitial?: boolean;
+  facets?: boolean;
+  collapsible?: boolean;
+  collapsedByDefault?: boolean;
+  maxFacetChips?: number;
+  facetPolicy?: {
+    tags?: boolean | { maxVisible?: number; excludeValues?: string[]; excludePathLike?: boolean };
+    links?: boolean | { maxVisible?: number; excludeValues?: string[]; excludePathLike?: boolean };
+    maxVisible?: number;
+    excludeValues?: string[];
+    excludePathLike?: boolean;
+  };
+}
+
+export interface RankListRow {
+  label?: string;
+  name?: string;
+  target?: string;
+  path?: string;
+  value?: number;
+  count?: number;
+  money?: number;
+  time?: number;
+  meta?: string;
+  evidence?: Array<string | Pick<AtomRecord, "sourcePath" | "line" | "occurredAt">>;
+}
+
+export interface RankListOptions {
+  app?: App;
+  rows: RankListRow[];
+  emptyText?: string;
+  maxEvidence?: number;
+  formatMeta?: (row: RankListRow) => string;
+  formatValue?: (value: number, row: RankListRow) => string;
+}
+
+export interface DebugPanelOptions {
+  title?: string;
+  rows?: Array<[string, unknown]>;
+  dataset?: Partial<LifeOSDataset> & Record<string, unknown>;
+  interaction?: unknown;
+}
+
+export interface ProgressiveListOptions<T> {
+  items: T[];
+  pageSize?: number;
+  label?: string;
+  list?: HTMLElement;
+  footerHost?: HTMLElement;
+  listClass?: string;
+  emptyText?: string;
+  emptyDetail?: string;
+  renderItem: (list: HTMLElement, item: T, index: number) => void;
+}
+
+export interface ProgressiveListHandle {
+  renderNext: () => void;
+  shown: () => number;
+  total: number;
+}
+
+const DEFAULT_PROGRESSIVE_PAGE_SIZE = 50;
 
 export class ViewKit {
-  static renderDisplayParts(container: HTMLElement, parts: DisplayPart[], fallback = ""): void {
+  static renderDisplayParts(container: HTMLElement, parts: DisplayPart[], fallback?: string): void;
+  static renderDisplayParts(app: App | null, container: HTMLElement, parts: DisplayPart[], fallback?: string): void;
+  static renderDisplayParts(
+    appOrContainer: App | HTMLElement | null,
+    containerOrParts: HTMLElement | DisplayPart[],
+    partsOrFallback?: DisplayPart[] | string,
+    maybeFallback?: string
+  ): void {
+    let app: App | null;
+    let container: HTMLElement;
+    let parts: DisplayPart[];
+    let fallback: string;
+    if (appOrContainer instanceof HTMLElement || (appOrContainer !== null && typeof appOrContainer === "object" && "empty" in appOrContainer && typeof (appOrContainer as HTMLElement).createEl === "function")) {
+      // Legacy signature: (container, parts, fallback?)
+      app = null;
+      container = appOrContainer as HTMLElement;
+      parts = containerOrParts as DisplayPart[];
+      fallback = (partsOrFallback as string) ?? "";
+    } else {
+      // New signature: (app, container, parts, fallback?)
+      app = appOrContainer;
+      container = containerOrParts as HTMLElement;
+      parts = (partsOrFallback as DisplayPart[]) ?? [];
+      fallback = maybeFallback ?? "";
+    }
     container.empty();
-    const safeParts = parts.length ? parts : [{ type: "text" as const, text: fallback }];
+    const safeParts = parts.length ? parts : [{ type: "text" as const, text: fallback || "未命名记录" }];
     for (const part of safeParts) {
       if (part.type === "link") {
-        container.createEl("a", {
-          cls: "internal-link",
+        const link = container.createEl("a", {
+          cls: "internal-link lifeos-display-link",
           text: part.text,
           attr: { "data-href": part.target, href: part.target }
         });
+        if (app && part.target) {
+          const target = part.target;
+          link.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            void app!.workspace.openLinkText(target, target, false);
+          });
+        }
       } else {
         container.appendText(part.text);
       }
@@ -21,12 +163,29 @@ export class ViewKit {
 
   static renderSourceRef(app: App, container: HTMLElement, item: Pick<AtomRecord, "sourcePath" | "line" | "occurredAt">): void {
     const date = item.occurredAt ? formatDate(item.occurredAt) : pathDate(item.sourcePath);
-    const ref = container.createEl("span", {
+    const ref = container.createEl("button", {
       cls: "lifeos-source-ref",
-      text: `R:${date}`
+      text: `来源 ${date}`,
+      attr: { type: "button", title: item.sourcePath }
     });
-    ref.addEventListener("click", () => {
+    this.bindSourceOpen(app, ref, item);
+  }
+
+  static bindSourceOpen(app: App, element: HTMLElement, item: Pick<AtomRecord, "sourcePath" | "line">): void {
+    if (!item.sourcePath) return;
+    element.addClass("lifeos-source-openable");
+    const open = () => {
       void app.workspace.openLinkText(item.sourcePath, item.sourcePath, false, { eState: { line: item.line } });
+    };
+    element.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      open();
+    });
+    element.addEventListener("keydown", (event) => {
+      if ((event as KeyboardEvent).key !== "Enter" && (event as KeyboardEvent).key !== " ") return;
+      event.preventDefault();
+      open();
     });
   }
 
@@ -39,67 +198,597 @@ export class ViewKit {
     }
   }
 
-  static renderDataTable(container: HTMLElement, dataset: LifeOSDataset<Record<string, unknown>>, columns: string[]): void {
+  static renderEmptyState(container: HTMLElement, title: string, detail = ""): void {
+    const empty = container.createDiv({ cls: "lifeos-empty" });
+    empty.createDiv({ cls: "lifeos-empty-title", text: title });
+    if (detail) empty.createDiv({ cls: "lifeos-empty-detail", text: detail });
+  }
+
+  static renderModuleShell(container: HTMLElement, options: ModuleShellOptions): ModuleShellBody {
+    const shell = container.createDiv({ cls: "lifeos-module" });
+    const header = shell.createDiv({ cls: "lifeos-module-header" });
+    const titleWrap = header.createDiv({ cls: "lifeos-module-title-wrap" });
+    const titleEl = titleWrap.createDiv({ cls: "lifeos-module-title", text: options.title });
+    const metaEl = titleWrap.createDiv({ cls: "lifeos-module-meta" });
+    if (options.actionLabel && options.onAction) {
+      header.createEl("button", { cls: "lifeos-module-action", text: options.actionLabel }).addEventListener("click", options.onAction);
+    }
+    const body = shell.createDiv({ cls: "lifeos-module-body" }) as unknown as ModuleShellBody;
+    const setCount = (count = options.count, detail = options.detail) => {
+      const meta = moduleMeta(count, detail, options.countSuffix);
+      metaEl.textContent = meta;
+      metaEl.style.display = meta ? "" : "none";
+    };
+    Object.assign(body, { shell, header, titleEl, metaEl, body, setCount });
+    setCount(options.count, options.detail);
+    return body;
+  }
+
+  static renderSegmentedControl(
+    container: HTMLElement,
+    options: { value: string; options: SegmentedOption[]; onChange: (value: string) => void; ariaLabel?: string }
+  ): void {
+    container.empty();
+    const bar = container.createDiv({
+      cls: "lifeos-segmented",
+      attr: { role: "tablist", "aria-label": options.ariaLabel ?? "视图筛选" }
+    });
+    for (const item of options.options) {
+      const active = item.key === options.value;
+      const button = bar.createEl("button", {
+        cls: `lifeos-segment${active ? " is-active" : ""}`,
+        attr: {
+          type: "button",
+          role: "tab",
+          "aria-selected": active ? "true" : "false",
+          "data-value": item.key
+        }
+      });
+      button.createEl("span", { text: item.label });
+      if (item.count !== undefined) button.createEl("span", { cls: "lifeos-segment-count", text: String(item.count) });
+      button.addEventListener("click", () => {
+        if (!active) options.onChange(item.key);
+      });
+    }
+  }
+
+  static renderDataTable(container: HTMLElement, dataset: LifeOSDataset<Record<string, unknown>>, columns: Array<string | TableColumn>): void {
+    if (!dataset.items.length) {
+      this.renderEmptyState(container, "暂无数据", "请先执行 LifeOS: rebuild index，或检查页面 Frontmatter supertag 与记录链接。");
+      return;
+    }
+    const normalized = columns.map((column) => typeof column === "string" ? { key: column, label: column } : column);
     const table = container.createEl("table", { cls: "lifeos-table" });
     const head = table.createEl("thead").createEl("tr");
-    for (const column of columns) head.createEl("th", { text: column });
+    for (const column of normalized) head.createEl("th", { text: column.label });
     const body = table.createEl("tbody");
     for (const item of dataset.items) {
       const row = body.createEl("tr");
-      for (const column of columns) row.createEl("td", { text: String(item[column] ?? "") });
+      for (const column of normalized) {
+        const value = column.format ? column.format(item[column.key], item) : String(item[column.key] ?? "");
+        row.createEl("td", { cls: column.numeric ? "lifeos-number" : undefined, text: value });
+      }
     }
   }
 
-  static renderTimeline(app: App, container: HTMLElement, atoms: AtomRecord[]): void {
+  static renderObjectCards(container: HTMLElement, items: Record<string, unknown>[], options: {
+    titleKey?: string;
+    subtitle?: (item: Record<string, unknown>) => string;
+    stats?: Array<{ key: string; label: string; format?: (value: unknown, item: Record<string, unknown>) => string }>;
+  } = {}): void {
+    if (!items.length) {
+      this.renderEmptyState(container, "暂无对象", "索引里还没有可展示的对象。");
+      return;
+    }
+    const grid = container.createDiv({ cls: "lifeos-card-grid" });
+    for (const item of items) {
+      const card = grid.createDiv({ cls: "lifeos-object-card" });
+      card.createDiv({ cls: "lifeos-object-title", text: String(item[options.titleKey ?? "name"] ?? "未命名") });
+      const subtitle = options.subtitle?.(item);
+      if (subtitle) card.createDiv({ cls: "lifeos-object-subtitle", text: subtitle });
+      if (options.stats?.length) {
+        const stats = card.createDiv({ cls: "lifeos-object-stats" });
+        for (const stat of options.stats) {
+          const statNode = stats.createDiv({ cls: "lifeos-object-stat" });
+          statNode.createDiv({ cls: "lifeos-object-stat-value", text: stat.format ? stat.format(item[stat.key], item) : String(item[stat.key] ?? "") });
+          statNode.createDiv({ cls: "lifeos-object-stat-label", text: stat.label });
+        }
+      }
+    }
+  }
+
+  static renderRankList(container: HTMLElement, options: RankListOptions): void {
+    const rows = Array.isArray(options.rows) ? options.rows : [];
+    if (!rows.length) {
+      this.renderEmptyState(container, options.emptyText ?? "暂无排行", "当前数据集中没有可排行的记录。");
+      return;
+    }
+    const list = container.createDiv({ cls: "lifeos-rank-list" });
+    const maxValue = Math.max(1, ...rows.map((row) => Math.abs(rankValue(row))));
+    rows.forEach((row, index) => {
+      const target = row.target ?? row.path ?? "";
+      const label = row.label ?? row.name ?? (target || "未命名");
+      const value = rankValue(row);
+      const pct = Math.max(4, Math.min(100, (Math.abs(value) / maxValue) * 100));
+      const item = list.createDiv({ cls: "lifeos-rank-row" });
+      item.createDiv({ cls: "lifeos-rank-index", text: String(index + 1) });
+      const main = item.createDiv({ cls: "lifeos-rank-main" });
+      if (target) {
+        const link = main.createEl("a", {
+          cls: "internal-link lifeos-rank-name",
+          text: label,
+          attr: { "data-href": target, href: target }
+        });
+        link.addEventListener("click", () => {
+          void options.app?.workspace.openLinkText(target, target, false);
+        });
+      } else {
+        main.createDiv({ cls: "lifeos-rank-name", text: label });
+      }
+      main.createDiv({ cls: "lifeos-rank-meta", text: options.formatMeta?.(row) ?? defaultRankMeta(row) });
+      const side = item.createDiv({ cls: "lifeos-rank-side" });
+      side.createDiv({ cls: "lifeos-rank-value", text: options.formatValue?.(value, row) ?? defaultRankValue(row) });
+      const track = side.createDiv({ cls: "lifeos-rank-track" });
+      track.createDiv({ cls: "lifeos-rank-bar", attr: { style: `width:${pct.toFixed(1)}%` } });
+      const evidence = (row.evidence ?? []).slice(0, Math.max(1, options.maxEvidence ?? 2));
+      if (evidence.length && options.app) {
+        const evidenceHost = side.createDiv({ cls: "lifeos-rank-evidence" });
+        for (const evidenceItem of evidence) {
+          this.renderSourceRef(options.app, evidenceHost, typeof evidenceItem === "string" ? { sourcePath: evidenceItem } : evidenceItem);
+        }
+      }
+    });
+  }
+
+  static renderDebugPanel(container: HTMLElement, options: DebugPanelOptions = {}): void {
+    const rows = options.rows?.length ? [...options.rows] : defaultDebugRows(options.dataset, options.interaction);
+    const body = this.renderModuleShell(container, {
+      title: options.title ?? "Debug",
+      count: rows.length,
+      detail: "诊断信息"
+    });
+    body.addClass("lifeos-debug-body");
+    for (const [key, value] of rows) {
+      const row = body.createDiv({ cls: "lifeos-debug-row" });
+      row.createDiv({ cls: "lifeos-debug-key", text: String(key) });
+      row.createDiv({ cls: "lifeos-debug-value", text: sanitizeDebugValue(formatDebugValue(value)) });
+    }
+  }
+
+  static renderTimeline(app: App, container: HTMLElement, atoms: AtomRecord[], pageSize = DEFAULT_PROGRESSIVE_PAGE_SIZE): void {
     const timeline = container.createDiv({ cls: "lifeos-timeline" });
-    for (const atom of atoms) {
-      const item = timeline.createDiv({ cls: "lifeos-timeline-item" });
-      const text = item.createDiv();
-      this.renderDisplayParts(text, atom.displayParts, atom.displayText);
-      this.renderSourceRef(app, item, atom);
-    }
+    this.renderProgressiveList(container, {
+      items: atoms,
+      pageSize,
+      label: "时间线",
+      list: timeline,
+      emptyText: "暂无事件",
+      emptyDetail: "当前筛选条件下没有可展示的事件。",
+      renderItem: (list, atom) => {
+        const item = list.createDiv({ cls: "lifeos-timeline-item" });
+        this.bindSourceOpen(app, item, atom);
+        item.createDiv({ cls: "lifeos-timeline-date", text: atom.occurredAt ? formatDate(atom.occurredAt) : pathDate(atom.sourcePath) });
+        const text = item.createDiv({ cls: "lifeos-timeline-text" });
+        this.renderDisplayParts(app, text, atom.displayParts, atom.displayText);
+        const evidence = item.createDiv({ cls: "lifeos-timeline-evidence" });
+        this.renderSourceRef(app, evidence, atom);
+      }
+    });
   }
 
-  static renderTransactionList(app: App, container: HTMLElement, atoms: AtomRecord[]): void {
-    const tableDataset = {
-      kind: "transactions",
-      generatedAt: Date.now(),
-      source: "query" as const,
-      items: atoms.map((atom) => ({
-        date: atom.occurredAt ? formatDate(atom.occurredAt) : "",
-        text: atom.displayText,
-        amount: atom.value.amount ?? "",
-        sourcePath: atom.sourcePath
-      }))
-    };
-    this.renderDataTable(container, tableDataset, ["date", "text", "amount", "sourcePath"]);
-    for (const atom of atoms) {
-      const ref = container.createDiv();
-      this.renderSourceRef(app, ref, atom);
+  static renderTransactionList(app: App, container: HTMLElement, atoms: AtomRecord[], pageSize = DEFAULT_PROGRESSIVE_PAGE_SIZE): void {
+    if (!atoms.length) {
+      this.renderEmptyState(container, "暂无交易", "当前对象还没有关联到账单原子。");
+      return;
     }
+    const list = container.createDiv({ cls: "lifeos-transaction-list" });
+    this.renderProgressiveList(container, {
+      items: atoms,
+      pageSize,
+      label: "交易",
+      list,
+      renderItem: (target, atom) => {
+        const amount = Number(atom.value.amount ?? 0);
+        const row = target.createDiv({ cls: `lifeos-transaction-row${amount > 0 ? " is-income" : amount < 0 ? " is-expense" : ""}` });
+        this.bindSourceOpen(app, row, atom);
+        const main = row.createDiv({ cls: "lifeos-transaction-main" });
+        const text = main.createDiv({ cls: "lifeos-transaction-text" });
+        this.renderDisplayParts(app, text, atom.displayParts, atom.displayText);
+        const meta = main.createDiv({ cls: "lifeos-transaction-meta" });
+        meta.createEl("span", { text: atom.occurredAt ? formatDate(atom.occurredAt) : pathDate(atom.sourcePath) });
+        this.renderSourceRef(app, meta, atom);
+        row.createDiv({ cls: "lifeos-transaction-amount", text: formatMoney(amount) });
+      }
+    });
+  }
+
+  static atomsToCsv(atoms: AtomRecord[]): string {
+    const columns: Array<[string, (atom: AtomRecord) => unknown]> = [
+      ["date", (atom) => atom.occurredAt ? formatDate(atom.occurredAt) : ""],
+      ["type", (atom) => atom.atomType],
+      ["text", (atom) => atom.displayText || atom.cleanText || atom.text],
+      ["amount", (atom) => atom.value.amount ?? ""],
+      ["time", (atom) => atom.value.time ?? ""],
+      ["emotion", (atom) => atom.value.emotion ?? ""],
+      ["tags", (atom) => atomFacetList(atom, "tags").join(" | ")],
+      ["links", (atom) => atomFacetList(atom, "links").join(" | ")],
+      ["source", (atom) => atom.sourcePath],
+      ["line", (atom) => atom.line ?? ""]
+    ];
+    return [
+      columns.map(([label]) => csvCell(label)).join(","),
+      ...atoms.map((atom) => columns.map(([, read]) => csvCell(read(atom))).join(","))
+    ].join("\r\n");
+  }
+
+  static exportAtomsToCsv(atoms: AtomRecord[], fileName = "lifeos-export.csv"): string {
+    const csv = this.atomsToCsv(atoms);
+    triggerCsvDownload(csv, fileName);
+    return csv;
+  }
+
+  static renderProgressiveRows<T>(
+    container: HTMLElement,
+    rows: T[],
+    renderRow: (row: T) => void,
+    options: { pageSize?: number; label?: string } = {}
+  ): void {
+    const pageSize = Math.max(1, Number(options.pageSize ?? DEFAULT_PROGRESSIVE_PAGE_SIZE) || DEFAULT_PROGRESSIVE_PAGE_SIZE);
+    let rendered = 0;
+    const footer = rows.length > pageSize ? container.createDiv({ cls: "lifeos-progressive-footer" }) : null;
+    const status = footer?.createDiv({ cls: "lifeos-progressive-status" });
+    const button = footer?.createEl("button", { cls: "lifeos-progressive-button", text: "加载更多" });
+
+    const renderNext = () => {
+      const next = rows.slice(rendered, rendered + pageSize);
+      for (const row of next) renderRow(row);
+      rendered += next.length;
+      if (status) status.textContent = `${options.label ?? "列表"} ${Math.min(rendered, rows.length)} / ${rows.length}`;
+      if (button && rendered >= rows.length) button.style.display = "none";
+    };
+
+    button?.addEventListener("click", renderNext);
+    renderNext();
+  }
+
+  static renderProgressiveList<T>(container: HTMLElement, options: ProgressiveListOptions<T>): ProgressiveListHandle {
+    const rows = Array.isArray(options.items) ? options.items : [];
+    const pageSize = Math.max(1, Number(options.pageSize ?? DEFAULT_PROGRESSIVE_PAGE_SIZE) || DEFAULT_PROGRESSIVE_PAGE_SIZE);
+    const list = options.list ?? container.createDiv({ cls: options.listClass ?? "lifeos-progressive-list" });
+    let rendered = 0;
+
+    if (!rows.length) {
+      this.renderEmptyState(list, options.emptyText ?? "暂无记录", options.emptyDetail ?? "当前列表没有可展示的记录。");
+      return { renderNext: () => undefined, shown: () => 0, total: 0 };
+    }
+
+    const footerContainer = options.footerHost ?? container;
+    const footer = rows.length > pageSize ? footerContainer.createDiv({ cls: "lifeos-progressive-footer" }) : null;
+    const status = footer?.createDiv({ cls: "lifeos-progressive-status" });
+    const button = footer?.createEl("button", { cls: "lifeos-progressive-button", text: "加载更多" });
+
+    const renderNext = () => {
+      const next = rows.slice(rendered, rendered + pageSize);
+      next.forEach((row, offset) => options.renderItem(list, row, rendered + offset));
+      rendered += next.length;
+      if (status) status.textContent = `${options.label ?? "列表"} ${Math.min(rendered, rows.length)} / ${rows.length}`;
+      if (button && rendered >= rows.length) button.style.display = "none";
+    };
+
+    button?.addEventListener("click", renderNext);
+    renderNext();
+    return { renderNext, shown: () => rendered, total: rows.length };
   }
 
   static renderFilterBar<T extends FilterableItem>(
     container: HTMLElement,
     itemsOrInput: T[] | ((value: string) => void),
     onChange?: (items: T[], state: FilterBarState) => void,
-    state: FilterBarState = {}
+    state: FilterBarState = {},
+    options: FilterBarRenderOptions = {}
   ): void {
-    const bar = container.createDiv({ cls: "lifeos-filterbar" });
-    const input = bar.createEl("input", {
+    container.empty();
+    const storage = options.storage ?? safeSessionStorage();
+    const currentState: FilterBarState = { ...state, ...(options.storageKey ? loadFilterState(storage, options.storageKey) : {}) };
+    const isDatasetMode = Array.isArray(itemsOrInput);
+    const sourceItems = isDatasetMode ? itemsOrInput : [];
+    const collapsible = options.collapsible ?? isDatasetMode;
+    let collapsed = collapsible ? options.collapsedByDefault ?? true : false;
+    const bar = container.createDiv({ cls: `lifeos-filterbar${collapsed ? " is-collapsed" : ""}` });
+    const summary = bar.createDiv({ cls: "lifeos-filterbar-summary" });
+    const toggleButton = collapsible ? summary.createEl("button", {
+      cls: "lifeos-filterbar-toggle",
+      text: collapsed ? "筛选" : "收起",
+      attr: { type: "button" }
+    }) : null;
+    const count = summary.createDiv({ cls: "lifeos-filterbar-count" });
+    const content = bar.createDiv({ cls: "lifeos-filterbar-content" });
+    const input = content.createEl("input", {
       type: "search",
-      placeholder: "Filter"
+      placeholder: options.placeholder ?? "搜索"
     });
-    input.value = state.search ?? "";
-    input.addEventListener("input", () => {
+    input.value = currentState.search ?? "";
+    const facetHost = isDatasetMode && options.facets !== false ? content.createDiv({ cls: "lifeos-filterbar-facets" }) : null;
+    const controls = content.createDiv({ cls: "lifeos-filterbar-controls" });
+    let matchModeButton: HTMLElement | null = null;
+    if (facetHost) {
+      matchModeButton = controls.createEl("button", {
+        cls: "lifeos-filterbar-mode",
+        text: (currentState.matchMode ?? "and").toUpperCase(),
+        attr: { type: "button", title: "切换标签/链接匹配模式" }
+      });
+    }
+    const clearButton = controls.createEl("button", {
+      cls: "lifeos-filterbar-clear",
+      text: "清除",
+      attr: { type: "button" }
+    });
+    const setCollapsed = () => {
+      bar.toggleClass("is-collapsed", collapsed);
+      content.style.display = collapsed ? "none" : "";
+      if (toggleButton) toggleButton.textContent = collapsed ? "筛选" : "收起";
+    };
+    toggleButton?.addEventListener("click", () => {
+      collapsed = !collapsed;
+      setCollapsed();
+    });
+    setCollapsed();
+
+    const emit = () => {
+      if (options.storageKey) saveFilterState(storage, options.storageKey, currentState);
       if (typeof itemsOrInput === "function") {
         itemsOrInput(input.value);
+        count.textContent = input.value ? "已筛选" : "全部";
         return;
       }
-      const next = { ...state, search: input.value };
-      onChange?.(applyFilterBar(itemsOrInput, next), next);
+      const visible = applyFilterBar(itemsOrInput, currentState);
+      count.textContent = `${visible.length} / ${itemsOrInput.length}`;
+      onChange?.(visible, { ...currentState });
+    };
+
+    const rerenderFacets = () => {
+      if (!facetHost) return;
+      facetHost.empty();
+      const policy = options.facetPolicy ?? {};
+      const maxChips = policy.maxVisible ?? options.maxFacetChips ?? 8;
+      if (policy.tags !== false) {
+        renderFacetGroup(facetHost, "标签", "tags", collectFacetValues(sourceItems, "tags", facetPolicyFor("tags", policy)), currentState, emit, maxChipsFor("tags", policy, maxChips));
+      }
+      if (policy.links !== false) {
+        renderFacetGroup(facetHost, "链接", "links", collectFacetValues(sourceItems, "links", facetPolicyFor("links", policy)), currentState, emit, maxChipsFor("links", policy, maxChips));
+      }
+    };
+
+    input.addEventListener("input", () => {
+      currentState.search = input.value;
+      emit();
+    });
+
+    matchModeButton?.addEventListener("click", () => {
+      currentState.matchMode = (currentState.matchMode ?? "and") === "and" ? "or" : "and";
+      matchModeButton.textContent = currentState.matchMode.toUpperCase();
+      emit();
+    });
+
+    clearButton.addEventListener("click", () => {
+      input.value = "";
+      delete currentState.search;
+      delete currentState.tags;
+      delete currentState.links;
+      delete currentState.startDate;
+      delete currentState.endDate;
+      delete currentState.sort;
+      currentState.matchMode = "and";
+      if (matchModeButton) matchModeButton.textContent = "AND";
+      for (const field of Array.from(content.querySelectorAll?.("input, select") ?? [])) {
+        if ("value" in field) (field as HTMLInputElement | HTMLSelectElement).value = "";
+      }
+      rerenderFacets();
+      emit();
+    });
+
+    if (options.dateRange) {
+      const start = content.createEl("input", { type: "date", attr: { "aria-label": "开始日期" } });
+      const end = content.createEl("input", { type: "date", attr: { "aria-label": "结束日期" } });
+      start.value = currentState.startDate ?? "";
+      end.value = currentState.endDate ?? "";
+      start.addEventListener("input", () => {
+        currentState.startDate = start.value;
+        emit();
+      });
+      end.addEventListener("input", () => {
+        currentState.endDate = end.value;
+        emit();
+      });
+    }
+
+    if (options.sortFields?.length) {
+      const sortSelect = content.createEl("select", { attr: { "aria-label": "排序" } });
+      sortSelect.createEl("option", { text: "默认", attr: { value: "" } });
+      for (const field of options.sortFields) {
+        sortSelect.createEl("option", { text: field.label, attr: { value: field.key } });
+      }
+      sortSelect.value = currentState.sort?.key ?? "";
+      sortSelect.addEventListener("change", () => {
+        const field = options.sortFields?.find((item) => item.key === sortSelect.value);
+        if (field) {
+          currentState.sort = {
+            key: field.key,
+            direction: field.direction ?? "desc",
+            numeric: field.numeric,
+            absolute: field.absolute
+          };
+        } else {
+          delete currentState.sort;
+        }
+        emit();
+      });
+    }
+
+    rerenderFacets();
+    if (options.emitInitial) emit();
+    else if (isDatasetMode) count.textContent = `${sourceItems.length} / ${sourceItems.length}`;
+    else count.textContent = input.value ? "已筛选" : "全部";
+  }
+}
+
+function renderFacetGroup<T extends FilterableItem>(
+  container: HTMLElement,
+  label: string,
+  field: "tags" | "links",
+  values: string[],
+  state: FilterBarState,
+  emit: () => void,
+  maxChips = 24
+): void {
+  if (!values.length) return;
+  const group = container.createDiv({ cls: "lifeos-filterbar-facet-group" });
+  group.createDiv({ cls: "lifeos-filterbar-facet-label", text: label });
+  const selected = new Set(state[field] ?? []);
+  const visibleValues = visibleFacetValues(values, selected, maxChips);
+  for (const value of visibleValues) {
+    const active = selected.has(value);
+    const chip = group.createEl("button", {
+      cls: `lifeos-filterbar-chip${active ? " is-active" : ""}`,
+      text: value,
+      attr: { type: "button" }
+    });
+    chip.addEventListener("click", () => {
+      const next = new Set(state[field] ?? []);
+      if (next.has(value)) next.delete(value);
+      else next.add(value);
+      const values = [...next];
+      if (values.length) state[field] = values;
+      else delete state[field];
+      chip.toggleClass?.("is-active", next.has(value));
+      emit();
     });
   }
+  const hiddenCount = Math.max(0, values.length - visibleValues.length);
+  if (hiddenCount > 0) group.createDiv({ cls: "lifeos-filterbar-more", text: `+${hiddenCount}` });
+}
+
+function visibleFacetValues(values: string[], selected: Set<string>, maxChips: number): string[] {
+  const limit = Math.max(1, maxChips);
+  const visible = new Set(values.slice(0, limit));
+  for (const value of selected) {
+    if (values.includes(value)) visible.add(value);
+  }
+  return [...visible].sort((left, right) => values.indexOf(left) - values.indexOf(right));
+}
+
+function facetPolicyFor(
+  field: "tags" | "links",
+  policy: NonNullable<FilterBarRenderOptions["facetPolicy"]>
+): NonNullable<FilterBarRenderOptions["facetPolicy"]> {
+  const scoped = policy[field];
+  return {
+    ...policy,
+    ...(scoped && typeof scoped === "object" ? scoped : {})
+  };
+}
+
+function maxChipsFor(
+  field: "tags" | "links",
+  policy: NonNullable<FilterBarRenderOptions["facetPolicy"]>,
+  fallback: number
+): number {
+  const scoped = policy[field];
+  return scoped && typeof scoped === "object" && scoped.maxVisible ? scoped.maxVisible : fallback;
+}
+
+function collectFacetValues<T extends FilterableItem>(
+  items: T[],
+  field: "tags" | "links",
+  policy: NonNullable<FilterBarRenderOptions["facetPolicy"]> = {}
+): string[] {
+  const counts = new Map<string, number>();
+  const excluded = new Set((policy.excludeValues ?? []).map(normalizeFacetValue).filter(Boolean));
+  for (const item of items) {
+    const values = Array.isArray(item[field]) ? item[field] ?? [] : [];
+    for (const raw of values) {
+      const value = normalizeFacetValue(raw);
+      if (!value) continue;
+      if (excluded.has(value)) continue;
+      if (policy.excludePathLike && isPathLikeFacet(value)) continue;
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], "zh-CN"))
+    .map(([value]) => value);
+}
+
+function normalizeFacetValue(value: unknown): string {
+  return String(value ?? "").replace(/^#/, "").replace(/\.md$/i, "").trim();
+}
+
+function isPathLikeFacet(value: string): boolean {
+  return /[\\/]/.test(value) || /\.md$/i.test(value) || /^\d{2}\s/.test(value);
+}
+
+function safeSessionStorage(): FilterStorage | undefined {
+  try {
+    return globalThis.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+function moduleMeta(count: number | undefined, detail: string | undefined, countSuffix = " 条"): string {
+  return [
+    count === undefined ? "" : `${count}${countSuffix}`,
+    detail ?? ""
+  ].filter(Boolean).join(" · ");
+}
+
+function rankValue(row: RankListRow): number {
+  return Number(row.value ?? row.count ?? row.money ?? row.time ?? 0) || 0;
+}
+
+function defaultRankMeta(row: RankListRow): string {
+  if (row.meta) return row.meta;
+  const parts = [];
+  if (row.count !== undefined) parts.push(`${row.count} 次`);
+  if (row.money !== undefined) parts.push(formatMoney(row.money));
+  if (row.time !== undefined) parts.push(`${formatSignedNumber(row.time)}h`);
+  return parts.join(" · ");
+}
+
+function defaultRankValue(row: RankListRow): string {
+  if (row.money !== undefined) return formatMoney(row.money);
+  if (row.time !== undefined) return formatSignedNumber(row.time);
+  return formatSignedNumber(rankValue(row));
+}
+
+function defaultDebugRows(dataset?: DebugPanelOptions["dataset"], interaction?: unknown): Array<[string, unknown]> {
+  const rows: Array<[string, unknown]> = [];
+  if (dataset) {
+    rows.push(["kind", dataset.kind ?? ""]);
+    rows.push(["source", dataset.source ?? ""]);
+    rows.push(["items", Array.isArray(dataset.items) ? dataset.items.length : 0]);
+    rows.push(["metrics", dataset.metrics ?? {}]);
+    rows.push(["warnings", Array.isArray(dataset.warnings) ? dataset.warnings.length : 0]);
+    rows.push(["errors", Array.isArray(dataset.errors) ? dataset.errors.length : 0]);
+  }
+  if (interaction !== undefined) rows.push(["interaction", interaction]);
+  return rows.length ? rows : [["status", "no debug rows"]];
+}
+
+function formatDebugValue(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (value === undefined) return "";
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function sanitizeDebugValue(value: string): string {
+  return value
+    .replace(/[A-Za-z]:[\\/][^\n\r\t"]+/g, "本地路径")
+    .replace(/\\\\[^\\/\s"]+\\[^\n\r\t"]+/g, "本地路径");
 }
 
 function formatDate(value: number): string {
@@ -107,6 +796,62 @@ function formatDate(value: number): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+export function formatMoney(value: unknown): string {
+  const amount = Number(value ?? 0);
+  if (!Number.isFinite(amount)) return "";
+  return `${amount < 0 ? "-" : ""}¥${Math.abs(amount).toFixed(2)}`;
+}
+
+export function formatSignedNumber(value: unknown): string {
+  const number = Number(value ?? 0);
+  if (!Number.isFinite(number)) return "";
+  return number.toFixed(Number.isInteger(number) ? 0 : 2);
+}
+
+export function formatTimestamp(value: unknown): string {
+  const number = Number(value ?? 0);
+  return number > 0 ? formatDate(number) : "";
+}
+
 function pathDate(path: string): string {
   return path.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? path.split("/").pop()?.replace(/\.md$/i, "") ?? path;
+}
+
+function atomFacetList(atom: AtomRecord, key: "tags" | "links"): string[] {
+  const value = (atom as AtomRecord & Record<string, unknown>)[key];
+  return Array.isArray(value)
+    ? value.map((item) => String(item ?? "")).filter(Boolean)
+    : [];
+}
+
+function csvCell(value: unknown): string {
+  const text = value === null || value === undefined
+    ? ""
+    : typeof value === "object"
+      ? JSON.stringify(value)
+      : String(value);
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function triggerCsvDownload(csv: string, fileName: string): void {
+  try {
+    if (typeof document === "undefined" || typeof Blob === "undefined" || typeof URL === "undefined") return;
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = sanitizeFileName(fileName);
+    link.style.display = "none";
+    document.body?.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  } catch {
+    // Export is best-effort in non-browser test environments.
+  }
+}
+
+function sanitizeFileName(value: string): string {
+  const name = value.trim() || "lifeos-export.csv";
+  return name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_");
 }

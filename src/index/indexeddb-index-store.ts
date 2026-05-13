@@ -47,46 +47,49 @@ export class IndexedDbIndexStore implements IndexStore {
       request.onsuccess = () => resolve(request.result);
       request.onupgradeneeded = () => {
         const db = request.result;
-        ensureObjectStore(db, "sourceFiles", "path", [
+        const tx = request.transaction;
+        if (!tx) throw new Error("IndexedDB upgrade transaction unavailable");
+        ensureObjectStore(db, tx, "sourceFiles", "path", [
           "mtime",
           "contentHash",
           "status"
         ]);
-        ensureObjectStore(db, "objects", "objectId", [
+        ensureObjectStore(db, tx, "objects", "objectId", [
           "objectType",
           "supertag",
           "sourcePath",
           "name"
         ]);
-        ensureObjectStore(db, "atoms", "atomId", [
+        ensureObjectStore(db, tx, "atoms", "atomId", [
           "atomType",
           "sourcePath",
           "occurredAt",
           "sourceHash"
         ]);
-        ensureObjectStore(db, "atomLinks", "id", [
+        ensureObjectStore(db, tx, "atomLinks", "id", [
           "atomId",
           "targetPath",
+          "targetName",
           "role"
         ]);
-        ensureObjectStore(db, "atomTags", "id", [
+        ensureObjectStore(db, tx, "atomTags", "id", [
           "atomId",
           "tag",
           "role"
         ]);
-        ensureObjectStore(db, "extensions", "extensionId", [
+        ensureObjectStore(db, tx, "extensions", "extensionId", [
           "ownerId",
           "ownerType",
           "namespace",
           "version"
         ]);
-        ensureObjectStore(db, "projections", "projectionId", [
+        ensureObjectStore(db, tx, "projections", "projectionId", [
           "namespace",
           "key",
           "ownerId",
           "dirty"
         ]);
-        ensureObjectStore(db, "meta", "key", []);
+        ensureObjectStore(db, tx, "meta", "key", []);
       };
     });
   }
@@ -126,17 +129,18 @@ export class IndexedDbIndexStore implements IndexStore {
   }
 
   async replaceFileIndex(sourcePath: string, data: FileIndexResult): Promise<void> {
+    await this.deleteFromStore<ObjectRecord>("objects", (record) => record.sourcePath === sourcePath);
+    const deletedAtomIds = new Set<string>();
+    await this.deleteFromStore<AtomRecord>("atoms", (record) => {
+      if (record.sourcePath !== sourcePath) return false;
+      deletedAtomIds.add(record.atomId);
+      return true;
+    });
+    await this.deleteFromStore<AtomLinkRecord>("atomLinks", (record) => deletedAtomIds.has(record.atomId));
+    await this.deleteFromStore<AtomTagRecord>("atomTags", (record) => deletedAtomIds.has(record.atomId));
+    await this.deleteFromStore<ExtensionRecord>("extensions", (record) => deletedAtomIds.has(record.ownerId) || record.payload.sourcePath === sourcePath);
+
     await this.transaction(["sourceFiles", "objects", "atoms", "atomLinks", "atomTags", "extensions"], "readwrite", (stores) => {
-      deleteByPredicate(stores.get("objects"), (record: ObjectRecord) => record.sourcePath === sourcePath);
-      const deletedAtomIds = new Set<string>();
-      deleteByPredicate(stores.get("atoms"), (record: AtomRecord) => {
-        if (record.sourcePath !== sourcePath) return false;
-        deletedAtomIds.add(record.atomId);
-        return true;
-      });
-      deleteByPredicate(stores.get("atomLinks"), (record: AtomLinkRecord) => deletedAtomIds.has(record.atomId));
-      deleteByPredicate(stores.get("atomTags"), (record: AtomTagRecord) => deletedAtomIds.has(record.atomId));
-      deleteByPredicate(stores.get("extensions"), (record: ExtensionRecord) => deletedAtomIds.has(record.ownerId) || record.payload.sourcePath === sourcePath);
       stores.get("sourceFiles")?.put(data.sourceFile);
       for (const object of data.objects) stores.get("objects")?.put(object);
       for (const atom of data.atoms) stores.get("atoms")?.put(atom);
@@ -169,27 +173,64 @@ export class IndexedDbIndexStore implements IndexStore {
   }
 
   async queryObjects(query: ObjectQuery = {}): Promise<ObjectRecord[]> {
-    return (await this.all<ObjectRecord>("objects")).filter((record) => matchObject(record, query));
+    if (query.objectIds?.length) return (await this.getMany<ObjectRecord>("objects", query.objectIds)).filter((record) => matchObject(record, query));
+    const indexed = await this.firstIndexedQuery<ObjectRecord>("objects", [
+      ["sourcePath", query.sourcePath],
+      ["objectType", query.objectType],
+      ["supertag", query.supertag]
+    ]);
+    return indexed.filter((record) => matchObject(record, query));
   }
 
   async queryAtoms(query: AtomQuery = {}): Promise<AtomRecord[]> {
-    return (await this.all<AtomRecord>("atoms")).filter((record) => matchAtom(record, query));
+    if (query.atomIds?.length) return (await this.getMany<AtomRecord>("atoms", query.atomIds)).filter((record) => matchAtom(record, query));
+    const indexed = await this.firstIndexedQuery<AtomRecord>("atoms", [
+      ["sourcePath", query.sourcePath],
+      ["atomType", query.atomType]
+    ]);
+    return indexed.filter((record) => matchAtom(record, query));
   }
 
   async queryLinks(query: LinkQuery = {}): Promise<AtomLinkRecord[]> {
-    return (await this.all<AtomLinkRecord>("atomLinks")).filter((record) => matchLink(record, query));
+    if (query.atomIds?.length) return (await this.getManyByIndex<AtomLinkRecord>("atomLinks", "atomId", query.atomIds)).filter((record) => matchLink(record, query));
+    const indexed = await this.firstIndexedQuery<AtomLinkRecord>("atomLinks", [
+      ["atomId", query.atomId],
+      ["targetPath", query.targetPath],
+      ["targetName", query.targetName],
+      ["role", query.role]
+    ]);
+    return indexed.filter((record) => matchLink(record, query));
   }
 
   async queryTags(query: TagQuery = {}): Promise<AtomTagRecord[]> {
-    return (await this.all<AtomTagRecord>("atomTags")).filter((record) => matchTag(record, query));
+    if (query.atomIds?.length) return (await this.getManyByIndex<AtomTagRecord>("atomTags", "atomId", query.atomIds)).filter((record) => matchTag(record, query));
+    const indexed = await this.firstIndexedQuery<AtomTagRecord>("atomTags", [
+      ["atomId", query.atomId],
+      ["tag", query.tag],
+      ["role", query.role]
+    ]);
+    return indexed.filter((record) => matchTag(record, query));
   }
 
   async queryExtensions(query: ExtensionQuery = {}): Promise<ExtensionRecord[]> {
-    return (await this.all<ExtensionRecord>("extensions")).filter((record) => matchExtension(record, query));
+    if (query.ownerIds?.length) return (await this.getManyByIndex<ExtensionRecord>("extensions", "ownerId", query.ownerIds)).filter((record) => matchExtension(record, query));
+    const indexed = await this.firstIndexedQuery<ExtensionRecord>("extensions", [
+      ["ownerId", query.ownerId],
+      ["namespace", query.namespace],
+      ["ownerType", query.ownerType],
+      ["version", query.version]
+    ]);
+    return indexed.filter((record) => matchExtension(record, query));
   }
 
   async queryProjections(query: ProjectionQuery = {}): Promise<ProjectionRecord[]> {
-    return (await this.all<ProjectionRecord>("projections")).filter((record) => matchProjection(record, query));
+    const indexed = await this.firstIndexedQuery<ProjectionRecord>("projections", [
+      ["ownerId", query.ownerId],
+      ["namespace", query.namespace],
+      ["key", query.key],
+      ["dirty", query.dirty]
+    ]);
+    return indexed.filter((record) => matchProjection(record, query));
   }
 
   async upsertProjection(record: ProjectionRecord): Promise<void> {
@@ -234,12 +275,41 @@ export class IndexedDbIndexStore implements IndexStore {
       .then((result) => result ?? null);
   }
 
+  private async getMany<T>(storeName: StoreName, keys: IDBValidKey[]): Promise<T[]> {
+    const rows: T[] = [];
+    for (const key of keys) {
+      const row = await this.get<T>(storeName, key);
+      if (row) rows.push(row);
+    }
+    return rows;
+  }
+
   private async put<T>(storeName: StoreName, value: T): Promise<void> {
     await this.request(this.requireDb().transaction(storeName, "readwrite").objectStore(storeName).put(value));
   }
 
   private async all<T>(storeName: StoreName): Promise<T[]> {
     return this.request<T[]>(this.requireDb().transaction(storeName, "readonly").objectStore(storeName).getAll());
+  }
+
+  private async allByIndex<T>(storeName: StoreName, indexName: string, value: IDBValidKey): Promise<T[]> {
+    const store = this.requireDb().transaction(storeName, "readonly").objectStore(storeName);
+    if (!store.indexNames.contains(indexName)) return this.all<T>(storeName);
+    return this.request<T[]>(store.index(indexName).getAll(value));
+  }
+
+  private async getManyByIndex<T>(storeName: StoreName, indexName: string, values: IDBValidKey[]): Promise<T[]> {
+    const rows = await Promise.all([...new Set(values)].map((value) => this.allByIndex<T>(storeName, indexName, value)));
+    return rows.flat();
+  }
+
+  private async firstIndexedQuery<T>(
+    storeName: StoreName,
+    candidates: Array<[string, unknown]>
+  ): Promise<T[]> {
+    const candidate = candidates.find(([, value]) => value !== undefined && value !== null);
+    if (!candidate) return this.all<T>(storeName);
+    return this.allByIndex<T>(storeName, candidate[0], candidate[1] as IDBValidKey);
   }
 
   private async request<T>(request: IDBRequest<T>): Promise<T> {
@@ -264,23 +334,31 @@ export class IndexedDbIndexStore implements IndexStore {
       tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
     });
   }
-}
 
-function ensureObjectStore(db: IDBDatabase, name: StoreName, keyPath: string, indexes: string[]): void {
-  if (db.objectStoreNames.contains(name)) return;
-  const store = db.createObjectStore(name, { keyPath });
-  for (const indexName of indexes) {
-    if (!store.indexNames.contains(indexName)) store.createIndex(indexName, indexName, { unique: false });
+  private async deleteFromStore<T>(storeName: StoreName, predicate: (record: T) => boolean): Promise<void> {
+    const tx = this.requireDb().transaction(storeName, "readwrite");
+    const store = tx.objectStore(storeName);
+    const cursorRequest = store.openCursor();
+    cursorRequest.onsuccess = () => {
+      const cursor = cursorRequest.result;
+      if (!cursor) return;
+      if (predicate(cursor.value as T)) cursor.delete();
+      cursor.continue();
+    };
+    await new Promise<void>((resolve, reject) => {
+      cursorRequest.onerror = () => reject(cursorRequest.error ?? new Error("IndexedDB cursor failed"));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("IndexedDB transaction failed"));
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
+    });
   }
 }
 
-function deleteByPredicate<T>(store: IDBObjectStore | undefined, predicate: (record: T) => boolean): void {
-  if (!store) return;
-  const cursorRequest = store.openCursor();
-  cursorRequest.onsuccess = () => {
-    const cursor = cursorRequest.result;
-    if (!cursor) return;
-    if (predicate(cursor.value as T)) cursor.delete();
-    cursor.continue();
-  };
+function ensureObjectStore(db: IDBDatabase, tx: IDBTransaction, name: StoreName, keyPath: string, indexes: string[]): void {
+  const store = db.objectStoreNames.contains(name)
+    ? tx.objectStore(name)
+    : db.createObjectStore(name, { keyPath });
+  for (const indexName of indexes) {
+    if (!store.indexNames.contains(indexName)) store.createIndex(indexName, indexName, { unique: false });
+  }
 }

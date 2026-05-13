@@ -1,5 +1,6 @@
 import type { IndexStore } from "../index/index-store";
-import type { ExtensionRecord, ObjectRecord, ProjectionRecord } from "../types";
+import type { AtomRecord, ExtensionRecord, ObjectRecord, ProjectionRecord } from "../types";
+import { profileAtomsForObject } from "../consumer/query-services";
 import { ProjectionRegistry, projectionId, projectionVersion } from "./projection-engine";
 
 export function createDefaultProjectionRegistry(): ProjectionRegistry {
@@ -77,16 +78,26 @@ export function createDefaultProjectionRegistry(): ProjectionRegistry {
     version: projectionVersion("livingCostSummary"),
     compute: async (store) => {
       const livingCost = await store.queryExtensions({ namespace: "livingCost" });
+      const atoms = livingCost.length ? await store.queryAtoms({ atomIds: livingCost.map((extension) => extension.ownerId) }) : [];
+      const atomById = new Map(atoms.map((atom) => [atom.atomId, atom]));
+      const dedupedLivingCost = dedupeLivingCostExtensions(livingCost, atomById);
+      const totalAmount = dedupedLivingCost.reduce((sum, extension) => {
+        const atom = atomById.get(extension.ownerId);
+        return sum + Number(atom?.value.amount ?? 0);
+      }, 0);
+      const totalDays = dedupedLivingCost.reduce((sum, extension) => sum + Number(extension.payload.days ?? 0), 0);
       return [{
         projectionId: projectionId("livingCostSummary", "global"),
         namespace: "livingCostSummary",
         key: "global",
         ownerType: "global",
         payload: {
-          count: livingCost.length,
-          totalDays: livingCost.reduce((sum, extension) => sum + Number(extension.payload.days ?? 0), 0)
+          count: dedupedLivingCost.length,
+          totalDays,
+          totalAmount,
+          dailyAverage: totalDays > 0 ? totalAmount / totalDays : 0
         },
-        dependencies: livingCost.map((extension) => String(extension.payload.sourcePath)).filter(Boolean),
+        dependencies: dedupedLivingCost.map((extension) => String(extension.payload.sourcePath)).filter(Boolean),
         dirty: false,
         computedAt: Date.now(),
         version: projectionVersion("livingCostSummary")
@@ -96,10 +107,26 @@ export function createDefaultProjectionRegistry(): ProjectionRegistry {
   return registry;
 }
 
+function dedupeLivingCostExtensions(extensions: ExtensionRecord[], atomById: Map<string, AtomRecord>): ExtensionRecord[] {
+  const seen = new Set<string>();
+  return extensions.filter((extension) => {
+    const atom = atomById.get(extension.ownerId);
+    const key = [
+      atom?.sourcePath ?? "",
+      atom?.displayText ?? atom?.cleanText ?? atom?.text ?? "",
+      Number(atom?.value.amount ?? 0),
+      Number(extension.payload.days ?? 0)
+    ].join("|");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 async function financeRows(store: IndexStore): Promise<Array<{ atomId: string; amount: number; day: string; category: string; sourcePath: string; isTransfer: boolean }>> {
   const walletExtensions = await store.queryExtensions({ namespace: "wallet" });
   const atoms = walletExtensions.length ? await store.queryAtoms({ atomIds: walletExtensions.map((extension) => extension.ownerId) }) : [];
-  const tags = atoms.length ? await store.queryTags({}) : [];
+  const tags = atoms.length ? await store.queryTags({ atomIds: atoms.map((atom) => atom.atomId) }) : [];
   const atomById = new Map(atoms.map((atom) => [atom.atomId, atom]));
   const tagsByAtom = new Map<string, string[]>();
   for (const tag of tags) {
@@ -111,7 +138,7 @@ async function financeRows(store: IndexStore): Promise<Array<{ atomId: string; a
     return {
       atomId: extension.ownerId,
       amount: Number(extension.payload.amount ?? 0),
-      day: String(extension.payload.billingDate ?? extension.payload.billDate ?? "undated"),
+      day: String(dateFromTimestamp(atom?.occurredAt) ?? extension.payload.billingDate ?? extension.payload.billDate ?? "undated"),
       category: atomTags.find((tag) => !["记账", "转账"].includes(tag)) ?? "uncategorized",
       sourcePath: String(extension.payload.sourcePath ?? atom?.sourcePath ?? ""),
       isTransfer: atomTags.includes("转账")
@@ -120,12 +147,16 @@ async function financeRows(store: IndexStore): Promise<Array<{ atomId: string; a
 }
 
 async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, namespace: string): Promise<ProjectionRecord> {
-  const links = await store.queryLinks({ targetPath: object.sourcePath });
-  const atoms = links.length ? await store.queryAtoms({ atomIds: links.map((link) => link.atomId) }) : [];
+  const atoms = await profileAtomsForObject(store, object);
   const extensions = atoms.length ? await store.queryExtensions({ ownerIds: atoms.map((atom) => atom.atomId) }) : [];
   const walletExtensions = extensions.filter((extension) => extension.namespace === "wallet");
   const config = (await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }))[0]?.payload ?? {};
   const total = sumAmounts(walletExtensions);
+  const eventAtoms = atoms.filter((atom) => atom.atomType === "event");
+  const billAtoms = atoms.filter((atom) => atom.atomType === "bill");
+  const totalTime = eventAtoms.reduce((sum, atom) => sum + Number(atom.value.time ?? 0), 0);
+  const emotionValues = eventAtoms.map((atom) => Number(atom.value.emotion ?? 0)).filter((value) => value !== 0);
+  const averageEmotion = emotionValues.length ? emotionValues.reduce((sum, value) => sum + value, 0) / emotionValues.length : 0;
   const creditLimit = Number(config.creditLimit ?? 0);
   const liabilities = Math.abs(Math.min(0, total));
   const availableCredit = creditLimit > 0 ? Math.max(0, creditLimit - liabilities) : null;
@@ -141,8 +172,12 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
       name: object.name,
       sourcePath: object.sourcePath,
       atomCount: atoms.length,
+      eventCount: eventAtoms.length,
+      transactionCount: billAtoms.length,
+      totalTime,
+      averageEmotion,
       totalAmount: total,
-      balance: total + Number(config.initialBalance ?? 0),
+      balance: total,
       liabilities,
       creditLimit,
       availableCredit,
@@ -176,4 +211,11 @@ function namespaceVersion(namespace: string): string {
     default:
       return `${namespace}@1`;
   }
+}
+
+function dateFromTimestamp(value: number | undefined): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }

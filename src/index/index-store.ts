@@ -77,11 +77,13 @@ export function matchLink(record: AtomLinkRecord, query: LinkQuery = {}): boolea
   return (!query.atomId || record.atomId === query.atomId)
     && (!query.atomIds || query.atomIds.includes(record.atomId))
     && (!query.targetPath || record.targetPath === query.targetPath)
+    && (!query.targetName || record.targetName === query.targetName)
     && (!query.role || record.role === query.role);
 }
 
 export function matchTag(record: AtomTagRecord, query: TagQuery = {}): boolean {
   return (!query.atomId || record.atomId === query.atomId)
+    && (!query.atomIds || query.atomIds.includes(record.atomId))
     && (!query.tag || record.tag === query.tag)
     && (!query.role || record.role === query.role);
 }
@@ -118,4 +120,3 @@ export type IndexRow =
   | ExtensionRecord
   | ProjectionRecord
   | MetaRecord;
-

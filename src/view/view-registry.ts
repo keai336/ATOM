@@ -1,5 +1,6 @@
 import type { App } from "obsidian";
 import type { LifeOSConsumers } from "../consumer/consumers";
+import { LifeOSUICore, type ViewExtensionContext } from "./uicore";
 
 export interface ViewContext {
   app: App;
@@ -7,12 +8,31 @@ export interface ViewContext {
 }
 
 export type ViewRenderer = (container: HTMLElement, context: ViewContext, params: Record<string, string>) => Promise<void> | void;
+export type LifeOSViewExtension = (context: ViewExtensionContext) => Promise<void> | void;
+
+export interface LifeOSViewExtensionRegistration {
+  id: string;
+  description?: string;
+  source: "extension";
+}
+
+export interface LifeOSViewExtensionOptions {
+  description?: string;
+}
 
 export class ViewRegistry {
   private readonly renderers = new Map<string, ViewRenderer>();
 
   register(name: string, renderer: ViewRenderer): void {
     this.renderers.set(name, renderer);
+  }
+
+  unregister(name: string): void {
+    this.renderers.delete(name);
+  }
+
+  has(name: string): boolean {
+    return this.renderers.has(name);
   }
 
   async render(name: string, container: HTMLElement, context: ViewContext, params: Record<string, string> = {}): Promise<void> {
@@ -24,6 +44,59 @@ export class ViewRegistry {
     }
     await renderer(container, context, params);
   }
+}
+
+export class LifeOSViewExtensionRegistry {
+  private readonly registrations = new Map<string, LifeOSViewExtensionRegistration>();
+
+  constructor(private readonly registry: ViewRegistry) {}
+
+  register(name: string, renderer: LifeOSViewExtension, options: LifeOSViewExtensionOptions = {}): () => void {
+    const id = normalizeViewName(name);
+    if (!id) throw new Error("LifeOS view extension id is required.");
+    registerLifeOSView(this.registry, id, renderer);
+    this.registrations.set(id, {
+      id,
+      description: options.description,
+      source: "extension"
+    });
+    return () => this.unregister(id);
+  }
+
+  unregister(name: string): void {
+    const id = normalizeViewName(name);
+    this.registrations.delete(id);
+    this.registry.unregister(id);
+  }
+
+  list(): LifeOSViewExtensionRegistration[] {
+    return [...this.registrations.values()].sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  has(name: string): boolean {
+    return this.registrations.has(normalizeViewName(name));
+  }
+}
+
+export function registerLifeOSView(registry: ViewRegistry, name: string, renderer: LifeOSViewExtension): void {
+  registry.register(name, async (container, context, params) => {
+    await renderer({
+      app: context.app,
+      consumers: context.consumers,
+      ui: LifeOSUICore,
+      container,
+      params,
+      openSource: (path, line) => openSource(context.app, path, line)
+    });
+  });
+}
+
+function normalizeViewName(name: string): string {
+  return String(name || "").trim().toLowerCase();
+}
+
+async function openSource(app: App, path: string, line?: number): Promise<void> {
+  await app.workspace.openLinkText(path, path, false, line === undefined ? undefined : { eState: { line } });
 }
 
 export function parseViewBlock(source: string): { name: string; params: Record<string, string> } {

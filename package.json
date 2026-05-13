@@ -1,12 +1,18 @@
 {
   "name": "lifeos-indexeddb-runtime",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.70",
   "private": true,
   "description": "LifeOS Obsidian plugin runtime backed by rebuildable IndexedDB indexes.",
   "main": "main.js",
   "scripts": {
     "build": "tsc --noEmit && node esbuild.config.mjs",
     "dev": "node esbuild.config.mjs --watch",
+    "export:app": "node --import tsx scripts/export-app-output.mjs",
+    "export:legacy": "node scripts/export-legacy-viewcore-baseline.mjs",
+    "export:legacy-full": "node --import tsx scripts/export-legacy-full-vault-baseline.mjs",
+    "audit:ui-screenshots": "node scripts/audit-ui-screenshots.mjs",
+    "audit:ui-screenshots:notes": "node scripts/audit-ui-screenshots.mjs --write-diff-notes",
+    "parity:check": "node scripts/parity-check.mjs",
     "test": "node --test --import tsx tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "release:prepare": "npm run build && node scripts/prepare-release.mjs"

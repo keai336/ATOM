@@ -12,9 +12,12 @@ import { IndexedDbIndexStore } from "../src/index/indexeddb-index-store";
 import { IndexQueue } from "../src/indexer/IndexQueue";
 import { extractMarkdownListTree, flattenListTree } from "../src/parser/list-tree";
 import { applyFilterBar, clearFilterState, loadFilterState, saveFilterState } from "../src/view/filter-bar";
+import { ViewKit } from "../src/view/view-kit";
+import { LifeOSUICore } from "../src/view/uicore";
+import { atomToViewItem, financeCategoryToViewItem, financeDailyToViewItem, livingCostToViewItem, objectToViewItem } from "../src/view/view-items";
 import { registerDefaultViews } from "../src/view/views";
-import { ViewRegistry } from "../src/view/view-registry";
-import type { ExtensionRecord } from "../src/types";
+import { LifeOSViewExtensionRegistry, registerLifeOSView, ViewRegistry } from "../src/view/view-registry";
+import type { AtomRecord, ExtensionRecord } from "../src/types";
 
 Object.defineProperty(globalThis, "indexedDB", {
   value: indexedDB,
@@ -68,6 +71,23 @@ tags: [钱包]
     assert.equal((await store.queryObjects({ sourcePath: inlineOnly.path })).length, 0);
   });
 
+  it("recognizes Obsidian multiline frontmatter lists", async () => {
+    const snapshot = snapshotFromMarkdown("03 人物/钱包/样例信用卡.md", `---
+tags:
+  - 钱包
+aliases:
+  - 信用卡
+类型: credit-card
+---
+# 样例信用卡
+`);
+    const parsed = await parser.parse(snapshot);
+
+    assert.equal(parsed.objects.length, 1);
+    assert.equal(parsed.objects[0].objectType, "wallet");
+    assert.deepEqual(parsed.objects[0].aliases, ["信用卡"]);
+  });
+
   it("keeps wallet protocol data in extensions instead of atom value fields", async () => {
     const snapshot = snapshotFromMarkdown("01 日记/2026-05-10.md", "- [[钱包A]] 午餐 35 元 BILL:2026-05-10 MULTI:3@105 LIFE:30\n");
     const parsed = await parser.parse(snapshot);
@@ -104,7 +124,7 @@ tags: [钱包]
     await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
     const dataset = await new LifeOSConsumers(store).wallet.collection();
 
-    assert.equal(dataset.source, "projection");
+    assert.equal(dataset.source, "query");
     assert.equal(dataset.items.length, 1);
     assert.equal(dataset.items[0].name, "钱包A");
   });
@@ -123,6 +143,7 @@ tags: [钱包]
     const profile = dataset.items[0] as {
       config: Record<string, unknown>;
       kpis: Record<string, number>;
+      summary: Record<string, number>;
       transactions: unknown[];
       relatedEvents: unknown[];
       extensions: ExtensionRecord[];
@@ -130,9 +151,83 @@ tags: [钱包]
 
     assert.equal(profile.config.creditLimit, 1000);
     assert.equal(profile.kpis.net, -20);
+    assert.equal(profile.summary.currentBalance, -20);
     assert.equal(profile.transactions.length, 1);
     assert.equal(profile.relatedEvents.length, 1);
     assert.ok(profile.extensions.some((extension) => extension.namespace === "walletConfig"));
+  });
+
+  it("wallet config accepts legacy credit field and exposes JS-era summary fields", async () => {
+    const wallet = snapshotFromMarkdown("03 人物/钱包/信用钱包.md", "---\ntags: [钱包]\n信用: 1000\n---\n");
+    const diary = snapshotFromMarkdown("01 日记/2026-05-20.md", "- [[03 人物/钱包/信用钱包|信用钱包]] 会员 #记账 #贷款\n  - -120\n  - BILL:2026-05-20\n");
+    for (const snapshot of [wallet, diary]) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+
+    const dataset = await new LifeOSConsumers(store).wallet.profile({ path: "03 人物/钱包/信用钱包.md" });
+    const profile = dataset.items[0] as { config: Record<string, unknown>; summary: Record<string, number> };
+
+    assert.equal(profile.config.creditLimit, 1000);
+    assert.equal(profile.summary.currentBalance, -120);
+    assert.equal(profile.summary.debt, -120);
+    assert.equal(profile.summary.availableCredit, 880);
+    assert.equal(profile.summary.futureOutflow, -120);
+  });
+
+  it("wallet profile expands loan repayment and installment schedules", async () => {
+    const wallet = snapshotFromMarkdown("03 人物/钱包/信用钱包.md", "---\ntags: [钱包]\n信用: 1000\n还款日: [15, 14, 15]\n---\n");
+    const diary = snapshotFromMarkdown("01 日记/2026-05-20.md", "- [[03 人物/钱包/信用钱包|信用钱包]] 分期设备 #记账 #贷款\n  - -120\n  - BILL:2026-05-20; MULTI:3\n- [[03 人物/钱包/信用钱包|信用钱包]] 手动计划 #记账 #贷款\n  - -200\n  - 20260601@-100#20260701@-100\n");
+    for (const snapshot of [wallet, diary]) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+
+    const dataset = await new LifeOSConsumers(store).wallet.profile({ path: "03 人物/钱包/信用钱包.md" });
+    const profile = dataset.items[0] as {
+      repaymentBills: Array<Record<string, unknown>>;
+      upcomingBills: Array<Record<string, unknown>>;
+      summary: Record<string, number>;
+    };
+
+    assert.equal(profile.repaymentBills.length, 5);
+    assert.deepEqual(
+      profile.repaymentBills.filter((bill) => bill.type === "installment").map((bill) => [bill.date, bill.value]),
+      [["2026-06-15", -40], ["2026-07-15", -40], ["2026-08-15", -40]]
+    );
+    assert.deepEqual(
+      profile.repaymentBills.filter((bill) => bill.type === "manual").map((bill) => [bill.date, bill.value]),
+      [["2026-06-01", -100], ["2026-07-01", -100]]
+    );
+    assert.equal(profile.upcomingBills.length, 5);
+    assert.equal(profile.summary.futureOutflow, -320);
+  });
+
+  it("person profile exposes solar and lunar birthday countdown", async () => {
+    const solarPerson = snapshotFromMarkdown("03 人物/人/小明.md", "---\ntags: [人物]\n生日: 2000-12-31\n生日类型: 公历\n---\n");
+    const lunarPerson = snapshotFromMarkdown("03 人物/人/弟弟.md", "---\ntags: [人物]\n生日: 10-15\n生日类型: 阴历\n---\n");
+    for (const snapshot of [solarPerson, lunarPerson]) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+    const consumers = new LifeOSConsumers(store);
+
+    const solarProfile = (await consumers.person.profile({ path: "03 人物/人/小明.md" })).items[0] as { birthday: Record<string, unknown> };
+    const lunarProfile = (await consumers.person.profile({ path: "03 人物/人/弟弟.md" })).items[0] as { birthday: Record<string, unknown> };
+    const expectedSolarYear = new Date().getMonth() === 11 && new Date().getDate() === 31
+      ? new Date().getFullYear()
+      : new Date().getFullYear();
+
+    assert.equal(typeof solarProfile.birthday.days, "number");
+    assert.equal(solarProfile.birthday.targetDate, `${expectedSolarYear}-12-31`);
+    assert.equal(typeof lunarProfile.birthday.days, "number");
+    assert.equal(lunarProfile.birthday.isLunar, true);
   });
 
   it("profile consumers resolve object selectors by path and name", async () => {
@@ -151,8 +246,10 @@ tags: [钱包]
     const projectDataset = await consumers.project.profile({ name: "验收项目" });
 
     assert.equal((walletDataset.items[0] as { transactions: unknown[] }).transactions.length, 1);
+    assert.equal((projectDataset.items[0] as { transactions: unknown[] }).transactions.length, 1);
     assert.equal((projectDataset.items[0] as { events: unknown[] }).events.length, 1);
     assert.equal(projectDataset.metrics?.totalTime, 2);
+    assert.equal(projectDataset.metrics?.net, -365);
   });
 
   it("default plugin views render acceptance datasets from registered view types", async () => {
@@ -186,25 +283,476 @@ tags: [钱包]
       errors: [],
       warnings: []
     }));
-    const app = { workspace: { openLinkText: async () => undefined } };
+    const app = {
+      workspace: {
+        openLinkText: async () => undefined,
+        getActiveFile: () => ({ path: "03 人物/钱包/样例信用卡.md" })
+      }
+    };
     const context = { app, consumers: new LifeOSConsumers(store) } as never;
     const cases: Array<[string, Record<string, string>, string]> = [
       ["wallet-collection", {}, "样例信用卡"],
       ["person-compass", {}, "小明"],
       ["project-compass", {}, "验收项目"],
       ["task-compass", {}, "插件任务验收"],
-      ["wallet-profile", { path: "03 人物/钱包/样例信用卡.md" }, "-38"],
+      ["wallet-profile", {}, "38.00"],
       ["person-profile", { path: "03 人物/人/小明.md" }, "讨论验收"],
       ["project-profile", { path: "04 项目/验收项目.md" }, "替换默认视图"],
-      ["finance-analysis", {}, "餐饮"],
-      ["living-cost", {}, "count"]
+      ["task-profile", { path: "04 项目/插件任务验收.md" }, "任务活动"],
+      ["object-profile", { path: "04 项目/验收项目.md" }, "对象画像"],
+      ["finance-analysis", {}, "分类排行"],
+      ["living-cost", {}, "成本项目明细"],
+      ["diary-profile", { path: "01 日记/2026-05-11.md" }, "日记事件"],
+      ["event-stream", {}, "事件流"],
+      ["calendar-heatmap", {}, "日历热力"],
+      ["emotion-chart", {}, "情绪趋势"]
     ];
 
     for (const [view, params, expectedText] of cases) {
       const container = new FakeElement("div");
       await registry.render(view, container as never, context, params);
       assert.match(container.text(), new RegExp(escapeRegExp(expectedText)));
+      if (view === "wallet-profile") assert.doesNotMatch(container.text(), /\bR:\d{4}-\d{2}-\d{2}/);
+      if (view === "wallet-collection") {
+        assert.match(container.text(), /lifeos-filterbar-facets/);
+        assert.match(container.text(), /lifeos-uicore-roster/);
+        assert.match(container.text(), /lifeos-roster-table/);
+        assert.match(container.text(), /lifeos-roster-cards/);
+        assert.match(container.text(), /钱包资产分布/);
+        assert.match(container.text(), /未来现金流/);
+        assert.match(container.text(), /钱包/);
+        assert.match(container.text(), /样例信用卡/);
+        assert.doesNotMatch(container.text(), /03 人物\/钱包/);
+      }
+      if (view === "person-compass") {
+        assert.match(container.text(), /lifeos-filterbar-facets/);
+        assert.match(container.text(), /lifeos-uicore-roster/);
+        assert.match(container.text(), /lifeos-roster-table/);
+        assert.match(container.text(), /lifeos-roster-cards/);
+        assert.match(container.text(), /人物/);
+        assert.match(container.text(), /小明/);
+        assert.doesNotMatch(container.text(), /03 人物\/人/);
+      }
+      if (view === "project-compass") {
+        assert.match(container.text(), /lifeos-filterbar-facets/);
+        assert.match(container.text(), /lifeos-uicore-roster/);
+        assert.match(container.text(), /lifeos-roster-table/);
+        assert.match(container.text(), /lifeos-roster-cards/);
+        assert.match(container.text(), /项目/);
+        assert.match(container.text(), /进行中/);
+        assert.doesNotMatch(container.text(), /04 项目/);
+      }
+      if (view === "task-compass") {
+        assert.match(container.text(), /lifeos-filterbar-facets/);
+        assert.match(container.text(), /lifeos-uicore-roster/);
+        assert.match(container.text(), /lifeos-roster-table/);
+        assert.match(container.text(), /lifeos-roster-cards/);
+        assert.match(container.text(), /任务/);
+        assert.match(container.text(), /插件任务验收/);
+        assert.doesNotMatch(container.text(), /04 项目\/插件任务验收/);
+      }
+      if (["wallet-profile", "person-profile", "project-profile", "task-profile", "diary-profile", "event-stream", "calendar-heatmap", "emotion-chart"].includes(view)) {
+        assert.match(container.text(), /lifeos-filterbar-facets/);
+      }
+      if (["wallet-profile", "person-profile", "project-profile", "task-profile", "object-profile", "diary-profile", "event-stream"].includes(view)) {
+        assert.match(container.text(), /lifeos-uicore-bounded-list/);
+      }
+      if (view === "diary-profile") {
+        assert.match(container.text(), /今日关联/);
+        assert.match(container.text(), /日均成本/);
+        assert.match(container.text(), /日记账单/);
+      }
+      if (view === "living-cost") {
+        assert.match(container.text(), /lifeos-uicore-page-stack/);
+        assert.match(container.text(), /lifeos-uicore-chart-shell/);
+        assert.match(container.text(), /lifeos-uicore-bounded-list/);
+        assert.match(container.text(), /成本趋势/);
+        assert.match(container.text(), /预期/);
+        assert.match(container.text(), /实际/);
+        assert.match(container.text(), /lifeos-filterbar-facets/);
+        assert.match(container.text(), /生活成本/);
+      }
+      if (view === "finance-analysis") {
+        assert.match(container.text(), /lifeos-uicore-page-stack/);
+        assert.match(container.text(), /lifeos-uicore-chart-shell/);
+        assert.match(container.text(), /现金流趋势/);
+        assert.match(container.text(), /分类收支图/);
+        assert.match(container.text(), /账户现金流/);
+        assert.match(container.text(), /TOP 交易/);
+        assert.match(container.text(), /lifeos-filterbar-facets/);
+        assert.match(container.text(), /收入/);
+        assert.match(container.text(), /支出/);
+      }
+      if (view === "calendar-heatmap") {
+        assert.match(container.text(), /lifeos-uicore-chart-shell/);
+        assert.match(container.text(), /净值热力图/);
+        assert.match(container.text(), /专注热力图/);
+        assert.match(container.text(), /上一/);
+      }
+      if (view === "emotion-chart") {
+        assert.match(container.text(), /lifeos-uicore-chart-shell/);
+        assert.match(container.text(), /lifeos-uicore-chart-fallback/);
+        assert.match(container.text(), /E-I/);
+      }
     }
+
+    const templateContext = {
+      app: {
+        workspace: {
+          openLinkText: async () => undefined,
+          getActiveFile: () => ({ path: "10 模板/钱包详情模板.md" })
+        }
+      },
+      consumers: new LifeOSConsumers(store)
+    } as never;
+    const templateContainer = new FakeElement("div");
+    await registry.render("wallet-profile", templateContainer as never, templateContext, {});
+    assert.match(templateContainer.text(), /未匹配到钱包对象/);
+    assert.doesNotMatch(templateContainer.text(), /样例信用卡/);
+  });
+
+  it("person compass renders upcoming birthday radar in day order", async () => {
+    const snapshots = [
+      snapshotFromMarkdown("03 人物/人/近生日.md", `---\ntags: [人物]\n生日: ${monthDayFromToday(3)}\n---\n`),
+      snapshotFromMarkdown("03 人物/人/远生日.md", `---\ntags: [人物]\n生日: ${monthDayFromToday(40)}\n---\n`)
+    ];
+    for (const snapshot of snapshots) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+    const registry = new ViewRegistry();
+    registerDefaultViews(registry, async () => ({
+      schemaVersion: 1,
+      parserVersion: "test",
+      contractFingerprint: "test",
+      sourceFiles: snapshots.length,
+      atoms: 0,
+      objects: snapshots.length,
+      extensions: 0,
+      projections: 0,
+      dirtyProjections: 0,
+      queuePending: 0,
+      queueCompleted: 0,
+      lastIndexDuration: 0,
+      errors: [],
+      warnings: []
+    }));
+    const context = {
+      app: { workspace: { openLinkText: async () => undefined, getActiveFile: () => null } },
+      consumers: new LifeOSConsumers(store)
+    } as never;
+    const container = new FakeElement("div");
+    await registry.render("person-compass", container as never, context, {});
+    const rendered = container.text();
+
+    assert.match(rendered, /生日雷达/);
+    assert.match(rendered, /Top 2\/2/);
+    assert.match(rendered, /D-3/);
+    assert.ok(rendered.indexOf("近生日") < rendered.indexOf("远生日"));
+  });
+
+  it("project compass renders status and progress distributions", async () => {
+    const snapshots = [
+      snapshotFromMarkdown("04 项目/进行项目.md", "---\ntags: [项目]\n状态: 进行中\n进度: 85\n---\n"),
+      snapshotFromMarkdown("04 项目/完成项目.md", "---\ntags: [项目]\n状态: 已完成\n进度: 100\n---\n")
+    ];
+    for (const snapshot of snapshots) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+    const consumers = new LifeOSConsumers(store);
+    const collection = await consumers.project.collection();
+    assert.equal((collection.items.find((item) => item.name === "进行项目") as { progress?: number }).progress, 85);
+    assert.equal((collection.items.find((item) => item.name === "完成项目") as { status?: string }).status, "已完成");
+
+    const registry = new ViewRegistry();
+    registerDefaultViews(registry, async () => ({
+      schemaVersion: 1,
+      parserVersion: "test",
+      contractFingerprint: "test",
+      sourceFiles: snapshots.length,
+      atoms: 0,
+      objects: snapshots.length,
+      extensions: 0,
+      projections: 0,
+      dirtyProjections: 0,
+      queuePending: 0,
+      queueCompleted: 0,
+      lastIndexDuration: 0,
+      errors: [],
+      warnings: []
+    }));
+    const context = {
+      app: { workspace: { openLinkText: async () => undefined, getActiveFile: () => null } },
+      consumers
+    } as never;
+    const container = new FakeElement("div");
+    await registry.render("project-compass", container as never, context, {});
+    const rendered = container.text();
+
+    assert.match(rendered, /状态分布/);
+    assert.match(rendered, /进度分布/);
+    assert.match(rendered, /进行中/);
+    assert.match(rendered, /已完成/);
+    assert.match(rendered, /80-99%/);
+    assert.match(rendered, /100%\+/);
+  });
+
+  it("living cost view renders active daily trend and lifecycle status", async () => {
+    const activeDate = dateKeyFromToday(-2);
+    const retiredDate = dateKeyFromToday(-10);
+    const snapshots = [
+      snapshotFromMarkdown(`01 日记/${activeDate}.md`, "- [[钱包A]] 视频会员 #记账\n  - -300\n  - LIFE:30\n"),
+      snapshotFromMarkdown(`01 日记/${retiredDate}.md`, "- [[钱包A]] 临时服务 #记账\n  - -100\n  - LIFE:20@1\n")
+    ];
+    for (const snapshot of snapshots) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+    const consumers = new LifeOSConsumers(store);
+    const items = await consumers.livingCost.items();
+    assert.equal(items.metrics?.activeCount, 1);
+    assert.equal(items.metrics?.activeDailyCost, 10);
+
+    const registry = new ViewRegistry();
+    registerDefaultViews(registry, async () => ({
+      schemaVersion: 1,
+      parserVersion: "test",
+      contractFingerprint: "test",
+      sourceFiles: snapshots.length,
+      atoms: (await store.queryAtoms({})).length,
+      objects: 0,
+      extensions: (await store.queryExtensions({})).length,
+      projections: (await store.queryProjections({})).length,
+      dirtyProjections: 0,
+      queuePending: 0,
+      queueCompleted: 0,
+      lastIndexDuration: 0,
+      errors: [],
+      warnings: []
+    }));
+    const context = {
+      app: { workspace: { openLinkText: async () => undefined, getActiveFile: () => null } },
+      consumers
+    } as never;
+    const container = new FakeElement("div");
+    await registry.render("living-cost", container as never, context, {});
+    const rendered = container.text();
+
+    assert.match(rendered, /在役日均成本/);
+    assert.match(rendered, /成本趋势/);
+    assert.match(rendered, /lifeos-uicore-chart-fallback/);
+    assert.match(rendered, /预期/);
+    assert.match(rendered, /实际/);
+    assert.match(rendered, /生命周期状态/);
+    assert.match(rendered, /成本项目明细/);
+    assert.match(rendered, /全部/);
+    assert.match(rendered, /视频会员/);
+    assert.match(rendered, /¥10\.00\/天/);
+    assert.match(rendered, /已退役/);
+  });
+
+  it("living cost summary dedupes duplicate LIFE examples from the same source", async () => {
+    const snapshot = snapshotFromMarkdown("03 docs/wallet-guide.md", "- [[WalletA]] phone #\u8bb0\u8d26 #loan\n  - -3000\n  - LIFE:730\n- [[WalletA]] phone #\u8bb0\u8d26 #loan\n  - -3000\n  - LIFE:730\n");
+    const parsed = await parser.parse(snapshot);
+    const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+    await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+    const consumers = new LifeOSConsumers(store);
+    const summary = await consumers.livingCost.summary();
+    const items = await consumers.livingCost.items();
+
+    assert.equal(summary.items[0]?.count, 1);
+    assert.equal(summary.items[0]?.totalDays, 730);
+    assert.equal(summary.items[0]?.totalAmount, -3000);
+    assert.equal(items.items.length, 1);
+  });
+
+  it("ViewKit renders rank lists and opt-in debug panels", () => {
+    const moduleHost = new FakeElement("div");
+    const moduleBody = ViewKit.renderModuleShell(moduleHost as never, { title: "模块", count: 1, detail: "初始" });
+    assert.match(moduleHost.text(), /模块/);
+    assert.match(moduleHost.text(), /1 条/);
+    moduleBody.setCount(3, "更新");
+    assert.match(moduleHost.text(), /3 条/);
+    assert.match(moduleHost.text(), /更新/);
+
+    const actionHost = new FakeElement("div");
+    ViewKit.renderModuleShell(actionHost as never, { title: "Exportable", actionLabel: "导出 CSV", onAction: () => undefined });
+    assert.match(actionHost.text(), /导出 CSV/);
+
+    const rankHost = new FakeElement("div");
+    ViewKit.renderRankList(rankHost as never, {
+      rows: [
+        { label: "项目A", target: "04 项目/项目A.md", value: 10, meta: "2 个事件" },
+        { label: "项目B", target: "04 项目/项目B.md", value: 4, meta: "1 个事件" }
+      ]
+    });
+    assert.match(rankHost.text(), /lifeos-rank-list/);
+    assert.match(rankHost.text(), /项目A/);
+    assert.match(rankHost.text(), /2 个事件/);
+
+    const debugHost = new FakeElement("div");
+    ViewKit.renderDebugPanel(debugHost as never, {
+      dataset: { kind: "test.dataset", source: "query", items: [{ id: 1 }], metrics: { count: 1 } },
+      interaction: { debug: true, path: "C:\\secret\\vault\\file.md" }
+    });
+    assert.match(debugHost.text(), /Debug/);
+    assert.match(debugHost.text(), /test\.dataset/);
+    assert.doesNotMatch(debugHost.text(), /C:\\secret/);
+
+    const csv = ViewKit.atomsToCsv([{
+      atomId: "a1",
+      atomType: "bill",
+      sourcePath: "01 日记/2026-05-11.md",
+      line: 7,
+      occurredAt: Date.parse("2026-05-11T00:00:00Z"),
+      text: "Lunch",
+      cleanText: "Lunch",
+      displayText: "Lunch, quoted",
+      displayParts: [{ type: "text", text: "Lunch, quoted" }],
+      value: { amount: -38, time: 0, emotion: 1 },
+      rawText: "- Lunch",
+      sourceHash: "hash",
+      parserVersion: "test",
+      tags: ["餐饮"],
+      links: ["样例信用卡"]
+    } as AtomRecord & { tags: string[]; links: string[] }]);
+    assert.match(csv, /^"date","type","text","amount","time","emotion","tags","links","source","line"/);
+    assert.match(csv, /"Lunch, quoted"/);
+    assert.match(csv, /"餐饮"/);
+    assert.match(csv, /"样例信用卡"/);
+  });
+
+  it("ViewKit renderProgressiveList exposes old ViewKit progressive API", () => {
+    const host = new FakeElement("div");
+    const handle = ViewKit.renderProgressiveList(host as never, {
+      items: ["一", "二", "三"],
+      pageSize: 2,
+      label: "条目",
+      renderItem: (list, item) => {
+        list.createDiv({ cls: "row", text: item });
+      }
+    });
+
+    assert.equal(handle.total, 3);
+    assert.equal(handle.shown(), 2);
+    assert.match(host.text(), /lifeos-progressive-list/);
+    assert.match(host.text(), /条目 2 \/ 3/);
+    assert.match(host.text(), /一/);
+    assert.match(host.text(), /二/);
+    assert.doesNotMatch(host.text(), /三/);
+  });
+
+  it("ViewKit renders source-aware timeline and transaction modules as warm lists", () => {
+    const app = {
+      workspace: {
+        openLinkText: () => undefined
+      }
+    };
+    const atoms = [{
+      atomId: "a1",
+      atomType: "bill",
+      sourcePath: "01 日记/2026-05-11.md",
+      line: 7,
+      occurredAt: Date.parse("2026-05-11T00:00:00Z"),
+      text: "Lunch",
+      cleanText: "Lunch",
+      displayText: "午餐",
+      displayParts: [{ type: "text", text: "午餐" }],
+      value: { amount: -38, time: 0, emotion: 0 },
+      rawText: "- Lunch",
+      sourceHash: "hash",
+      parserVersion: "test"
+    } as AtomRecord];
+
+    const timelineHost = new FakeElement("div");
+    ViewKit.renderTimeline(app as never, timelineHost as never, atoms, 10);
+    assert.match(timelineHost.text(), /lifeos-timeline/);
+    assert.match(timelineHost.text(), /2026-05-11/);
+    assert.match(timelineHost.text(), /来源 2026-05-11/);
+    assert.match(timelineHost.text(), /午餐/);
+
+    const transactionHost = new FakeElement("div");
+    ViewKit.renderTransactionList(app as never, transactionHost as never, atoms, 10);
+    assert.match(transactionHost.text(), /lifeos-transaction-list/);
+    assert.match(transactionHost.text(), /lifeos-transaction-row/);
+    assert.match(transactionHost.text(), /-¥38\.00/);
+    assert.doesNotMatch(transactionHost.text(), /lifeos-table/);
+  });
+
+  it("ViewItem maps atom values to shared filter fields and hides current object self links", () => {
+    const item = atomToViewItem({
+      atomId: "a1",
+      atomType: "bill",
+      sourcePath: "01 日记/2026-05-11.md",
+      occurredAt: Date.parse("2026-05-11T00:00:00"),
+      text: "午餐",
+      cleanText: "午餐",
+      displayText: "样例信用卡 午餐 验收项目",
+      displayParts: [
+        { type: "link", target: "03 人物/钱包/样例信用卡.md", text: "样例信用卡" },
+        { type: "text", text: " 午餐 " },
+        { type: "link", target: "04 项目/验收项目.md", text: "验收项目" }
+      ],
+      value: { amount: -38, time: 2, emotion: 1 },
+      rawText: "raw",
+      sourceHash: "hash",
+      parserVersion: "test",
+      tags: ["#记账", "餐饮"],
+      links: ["样例信用卡.md", "验收项目.md"]
+    }, {
+      hideSelfLinks: ["03 人物/钱包/样例信用卡.md", "样例信用卡"]
+    });
+
+    assert.equal(item.amount, -38);
+    assert.equal(item.time, 2);
+    assert.equal(item.emotion, 1);
+    assert.equal(item.date, Date.parse("2026-05-11T00:00:00"));
+    assert.deepEqual(item.tags, ["记账", "餐饮"]);
+    assert.deepEqual(item.links, ["样例信用卡", "验收项目"]);
+    assert.equal(item.displayParts.some((part) => part.type === "link" && part.target === "03 人物/钱包/样例信用卡.md"), false);
+    assert.equal(item.displayParts.some((part) => part.type === "link" && part.target === "04 项目/验收项目.md"), true);
+  });
+
+  it("ViewItem maps object, finance, and living cost rows to shared filter fields", () => {
+    const objectItem = objectToViewItem({
+      objectType: "project",
+      name: "验收项目",
+      status: "进行中",
+      sourcePath: "04 项目/验收项目.md",
+      atomCount: 2,
+      totalAmount: -120
+    });
+    assert.deepEqual(objectItem.tags, ["项目", "进行中"]);
+    assert.deepEqual(objectItem.links, ["验收项目", "04 项目/验收项目"]);
+    assert.match(objectItem.cleanText, /验收项目/);
+
+    const daily = financeDailyToViewItem({ day: "2026-05-11", amount: -303 }, (value) => `¥${value}`);
+    assert.equal(daily.date, "2026-05-11");
+    assert.deepEqual(daily.tags, ["支出"]);
+    assert.deepEqual(daily.links, ["2026-05-11"]);
+
+    const category = financeCategoryToViewItem({ category: "餐饮", amount: -38 }, (value) => `¥${value}`);
+    assert.deepEqual(category.tags, ["餐饮", "支出"]);
+    assert.deepEqual(category.links, ["餐饮"]);
+
+    const living = livingCostToViewItem({
+      name: "年度会员",
+      displayText: "年度会员",
+      sourcePath: "02 事件/年度会员.md",
+      occurredAt: 1778457600000,
+      tags: ["订阅", "#生活成本"]
+    });
+    assert.equal(living.date, 1778457600000);
+    assert.deepEqual(living.tags, ["订阅", "生活成本"]);
+    assert.deepEqual(living.links, ["02 事件/年度会员"]);
   });
 
   it("object profile consumers expose metrics, transactions, events, and config extensions", async () => {
@@ -230,6 +778,11 @@ tags: [钱包]
     assert.equal(dataset.metrics?.transactions, 1);
     assert.equal(dataset.metrics?.events, 1);
     assert.equal(dataset.metrics?.totalTime, 2);
+
+    const generic = await new LifeOSConsumers(store).object.profile({ path: "项目A.md" });
+    assert.equal(generic.kind, "object.profile");
+    assert.equal((generic.items[0] as { object?: { objectType?: string } }).object?.objectType, "project");
+    assert.equal(generic.metrics?.transactions, 1);
   });
 
   it("finance projections and consumer exclude transfer rows from analysis summaries", async () => {
@@ -243,6 +796,7 @@ tags: [钱包]
     const overview = await consumers.finance.overview();
     const daily = await consumers.finance.dailySummary();
     const category = await consumers.finance.categoryBreakdown();
+    const activity = await consumers.activity.all();
 
     assert.equal(overview.metrics?.income, 100);
     assert.equal(overview.metrics?.expense, -30);
@@ -251,6 +805,8 @@ tags: [钱包]
     assert.equal(category.items.find((item) => item.category === "餐饮")?.amount, -30);
     assert.equal(category.items.find((item) => item.category === "收入")?.amount, 100);
     assert.equal(category.items.some((item) => item.category === "转账"), false);
+    assert.equal(activity.metrics?.transactions, 2);
+    assert.equal(activity.metrics?.net, 70);
   });
 
   it("source indexer can rebuild from Markdown snapshots and delete derived rows", async () => {
@@ -342,6 +898,66 @@ tags: [钱包]
     assert.equal(parsed.atoms[0].value.emotion, 0);
   });
 
+  it("ports core parser case: inherited journal context creates wallet bills", async () => {
+    const snapshot = snapshotFromMarkdown("01 journal/2026-07-10.md", "- [[WalletA]] #\u8bb0\u8d26 #food\n  - noodles #snack\n    - -12\n");
+    const parsed = await parser.parse(snapshot);
+    const atom = parsed.atoms[0];
+
+    assert.equal(parsed.atoms.length, 1);
+    assert.equal(atom.atomType, "bill");
+    assert.equal(atom.value.amount, -12);
+    assert.equal(parsed.links.find((link) => link.role === "wallet")?.targetName, "WalletA");
+    assert.equal(parsed.tags.some((tag) => tag.tag === "\u8bb0\u8d26"), true);
+    assert.equal(parsed.tags.some((tag) => tag.tag === "food"), true);
+    assert.equal(parsed.tags.some((tag) => tag.tag === "snack"), true);
+  });
+
+  it("ports core parser case: journal tags without explicit values are ignored", async () => {
+    const snapshot = snapshotFromMarkdown("01 鏃ヨ/2026-07-11.md", "- 鍗犱綅璁拌处 #璁拌处 #鍚冮キ\n");
+    const parsed = await parser.parse(snapshot);
+    const escaped = await parser.parse(snapshotFromMarkdown("01 journal/2026-07-11.md", "- placeholder #\u8bb0\u8d26 #food\n"));
+    const inlineAmount = await parser.parse(snapshotFromMarkdown("01 journal/2026-07-11-inline.md", "- [[钱包A]] inline amount #\u8bb0\u8d26 -20\n"));
+
+    assert.equal(parsed.atoms.length, 0);
+    assert.equal(escaped.atoms.length, 0);
+    assert.equal(inlineAmount.atoms.length, 0);
+  });
+
+  it("ports core parser case: frontmatter structured journal creates a virtual atom", async () => {
+    const snapshot = snapshotFromMarkdown("02 事件/021 账本/塔斯汀-4304.md", "---\ntags:\n  - 记账\n值: -12\n关联:\n  - \"[[抖音月付]]\"\n标签:\n  - 吃饭\n创建时间: 2025-02-19 10:42\n---\n自己一个人去吃\n");
+    const parsed = await parser.parse(snapshot);
+    const atom = parsed.atoms[0];
+
+    assert.equal(parsed.atoms.length, 1);
+    assert.equal(atom.line, -1);
+    assert.equal(atom.atomType, "bill");
+    assert.equal(atom.cleanText, "塔斯汀-4304");
+    assert.equal(atom.value.amount, -12);
+    assert.equal(new Date(atom.occurredAt ?? 0).toISOString().slice(0, 10), "2025-02-19");
+    assert.equal(parsed.links.find((link) => link.role === "wallet")?.targetName, "抖音月付");
+    assert.equal(parsed.tags.some((tag) => tag.tag === "吃饭"), true);
+  });
+
+  it("ports core parser case: plain amount prose is not a bill without journal context", async () => {
+    const snapshot = snapshotFromMarkdown("06 归档/prose.md", "- **注意** 每位同学有10元打印费用\n- [[项目A]] 100元挑战 ❌ 2025-05-17\n");
+    const parsed = await parser.parse(snapshot);
+
+    assert.equal(parsed.atoms.length, 1);
+    assert.equal(parsed.atoms[0].atomType, "event");
+    assert.equal(parsed.atoms[0].value.time, 0);
+  });
+
+  it("ports core parser case: narrative parents suppress link-only detail atoms", async () => {
+    const snapshot = snapshotFromMarkdown("01 鏃ヨ/2026-07-12.md", "- talk [[Mom]]\n  - [[Brother]] bought flowers\n");
+    const parsed = await parser.parse(snapshot);
+
+    assert.equal(parsed.atoms.length, 1);
+    assert.equal(parsed.atoms[0].line, 1);
+    assert.equal(parsed.atoms[0].atomType, "event");
+    assert.equal(parsed.atoms[0].cleanText, "talk");
+    assert.equal(parsed.links[0].targetName, "Mom");
+  });
+
   it("ports core parser case: semantic ancestor text is not inherited into child event descriptions", async () => {
     const snapshot = snapshotFromMarkdown("01 日记/2026-07-10.md", "- 分模块 [[样例项目]]\n  - 问意愿地方，随便。可以留总部，没留\n    - 2, 1\n");
     const parsed = await parser.parse(snapshot);
@@ -396,8 +1012,18 @@ tags: [钱包]
       { type: "text", text: " 原型工具 " },
       { type: "link", target: "项目A", alias: undefined, text: "项目A" }
     ]);
+    assert.equal(new Date(atom.occurredAt ?? 0).toISOString().slice(0, 10), "2026-05-10");
+    assert.equal(atom.value.billDate, "2026-05-20");
     assert.equal(parsed.links.find((link) => link.role === "wallet")?.targetName, "样例信用卡");
     assert.equal(parsed.links.find((link) => link.role === "source")?.targetName, "样例订单001");
+  });
+
+  it("ports core parser case: only explicit @date overrides the source day", async () => {
+    const implicitTaskDate = await parser.parse(snapshotFromMarkdown("01 日记/2026-05-10.md", "- [[项目A]] 任务完成 ✅ 2026-05-20\n  - 1, 0\n"));
+    const explicitDate = await parser.parse(snapshotFromMarkdown("01 日记/2026-05-10.md", "- [[项目A]] 异日事件 @2026-05-20\n  - 1, 0\n"));
+
+    assert.equal(new Date(implicitTaskDate.atoms[0].occurredAt ?? 0).toISOString().slice(0, 10), "2026-05-10");
+    assert.equal(new Date(explicitDate.atoms[0].occurredAt ?? 0).toISOString().slice(0, 10), "2026-05-20");
   });
 
   it("ports core parser case: LIFE suffix metadata is isolated in livingCost extensions", async () => {
@@ -474,14 +1100,310 @@ tags: [钱包]
     clearFilterState(storage, "wallet");
     assert.deepEqual(loadFilterState(storage, "wallet"), {});
   });
+
+  it("ViewKit FilterBar renders JS-era facets, mode, clear, and result counters", () => {
+    const host = new FakeElement("div");
+    const items = [
+      { displayText: "A", tags: ["工作", "会议"], links: ["项目A"], occurredAt: Date.parse("2026-05-10") },
+      { displayText: "B", tags: ["生活"], links: ["小明"], occurredAt: Date.parse("2026-05-11") },
+      { displayText: "C", tags: ["工作"], links: ["小明"], occurredAt: Date.parse("2026-05-12") }
+    ];
+    let emitted = 0;
+    ViewKit.renderFilterBar(host as never, items, (visible) => {
+      emitted = visible.length;
+    }, { tags: ["工作"], matchMode: "and" }, { emitInitial: true, dateRange: true });
+
+    const rendered = host.text();
+    assert.equal(emitted, 2);
+    assert.match(rendered, /lifeos-filterbar-facets/);
+    assert.match(rendered, /标签/);
+    assert.match(rendered, /链接/);
+    assert.match(rendered, /工作/);
+    assert.match(rendered, /项目A/);
+    assert.match(rendered, /AND/);
+    assert.match(rendered, /清除/);
+    assert.match(rendered, /2 \/ 3/);
+  });
+
+  it("ViewKit FilterBar facet policy can hide collection links", () => {
+    const host = new FakeElement("div");
+    const items = [
+      { displayText: "钱包A", tags: ["钱包"], links: ["03 人物/钱包/钱包A"] },
+      { displayText: "钱包B", tags: ["钱包"], links: ["03 人物/钱包/钱包B"] }
+    ];
+    ViewKit.renderFilterBar(host as never, items, () => undefined, {}, {
+      emitInitial: true,
+      facetPolicy: { links: false, maxVisible: 8, excludePathLike: true }
+    });
+    const rendered = host.text();
+    assert.match(rendered, /标签/);
+    assert.doesNotMatch(rendered, /链接/);
+    assert.doesNotMatch(rendered, /03 人物\/钱包/);
+  });
+
+  it("LifeOSUICore renderRoster provides responsive table and card surfaces", () => {
+    const host = new FakeElement("div");
+    LifeOSUICore.renderRoster(host as never, {
+      title: "钱包详情",
+      storageKey: "wallet-roster-test",
+      items: [
+        { name: "现金", displayText: "现金", cleanText: "现金", tags: ["钱包"], links: ["03 人物/钱包/现金"], balance: 100 },
+        { name: "信用卡", displayText: "信用卡", cleanText: "信用卡", tags: ["钱包"], links: ["03 人物/钱包/信用卡"], balance: -20 }
+      ],
+      columns: [
+        { key: "name", label: "钱包" },
+        { key: "balance", label: "余额", numeric: true }
+      ],
+      mobileCard: {
+        title: (item) => String(item.name),
+        stats: [{ label: "余额", value: (item) => String(item.balance) }]
+      },
+      filters: { tags: { enabled: true, maxVisible: 8, excludePathLike: true }, links: false },
+      sort: [{ key: "balance", label: "余额", numeric: true, direction: "desc" }],
+      pageSize: 1
+    });
+    const rendered = host.text();
+    assert.match(rendered, /lifeos-uicore-roster/);
+    assert.match(rendered, /lifeos-roster-table/);
+    assert.match(rendered, /lifeos-roster-cards/);
+    assert.match(rendered, /钱包详情/);
+    assert.doesNotMatch(rendered, /链接/);
+  });
+
+  it("LifeOSUICore renderPageStack and renderBoundedList provide shared layout and list primitives", async () => {
+    const host = new FakeElement("div");
+    await LifeOSUICore.renderPageStack(host as never, {
+      modules: [
+        {
+          key: "metrics",
+          priority: "primary",
+          title: "指标",
+          render: (container) => {
+            container.createDiv({ text: "核心指标" });
+          }
+        },
+        {
+          key: "items",
+          priority: "secondary",
+          render: (container) => LifeOSUICore.renderBoundedList(container, {
+            title: "条目",
+            items: ["A", "B"],
+            pageSize: 1,
+            renderItem: (list, item) => list.createDiv({ text: item })
+          })
+        }
+      ]
+    });
+    const rendered = host.text();
+    assert.match(rendered, /lifeos-uicore-page-stack/);
+    assert.match(rendered, /lifeos-uicore-layout-module is-primary/);
+    assert.match(rendered, /lifeos-uicore-bounded-list/);
+    assert.match(rendered, /核心指标/);
+    assert.match(rendered, /条目/);
+  });
+
+  it("LifeOSUICore renderChartShell provides shared chart module surface", () => {
+    const host = new FakeElement("div");
+    const body = LifeOSUICore.renderChartShell(host as never, {
+      title: "图表",
+      count: 3,
+      detail: "稳定高度",
+      height: 240,
+      className: "demo-chart is-wallet",
+      priority: "primary"
+    });
+    body.createDiv({ text: "chart-body" });
+    const rendered = host.text();
+    assert.match(rendered, /lifeos-uicore-chart-shell/);
+    assert.match(rendered, /demo-chart/);
+    assert.match(rendered, /is-wallet/);
+    assert.match(rendered, /图表/);
+    assert.match(rendered, /chart-body/);
+  });
+
+  it("LifeOSUICore splits addClass tokens for Obsidian DOM compatibility", () => {
+    const host = new FakeElement("div");
+    LifeOSUICore.renderBoundedList(host as never, {
+      title: "列表",
+      items: ["A"],
+      className: "custom-list is-compact",
+      renderItem: (list, item) => list.createDiv({ text: item })
+    });
+    LifeOSUICore.renderLineChart(host as never, {
+      title: "现金流趋势",
+      detail: "公共折线图",
+      className: "lifeos-finance-trend",
+      points: [{ key: "2026-05-13", values: { net: 12 } }],
+      series: [{ key: "net", label: "净流量" }],
+      valueLabel: (value) => `￥${value.toFixed(2)}`
+    });
+    LifeOSUICore.renderDualAxisLineChart(host as never, {
+      title: "情绪趋势",
+      detail: "SVG 双线",
+      className: "lifeos-emotion-chart",
+      points: [{ key: "2026-05-13", leftValue: 1, rightValue: -2 }],
+      leftAxis: { label: "当日情绪", valueLabel: String },
+      rightAxis: { label: "E-I", valueLabel: String }
+    });
+
+    const rendered = host.text();
+    assert.match(rendered, /lifeos-uicore-bounded-list/);
+    assert.match(rendered, /custom-list/);
+    assert.match(rendered, /is-compact/);
+    assert.match(rendered, /lifeos-uicore-chart-shell/);
+    assert.match(rendered, /lifeos-finance-trend/);
+    assert.match(rendered, /lifeos-emotion-chart/);
+  });
+
+  it("LifeOSUICore renders shared chart renderer fallbacks for extensions", () => {
+    const host = new FakeElement("div");
+    LifeOSUICore.renderDivergingBarChart(host as never, {
+      title: "收支分布",
+      detail: "公共柱状图",
+      className: "lifeos-finance-chart is-wallet",
+      rows: [
+        { label: "收入", value: 120 },
+        { label: "支出", value: -45, meta: "餐饮" },
+        { label: "零值", value: 0 }
+      ],
+      valueLabel: (value) => `￥${value.toFixed(2)}`
+    });
+    LifeOSUICore.renderLineChart(host as never, {
+      title: "趋势",
+      detail: "公共折线图",
+      points: [
+        { key: "2026-05-12", values: { income: 120, expense: -45, net: 75 }, meta: { count: 2 } },
+        { key: "2026-05-13", values: { income: 40, expense: -10, net: 30 }, meta: { count: 1 } }
+      ],
+      series: [
+        { key: "income", label: "收入" },
+        { key: "expense", label: "支出" },
+        { key: "net", label: "净流量" }
+      ],
+      valueLabel: (value) => `￥${value.toFixed(2)}`
+    });
+
+    const rendered = host.text();
+    assert.match(rendered, /lifeos-uicore-chart-shell/);
+    assert.match(rendered, /lifeos-uicore-chart-fallback/);
+    assert.match(rendered, /收支分布/);
+    assert.match(rendered, /支出 ￥-45\.00 · 餐饮/);
+    assert.doesNotMatch(rendered, /零值/);
+    assert.match(rendered, /趋势/);
+    assert.match(rendered, /2026-05-12 收入 ￥120\.00 · 支出 ￥-45\.00 · 净流量 ￥75\.00/);
+    assert.match(rendered, /lifeos-finance-legend/);
+  });
+
+  it("LifeOSUICore exposes shared heatmap cell and gradient legend primitives", () => {
+    const host = new FakeElement("div");
+    LifeOSUICore.renderHeatmapCell(host as never, {
+      label: ["Mon", "5/13"],
+      value: -12,
+      valueLabel: "-12",
+      background: "red",
+      title: "Mon -12",
+      className: "demo-cell",
+      labelClassName: "demo-label",
+      valueClassName: "demo-value",
+      onClick: () => undefined
+    });
+    LifeOSUICore.renderGradientLegend(host as never, [
+      { label: "Expense", maxValue: "-100", gradientClassName: "demo-gradient" }
+    ], "demo-legend");
+
+    const rendered = host.text();
+    assert.match(rendered, /lifeos-uicore-heatmap-cell/);
+    assert.match(rendered, /demo-cell/);
+    assert.match(rendered, /has-data/);
+    assert.match(rendered, /is-negative/);
+    assert.match(rendered, /Mon/);
+    assert.match(rendered, /5\/13/);
+    assert.match(rendered, /-12/);
+    assert.match(rendered, /lifeos-uicore-gradient-legend/);
+    assert.match(rendered, /demo-legend/);
+    assert.match(rendered, /demo-gradient/);
+    assert.match(rendered, /Expense -100/);
+  });
+
+  it("registerLifeOSView provides stable extension context with ui and openSource", async () => {
+    const registry = new ViewRegistry();
+    const opened: Array<{ path: string; line?: number }> = [];
+    const app = {
+      workspace: {
+        openLinkText: async (path: string, _source: string, _newLeaf: boolean, state?: { eState?: { line?: number } }) => {
+          opened.push({ path, line: state?.eState?.line });
+        }
+      }
+    };
+    registerLifeOSView(registry, "extension-roster", async (ctx) => {
+      assert.equal(ctx.params.scope, "demo");
+      ctx.ui.renderRoster(ctx.container, {
+        title: "扩展列表",
+        items: [{ name: "条目", displayText: "条目", cleanText: "条目", tags: ["demo"], links: ["Vault/条目.md"] }],
+        columns: [{ key: "name", label: "名称" }],
+        mobileCard: { title: (item) => String(item.name) },
+        filters: { links: false, tags: { maxVisible: 4, excludePathLike: true } },
+        pageSize: 10
+      });
+      await ctx.openSource("Vault/条目.md", 12);
+    });
+
+    const host = new FakeElement("div");
+    await registry.render("extension-roster", host as never, { app, consumers: {} } as never, { scope: "demo" });
+    const rendered = host.text();
+    assert.match(rendered, /扩展列表/);
+    assert.match(rendered, /lifeos-uicore-roster/);
+    assert.doesNotMatch(rendered, /Vault\/条目/);
+    assert.deepEqual(opened, [{ path: "Vault/条目.md", line: 12 }]);
+  });
+
+  it("LifeOSViewExtensionRegistry registers, lists, renders, and unregisters public UICore extensions", async () => {
+    const registry = new ViewRegistry();
+    const extensions = new LifeOSViewExtensionRegistry(registry);
+    const app = { workspace: { openLinkText: async () => undefined } };
+    const unregister = extensions.register("reading-roster", async (ctx) => {
+      ctx.ui.renderRoster(ctx.container, {
+        title: "阅读视图",
+        items: [{ name: "书籍", displayText: "书籍", cleanText: "书籍", tags: ["阅读"], links: [] }],
+        columns: [{ key: "name", label: "名称" }],
+        mobileCard: { title: (item) => String(item.name) },
+        filters: { tags: { maxVisible: 4 }, links: false },
+        pageSize: 10
+      });
+    }, { description: "阅读条目示例" });
+
+    assert.deepEqual(extensions.list(), [{ id: "reading-roster", description: "阅读条目示例", source: "extension" }]);
+
+    const host = new FakeElement("div");
+    await registry.render("reading-roster", host as never, { app, consumers: {} } as never, {});
+    assert.match(host.text(), /阅读视图/);
+    assert.match(host.text(), /lifeos-uicore-roster/);
+
+    unregister();
+    assert.equal(extensions.has("reading-roster"), false);
+    const missingHost = new FakeElement("div");
+    await registry.render("reading-roster", missingHost as never, { app, consumers: {} } as never, {});
+    assert.match(missingHost.text(), /Unknown LifeOS view/);
+  });
 });
 
 class FakeElement {
   readonly children: FakeElement[] = [];
   private textValue = "";
+  private classText = "";
   value = "";
+  style: Record<string, string> = {};
+  dataset: Record<string, string> = {};
 
   constructor(readonly tagName: string) {}
+
+  get textContent(): string {
+    return this.textValue;
+  }
+
+  set textContent(value: string) {
+    this.textValue = String(value ?? "");
+  }
 
   empty(): void {
     this.children.length = 0;
@@ -489,7 +1411,12 @@ class FakeElement {
   }
 
   addClass(cls: string): void {
-    this.textValue += ` ${cls}`;
+    if (/\s/.test(cls)) throw new Error(`addClass received multiple class tokens: ${cls}`);
+    this.classText += ` ${cls}`;
+  }
+
+  toggleClass(cls: string, active: boolean): void {
+    if (active) this.addClass(cls);
   }
 
   appendText(text: string): void {
@@ -503,15 +1430,28 @@ class FakeElement {
   createEl(tagName: string, options: FakeElementOptions = {}): FakeElement {
     const child = new FakeElement(tagName);
     if (options.text !== undefined) child.appendText(String(options.text));
-    if (options.cls) child.addClass(options.cls);
+    if (options.cls) child.setClassName(options.cls);
+    if (options.type) child.setClassName([child.className, options.type].filter(Boolean).join(" "));
     this.children.push(child);
     return child;
   }
 
   addEventListener(): void {}
 
+  querySelectorAll(): FakeElement[] {
+    return this.children;
+  }
+
   text(): string {
-    return [this.textValue, ...this.children.map((child) => child.text())].join(" ");
+    return [this.classText, this.textValue, ...this.children.map((child) => child.text())].join(" ");
+  }
+
+  get className(): string {
+    return this.classText.trim();
+  }
+
+  private setClassName(value: string): void {
+    this.classText = value;
   }
 }
 
@@ -525,4 +1465,18 @@ interface FakeElementOptions {
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function monthDayFromToday(offsetDays: number): string {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() + offsetDays);
+  return `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function dateKeyFromToday(offsetDays: number): string {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() + offsetDays);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }

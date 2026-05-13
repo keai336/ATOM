@@ -11,30 +11,6 @@ export class LifeOSSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     containerEl.createEl("h2", { text: "LifeOS IndexedDB Runtime" });
-    scopeSetting(containerEl, "Diary scope", this.plugin.settings.diaryScope, async (value) => {
-      this.plugin.settings.diaryScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    scopeSetting(containerEl, "Event scope", this.plugin.settings.eventScope, async (value) => {
-      this.plugin.settings.eventScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    scopeSetting(containerEl, "Person scope", this.plugin.settings.personScope, async (value) => {
-      this.plugin.settings.personScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    scopeSetting(containerEl, "Project scope", this.plugin.settings.projectScope, async (value) => {
-      this.plugin.settings.projectScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    scopeSetting(containerEl, "Wallet scope", this.plugin.settings.walletScope, async (value) => {
-      this.plugin.settings.walletScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
-    scopeSetting(containerEl, "Task scope", this.plugin.settings.taskScope, async (value) => {
-      this.plugin.settings.taskScope = splitScope(value);
-      await this.plugin.saveSettings();
-    });
     new Setting(containerEl)
       .setName("Max index batch size")
       .addText((text) => text
@@ -52,14 +28,6 @@ export class LifeOSSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings();
         }));
     new Setting(containerEl)
-      .setName("Enable legacy views")
-      .addToggle((toggle) => toggle
-        .setValue(this.plugin.settings.enableLegacyViews)
-        .onChange(async (value) => {
-          this.plugin.settings.enableLegacyViews = value;
-          await this.plugin.saveSettings();
-        }));
-    new Setting(containerEl)
       .setName("Debug mode")
       .addToggle((toggle) => toggle
         .setValue(this.plugin.settings.debugMode)
@@ -69,16 +37,3 @@ export class LifeOSSettingTab extends PluginSettingTab {
         }));
   }
 }
-
-function scopeSetting(containerEl: HTMLElement, name: string, value: string[], onChange: (value: string) => Promise<void>): void {
-  new Setting(containerEl)
-    .setName(name)
-    .addText((text) => text
-      .setValue(value.join(", "))
-      .onChange(onChange));
-}
-
-function splitScope(value: string): string[] {
-  return value.split(",").map((item) => item.trim()).filter(Boolean);
-}
-

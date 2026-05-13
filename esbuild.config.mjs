@@ -1,14 +1,17 @@
 import esbuild from "esbuild";
 import process from "node:process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import builtins from "builtin-modules";
 
 const watch = process.argv.includes("--watch");
+const root = path.dirname(fileURLToPath(import.meta.url));
 
 const context = await esbuild.context({
   banner: {
     js: "/* LifeOS IndexedDB Runtime */"
   },
-  entryPoints: ["src/main.ts"],
+  entryPoints: [path.join(root, "src/main.ts")],
   bundle: true,
   external: ["obsidian", "electron", "@codemirror/*", ...builtins],
   format: "cjs",
@@ -16,7 +19,7 @@ const context = await esbuild.context({
   logLevel: "info",
   sourcemap: watch ? "inline" : false,
   treeShaking: true,
-  outfile: "main.js"
+  outfile: path.join(root, "main.js")
 });
 
 if (watch) {
@@ -25,4 +28,3 @@ if (watch) {
   await context.rebuild();
   await context.dispose();
 }
-

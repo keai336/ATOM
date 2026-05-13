@@ -10,7 +10,7 @@ import { ProjectionEngine } from "../projection/projection-engine";
 import { ObsidianSourceAdapter } from "../source/ObsidianSourceAdapter";
 import type { SourceAdapter, VaultEvent } from "../source/SourceAdapter";
 import type { DiagnosticsSnapshot } from "../types";
-import { ViewRegistry } from "../view/view-registry";
+import { LifeOSViewExtensionRegistry, type LifeOSViewExtension, type LifeOSViewExtensionOptions, ViewRegistry } from "../view/view-registry";
 import { registerDefaultViews } from "../view/views";
 import type { LifeOSSettings } from "../settings/types";
 import { compareLegacyAndIndexed } from "../debug/legacy-compare";
@@ -28,8 +28,10 @@ export class LifeOSRuntime {
   projectionEngine!: ProjectionEngine;
   consumers!: LifeOSConsumers;
   views = new ViewRegistry();
+  extensions = new LifeOSViewExtensionRegistry(this.views);
   source: SourceAdapter;
   private started = false;
+  private initialScanStarted = false;
   private unregisterVaultEvents: (() => void) | null = null;
 
   constructor(
@@ -54,6 +56,7 @@ export class LifeOSRuntime {
       source: this.source,
       store: this.store,
       batchSize: this.settings.maxIndexBatchSize,
+      afterDrain: () => this.projectionEngine.rebuildAll(),
       getDiagnosticsBase: () => ({
         schemaVersion: INDEX_SCHEMA_VERSION,
         parserVersion: PARSER_VERSION,
@@ -74,8 +77,7 @@ export class LifeOSRuntime {
     this.unregisterVaultEvents = this.source.onVaultEvent((event) => this.handleVaultEvent(event));
     this.started = true;
     if (this.settings.enableBackgroundIndex) {
-      await this.indexer.scanVault();
-      await this.projectionEngine.rebuildAll();
+      this.scheduleInitialScan();
     }
   }
 
@@ -110,8 +112,20 @@ export class LifeOSRuntime {
   async reindexCurrentFile(): Promise<boolean> {
     const file = this.source.getCurrentFile();
     if (!file) return false;
-    this.indexer.enqueueFile(file, 0);
+    const snapshot = await this.source.readFile(file.path);
+    await this.indexer.reindexSnapshot(snapshot);
+    await this.projectionEngine.rebuildAll();
     return true;
+  }
+
+  private scheduleInitialScan(): void {
+    if (this.initialScanStarted) return;
+    this.initialScanStarted = true;
+    window.setTimeout(() => {
+      void this.indexer.scanVault()
+        .then(() => this.projectionEngine.rebuildAll())
+        .catch((error) => console.error("LifeOS background index failed", error));
+    }, 0);
   }
 
   async diagnostics(): Promise<DiagnosticsSnapshot> {
@@ -131,6 +145,10 @@ export class LifeOSRuntime {
 
   async compareLegacy() {
     return compareLegacyAndIndexed(this.store, this.consumers);
+  }
+
+  registerViewExtension(name: string, renderer: LifeOSViewExtension, options?: LifeOSViewExtensionOptions): () => void {
+    return this.extensions.register(name, renderer, options);
   }
 
   private handleVaultEvent(event: VaultEvent): void {

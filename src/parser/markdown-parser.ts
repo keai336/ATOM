@@ -85,7 +85,13 @@ export class MarkdownParserRuntime {
     const atoms: AtomRecord[] = [];
     const links: AtomLinkRecord[] = [];
     const tags: AtomTagRecord[] = [];
-    const roots = extractMarkdownListTree(snapshot.content);
+    const frontmatterAtom = this.parseFrontmatterAtom(snapshot, sourceHash);
+    if (frontmatterAtom) {
+      atoms.push(frontmatterAtom.atom);
+      links.push(...frontmatterAtom.links);
+      tags.push(...frontmatterAtom.tags);
+    }
+    const roots = extractMarkdownListTree(parseFrontmatter(snapshot.content).body);
     for (const node of flattenListTree(roots)) {
       const withoutBlock = node.text;
       if (!withoutBlock) continue;
@@ -94,27 +100,36 @@ export class MarkdownParserRuntime {
       const protocolText = node.children.filter((child) => isProtocolOnlyLine(child.text)).map((child) => child.text).join(" ");
       const inheritedLinks = nearestAncestorLinks(node);
       const ownLinks = linkParts(withoutBlock);
-      const hasJournalSignal = hasJournalTag(withoutBlock) || hasInlineMoney(withoutBlock);
+      const hasInlineMoneySignal = hasInlineCurrencyAmount(withoutBlock);
+      const hasInheritedJournalSignal = ancestorHasJournalTag(node);
+      const hasJournalSignal = hasJournalTag(withoutBlock) || hasInheritedJournalSignal || hasInlineMoneySignal;
       const hasEventSignal = !!valueChild && !hasJournalSignal;
-      const defaultLeafEvent = !hasJournalSignal && !hasEventSignal && ownLinks.length > 0 && node.children.length === 0;
-      if (!hasJournalSignal && !hasEventSignal && !defaultLeafEvent) continue;
+      const hasLegacyInheritedNoteSignal = inheritedLinks.length > 0 && /<--/.test(withoutBlock);
+      const defaultLinkedEvent = !hasJournalSignal && !hasEventSignal && (ownLinks.length > 0 || hasLegacyInheritedNoteSignal) && !hasCompleteEventChild(node) && !isSuppressedDetailEvent(node);
+      if ((hasJournalTag(withoutBlock) || hasInheritedJournalSignal) && !valueChild && !hasInlineMoneySignal) continue;
+      if (!hasJournalSignal && !hasEventSignal && !defaultLinkedEvent) continue;
       const rawForContracts = [withoutBlock, valueChild?.text, protocolText].filter(Boolean).join(" ");
       const atomType = hasJournalSignal ? "bill" : "event";
       const atomId = `atom:${stableHashSync(`${snapshot.path}:${node.blockId ?? node.line}:${withoutBlock}:${PARSER_VERSION}`)}`;
       const displayParts = toDisplayParts(displaySourceText(withoutBlock, atomType, node, inheritedLinks));
       const displayText = partsToText(displayParts);
       const value = atomType === "bill"
-        ? parseBillValue(withoutBlock, valueChild?.text)
+        ? parseBillValue(rawForContracts, valueChild?.text)
         : parseEventValue(valueChild?.text);
+      if (atomType === "bill" && !hasNonZeroVector(value)) continue;
+      if (atomType === "event" && valueChild && !hasNonZeroVector(value)) continue;
+      const cleanText = cleanSourceText(withoutBlock, atomType, node);
+      if (atomType === "event" && !cleanText && !displayText) continue;
+      if (atomType === "event" && isLinkOnly(withoutBlock) && node.children.some((child) => /<--/.test(child.text))) continue;
       const atom: AtomRecord = {
         atomId,
         atomType,
         sourcePath: snapshot.path,
         blockId: node.blockId,
         line: node.line,
-        occurredAt: extractDate(rawForContracts, snapshot.path),
+        occurredAt: extractDate(rawForContracts, snapshot.path) ?? timestampFrom(readFrontmatter(snapshot.frontmatter, ["创建时间", "created", "createdAt"])),
         text: withoutBlock,
-        cleanText: cleanSourceText(withoutBlock, atomType, node),
+        cleanText,
         displayText,
         displayParts,
         value,
@@ -128,6 +143,76 @@ export class MarkdownParserRuntime {
     }
     return { atoms, links, tags };
   }
+
+  private parseFrontmatterAtom(snapshot: MarkdownFileSnapshot, sourceHash: string): {
+    atom: AtomRecord;
+    links: AtomLinkRecord[];
+    tags: AtomTagRecord[];
+  } | null {
+    const frontmatter = snapshot.frontmatter;
+    const rawValue = readFrontmatter(frontmatter, ["值", "value"]);
+    const related = arrayFromUnknown(readFrontmatter(frontmatter, ["关联", "related"]));
+    const projects = arrayFromUnknown(readFrontmatter(frontmatter, ["项目", "projects", "project"]));
+    const rawCategoryTags = readFrontmatter(frontmatter, ["标签", "category", "categories"]);
+    const categoryTags = arrayFromUnknown(rawCategoryTags).map(trimTag).filter(Boolean);
+    const hasStructuredFields = rawValue !== undefined
+      || rawCategoryTags !== undefined
+      || related.length > 0
+      || projects.length > 0;
+    if (!hasStructuredFields) return null;
+
+    const isJournal = frontmatterTags(frontmatter).includes("\u8bb0\u8d26");
+    const numbers = numericValues(rawValue);
+    if (isJournal && (numbers.length === 0 || numbers.every((number) => number === 0))) return null;
+    const atomType = isJournal ? "bill" : "event";
+    const created = readFrontmatter(frontmatter, ["创建时间", "created", "createdAt"]);
+    const billingDate = readFrontmatter(frontmatter, ["入账日", "billDate", "billingDate"]);
+    const serviceDays = readFrontmatter(frontmatter, ["服务天数", "lifeDays", "serviceDays"]);
+    const repaymentInfo = readFrontmatter(frontmatter, ["还款信息", "repaymentInfo"]);
+    const occurredAt = timestampFrom(billingDate) ?? timestampFrom(created) ?? extractDate("", snapshot.path);
+    const linkText = [...related, ...projects].map(String).filter(Boolean).join(" ");
+    const tagText = categoryTags.map((tag) => `#${tag}`).join(" ");
+    const directives = [
+      billingDate ? `BILL:${String(billingDate).slice(0, 10)}` : "",
+      serviceDays ? `LIFE:${serviceDays}` : "",
+      repaymentInfo ? String(repaymentInfo) : ""
+    ].filter(Boolean).join(" ");
+    const rawText = normalizeText([snapshot.basename, linkText, tagText, rawValue, directives].filter((part) => part !== undefined && part !== null && String(part).trim()).map(String).join(" "));
+    const atomId = `atom:${stableHashSync(`${snapshot.path}:-1:${snapshot.basename}:${PARSER_VERSION}`)}`;
+    const value: Record<string, number | string | boolean | null> = atomType === "bill"
+      ? { amount: numbers[0] ?? null, billDate: billingDate ? String(billingDate).slice(0, 10) : null }
+      : { money: 0, time: numbers[0] ?? 0, emotion: numbers[1] ?? 0, valueDefaulted: numbers.length === 0 };
+    const atom: AtomRecord = {
+      atomId,
+      atomType,
+      sourcePath: snapshot.path,
+      line: -1,
+      occurredAt,
+      text: snapshot.basename,
+      cleanText: snapshot.basename,
+      displayText: snapshot.basename,
+      displayParts: [{ type: "text", text: snapshot.basename }],
+      value,
+      rawText,
+      sourceHash,
+      parserVersion: PARSER_VERSION
+    };
+    const links = extractLinks(atomId, rawText, atomType);
+    const tags = categoryTags.map((tag, position) => ({
+      id: `${atomId}:tag:${position}`,
+      atomId,
+      tag,
+      role: "content" as const
+    }));
+    return { atom, links, tags };
+  }
+}
+
+function hasNonZeroVector(value: Record<string, number | string | boolean | null>): boolean {
+  return Number(value.amount ?? 0) !== 0
+    || Number(value.money ?? 0) !== 0
+    || Number(value.time ?? 0) !== 0
+    || Number(value.emotion ?? 0) !== 0;
 }
 
 export function parseFrontmatter(content: string): { frontmatter: Record<string, unknown>; body: string } {
@@ -136,20 +221,35 @@ export function parseFrontmatter(content: string): { frontmatter: Record<string,
   if (end < 0) return { frontmatter: {}, body: content };
   const yaml = content.slice(3, end).trim();
   const frontmatter: Record<string, unknown> = {};
-  for (const line of yaml.split(/\r?\n/)) {
+  const lines = yaml.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
     const match = line.match(/^([A-Za-z0-9_\u4e00-\u9fa5-]+):\s*(.*)$/);
     if (!match) continue;
     const key = match[1];
     const value = match[2].trim();
-    if (value.startsWith("[") && value.endsWith("]")) {
-      frontmatter[key] = value.slice(1, -1).split(",").map((item) => item.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
+    if (!value) {
+      const items: string[] = [];
+      while (index + 1 < lines.length) {
+        const itemMatch = lines[index + 1].match(/^\s*-\s*(.+?)\s*$/);
+        if (!itemMatch) break;
+        items.push(unquoteYamlScalar(itemMatch[1]));
+        index += 1;
+      }
+      frontmatter[key] = items;
+    } else if (value.startsWith("[") && value.endsWith("]")) {
+      frontmatter[key] = value.slice(1, -1).split(",").map((item) => unquoteYamlScalar(item.trim())).filter(Boolean);
     } else if (value.includes(",")) {
-      frontmatter[key] = value.split(",").map((item) => item.trim()).filter(Boolean);
+      frontmatter[key] = value.split(",").map((item) => unquoteYamlScalar(item.trim())).filter(Boolean);
     } else {
-      frontmatter[key] = value.replace(/^["']|["']$/g, "");
+      frontmatter[key] = unquoteYamlScalar(value);
     }
   }
   return { frontmatter, body: content.slice(end + 4) };
+}
+
+function unquoteYamlScalar(value: string): string {
+  return value.replace(/^["']|["']$/g, "");
 }
 
 export function snapshotFromMarkdown(path: string, content: string, frontmatter?: Record<string, unknown>): MarkdownFileSnapshot {
@@ -198,31 +298,56 @@ function parseEventValue(valueText?: string): Record<string, number | string | b
 }
 
 function isValueLine(text: string): boolean {
-  return /^\s*[+-]?\d+(?:\.\d+)?(?:\s*,\s*[+-]?\d+(?:\.\d+)?)?\s*$/.test(text);
-}
-
-function isMoneyValue(text: string): boolean {
-  return /^\s*[+-]?\d+(?:\.\d+)?\s*$/.test(text);
+  const clean = stripTags(stripProtocolText(text))
+    .replace(/\[\[.*?\]\]/g, "")
+    .replace(/[\[\]]/g, "")
+    .replace(/^[,，]\s*|\s*[,，]$/g, "")
+    .trim();
+  return /^-?\d+(?:\.\d+)?(?:\s*[,，\s]\s*-?\d+(?:\.\d+)?){0,2}$/.test(clean);
 }
 
 function isProtocolOnlyLine(text: string): boolean {
-  const withoutProtocols = stripProtocolText(text).trim();
-  return withoutProtocols.length === 0 && /\b(?:BILL|LIFE|MULTI|SOURCE)\s*:/i.test(text);
+  const withoutProtocols = stripProtocolText(text).replace(/[;；,，]/g, " ").trim();
+  return withoutProtocols.length === 0 && /\b(?:BILL|LIFE|MULTI|SOURCE)\s*:/i.test(text)
+    || /^\s*(?:\d{4}(?:[-/]?\d{2}){2}@[-+]?\d+(?:\.\d+)?)(?:#\d{4}(?:[-/]?\d{2}){2}@[-+]?\d+(?:\.\d+)?)*\s*$/.test(text)
+    || /^\s*(?:REPAY|还款)\s*:\s*[^\s;,，]+/i.test(text);
+}
+
+const INLINE_TAG_REGEX = /#[^\s#[\]]+/gu;
+
+function inlineTagNames(text: string): string[] {
+  return [...String(text || "").matchAll(INLINE_TAG_REGEX)]
+    .map((match) => match[0]
+      .replace(/^#/, "")
+      .replace(/\[\[[\s\S]*$/, "")
+      .replace(/[\[\]]/g, "")
+      .trim())
+    .filter(Boolean);
 }
 
 function hasJournalTag(text: string): boolean {
-  return /(^|\s)#记账(?=\s|$|\[\[)/u.test(text);
+  return inlineTagNames(text).includes("\u8bb0\u8d26");
 }
 
-function hasInlineMoney(text: string): boolean {
-  return /[+-]?\d+(?:\.\d+)?\s*(?:元|CNY|RMB)/i.test(text);
+function ancestorHasJournalTag(node: { parent?: { text: string; children?: Array<{ text: string }>; parent?: unknown } }): boolean {
+  let parent = node.parent;
+  while (parent) {
+    if (hasDirectValueChild(parent)) return false;
+    if (hasJournalTag(parent.text)) return true;
+    parent = parent.parent as typeof parent;
+  }
+  return false;
+}
+
+function hasInlineCurrencyAmount(text: string): boolean {
+  return /(?:^|\s)[+-]?\d+(?:\.\d+)?\s+(?:元|CNY|RMB)(?=\s|$|[;；,，])/i.test(stripProtocolText(text));
 }
 
 function inheritedTagText(node: { parent?: unknown }, text: string): string {
   const parts = [text];
-  let parent = (node as { parent?: { text: string; parent?: unknown } }).parent;
+  let parent = (node as { parent?: { text: string; children?: Array<{ text: string }>; parent?: unknown } }).parent;
   while (parent) {
-    if (!hasJournalTag(parent.text)) parts.push(parent.text);
+    if (!hasJournalTag(parent.text) || !hasDirectValueChild(parent)) parts.push(parent.text);
     parent = parent.parent as typeof parent;
   }
   return parts.join(" ");
@@ -260,7 +385,7 @@ function displaySourceText(
 }
 
 function stripTags(text: string): string {
-  return text.replace(/(^|\s)#[\p{L}\p{N}_/-]+/gu, " ");
+  return text.replace(INLINE_TAG_REGEX, " ");
 }
 
 function normalizeText(text: string): string {
@@ -278,6 +403,23 @@ function removeWalletAndSourceLinks(text: string): string {
 
 function isLinkOnly(text: string): boolean {
   return normalizeText(stripTags(text).replace(/\[\[[^\]]+\]\]/g, "")).length === 0 && linkParts(text).length > 0;
+}
+
+function semanticText(text: string): string {
+  return normalizeText(stripTags(stripProtocolText(text)).replace(/\[\[[^\]]+\]\]/g, ""));
+}
+
+function hasDirectValueChild(node: { children?: Array<{ text: string }> }): boolean {
+  return (node.children ?? []).some((child) => isValueLine(child.text));
+}
+
+function hasCompleteEventChild(node: { children?: Array<{ text: string; children?: Array<{ text: string }> }> }): boolean {
+  return (node.children ?? []).some((child) => !isValueLine(child.text) && hasDirectValueChild(child) && !hasJournalTag(child.text));
+}
+
+function isSuppressedDetailEvent(node: { parent?: { text: string; children?: Array<{ text: string; children?: Array<{ text: string }> }> } }): boolean {
+  const parent = node.parent;
+  return !!parent && semanticText(parent.text).length > 0 && !hasCompleteEventChild(parent);
 }
 
 function nearestAncestorLinks(node: { parent?: { text: string; parent?: unknown } }): { target: string; alias?: string; text: string }[] {
@@ -354,6 +496,7 @@ function extractLinks(
     });
     position += 1;
   }
+  const hasOwnLinks = links.length > 0;
   for (const inherited of inheritedLinks) {
     if (links.some((link) => link.targetName === inherited.target)) continue;
     links.push({
@@ -362,7 +505,7 @@ function extractLinks(
       targetPath: `${inherited.target}.md`,
       targetName: inherited.target,
       alias: inherited.alias,
-      role: "object",
+      role: atomType === "bill" && !hasOwnLinks && position === 0 ? "wallet" : "object",
       position
     });
     position += 1;
@@ -372,14 +515,12 @@ function extractLinks(
 
 function extractTags(atomId: string, text: string): AtomTagRecord[] {
   const tags: AtomTagRecord[] = [];
-  const regex = /(^|\s)#([\p{L}\p{N}_/-]+)/gu;
-  let match: RegExpExecArray | null;
   let position = 0;
-  while ((match = regex.exec(text)) !== null) {
+  for (const tag of inlineTagNames(text)) {
     tags.push({
       id: `${atomId}:tag:${position}`,
       atomId,
-      tag: match[2],
+      tag,
       role: "content"
     });
     position += 1;
@@ -388,16 +529,53 @@ function extractTags(atomId: string, text: string): AtomTagRecord[] {
 }
 
 function extractDate(text: string, path: string): number | undefined {
-  const match = text.match(/\b(\d{4}-\d{2}-\d{2})\b/) ?? path.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+  const explicit = text.match(/(?:^|\s)@(\d{4}[-/]?\d{2}[-/]?\d{2}|\d{8})\b/);
+  const match = explicit ? [explicit[0], normalizeDateToken(explicit[1])] : path.match(/\b(\d{4}-\d{2}-\d{2})\b/);
   if (!match) return undefined;
   const time = Date.parse(match[1]);
   return Number.isFinite(time) ? time : undefined;
+}
+
+function normalizeDateToken(value: string): string {
+  const clean = value.replace(/\//g, "-");
+  if (/^\d{8}$/.test(clean)) return `${clean.slice(0, 4)}-${clean.slice(4, 6)}-${clean.slice(6, 8)}`;
+  return clean;
+}
+
+function readFrontmatter(frontmatter: Record<string, unknown>, keys: string[]): unknown {
+  for (const key of keys) {
+    if (frontmatter[key] !== undefined) return frontmatter[key];
+  }
+  return undefined;
+}
+
+function arrayFromUnknown(value: unknown): unknown[] {
+  if (value === undefined || value === null || value === "") return [];
+  if (Array.isArray(value)) return value;
+  return [value];
+}
+
+function numericValues(value: unknown): number[] {
+  if (value === undefined || value === null || value === "") return [];
+  if (Array.isArray(value)) return value.map(Number).filter(Number.isFinite);
+  if (typeof value === "number") return Number.isFinite(value) ? [value] : [];
+  return String(value)
+    .replace(INLINE_TAG_REGEX, "")
+    .replace(/\[\[.*?\]\]/g, "")
+    .replace(/[\[\]]/g, "")
+    .split(/[,，\s]+/)
+    .map(Number)
+    .filter(Number.isFinite);
 }
 
 function arrayFrom(value: unknown): string[] {
   if (Array.isArray(value)) return value.map(String);
   if (typeof value === "string" && value.length > 0) return value.split(",").map((item) => item.trim()).filter(Boolean);
   return [];
+}
+
+function trimTag(tag: unknown): string {
+  return String(tag).trim().replace(/^#/, "");
 }
 
 function timestampFrom(value: unknown): number | undefined {

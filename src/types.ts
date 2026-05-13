@@ -139,11 +139,13 @@ export interface LinkQuery {
   atomId?: string;
   atomIds?: string[];
   targetPath?: string;
+  targetName?: string;
   role?: AtomLinkRecord["role"];
 }
 
 export interface TagQuery {
   atomId?: string;
+  atomIds?: string[];
   tag?: string;
   role?: AtomTagRecord["role"];
 }

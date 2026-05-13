@@ -3,7 +3,8 @@ import { LifeOSRuntime } from "./core/LifeOSRuntime";
 import { DEFAULT_SETTINGS } from "./settings/defaults";
 import { LifeOSSettingTab } from "./settings/SettingsTab";
 import type { LifeOSSettings } from "./settings/types";
-import { parseViewBlock } from "./view/view-registry";
+import { MarkdownParserRuntime } from "./parser/markdown-parser";
+import { type LifeOSViewExtension, type LifeOSViewExtensionOptions, parseViewBlock } from "./view/view-registry";
 
 const DIAGNOSTICS_VIEW_TYPE = "lifeos-index-diagnostics";
 
@@ -21,6 +22,7 @@ export default class LifeOSPlugin extends Plugin {
       id: "lifeos-rebuild-index",
       name: "LifeOS: rebuild index",
       callback: async () => {
+        if (!this.runtime.status().started) await this.runtime.start();
         await this.runtime.rebuildAll();
         new Notice("LifeOS index rebuilt");
       }
@@ -29,6 +31,7 @@ export default class LifeOSPlugin extends Plugin {
       id: "lifeos-clear-index",
       name: "LifeOS: clear index",
       callback: async () => {
+        if (!this.runtime.status().started) await this.runtime.start();
         await this.runtime.clearIndex();
         new Notice("LifeOS index cleared");
       }
@@ -52,7 +55,7 @@ export default class LifeOSPlugin extends Plugin {
       name: "LifeOS: export diagnostics",
       callback: () => this.exportDiagnostics()
     });
-    for (const viewType of ["wallet-collection", "person-compass", "project-compass", "task-compass", "wallet-profile", "person-profile", "project-profile", "living-cost", "finance-analysis"]) {
+    for (const viewType of ["wallet-collection", "person-compass", "project-compass", "task-compass", "wallet-profile", "person-profile", "project-profile", "task-profile", "object-profile", "living-cost", "finance-analysis", "diary-profile", "event-stream", "calendar-heatmap", "emotion-chart"]) {
       this.addCommand({
         id: `lifeos-insert-${viewType}`,
         name: `LifeOS: insert ${viewType} view`,
@@ -61,6 +64,8 @@ export default class LifeOSPlugin extends Plugin {
     }
 
     this.registerMarkdownCodeBlockProcessor("lifeos-view", async (source, el) => {
+      if (!this.runtime.status().started) await this.runtime.start();
+      el.addClass("lifeos-view");
       const block = parseViewBlock(source);
       await this.runtime.views.render(block.name, el, { app: this.app, consumers: this.runtime.consumers }, block.params);
     });
@@ -76,15 +81,21 @@ export default class LifeOSPlugin extends Plugin {
 
   async loadSettings(): Promise<void> {
     const loaded = await this.loadData();
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
+    this.settings = normalizeSettings(loaded);
     if (!this.settings.vaultIndexId) {
       this.settings.vaultIndexId = this.makeVaultIndexId();
+      await this.saveSettings();
+    } else if (JSON.stringify(loaded) !== JSON.stringify(this.settings)) {
       await this.saveSettings();
     }
   }
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
+  }
+
+  registerLifeOSView(name: string, renderer: LifeOSViewExtension, options?: LifeOSViewExtensionOptions): () => void {
+    return this.runtime.registerViewExtension(name, renderer, options);
   }
 
   private insertViewBlock(checking: boolean, viewType: string): boolean {
@@ -102,15 +113,113 @@ export default class LifeOSPlugin extends Plugin {
 
   private async exportDiagnostics(): Promise<void> {
     const snapshot = await this.runtime.diagnostics();
+    const [sourceFiles, objects, atoms, extensions, projections] = await Promise.all([
+      this.runtime.store.listSourceFiles(),
+      this.runtime.store.queryObjects({}),
+      this.runtime.store.queryAtoms({}),
+      this.runtime.store.queryExtensions({}),
+      this.runtime.store.queryProjections({})
+    ]);
+    const details = {
+      sourceFiles: sourceFiles.map((file) => ({
+        path: file.path,
+        status: file.status,
+        mtime: file.mtime,
+        size: file.size,
+        contentHash: file.contentHash,
+        parserVersion: file.parserVersion,
+        schemaVersion: file.schemaVersion
+      })),
+      objects: objects.map((object) => ({
+        type: object.objectType,
+        supertag: object.supertag,
+        name: object.name,
+        sourcePath: object.sourcePath
+      })),
+      atoms: atoms.map((atom) => ({
+        type: atom.atomType,
+        sourcePath: atom.sourcePath,
+        line: atom.line,
+        text: atom.text,
+        value: atom.value
+      })),
+      extensions: extensions.map((extension) => ({
+        namespace: extension.namespace,
+        ownerType: extension.ownerType,
+        ownerId: extension.ownerId,
+        version: extension.version,
+        payload: extension.payload
+      })),
+      projections: projections.map((projection) => ({
+        namespace: projection.namespace,
+        key: projection.key,
+        ownerId: projection.ownerId,
+        dirty: projection.dirty,
+        payload: projection.payload
+      }))
+    };
+    const samplePaths = [
+      "01 日记/2026-05-11 插件验收样例.md",
+      "02 事件/年度会员.md",
+      "03 人物/钱包/样例信用卡.md",
+      "03 人物/人/小明.md",
+      "04 项目/验收项目.md"
+    ];
+    const parser = new MarkdownParserRuntime();
+    const samples = [];
+    for (const samplePath of samplePaths) {
+      try {
+        const sample = await this.runtime.source.readFile(samplePath);
+        const parsed = await parser.parse(sample);
+        samples.push({
+          path: sample.path,
+          basename: sample.basename,
+          stat: sample.stat,
+          frontmatter: sample.frontmatter,
+          contentStart: sample.content.slice(0, 500),
+          parsedCounts: {
+            objects: parsed.objects.length,
+            atoms: parsed.atoms.length,
+            links: parsed.links.length,
+            tags: parsed.tags.length
+          },
+          parsedObjects: parsed.objects.map((object) => ({
+            type: object.objectType,
+            supertag: object.supertag,
+            name: object.name
+          })),
+          parsedAtoms: parsed.atoms.map((atom) => ({
+            type: atom.atomType,
+            line: atom.line,
+            text: atom.text,
+            value: atom.value
+          }))
+        });
+      } catch (error) {
+        samples.push({
+          path: samplePath,
+          error: error instanceof Error ? error.message : String(error)
+        });
+      }
+    }
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const path = `lifeos-diagnostics-${stamp}.json`;
-    await this.app.vault.adapter.write(path, JSON.stringify(snapshot, null, 2));
+    await this.app.vault.adapter.write(path, JSON.stringify({ ...snapshot, details, samples }, null, 2));
     new Notice(`LifeOS diagnostics exported: ${path}`);
   }
 
   private makeVaultIndexId(): string {
     return btoa(unescape(encodeURIComponent(this.app.vault.getName()))).replace(/[^A-Za-z0-9_-]/g, "");
   }
+}
+
+function normalizeSettings(loaded: Partial<LifeOSSettings> | null | undefined): LifeOSSettings {
+  return {
+    maxIndexBatchSize: Math.max(1, Number(loaded?.maxIndexBatchSize) || DEFAULT_SETTINGS.maxIndexBatchSize),
+    enableBackgroundIndex: typeof loaded?.enableBackgroundIndex === "boolean" ? loaded.enableBackgroundIndex : DEFAULT_SETTINGS.enableBackgroundIndex,
+    debugMode: typeof loaded?.debugMode === "boolean" ? loaded.debugMode : DEFAULT_SETTINGS.debugMode,
+    vaultIndexId: typeof loaded?.vaultIndexId === "string" ? loaded.vaultIndexId : DEFAULT_SETTINGS.vaultIndexId
+  };
 }
 
 class DiagnosticsView extends ItemView {
@@ -133,4 +242,3 @@ class DiagnosticsView extends ItemView {
     });
   }
 }
-

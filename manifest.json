@@ -1,11 +1,10 @@
 {
   "id": "lifeos-indexeddb-runtime",
   "name": "LifeOS IndexedDB Runtime",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.70",
   "minAppVersion": "1.5.0",
   "description": "Local rebuildable IndexedDB runtime for LifeOS Markdown indexes.",
   "author": "LifeOS",
   "authorUrl": "",
   "isDesktopOnly": false
 }
-

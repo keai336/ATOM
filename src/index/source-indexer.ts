@@ -14,6 +14,7 @@ export interface SourceIndexerOptions {
   parser?: MarkdownParserRuntime;
   contracts?: ContractRegistry;
   batchSize: number;
+  afterDrain?: () => Promise<void>;
   getDiagnosticsBase: () => Omit<DiagnosticsSnapshot, "queuePending" | "queueCompleted" | "lastIndexDuration" | "errors" | "warnings">;
 }
 
@@ -98,7 +99,7 @@ export class SourceIndexer {
     const existing = await this.options.store.listSourceFiles();
     for (const file of current.values()) {
       const previous = await this.options.store.getSourceFile(file.path);
-      if (!previous || previous.status !== "indexed" || previous.mtime !== file.stat.mtime || previous.size !== file.stat.size) {
+      if (needsReindex(previous, file)) {
         this.queue.enqueue(file);
       }
     }
@@ -162,6 +163,7 @@ export class SourceIndexer {
     } finally {
       this.state.lastIndexDuration = Date.now() - started;
       this.syncQueueState();
+      await this.options.afterDrain?.();
     }
   }
 
@@ -192,4 +194,14 @@ export class SourceIndexer {
     };
     for (const listener of this.listeners) listener(this.queueState());
   }
+}
+
+function needsReindex(previous: Awaited<ReturnType<IndexStore["getSourceFile"]>>, file: SourceFileInfo): boolean {
+  return !previous
+    || previous.status !== "indexed"
+    || previous.mtime !== file.stat.mtime
+    || previous.size !== file.stat.size
+    || previous.parserVersion !== PARSER_VERSION
+    || previous.contractFingerprint !== contractFingerprint()
+    || previous.schemaVersion !== INDEX_SCHEMA_VERSION;
 }

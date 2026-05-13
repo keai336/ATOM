@@ -1,4 +1,4 @@
-# LifeOS IndexedDB Runtime
+﻿# LifeOS IndexedDB Runtime
 
 This is a new standalone Obsidian plugin project for the LifeOS IndexedDB refactor.
 
@@ -26,6 +26,8 @@ npm run typecheck
 npm test
 ```
 
-Version strategy starts at `0.1.0-alpha.1`. Schema, parser, contract, object, and projection versions are declared in `src/constants.ts`.
+Version strategy starts at `0.1.0-alpha.3`. Schema, parser, contract, object, and projection versions are declared in `src/constants.ts`.
 
 The implementation is tracked against the fine-grained task list in `docs/05-task-audit.md`.
+
+

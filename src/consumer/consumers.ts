@@ -111,7 +111,7 @@ export class WalletConsumer {
     const linksByAtom = groupBy(links, (link) => link.atomId);
     const atomsById = new Map(atoms.map((atom) => [atom.atomId, atom]));
     const repaymentBills = walletRepaymentBills(walletExtensions, atomsById, tagsByAtom, config);
-    const summary = walletSummaryFromExtensions(walletExtensions, config, Date.now(), repaymentBills);
+    const summary = walletSummaryFromExtensions(walletExtensions, config, Date.now(), repaymentBills, atomsById, tagsByAtom);
     const enrichedAtoms = atoms.map((atom) => ({
       ...atom,
       tags: (tagsByAtom.get(atom.atomId) ?? []).map((tag) => tag.tag),
@@ -556,7 +556,7 @@ async function liveObjectSummary(store: IndexStore, object: ObjectRecord): Promi
   const tagsByAtom = groupBy(tags.filter((tag) => atomIds.has(tag.atomId)), (tag) => tag.atomId);
   const atomsById = new Map(atoms.map((atom) => [atom.atomId, atom]));
   const repaymentBills = walletRepaymentBills(walletExtensions, atomsById, tagsByAtom, config);
-  const walletSummary = walletSummaryFromExtensions(walletExtensions, config, Date.now(), repaymentBills);
+  const walletSummary = walletSummaryFromExtensions(walletExtensions, config, Date.now(), repaymentBills, atomsById, tagsByAtom);
   const eventAtoms = atoms.filter((atom) => atom.atomType === "event");
   const billAtoms = atoms.filter((atom) => atom.atomType === "bill");
   const totalAmount = walletExtensions.reduce((sum, extension) => sum + Number(extension.payload.amount ?? 0), 0);
@@ -772,14 +772,32 @@ function walletSummaryFromExtensions(
   extensions: ExtensionRecord[],
   config: Record<string, unknown>,
   now = Date.now(),
-  repaymentBills: WalletRepaymentBill[] = []
+  repaymentBills: WalletRepaymentBill[] = [],
+  atomsById?: Map<string, AtomRecord>,
+  tagsByAtom?: Map<string, Array<{ tag: string }>>
 ): Record<string, number> {
-  const amounts = extensions.map((extension) => Number(extension.payload.amount ?? 0));
-  const net = amounts.reduce((sum, amount) => sum + amount, 0);
+  let positiveBalance = 0;
+  let debt = 0;
+
+  for (const extension of extensions) {
+    const amount = Number(extension.payload.amount ?? 0);
+    const atomId = extension.ownerId;
+    const atomTags = tagsByAtom?.get(atomId)?.map(t => t.tag) ?? [];
+    const rawText = atomsById?.get(atomId)?.rawText ?? "";
+    
+    const hasLoanTag = atomTags.includes("贷款");
+    const hasRepay = /\b(?:REPAY|还款)\s*:/i.test(rawText);
+    const multiRule = typeof extension.payload.multiRule === "string" ? extension.payload.multiRule : null;
+
+    if (hasLoanTag || hasRepay || multiRule) {
+      debt += amount;
+    } else {
+      positiveBalance += amount;
+    }
+  }
+
+  const currentBalance = positiveBalance + debt;
   const creditLimit = Number(config.creditLimit ?? 0);
-  const currentBalance = net;
-  const positiveBalance = Math.max(0, currentBalance);
-  const debt = Math.min(0, currentBalance);
   let futureInflow = 0;
   let futureOutflow = 0;
   for (const bill of repaymentBills) {
@@ -795,7 +813,7 @@ function walletSummaryFromExtensions(
     currentBalance,
     netWorth: currentBalance,
     creditLimit,
-    availableCredit: creditLimit + currentBalance,
+    availableCredit: creditLimit + debt,
     futureInflow,
     futureOutflow,
     billCount: repaymentBills.length

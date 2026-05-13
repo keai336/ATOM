@@ -1,0 +1,214 @@
+import {
+  BarController,
+  BarElement,
+  CategoryScale,
+  Chart,
+  Filler,
+  Legend,
+  LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
+  Tooltip,
+  type ChartConfiguration,
+  type ChartTypeRegistry
+} from "chart.js";
+
+const thresholdLinePlugin = {
+  id: "lifeosThresholds",
+  afterDatasetsDraw(chart: Chart, _args: unknown, options: { thresholds?: Array<{ value: number; label?: string; color?: string }> } = {}) {
+    const yScale = chart.scales.y;
+    if (!yScale || !options.thresholds?.length) return;
+    const { ctx, chartArea } = chart;
+    for (const threshold of options.thresholds) {
+      const y = yScale.getPixelForValue(threshold.value);
+      if (y < chartArea.top || y > chartArea.bottom) continue;
+      ctx.save();
+      ctx.strokeStyle = threshold.color ?? "#dc2626";
+      ctx.setLineDash([6, 5]);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(chartArea.left, y);
+      ctx.lineTo(chartArea.right, y);
+      ctx.stroke();
+      if (threshold.label) {
+        ctx.setLineDash([]);
+        ctx.fillStyle = threshold.color ?? "#dc2626";
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(threshold.label, chartArea.right - 4, y - 4);
+      }
+      ctx.restore();
+    }
+  }
+};
+
+Chart.register(
+  BarController,
+  BarElement,
+  CategoryScale,
+  Filler,
+  Legend,
+  LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
+  Tooltip,
+  thresholdLinePlugin
+);
+
+export interface LifeOSChartTheme {
+  text: string;
+  muted: string;
+  grid: string;
+  tooltipBackground: string;
+  tooltipText: string;
+  green: string;
+  red: string;
+  blue: string;
+  orange: string;
+  purple: string;
+}
+
+type ManagedChart = { destroy(): void; update(mode?: "none"): void };
+
+const charts = new WeakMap<HTMLElement, ManagedChart>();
+const liveCharts = new Set<ManagedChart>();
+let observerStarted = false;
+
+export class ChartAdapter {
+  static createChart<TType extends keyof ChartTypeRegistry>(
+    container: HTMLElement,
+    config: ChartConfiguration<TType>
+  ): Chart<TType> | null {
+    ChartAdapter.destroyChart(container);
+    const canvas = container.createEl("canvas", { cls: "lifeos-chartjs-canvas" }) as HTMLCanvasElement;
+    const context = typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
+    if (!context) {
+      if (typeof canvas.remove === "function") canvas.remove();
+      else canvas.parentElement?.removeChild(canvas);
+      return null;
+    }
+    const theme = ChartAdapter.theme(container);
+    applyTheme(config, theme);
+    const chart = new Chart(context, config);
+    charts.set(container, chart);
+    liveCharts.add(chart);
+    startThemeObserver();
+    return chart;
+  }
+
+  static destroyChart(container: HTMLElement): boolean {
+    const existing = charts.get(container);
+    if (!existing) return false;
+    existing.destroy();
+    charts.delete(container);
+    liveCharts.delete(existing);
+    return true;
+  }
+
+  static theme(container?: HTMLElement): LifeOSChartTheme {
+    if (typeof getComputedStyle !== "function" || typeof document === "undefined") return defaultTheme();
+    const source = container ?? document.body;
+    const style = getComputedStyle(source);
+    const rootStyle = getComputedStyle(document.body);
+    const css = (name: string, fallback: string) =>
+      style.getPropertyValue(name).trim()
+      || rootStyle.getPropertyValue(name).trim()
+      || fallback;
+    return {
+      text: css("--text-normal", "#2f3437"),
+      muted: css("--text-muted", "#6b7280"),
+      grid: colorWithAlpha(css("--text-muted", "#6b7280"), 0.18),
+      tooltipBackground: css("--background-secondary", "#1f2937"),
+      tooltipText: css("--text-normal", "#f8fafc"),
+      green: css("--color-green", "#16a34a"),
+      red: css("--color-red", "#dc2626"),
+      blue: css("--color-blue", "#2563eb"),
+      orange: css("--color-orange", "#ea580c"),
+      purple: css("--color-purple", "#7c3aed")
+    };
+  }
+}
+
+function defaultTheme(): LifeOSChartTheme {
+  return {
+    text: "#2f3437",
+    muted: "#6b7280",
+    grid: "rgba(107, 114, 128, 0.18)",
+    tooltipBackground: "#1f2937",
+    tooltipText: "#f8fafc",
+    green: "#16a34a",
+    red: "#dc2626",
+    blue: "#2563eb",
+    orange: "#ea580c",
+    purple: "#7c3aed"
+  };
+}
+
+function applyTheme<TType extends keyof ChartTypeRegistry>(config: ChartConfiguration<TType>, theme: LifeOSChartTheme): void {
+  const options = (config.options ?? {}) as Record<string, unknown>;
+  const plugins = (options.plugins ?? {}) as Record<string, unknown>;
+  const scales = (options.scales ?? {}) as Record<string, unknown>;
+  config.options = {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 260 },
+    ...options,
+    plugins: {
+      ...plugins,
+      legend: {
+        labels: { color: theme.muted, usePointStyle: true, boxWidth: 10 },
+        ...(plugins.legend as Record<string, unknown> | undefined)
+      },
+      tooltip: {
+        backgroundColor: theme.tooltipBackground,
+        titleColor: theme.tooltipText,
+        bodyColor: theme.tooltipText,
+        borderColor: theme.grid,
+        borderWidth: 1,
+        displayColors: true,
+        ...(plugins.tooltip as Record<string, unknown> | undefined)
+      }
+    },
+    scales: {
+      ...Object.fromEntries(Object.entries(scales).map(([key, scale]) => {
+        const scaleObject = (scale ?? {}) as Record<string, unknown>;
+        return [key, {
+          grid: { color: theme.grid, ...((scaleObject.grid as Record<string, unknown> | undefined) ?? {}) },
+          ticks: { color: theme.muted, ...((scaleObject.ticks as Record<string, unknown> | undefined) ?? {}) },
+          title: { color: theme.muted, ...((scaleObject.title as Record<string, unknown> | undefined) ?? {}) },
+          ...scaleObject
+        }];
+      }))
+    }
+  } as ChartConfiguration<TType>["options"];
+}
+
+function startThemeObserver(): void {
+  if (observerStarted || typeof MutationObserver === "undefined") return;
+  observerStarted = true;
+  const observer = new MutationObserver(() => {
+    for (const chart of liveCharts) {
+      chart.update("none");
+    }
+  });
+  observer.observe(document.body, { attributes: true, attributeFilter: ["class", "style"] });
+}
+
+export function colorWithAlpha(color: string, alpha: number): string {
+  const value = color.trim();
+  if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)) {
+    const hex = value.length === 4
+      ? value.slice(1).split("").map((item) => item + item).join("")
+      : value.slice(1);
+    const number = Number.parseInt(hex, 16);
+    const red = (number >> 16) & 255;
+    const green = (number >> 8) & 255;
+    const blue = number & 255;
+    return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+  }
+  if (value.startsWith("rgb(")) return value.replace(/^rgb\((.*)\)$/i, `rgba($1, ${alpha})`);
+  return value;
+}

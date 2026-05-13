@@ -17,6 +17,7 @@ const context = await esbuild.context({
   format: "cjs",
   target: "es2022",
   logLevel: "info",
+  minify: !watch,
   sourcemap: watch ? "inline" : false,
   treeShaking: true,
   outfile: path.join(root, "main.js")

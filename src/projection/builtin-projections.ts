@@ -151,15 +151,44 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
   const extensions = atoms.length ? await store.queryExtensions({ ownerIds: atoms.map((atom) => atom.atomId) }) : [];
   const walletExtensions = extensions.filter((extension) => extension.namespace === "wallet");
   const config = (await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }))[0]?.payload ?? {};
-  const total = sumAmounts(walletExtensions);
+  
+  // Implement the wallet-atom contract:
+  // Non-loans affect the positive balance (cash pool). Loans affect the liabilities.
+  const atomById = new Map(atoms.map((atom) => [atom.atomId, atom]));
+  const tags = atoms.length ? await store.queryTags({ atomIds: atoms.map((atom) => atom.atomId) }) : [];
+  const tagsByAtom = new Map<string, Set<string>>();
+  for (const tag of tags) {
+    if (!tagsByAtom.has(tag.atomId)) tagsByAtom.set(tag.atomId, new Set());
+    tagsByAtom.get(tag.atomId)!.add(tag.tag);
+  }
+
+  let positiveBalance = 0;
+  let liabilities = 0;
+  
+  for (const extension of walletExtensions) {
+    const atom = atomById.get(extension.ownerId);
+    if (!atom) continue;
+    const atomTags = tagsByAtom.get(atom.atomId) ?? new Set();
+    const amount = Number(extension.payload.amount ?? 0);
+    const hasLoanTag = atomTags.has("贷款");
+    const hasRepay = /\b(?:REPAY|还款)\s*:/i.test(atom.rawText);
+    const multiRule = typeof extension.payload.multiRule === "string" ? extension.payload.multiRule : null;
+    
+    if (hasLoanTag || hasRepay || multiRule) {
+      liabilities += amount;
+    } else {
+      positiveBalance += amount;
+    }
+  }
+
+  const total = positiveBalance + liabilities;
   const eventAtoms = atoms.filter((atom) => atom.atomType === "event");
   const billAtoms = atoms.filter((atom) => atom.atomType === "bill");
   const totalTime = eventAtoms.reduce((sum, atom) => sum + Number(atom.value.time ?? 0), 0);
   const emotionValues = eventAtoms.map((atom) => Number(atom.value.emotion ?? 0)).filter((value) => value !== 0);
   const averageEmotion = emotionValues.length ? emotionValues.reduce((sum, value) => sum + value, 0) / emotionValues.length : 0;
   const creditLimit = Number(config.creditLimit ?? 0);
-  const liabilities = Math.abs(Math.min(0, total));
-  const availableCredit = creditLimit > 0 ? Math.max(0, creditLimit - liabilities) : null;
+  const availableCredit = creditLimit > 0 ? Math.max(0, creditLimit + liabilities) : null;
   return {
     projectionId: projectionId(namespace, object.objectId),
     namespace,
@@ -177,8 +206,8 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
       totalTime,
       averageEmotion,
       totalAmount: total,
-      balance: total,
-      liabilities,
+      balance: positiveBalance,
+      liabilities: Math.abs(liabilities),
       creditLimit,
       availableCredit,
       futureBillCount: walletExtensions.filter((extension) => {

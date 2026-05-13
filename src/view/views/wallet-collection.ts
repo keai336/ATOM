@@ -240,7 +240,8 @@ function renderCashFlowPrediction(
     valueLabel: formatMoney,
     emptyTitle: "暂无预测数据",
     emptyDetail: "当前没有可用于预测的钱包余额数据。",
-    pointLabel: (point, series) => `${point.label ?? point.key} ${series.label} ${formatMoney(point.values[series.key] ?? 0)}`
+    pointLabel: (point, series) => `${point.label ?? point.key} ${series.label} ${formatMoney(point.values[series.key] ?? 0)}`,
+    thresholds: [{ value: 0, label: "安全水位线" }]
   });
 }
 

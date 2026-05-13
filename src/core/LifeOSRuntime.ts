@@ -6,7 +6,7 @@ import type { IndexStore } from "../index/index-store";
 import { SourceIndexer, type IndexerQueueState, type IndexStatusListener } from "../index/source-indexer";
 import { createIndexStore } from "../index/store-factory";
 import { createDefaultProjectionRegistry } from "../projection/builtin-projections";
-import { ProjectionEngine } from "../projection/projection-engine";
+import { ProjectionEngine, type ProjectionDefinition, type ProjectionRegistry } from "../projection/projection-engine";
 import { ObsidianSourceAdapter } from "../source/ObsidianSourceAdapter";
 import type { SourceAdapter, VaultEvent } from "../source/SourceAdapter";
 import type { DiagnosticsSnapshot } from "../types";
@@ -30,6 +30,7 @@ export class LifeOSRuntime {
   views = new ViewRegistry();
   extensions = new LifeOSViewExtensionRegistry(this.views);
   source: SourceAdapter;
+  private readonly projectionRegistry: ProjectionRegistry = createDefaultProjectionRegistry();
   private started = false;
   private initialScanStarted = false;
   private unregisterVaultEvents: (() => void) | null = null;
@@ -51,7 +52,7 @@ export class LifeOSRuntime {
     await this.store.setMeta("contractFingerprint", contractFingerprint());
     await this.store.setMeta("storeBackend", this.storeBackend);
     this.consumers = new LifeOSConsumers(this.store);
-    this.projectionEngine = new ProjectionEngine(this.store, createDefaultProjectionRegistry());
+    this.projectionEngine = new ProjectionEngine(this.store, this.projectionRegistry);
     this.indexer = new SourceIndexer({
       source: this.source,
       store: this.store,
@@ -149,6 +150,17 @@ export class LifeOSRuntime {
 
   registerViewExtension(name: string, renderer: LifeOSViewExtension, options?: LifeOSViewExtensionOptions): () => void {
     return this.extensions.register(name, renderer, options);
+  }
+
+  registerProjection(definition: ProjectionDefinition): () => void {
+    this.projectionRegistry.register(definition);
+    if (this.started) {
+      void this.store.markProjectionDirty({ namespace: definition.namespace })
+        .then(() => this.projectionEngine.rebuildNamespace(definition.namespace));
+    }
+    return () => {
+      this.projectionRegistry.unregister(definition.namespace);
+    };
   }
 
   private handleVaultEvent(event: VaultEvent): void {

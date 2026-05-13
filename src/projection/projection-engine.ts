@@ -16,6 +16,14 @@ export class ProjectionRegistry {
     this.definitions.set(definition.namespace, definition);
   }
 
+  unregister(namespace: string): boolean {
+    return this.definitions.delete(namespace);
+  }
+
+  has(namespace: string): boolean {
+    return this.definitions.has(namespace);
+  }
+
   get(namespace: string): ProjectionDefinition | undefined {
     return this.definitions.get(namespace);
   }
@@ -35,6 +43,13 @@ export class ProjectionEngine {
     for (const definition of this.registry.list()) {
       await this.rebuildDefinition(definition);
     }
+  }
+
+  async rebuildNamespace(namespace: string): Promise<boolean> {
+    const definition = this.registry.get(namespace);
+    if (!definition) return false;
+    await this.rebuildDefinition(definition);
+    return true;
   }
 
   async recomputeDirty(limit = 50): Promise<number> {
@@ -78,4 +93,3 @@ export function projectionId(namespace: string, key: string): string {
 export function projectionVersion(namespace: keyof typeof PROJECTION_VERSIONS): string {
   return `${namespace}@${PROJECTION_VERSIONS[namespace]}`;
 }
-

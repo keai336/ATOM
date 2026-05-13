@@ -2829,6 +2829,12 @@ var ProjectionRegistry = class {
   register(definition) {
     this.definitions.set(definition.namespace, definition);
   }
+  unregister(namespace) {
+    return this.definitions.delete(namespace);
+  }
+  has(namespace) {
+    return this.definitions.has(namespace);
+  }
   get(namespace) {
     return this.definitions.get(namespace);
   }
@@ -2845,6 +2851,12 @@ var ProjectionEngine = class {
     for (const definition of this.registry.list()) {
       await this.rebuildDefinition(definition);
     }
+  }
+  async rebuildNamespace(namespace) {
+    const definition = this.registry.get(namespace);
+    if (!definition) return false;
+    await this.rebuildDefinition(definition);
+    return true;
   }
   async recomputeDirty(limit = 50) {
     const dirty = await this.store.queryProjections({ dirty: true });
@@ -7737,6 +7749,7 @@ var LifeOSRuntime = class {
   views = new ViewRegistry();
   extensions = new LifeOSViewExtensionRegistry(this.views);
   source;
+  projectionRegistry = createDefaultProjectionRegistry();
   started = false;
   initialScanStarted = false;
   unregisterVaultEvents = null;
@@ -7750,7 +7763,7 @@ var LifeOSRuntime = class {
     await this.store.setMeta("contractFingerprint", contractFingerprint());
     await this.store.setMeta("storeBackend", this.storeBackend);
     this.consumers = new LifeOSConsumers(this.store);
-    this.projectionEngine = new ProjectionEngine(this.store, createDefaultProjectionRegistry());
+    this.projectionEngine = new ProjectionEngine(this.store, this.projectionRegistry);
     this.indexer = new SourceIndexer({
       source: this.source,
       store: this.store,
@@ -7836,6 +7849,15 @@ var LifeOSRuntime = class {
   }
   registerViewExtension(name, renderer, options) {
     return this.extensions.register(name, renderer, options);
+  }
+  registerProjection(definition) {
+    this.projectionRegistry.register(definition);
+    if (this.started) {
+      void this.store.markProjectionDirty({ namespace: definition.namespace }).then(() => this.projectionEngine.rebuildNamespace(definition.namespace));
+    }
+    return () => {
+      this.projectionRegistry.unregister(definition.namespace);
+    };
   }
   handleVaultEvent(event) {
     if (event.type === "delete") {

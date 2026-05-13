@@ -6,7 +6,7 @@ import { MemoryIndexStore } from "../src/index/memory-index-store";
 import { SourceIndexer } from "../src/index/source-indexer";
 import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markdown-parser";
 import { createDefaultProjectionRegistry } from "../src/projection/builtin-projections";
-import { ProjectionEngine } from "../src/projection/projection-engine";
+import { ProjectionEngine, ProjectionRegistry } from "../src/projection/projection-engine";
 import { LifeOSConsumers } from "../src/consumer/consumers";
 import { IndexedDbIndexStore } from "../src/index/indexeddb-index-store";
 import { IndexQueue } from "../src/indexer/IndexQueue";
@@ -127,6 +127,38 @@ aliases:
     assert.equal(dataset.source, "query");
     assert.equal(dataset.items.length, 1);
     assert.equal(dataset.items[0].name, "钱包A");
+  });
+
+  it("projection registry accepts custom projections and supports unregister", async () => {
+    const snapshot = snapshotFromMarkdown("01 日记/2026-05-12.md", "- 自定义投影验收\n  - 2, 1\n");
+    const parsed = await parser.parse(snapshot);
+    await store.replaceFileIndex(snapshot.path, { ...parsed, extensions: [] });
+
+    const registry = new ProjectionRegistry();
+    registry.register({
+      namespace: "weeklyDigest",
+      version: "weeklyDigest@1",
+      async compute(indexStore) {
+        const atoms = await indexStore.queryAtoms({});
+        return [{
+          projectionId: "weeklyDigest:all",
+          namespace: "weeklyDigest",
+          key: "all",
+          payload: { atomCount: atoms.length },
+          dependencies: atoms.map((atom) => atom.sourcePath),
+          dirty: false,
+          computedAt: Date.now(),
+          version: "weeklyDigest@1"
+        }];
+      }
+    });
+
+    assert.equal(registry.has("weeklyDigest"), true);
+    await new ProjectionEngine(store, registry).rebuildAll();
+    const [projection] = await store.queryProjections({ namespace: "weeklyDigest" });
+    assert.equal(projection?.payload.atomCount, 1);
+    assert.equal(registry.unregister("weeklyDigest"), true);
+    assert.equal(registry.has("weeklyDigest"), false);
   });
 
   it("wallet profile dataset includes config, kpis, transactions, related events, and extensions", async () => {

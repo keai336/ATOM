@@ -1,4 +1,4 @@
-import { INDEX_SCHEMA_VERSION, PARSER_VERSION, contractFingerprint } from "../constants";
+import { INDEX_SCHEMA_VERSION, PARSER_VERSION } from "../constants";
 import { createDefaultContractRegistry } from "../contracts/builtin-contracts";
 import type { ContractRegistry } from "../contracts/contract-registry";
 import { IndexQueue, type IndexQueueState } from "../indexer/IndexQueue";
@@ -87,7 +87,7 @@ export class SourceIndexer {
     await this.drainQueue();
     await this.options.store.setMeta("schemaVersion", INDEX_SCHEMA_VERSION);
     await this.options.store.setMeta("parserVersion", PARSER_VERSION);
-    await this.options.store.setMeta("contractFingerprint", contractFingerprint());
+    await this.options.store.setMeta("contractFingerprint", this.contractFingerprint());
     await this.options.store.setMeta("lastFullIndexAt", Date.now());
     this.state.lastIndexDuration = Date.now() - started;
   }
@@ -99,7 +99,7 @@ export class SourceIndexer {
     const existing = await this.options.store.listSourceFiles();
     for (const file of current.values()) {
       const previous = await this.options.store.getSourceFile(file.path);
-      if (needsReindex(previous, file)) {
+      if (needsReindex(previous, file, this.contractFingerprint())) {
         this.queue.enqueue(file);
       }
     }
@@ -132,6 +132,22 @@ export class SourceIndexer {
     await this.indexSnapshot(snapshot);
   }
 
+  async reindexAllKnownFiles(): Promise<void> {
+    if (!this.options.source) return;
+    this.queue.enqueueMany(this.options.source.listMarkdownFiles());
+    this.syncQueueState();
+    await this.drainQueue();
+  }
+
+  async reindexSourcePaths(paths: string[]): Promise<void> {
+    if (!this.options.source || paths.length === 0) return;
+    const wanted = new Set(paths);
+    const files = this.options.source.listMarkdownFiles().filter((file) => wanted.has(file.path));
+    this.queue.enqueueMany(files);
+    this.syncQueueState();
+    await this.drainQueue();
+  }
+
   async diagnostics(): Promise<DiagnosticsSnapshot> {
     const base = this.options.getDiagnosticsBase();
     return {
@@ -152,7 +168,7 @@ export class SourceIndexer {
           const snapshot = await this.toSnapshot(item);
           const previous = await this.options.store.getSourceFile(snapshot.path);
           const hash = await stableHash(snapshot.content);
-          if (previous && previous.contentHash === hash && previous.parserVersion === PARSER_VERSION && previous.contractFingerprint === contractFingerprint()) {
+          if (previous && previous.contentHash === hash && previous.parserVersion === PARSER_VERSION && previous.contractFingerprint === this.contractFingerprint()) {
             return;
           }
           await this.indexSnapshot(snapshot);
@@ -169,11 +185,19 @@ export class SourceIndexer {
 
   private async indexSnapshot(snapshot: MarkdownFileSnapshot): Promise<void> {
     const parsed = await this.parser.parse(snapshot);
+    const sourceFile = {
+      ...parsed.sourceFile,
+      contractFingerprint: this.contractFingerprint()
+    };
     const extensions = this.contracts.apply(parsed.atoms, parsed.objects);
     const warnings = extensions.flatMap((extension) => extension.warnings.map((warning) => `${extension.namespace}:${warning.message}`));
     this.state.warnings.push(...warnings);
-    await this.options.store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    await this.options.store.replaceFileIndex(snapshot.path, { ...parsed, sourceFile, extensions });
     await this.options.store.markProjectionDirty({ dependencies: [snapshot.path] });
+  }
+
+  private contractFingerprint(): string {
+    return this.contracts.fingerprint();
   }
 
   private async toSnapshot(item: SourceFileInfo | MarkdownFileSnapshot): Promise<MarkdownFileSnapshot> {
@@ -196,12 +220,12 @@ export class SourceIndexer {
   }
 }
 
-function needsReindex(previous: Awaited<ReturnType<IndexStore["getSourceFile"]>>, file: SourceFileInfo): boolean {
+function needsReindex(previous: Awaited<ReturnType<IndexStore["getSourceFile"]>>, file: SourceFileInfo, currentContractFingerprint: string): boolean {
   return !previous
     || previous.status !== "indexed"
     || previous.mtime !== file.stat.mtime
     || previous.size !== file.stat.size
     || previous.parserVersion !== PARSER_VERSION
-    || previous.contractFingerprint !== contractFingerprint()
+    || previous.contractFingerprint !== currentContractFingerprint
     || previous.schemaVersion !== INDEX_SCHEMA_VERSION;
 }

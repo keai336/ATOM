@@ -1,6 +1,8 @@
 import type { App } from "obsidian";
 import { LifeOSConsumers } from "../consumer/consumers";
-import { INDEX_SCHEMA_VERSION, PARSER_VERSION, contractFingerprint } from "../constants";
+import { INDEX_SCHEMA_VERSION, PARSER_VERSION } from "../constants";
+import { createDefaultContractRegistry } from "../contracts/builtin-contracts";
+import type { ContractDefinition, ContractRegistryChange } from "../contracts/contract-registry";
 import { diagnosticsSnapshot } from "../diagnostics";
 import type { IndexStore } from "../index/index-store";
 import { SourceIndexer, type IndexerQueueState, type IndexStatusListener } from "../index/source-indexer";
@@ -30,10 +32,13 @@ export class LifeOSRuntime {
   views = new ViewRegistry();
   extensions = new LifeOSViewExtensionRegistry(this.views);
   source: SourceAdapter;
+  private readonly contractRegistry = createDefaultContractRegistry();
   private readonly projectionRegistry: ProjectionRegistry = createDefaultProjectionRegistry();
   private started = false;
   private initialScanStarted = false;
   private unregisterVaultEvents: (() => void) | null = null;
+  private unregisterContractChanges: (() => void) | null = null;
+  private readonly contractChangeTasks = new Set<Promise<void>>();
 
   constructor(
     private readonly app: App,
@@ -49,19 +54,20 @@ export class LifeOSRuntime {
     this.storeBackend = created.backend;
     await this.store.setMeta("schemaVersion", INDEX_SCHEMA_VERSION);
     await this.store.setMeta("parserVersion", PARSER_VERSION);
-    await this.store.setMeta("contractFingerprint", contractFingerprint());
+    await this.store.setMeta("contractFingerprint", this.contractRegistry.fingerprint());
     await this.store.setMeta("storeBackend", this.storeBackend);
     this.consumers = new LifeOSConsumers(this.store);
     this.projectionEngine = new ProjectionEngine(this.store, this.projectionRegistry);
     this.indexer = new SourceIndexer({
       source: this.source,
       store: this.store,
+      contracts: this.contractRegistry,
       batchSize: this.settings.maxIndexBatchSize,
       afterDrain: () => this.projectionEngine.rebuildAll(),
       getDiagnosticsBase: () => ({
         schemaVersion: INDEX_SCHEMA_VERSION,
         parserVersion: PARSER_VERSION,
-        contractFingerprint: contractFingerprint(),
+        contractFingerprint: this.contractRegistry.fingerprint(),
         sourceFiles: 0,
         atoms: 0,
         objects: 0,
@@ -76,6 +82,13 @@ export class LifeOSRuntime {
       clear: () => this.clearIndex()
     });
     this.unregisterVaultEvents = this.source.onVaultEvent((event) => this.handleVaultEvent(event));
+    this.unregisterContractChanges = this.contractRegistry.onChange((change) => {
+      if (!this.started) return;
+      const task = this.handleContractChange(change)
+        .catch((error) => console.error("LifeOS contract hot-swap failed", error))
+        .finally(() => this.contractChangeTasks.delete(task));
+      this.contractChangeTasks.add(task);
+    });
     this.started = true;
     if (this.settings.enableBackgroundIndex) {
       this.scheduleInitialScan();
@@ -85,6 +98,9 @@ export class LifeOSRuntime {
   async stop(): Promise<void> {
     this.unregisterVaultEvents?.();
     this.unregisterVaultEvents = null;
+    this.unregisterContractChanges?.();
+    this.unregisterContractChanges = null;
+    await Promise.allSettled(this.contractChangeTasks);
     await this.store?.close();
     this.started = false;
   }
@@ -140,6 +156,7 @@ export class LifeOSRuntime {
       lastIndexDuration: queue.lastIndexDuration,
       errors: queue.errors,
       warnings: queue.warnings,
+      contractFingerprint: this.contractRegistry.fingerprint(),
       storeBackend: this.storeBackend
     });
   }
@@ -161,6 +178,42 @@ export class LifeOSRuntime {
     return () => {
       this.projectionRegistry.unregister(definition.namespace);
     };
+  }
+
+  registerContract(definition: ContractDefinition): () => void {
+    this.contractRegistry.register(definition);
+    let active = true;
+    return () => {
+      if (!active) return;
+      active = false;
+      this.contractRegistry.unregister(definition.namespace);
+    };
+  }
+
+  private async handleContractChange(change: ContractRegistryChange): Promise<void> {
+    const affectedSourcePaths = change.type === "unregister"
+      ? await this.affectedContractSourcePaths(change.namespace)
+      : [];
+    await this.store.setMeta("contractFingerprint", this.contractRegistry.fingerprint());
+    if (change.type === "register") {
+      await this.indexer.reindexAllKnownFiles();
+      await this.store.markProjectionDirty({});
+    } else {
+      await this.indexer.reindexSourcePaths(affectedSourcePaths);
+      if (affectedSourcePaths.length > 0) {
+        await this.store.markProjectionDirty({ dependencies: affectedSourcePaths });
+      }
+    }
+    await this.projectionEngine.rebuildAll();
+  }
+
+  private async affectedContractSourcePaths(namespace: string): Promise<string[]> {
+    const paths = new Set<string>();
+    for (const extension of await this.store.queryExtensions({ namespace })) {
+      const sourcePath = extension.payload.sourcePath;
+      if (typeof sourcePath === "string" && sourcePath.length > 0) paths.add(sourcePath);
+    }
+    return [...paths];
   }
 
   private handleVaultEvent(event: VaultEvent): void {

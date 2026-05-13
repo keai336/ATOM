@@ -1328,18 +1328,6 @@ function contractFingerprint() {
   return Object.entries(CONTRACT_VERSIONS).map(([namespace, version]) => `${namespace}@${version}`).sort().join("|");
 }
 
-// src/diagnostics.ts
-async function diagnosticsSnapshot(store, queue) {
-  const stats = await store.stats();
-  return {
-    schemaVersion: INDEX_SCHEMA_VERSION,
-    parserVersion: PARSER_VERSION,
-    contractFingerprint: contractFingerprint(),
-    ...stats,
-    ...queue
-  };
-}
-
 // src/parser/hash.ts
 async function stableHash(input) {
   const bytes = new TextEncoder().encode(input);
@@ -1583,6 +1571,18 @@ function repaymentTermsProp(object) {
   if (numbers.length >= 3) return numbers.slice(0, 3);
   if (numbers.length === 1) return [15, 14, numbers[0]];
   return null;
+}
+
+// src/diagnostics.ts
+async function diagnosticsSnapshot(store, queue) {
+  const stats = await store.stats();
+  return {
+    schemaVersion: INDEX_SCHEMA_VERSION,
+    parserVersion: PARSER_VERSION,
+    contractFingerprint: contractFingerprint(),
+    ...stats,
+    ...queue
+  };
 }
 
 // src/indexer/IndexQueue.ts
@@ -2257,7 +2257,7 @@ var SourceIndexer = class {
     await this.drainQueue();
     await this.options.store.setMeta("schemaVersion", INDEX_SCHEMA_VERSION);
     await this.options.store.setMeta("parserVersion", PARSER_VERSION);
-    await this.options.store.setMeta("contractFingerprint", contractFingerprint());
+    await this.options.store.setMeta("contractFingerprint", this.contractFingerprint());
     await this.options.store.setMeta("lastFullIndexAt", Date.now());
     this.state.lastIndexDuration = Date.now() - started;
   }
@@ -2268,7 +2268,7 @@ var SourceIndexer = class {
     const existing = await this.options.store.listSourceFiles();
     for (const file of current.values()) {
       const previous = await this.options.store.getSourceFile(file.path);
-      if (needsReindex(previous, file)) {
+      if (needsReindex(previous, file, this.contractFingerprint())) {
         this.queue.enqueue(file);
       }
     }
@@ -2297,6 +2297,20 @@ var SourceIndexer = class {
   async reindexSnapshot(snapshot) {
     await this.indexSnapshot(snapshot);
   }
+  async reindexAllKnownFiles() {
+    if (!this.options.source) return;
+    this.queue.enqueueMany(this.options.source.listMarkdownFiles());
+    this.syncQueueState();
+    await this.drainQueue();
+  }
+  async reindexSourcePaths(paths) {
+    if (!this.options.source || paths.length === 0) return;
+    const wanted = new Set(paths);
+    const files = this.options.source.listMarkdownFiles().filter((file) => wanted.has(file.path));
+    this.queue.enqueueMany(files);
+    this.syncQueueState();
+    await this.drainQueue();
+  }
   async diagnostics() {
     const base = this.options.getDiagnosticsBase();
     return {
@@ -2316,7 +2330,7 @@ var SourceIndexer = class {
           const snapshot = await this.toSnapshot(item);
           const previous = await this.options.store.getSourceFile(snapshot.path);
           const hash = await stableHash(snapshot.content);
-          if (previous && previous.contentHash === hash && previous.parserVersion === PARSER_VERSION && previous.contractFingerprint === contractFingerprint()) {
+          if (previous && previous.contentHash === hash && previous.parserVersion === PARSER_VERSION && previous.contractFingerprint === this.contractFingerprint()) {
             return;
           }
           await this.indexSnapshot(snapshot);
@@ -2332,11 +2346,18 @@ var SourceIndexer = class {
   }
   async indexSnapshot(snapshot) {
     const parsed = await this.parser.parse(snapshot);
+    const sourceFile = {
+      ...parsed.sourceFile,
+      contractFingerprint: this.contractFingerprint()
+    };
     const extensions = this.contracts.apply(parsed.atoms, parsed.objects);
     const warnings = extensions.flatMap((extension) => extension.warnings.map((warning) => `${extension.namespace}:${warning.message}`));
     this.state.warnings.push(...warnings);
-    await this.options.store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    await this.options.store.replaceFileIndex(snapshot.path, { ...parsed, sourceFile, extensions });
     await this.options.store.markProjectionDirty({ dependencies: [snapshot.path] });
+  }
+  contractFingerprint() {
+    return this.contracts.fingerprint();
   }
   async toSnapshot(item) {
     if ("content" in item) return item;
@@ -2356,8 +2377,8 @@ var SourceIndexer = class {
     for (const listener of this.listeners) listener(this.queueState());
   }
 };
-function needsReindex(previous, file) {
-  return !previous || previous.status !== "indexed" || previous.mtime !== file.stat.mtime || previous.size !== file.stat.size || previous.parserVersion !== PARSER_VERSION || previous.contractFingerprint !== contractFingerprint() || previous.schemaVersion !== INDEX_SCHEMA_VERSION;
+function needsReindex(previous, file, currentContractFingerprint) {
+  return !previous || previous.status !== "indexed" || previous.mtime !== file.stat.mtime || previous.size !== file.stat.size || previous.parserVersion !== PARSER_VERSION || previous.contractFingerprint !== currentContractFingerprint || previous.schemaVersion !== INDEX_SCHEMA_VERSION;
 }
 
 // src/index/index-store.ts
@@ -7749,10 +7770,13 @@ var LifeOSRuntime = class {
   views = new ViewRegistry();
   extensions = new LifeOSViewExtensionRegistry(this.views);
   source;
+  contractRegistry = createDefaultContractRegistry();
   projectionRegistry = createDefaultProjectionRegistry();
   started = false;
   initialScanStarted = false;
   unregisterVaultEvents = null;
+  unregisterContractChanges = null;
+  contractChangeTasks = /* @__PURE__ */ new Set();
   async start() {
     if (this.started) return;
     const created = await createIndexStore(this.settings.vaultIndexId);
@@ -7760,19 +7784,20 @@ var LifeOSRuntime = class {
     this.storeBackend = created.backend;
     await this.store.setMeta("schemaVersion", INDEX_SCHEMA_VERSION);
     await this.store.setMeta("parserVersion", PARSER_VERSION);
-    await this.store.setMeta("contractFingerprint", contractFingerprint());
+    await this.store.setMeta("contractFingerprint", this.contractRegistry.fingerprint());
     await this.store.setMeta("storeBackend", this.storeBackend);
     this.consumers = new LifeOSConsumers(this.store);
     this.projectionEngine = new ProjectionEngine(this.store, this.projectionRegistry);
     this.indexer = new SourceIndexer({
       source: this.source,
       store: this.store,
+      contracts: this.contractRegistry,
       batchSize: this.settings.maxIndexBatchSize,
       afterDrain: () => this.projectionEngine.rebuildAll(),
       getDiagnosticsBase: () => ({
         schemaVersion: INDEX_SCHEMA_VERSION,
         parserVersion: PARSER_VERSION,
-        contractFingerprint: contractFingerprint(),
+        contractFingerprint: this.contractRegistry.fingerprint(),
         sourceFiles: 0,
         atoms: 0,
         objects: 0,
@@ -7787,6 +7812,11 @@ var LifeOSRuntime = class {
       clear: () => this.clearIndex()
     });
     this.unregisterVaultEvents = this.source.onVaultEvent((event) => this.handleVaultEvent(event));
+    this.unregisterContractChanges = this.contractRegistry.onChange((change) => {
+      if (!this.started) return;
+      const task = this.handleContractChange(change).catch((error) => console.error("LifeOS contract hot-swap failed", error)).finally(() => this.contractChangeTasks.delete(task));
+      this.contractChangeTasks.add(task);
+    });
     this.started = true;
     if (this.settings.enableBackgroundIndex) {
       this.scheduleInitialScan();
@@ -7795,6 +7825,9 @@ var LifeOSRuntime = class {
   async stop() {
     this.unregisterVaultEvents?.();
     this.unregisterVaultEvents = null;
+    this.unregisterContractChanges?.();
+    this.unregisterContractChanges = null;
+    await Promise.allSettled(this.contractChangeTasks);
     await this.store?.close();
     this.started = false;
   }
@@ -7841,6 +7874,7 @@ var LifeOSRuntime = class {
       lastIndexDuration: queue.lastIndexDuration,
       errors: queue.errors,
       warnings: queue.warnings,
+      contractFingerprint: this.contractRegistry.fingerprint(),
       storeBackend: this.storeBackend
     });
   }
@@ -7858,6 +7892,37 @@ var LifeOSRuntime = class {
     return () => {
       this.projectionRegistry.unregister(definition.namespace);
     };
+  }
+  registerContract(definition) {
+    this.contractRegistry.register(definition);
+    let active = true;
+    return () => {
+      if (!active) return;
+      active = false;
+      this.contractRegistry.unregister(definition.namespace);
+    };
+  }
+  async handleContractChange(change) {
+    const affectedSourcePaths = change.type === "unregister" ? await this.affectedContractSourcePaths(change.namespace) : [];
+    await this.store.setMeta("contractFingerprint", this.contractRegistry.fingerprint());
+    if (change.type === "register") {
+      await this.indexer.reindexAllKnownFiles();
+      await this.store.markProjectionDirty({});
+    } else {
+      await this.indexer.reindexSourcePaths(affectedSourcePaths);
+      if (affectedSourcePaths.length > 0) {
+        await this.store.markProjectionDirty({ dependencies: affectedSourcePaths });
+      }
+    }
+    await this.projectionEngine.rebuildAll();
+  }
+  async affectedContractSourcePaths(namespace) {
+    const paths = /* @__PURE__ */ new Set();
+    for (const extension of await this.store.queryExtensions({ namespace })) {
+      const sourcePath = extension.payload.sourcePath;
+      if (typeof sourcePath === "string" && sourcePath.length > 0) paths.add(sourcePath);
+    }
+    return [...paths];
   }
   handleVaultEvent(event) {
     if (event.type === "delete") {

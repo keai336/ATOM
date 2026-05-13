@@ -3260,16 +3260,39 @@ function endOfDay(value) {
 // src/view/view-kit.ts
 var DEFAULT_PROGRESSIVE_PAGE_SIZE = 50;
 var ViewKit = class {
-  static renderDisplayParts(container, parts, fallback = "") {
+  static renderDisplayParts(appOrContainer, containerOrParts, partsOrFallback, maybeFallback) {
+    let app;
+    let container;
+    let parts;
+    let fallback;
+    if (appOrContainer instanceof HTMLElement || appOrContainer !== null && typeof appOrContainer === "object" && "empty" in appOrContainer && typeof appOrContainer.createEl === "function") {
+      app = null;
+      container = appOrContainer;
+      parts = containerOrParts;
+      fallback = partsOrFallback ?? "";
+    } else {
+      app = appOrContainer;
+      container = containerOrParts;
+      parts = partsOrFallback ?? [];
+      fallback = maybeFallback ?? "";
+    }
     container.empty();
     const safeParts = parts.length ? parts : [{ type: "text", text: fallback || "\u672A\u547D\u540D\u8BB0\u5F55" }];
     for (const part of safeParts) {
       if (part.type === "link") {
-        container.createEl("a", {
+        const link = container.createEl("a", {
           cls: "internal-link lifeos-display-link",
           text: part.text,
           attr: { "data-href": part.target, href: part.target }
         });
+        if (app && part.target) {
+          const target = part.target;
+          link.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            void app.workspace.openLinkText(target, target, false);
+          });
+        }
       } else {
         container.appendText(part.text);
       }
@@ -3466,7 +3489,7 @@ var ViewKit = class {
         this.bindSourceOpen(app, item, atom);
         item.createDiv({ cls: "lifeos-timeline-date", text: atom.occurredAt ? formatDate(atom.occurredAt) : pathDate(atom.sourcePath) });
         const text = item.createDiv({ cls: "lifeos-timeline-text" });
-        this.renderDisplayParts(text, atom.displayParts, atom.displayText);
+        this.renderDisplayParts(app, text, atom.displayParts, atom.displayText);
         const evidence = item.createDiv({ cls: "lifeos-timeline-evidence" });
         this.renderSourceRef(app, evidence, atom);
       }
@@ -3489,7 +3512,7 @@ var ViewKit = class {
         this.bindSourceOpen(app, row, atom);
         const main = row.createDiv({ cls: "lifeos-transaction-main" });
         const text = main.createDiv({ cls: "lifeos-transaction-text" });
-        this.renderDisplayParts(text, atom.displayParts, atom.displayText);
+        this.renderDisplayParts(app, text, atom.displayParts, atom.displayText);
         const meta = main.createDiv({ cls: "lifeos-transaction-meta" });
         meta.createEl("span", { text: atom.occurredAt ? formatDate(atom.occurredAt) : pathDate(atom.sourcePath) });
         this.renderSourceRef(app, meta, atom);
@@ -4454,6 +4477,10 @@ function objectToViewItem(item) {
   const status = String(item.status ?? "").trim();
   const objectType = objectTypeLabel(item.objectType);
   const sourcePath = String(item.sourcePath ?? "").trim();
+  const baseTags = [objectType, status];
+  if (Array.isArray(item.tags)) {
+    for (const tag of item.tags) baseTags.push(String(tag));
+  }
   return {
     ...item,
     displayText: compactText([
@@ -4473,7 +4500,7 @@ function objectToViewItem(item) {
       item.transactionCount,
       item.totalAmount
     ]),
-    tags: normalizeStringList([objectType, status]),
+    tags: normalizeStringList(baseTags),
     links: normalizeStringList([item.name, sourcePath])
   };
 }
@@ -4601,6 +4628,7 @@ function registerDefaultViews(registry, diagnostics, actions = {}) {
       \u672A\u6765\u8D26\u5355: String(dataset.metrics?.futureBillCount ?? 0)
     });
     renderWalletDashboard(container, context, items, dataset);
+    renderCashFlowPrediction(container, items, dataset);
     const rosterItems = items.map(objectSummaryFilterItem);
     LifeOSUICore.renderRoster(container, {
       title: "\u94B1\u5305\u8BE6\u60C5",
@@ -4846,16 +4874,18 @@ function registerDefaultViews(registry, diagnostics, actions = {}) {
         {
           key: "living-metrics",
           priority: "primary",
-          render: (host) => ViewKit.renderMetricCards(host, {
-            \u9879\u76EE\u6570: String(item.count ?? 0),
-            \u8986\u76D6\u5929\u6570: String(item.totalDays ?? 0),
-            \u603B\u91D1\u989D: formatMoney(item.totalAmount ?? 0),
-            \u65E5\u5747: formatMoney(item.dailyAverage ?? 0),
-            \u5728\u5F79\u65E5\u5747: `${formatMoney(items.metrics?.activeDailyCost ?? 0)}/\u5929`
-          })
+          render: (host) => {
+            ViewKit.renderMetricCards(host, {
+              \u9879\u76EE\u6570: String(item.count ?? 0),
+              \u8986\u76D6\u5929\u6570: String(item.totalDays ?? 0),
+              \u603B\u91D1\u989D: formatMoney(item.totalAmount ?? 0),
+              \u65E5\u5747: formatMoney(item.dailyAverage ?? 0),
+              \u5728\u5F79\u65E5\u5747: `${formatMoney(items.metrics?.activeDailyCost ?? 0)}/\u5929`
+            });
+            renderLivingCostLifecycleDistribution(host, livingItems);
+          }
         },
-        { key: "living-trends", priority: "primary", render: (host) => renderLivingCostTrends(host, context, livingItems) },
-        { key: "living-summary", priority: "secondary", render: (host) => renderLivingCostSummaryModule(host, dataset) },
+        { key: "living-trends", priority: "primary", render: (host) => renderLivingCostTrendOnly(host, livingItems) },
         { key: "living-details", priority: "secondary", render: (host) => renderLivingCostDetailSection(host, context, livingItems) }
       ]
     });
@@ -5692,6 +5722,68 @@ function renderWalletDashboard(container, context, items, dataset) {
     className: "lifeos-finance-chart is-cashflow"
   });
 }
+function renderCashFlowPrediction(container, items, dataset) {
+  const cashBalance = Number(dataset.cashBalance ?? dataset.metrics?.cashBalance ?? dataset.metrics?.totalBalance ?? 0);
+  const positiveBalance = items.reduce((sum2, item) => {
+    const bal = Number(item.balance ?? 0);
+    return bal > 0 ? sum2 + bal : sum2;
+  }, 0);
+  const startBalance = cashBalance || positiveBalance;
+  const futureBills = [...dataset.futureBills ?? []].filter((bill) => bill.date).sort((left, right) => String(left.date ?? "").localeCompare(String(right.date ?? "")));
+  const totalFutureOutflow = futureBills.reduce((sum2, bill) => {
+    const v = Number(bill.value ?? 0);
+    return v < 0 ? sum2 + Math.abs(v) : sum2;
+  }, 0);
+  const billSpanDays = futureBills.length > 1 ? Math.max(1, Math.ceil((Date.parse(String(futureBills[futureBills.length - 1].date)) - Date.parse(String(futureBills[0].date))) / 864e5)) : 30;
+  const estimatedDailyConsumption = totalFutureOutflow > 0 ? totalFutureOutflow / billSpanDays : 20;
+  const predictionDays = 180;
+  const today = /* @__PURE__ */ new Date();
+  today.setHours(0, 0, 0, 0);
+  const billsByDay = /* @__PURE__ */ new Map();
+  for (const bill of futureBills) {
+    const day = String(bill.date ?? "").slice(0, 10);
+    if (day) billsByDay.set(day, (billsByDay.get(day) ?? 0) + Number(bill.value ?? 0));
+  }
+  const points = [];
+  let balance = startBalance;
+  let zeroDay = null;
+  for (let offset = 0; offset <= predictionDays; offset += 1) {
+    const date = new Date(today);
+    date.setDate(date.getDate() + offset);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    if (offset > 0) {
+      balance -= estimatedDailyConsumption;
+      const dayBill = billsByDay.get(key);
+      if (dayBill !== void 0) balance += dayBill;
+    }
+    if (offset % 7 === 0 || offset === predictionDays || zeroDay === null && balance <= 0) {
+      points.push({
+        key,
+        label: key,
+        values: { balance: Math.round(balance * 100) / 100 }
+      });
+    }
+    if (zeroDay === null && balance <= 0) zeroDay = key;
+  }
+  const zeroLabel = zeroDay ? `\u2757 \u9884\u8BA1 ${zeroDay} \u8017\u5C3D` : `${predictionDays} \u5929\u540E\u4F59\u989D ${formatMoney(balance)}`;
+  LifeOSUICore.renderLineChart(container, {
+    title: "\u73B0\u91D1\u6D41\u9884\u6D4B",
+    count: points.length,
+    detail: `\u65E5\u5747\u6D88\u8017 ${formatMoney(estimatedDailyConsumption)} \xB7 ${zeroLabel}`,
+    height: 340,
+    className: "lifeos-finance-trend lifeos-cashflow-prediction",
+    svgClassName: "lifeos-finance-trend-svg",
+    scale: "diverging",
+    points,
+    series: [
+      { key: "balance", label: "\u9884\u6D4B\u4F59\u989D", radius: 3, className: "lifeos-finance-trend-line is-net", pointClassName: "lifeos-finance-trend-point is-net" }
+    ],
+    valueLabel: formatMoney,
+    emptyTitle: "\u6682\u65E0\u9884\u6D4B\u6570\u636E",
+    emptyDetail: "\u5F53\u524D\u6CA1\u6709\u53EF\u7528\u4E8E\u9884\u6D4B\u7684\u94B1\u5305\u4F59\u989D\u6570\u636E\u3002",
+    pointLabel: (point, series) => `${point.label ?? point.key} ${series.label} ${formatMoney(point.values[series.key] ?? 0)}`
+  });
+}
 function renderFinanceDashboard(container, context, analysis) {
   const grid = container.createDiv({ cls: "lifeos-chart-grid lifeos-finance-dashboard" });
   renderFinanceTrendChart(grid, analysis.trend.items);
@@ -6027,34 +6119,11 @@ function renderFinanceCategoryBreakdown(container, context, dataset, window2) {
     ]
   });
 }
-function renderLivingCostSummaryModule(container, dataset) {
-  const body = ViewKit.renderModuleShell(container, {
-    title: "\u751F\u6D3B\u6210\u672C\u603B\u89C8",
-    count: dataset.items.length,
-    detail: "\u7531 LIFE \u539F\u5B50\u6295\u5F71"
-  });
-  ViewKit.renderDataTable(body, dataset, [
-    { key: "count", label: "\u9879\u76EE\u6570" },
-    { key: "totalDays", label: "\u8986\u76D6\u5929\u6570" },
-    { key: "totalAmount", label: "\u603B\u91D1\u989D", format: formatMoney, numeric: true },
-    { key: "dailyAverage", label: "\u65E5\u5747", format: formatMoney, numeric: true }
-  ]);
-}
-function renderLivingCostTrends(container, context, items) {
+function renderLivingCostTrendOnly(container, items) {
   renderLivingCostTrendModule(container, items);
+}
+function renderLivingCostLifecycleDistribution(container, items) {
   const grid = container.createDiv({ cls: "lifeos-distribution-grid" });
-  const active = items.filter((item) => item.isActive).sort((left, right) => Number(right.todayCost ?? 0) - Number(left.todayCost ?? 0));
-  const activeBody = ViewKit.renderModuleShell(grid, {
-    title: "\u5728\u5F79\u65E5\u5747\u6210\u672C",
-    count: active.length,
-    detail: `${formatMoney(active.reduce((sum2, item) => sum2 + Number(item.todayCost ?? 0), 0))}/\u5929`
-  });
-  if (!active.length) {
-    ViewKit.renderEmptyState(activeBody, "\u6682\u65E0\u5728\u5F79\u751F\u6D3B\u6210\u672C", "\u5F53\u524D LIFE \u6761\u76EE\u5C1A\u672A\u8FDB\u5165\u670D\u5F79\u671F\uFF0C\u6216\u5DF2\u5168\u90E8\u9000\u5F79\u3002");
-  } else {
-    const list = activeBody.createDiv({ cls: "lifeos-cost-list" });
-    for (const item of active.slice(0, 20)) renderLivingCostRow(context, list, item);
-  }
   const lifecycleBody = ViewKit.renderModuleShell(grid, {
     title: "\u751F\u547D\u5468\u671F\u72B6\u6001",
     count: items.length,
@@ -6193,7 +6262,7 @@ function renderLivingCostDetailSection(container, context, items) {
   const segmentHost = shell.createDiv();
   const filterHost = shell.createDiv();
   const body = shell.createDiv({ cls: "lifeos-activity-body" });
-  let status = "all";
+  let status = "active";
   let tag = "all";
   let filterVisible = normalized;
   const statusMatches = (item) => {

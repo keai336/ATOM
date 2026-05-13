@@ -125,10 +125,10 @@ export class ViewKit {
     let container: HTMLElement;
     let parts: DisplayPart[];
     let fallback: string;
-    if (appOrContainer instanceof HTMLElement || (appOrContainer !== null && typeof appOrContainer === "object" && "empty" in appOrContainer && typeof (appOrContainer as HTMLElement).createEl === "function")) {
+    if (appOrContainer instanceof HTMLElement || (appOrContainer !== null && typeof appOrContainer === "object" && "empty" in appOrContainer && typeof (appOrContainer as unknown as HTMLElement).createEl === "function")) {
       // Legacy signature: (container, parts, fallback?)
       app = null;
-      container = appOrContainer as HTMLElement;
+      container = appOrContainer as unknown as HTMLElement;
       parts = containerOrParts as DisplayPart[];
       fallback = (partsOrFallback as string) ?? "";
     } else {

@@ -452,6 +452,8 @@ aliases:
         assert.match(container.text(), /lifeos-table-link/);
         assert.match(container.text(), /钱包资产分布/);
         assert.match(container.text(), /未来现金流/);
+        assert.match(container.text(), /现金流预测/);
+        assert.match(container.text(), /安全水位线/);
         assert.match(container.text(), /钱包/);
         assert.match(container.text(), /样例信用卡/);
         assert.doesNotMatch(container.text(), /03 人物\/钱包/);

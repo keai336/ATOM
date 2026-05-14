@@ -191,13 +191,16 @@ function renderCashFlowPrediction(
   today.setHours(0, 0, 0, 0);
 
   // Build prediction points
-  const billsByDay = new Map<string, number>();
+  const billAmountsByDay = new Map<string, number>();
+  const billDetailsByDay = new Map<string, WalletBill[]>();
   for (const bill of futureBills) {
     const day = String(bill.date ?? "").slice(0, 10);
-    if (day) billsByDay.set(day, (billsByDay.get(day) ?? 0) + Number(bill.value ?? 0));
+    if (!day) continue;
+    billAmountsByDay.set(day, (billAmountsByDay.get(day) ?? 0) + Number(bill.value ?? 0));
+    billDetailsByDay.set(day, [...(billDetailsByDay.get(day) ?? []), bill]);
   }
 
-  const points: Array<{ key: string; label: string; values: Record<string, number> }> = [];
+  const points: Array<{ key: string; label: string; values: Record<string, number>; meta?: Record<string, unknown> }> = [];
   let balance = startBalance;
   let zeroDay: string | null = null;
 
@@ -208,7 +211,7 @@ function renderCashFlowPrediction(
 
     if (offset > 0) {
       balance -= estimatedDailyConsumption;
-      const dayBill = billsByDay.get(key);
+      const dayBill = billAmountsByDay.get(key);
       if (dayBill !== undefined) balance += dayBill;
     }
 
@@ -217,7 +220,11 @@ function renderCashFlowPrediction(
       points.push({
         key,
         label: key,
-        values: { balance: Math.round(balance * 100) / 100 }
+        values: { balance: Math.round(balance * 100) / 100 },
+        meta: {
+          bills: billDetailsByDay.get(key) ?? [],
+          estimatedDailyConsumption
+        }
       });
     }
 
@@ -232,20 +239,35 @@ function renderCashFlowPrediction(
     title: "现金流预测",
     count: points.length,
     detail: `日均消耗 ${formatMoney(estimatedDailyConsumption)} · ${zeroLabel}`,
-    height: 340,
+    height: 450,
     className: "lifeos-finance-trend lifeos-cashflow-prediction",
     svgClassName: "lifeos-finance-trend-svg",
     scale: "diverging",
     points,
     series: [
-      { key: "balance", label: "预测余额", radius: 3, className: "lifeos-finance-trend-line is-net", pointClassName: "lifeos-finance-trend-point is-net" }
+      { key: "balance", label: "预测余额", radius: 0, hitRadius: 15, tension: 0.4, fill: true, className: "lifeos-finance-trend-line is-net", pointClassName: "lifeos-finance-trend-point is-net" }
     ],
     valueLabel: formatMoney,
     emptyTitle: "暂无预测数据",
     emptyDetail: "当前没有可用于预测的钱包余额数据。",
-    pointLabel: (point, series) => `${point.label ?? point.key} ${series.label} ${formatMoney(point.values[series.key] ?? 0)}`,
-    thresholds: [{ value: 0, label: "安全水位线" }]
+    pointLabel: (point, series) => cashFlowPredictionTooltip(point, series),
+    thresholds: [{ value: 1000, label: "安全水位线" }]
   });
+}
+
+function cashFlowPredictionTooltip(point: { key: string; label?: string; values: Record<string, number>; meta?: Record<string, unknown> }, series: { key: string; label: string }): string[] {
+  const lines = [`${point.label ?? point.key} ${series.label} ${formatMoney(point.values[series.key] ?? 0)}`];
+  const daily = Number(point.meta?.estimatedDailyConsumption ?? 0);
+  if (daily > 0) lines.push(`估算日消耗 ${formatMoney(-daily)}`);
+  const bills = Array.isArray(point.meta?.bills) ? point.meta.bills as WalletBill[] : [];
+  for (const bill of bills.slice(0, 6)) {
+    const amount = Number(bill.value ?? 0);
+    const wallet = String(bill.wallet ?? "钱包");
+    const label = amount >= 0 ? "收入" : "支出";
+    lines.push(`${label} ${wallet} ${formatMoney(amount)}`);
+  }
+  if (bills.length > 6) lines.push(`另 ${bills.length - 6} 笔变动`);
+  return lines;
 }
 
 function renderWalletRankLists(container: HTMLElement, context: { app: App }, items: Array<Record<string, unknown>>): void {

@@ -150,6 +150,8 @@ export interface LineChartSeries {
   className?: string;
   pointClassName?: string;
   radius?: number;
+  hitRadius?: number;
+  tension?: number;
   fill?: boolean;
 }
 
@@ -162,7 +164,7 @@ export interface LineChartSpec extends ChartSpec {
   points: LineChartPoint[];
   series: LineChartSeries[];
   valueLabel: (value: number) => string;
-  pointLabel?: (point: LineChartPoint, series: LineChartSeries) => string;
+  pointLabel?: (point: LineChartPoint, series: LineChartSeries) => string | string[];
   emptyTitle?: string;
   emptyDetail?: string;
   legend?: boolean;
@@ -453,13 +455,14 @@ export class LifeOSUICore {
             label: series.label,
             data: points.map((point) => Number(point.values[series.key] ?? 0)),
             borderColor: color,
-            backgroundColor: colorWithAlpha(color, fill ? 0.18 : 0.08),
+            backgroundColor: fill ? lineGradientFill(color) : colorWithAlpha(color, 0.08),
             pointBackgroundColor: color,
             pointBorderColor: color,
             pointRadius: series.radius ?? 3,
+            pointHitRadius: series.hitRadius ?? Math.max(8, (series.radius ?? 3) + 6),
             pointHoverRadius: (series.radius ?? 3) + 2,
             borderWidth: series.key === "net" || spec.series.length === 1 ? 2.4 : 1.8,
-            tension: 0.32,
+            tension: series.tension ?? 0.32,
             fill
           };
         })
@@ -1236,6 +1239,9 @@ function renderLineChartFallback(container: HTMLElement, points: LineChartPoint[
       .join(" · ");
     list.createDiv({ text: `${point.label ?? point.key} ${values}` });
   }
+  for (const threshold of spec.thresholds ?? []) {
+    list.createDiv({ text: `${threshold.label ?? "阈值"} ${spec.valueLabel(threshold.value)}` });
+  }
   if (spec.legend !== false) renderLineChartLegend(container, spec.series);
 }
 
@@ -1274,6 +1280,18 @@ function seriesColor(series: LineChartSeries, index: number, theme: ReturnType<t
   if (marker.includes("expense")) return theme.red;
   if (marker.includes("net") || marker.includes("balance")) return theme.blue;
   return [theme.blue, theme.green, theme.red, theme.orange, theme.purple][index % 5];
+}
+
+function lineGradientFill(color: string): string | ((context: { chart?: { ctx?: CanvasRenderingContext2D; chartArea?: { top: number; bottom: number } } }) => string | CanvasGradient) {
+  return (context) => {
+    const ctx = context.chart?.ctx;
+    const area = context.chart?.chartArea;
+    if (!ctx || !area) return colorWithAlpha(color, 0.2);
+    const gradient = ctx.createLinearGradient(0, area.top, 0, area.bottom);
+    gradient.addColorStop(0, colorWithAlpha(color, 0.4));
+    gradient.addColorStop(1, colorWithAlpha(color, 0));
+    return gradient;
+  };
 }
 
 function shortAxisDate(value: string): string {

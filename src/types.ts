@@ -140,6 +140,7 @@ export interface LinkQuery {
   atomIds?: string[];
   targetPath?: string;
   targetName?: string;
+  alias?: string;
   role?: AtomLinkRecord["role"];
 }
 

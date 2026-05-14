@@ -155,7 +155,8 @@ async function linksForTargetCandidates(store: IndexStore, targets: Set<string>)
   const rows = await Promise.all(candidates.flatMap((target) => [
     store.queryLinks({ targetPath: `${target}.md` }),
     store.queryLinks({ targetName: target }),
-    store.queryLinks({ targetName: basenameWithoutMd(target) })
+    store.queryLinks({ targetName: basenameWithoutMd(target) }),
+    store.queryLinks({ alias: target })
   ]));
   const byId = new Map<string, AtomLinkRecord>();
   for (const link of rows.flat()) byId.set(link.id, link);

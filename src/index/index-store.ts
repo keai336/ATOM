@@ -78,6 +78,7 @@ export function matchLink(record: AtomLinkRecord, query: LinkQuery = {}): boolea
     && (!query.atomIds || query.atomIds.includes(record.atomId))
     && (!query.targetPath || record.targetPath === query.targetPath)
     && (!query.targetName || record.targetName === query.targetName)
+    && (!query.alias || record.alias === query.alias)
     && (!query.role || record.role === query.role);
 }
 

@@ -106,16 +106,20 @@ export class MarkdownParserRuntime {
       const hasEventSignal = !!valueChild && !hasJournalSignal;
       const hasLegacyInheritedNoteSignal = inheritedLinks.length > 0 && /<--/.test(withoutBlock);
       const defaultLinkedEvent = !hasJournalSignal && !hasEventSignal && (ownLinks.length > 0 || hasLegacyInheritedNoteSignal) && !hasCompleteEventChild(node) && !isSuppressedDetailEvent(node);
-      if ((hasJournalTag(withoutBlock) || hasInheritedJournalSignal) && !valueChild && !hasInlineMoneySignal) continue;
-      if (!hasJournalSignal && !hasEventSignal && !defaultLinkedEvent) continue;
       const rawForContracts = [withoutBlock, valueChild?.text, protocolText].filter(Boolean).join(" ");
-      const atomType = hasJournalSignal ? "bill" : "event";
+      const atomDefinition = this.atomRegistry.resolve(rawForContracts);
+      const hasCustomAtomSignal = atomDefinition.type !== "bill" && atomDefinition.type !== "event";
+      if ((hasJournalTag(withoutBlock) || hasInheritedJournalSignal) && !valueChild && !hasInlineMoneySignal) continue;
+      if (!hasJournalSignal && !hasEventSignal && !defaultLinkedEvent && !hasCustomAtomSignal) continue;
+      const atomType = hasCustomAtomSignal ? atomDefinition.type : hasJournalSignal ? "bill" : "event";
       const atomId = `atom:${stableHashSync(`${snapshot.path}:${node.blockId ?? node.line}:${withoutBlock}:${PARSER_VERSION}`)}`;
       const displayParts = toDisplayParts(displaySourceText(withoutBlock, atomType, node, inheritedLinks));
       const displayText = partsToText(displayParts);
       const value = atomType === "bill"
         ? parseBillValue(rawForContracts, valueChild?.text)
-        : parseEventValue(valueChild?.text);
+        : atomType === "event"
+          ? parseEventValue(valueChild?.text)
+          : atomDefinition.parseValue(rawForContracts);
       if (atomType === "bill" && !hasNonZeroVector(value)) continue;
       if (atomType === "event" && valueChild && !hasNonZeroVector(value)) continue;
       const cleanText = cleanSourceText(withoutBlock, atomType, node);

@@ -65,10 +65,19 @@ DOM 渲染  — ```lifeos-view``` 代码块
 ## 当前执行顺序
 
 ```
-M1.2 → M1.3 → M1.4 → M3.6(Chart.js) → M3.1 → M3.2~M3.5 → M5
-                ↓
-             M1.5(热力图)
+Goal 0：修正执行入口与版本状态
+Goal 1：钱包信用/贷款契约护栏
+Goal 2：UICore Display/Openable 基础设施
+Goal 3：UICore Timeline 基础设施与迁移
+Goal 4：UICore CalendarHeatmap 基础设施与复用
+Goal 5：Chart 使用边界收口
+Goal 6：视图体验清理：FilterBar / living-cost 分类切换 / wallet profile / 信息展示
+Goal 7：验收库全量回归与报告
 ```
+
+当前版本：`0.1.0-alpha.82`。
+
+本轮 Goal 0-7 以 `M1-architecture/M1.5-heatmap-infrastructure.md`、`M3-views/M3.3-roster-navigation.md`、`M3-views/M3.6-chartjs-integration.md`、`M5-release/M5.2-acceptance-regression.md` 为主要验收文档；M3.2 钱包信用/贷款护栏已由运行时测试覆盖。
 
 ---
 

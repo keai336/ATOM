@@ -311,7 +311,8 @@ export function renderFilterableTimelineSection(
 
   const renderBody = () => {
     body.empty();
-    LifeOSUICore.renderBoundedList(body, {
+    LifeOSUICore.renderTimeline(body, {
+      app: context.app,
       title: options.title,
       items: visible,
       detail: "独立筛选状态",
@@ -319,7 +320,7 @@ export function renderFilterableTimelineSection(
       pageSize: 50,
       emptyTitle: options.emptyTitle,
       emptyDetail: "当前事件筛选条件下没有匹配记录。",
-      renderItem: (list, atom) => ViewKit.renderTimeline(context.app, list, [atom] as never)
+      item: timelineItem
     });
   };
 
@@ -402,7 +403,8 @@ export function renderTimelineModule(
   title: string,
   atoms: ActivityAtom[]
 ): void {
-  LifeOSUICore.renderBoundedList(container, {
+  LifeOSUICore.renderTimeline(container, {
+    app: context.app,
     title,
     items: atoms,
     detail: "按最近活动排序",
@@ -412,8 +414,24 @@ export function renderTimelineModule(
     pageSize: 50,
     emptyTitle: "暂无事件",
     emptyDetail: "当前对象还没有关联事件。",
-    renderItem: (list, atom) => ViewKit.renderTimeline(context.app, list, [atom] as never)
+    item: timelineItem
   });
+}
+
+function timelineItem(atom: ActivityAtom): {
+  title: string;
+  displayParts: AtomRecord["displayParts"];
+  occurredAt?: number;
+  sourcePath: string;
+  line?: number;
+} {
+  return {
+    title: atom.displayText || atom.cleanText || atom.text,
+    displayParts: atom.displayParts,
+    occurredAt: atom.occurredAt,
+    sourcePath: atom.sourcePath,
+    line: atom.line
+  };
 }
 
 export function renderTransactionModule(

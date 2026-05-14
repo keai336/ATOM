@@ -82,47 +82,18 @@ function renderCalendarHeatmap(container: HTMLElement, context: { app: App }, it
     时间: formatSignedNumber(sum(items, "time")),
     净值: formatMoney(sum(items, "amount"))
   });
-  const body = LifeOSUICore.renderChartShell(container, {
+  LifeOSUICore.renderCalendarHeatmap(container, {
+    app: context.app,
     title: "日历热力",
+    days: byDay,
     count: byDay.length,
-    detail: "范围/粒度导航 · 净值与专注双热力"
+    detail: "范围/粒度导航 · 净值与专注双热力",
+    sourceForDay: (day, series) => {
+      const rows = day.items ?? [];
+      const source = rows.find((item) => Math.abs(Number(series === "time" ? item.time : item.amount)) > 0) ?? rows[0];
+      return source ? { sourcePath: source.sourcePath, line: source.line } : undefined;
+    }
   });
-  if (!byDay.length) {
-    ViewKit.renderEmptyState(body, "暂无日历数据", "当前筛选范围内没有带日期的原子。");
-    return;
-  }
-  const latest = byDay.reduce((max, day) => Math.max(max, Date.parse(`${day.day}T00:00:00`)), 0);
-  const state: CalendarHeatmapState = {
-    scope: "month",
-    grain: "day",
-    mode: "all",
-    cursor: new Date(latest || Date.now())
-  };
-  const controls = body.createDiv({ cls: "lifeos-calendar-controls" });
-  const stage = body.createDiv({ cls: "lifeos-calendar-stage" });
-
-  const render = () => {
-    normalizeCalendarState(state);
-    controls.empty();
-    stage.empty();
-    renderCalendarControls(controls, state, render);
-    renderCalendarNavigator(controls, state, render);
-    const period = calendarPeriod(state);
-    const visibleDays = byDay.filter((day) => isDayInPeriod(day.day, period));
-    if (!visibleDays.length) {
-      ViewKit.renderEmptyState(stage, "当前范围暂无记录", `${calendarPeriodLabel(state)} 内没有匹配当前筛选条件的原子。`);
-      return;
-    }
-    renderCalendarStats(stage, visibleDays, period);
-    if (state.mode === "all" || state.mode === "net") {
-      renderCalendarHeatmapSection(stage, context, "净值热力图", "net", state, visibleDays);
-    }
-    if (state.mode === "all" || state.mode === "time") {
-      renderCalendarHeatmapSection(stage, context, "专注热力图", "time", state, visibleDays);
-    }
-  };
-
-  render();
   const recent = [...items].sort((left, right) => (right.occurredAt ?? 0) - (left.occurredAt ?? 0)).slice(0, 20);
   renderTimelineModule(context, container, "热力来源", recent as never);
 }

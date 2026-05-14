@@ -1518,6 +1518,59 @@ aliases:
     assert.match(rendered, /Expense -100/);
   });
 
+  it("LifeOSUICore exposes openable display, timeline, and calendar heatmap primitives", () => {
+    const opened: Array<{ path: string; line?: number }> = [];
+    const app = {
+      workspace: {
+        openLinkText: async (path: string, _source: string, _newLeaf: boolean, state?: { eState?: { line?: number } }) => {
+          opened.push({ path, line: state?.eState?.line });
+        }
+      }
+    };
+    const host = new FakeElement("div");
+    const display = host.createDiv();
+    LifeOSUICore.renderDisplay(display as never, {
+      app: app as never,
+      text: "可打开标题",
+      sourcePath: "Daily.md",
+      line: 7
+    });
+    display.click();
+    LifeOSUICore.renderTimeline(host as never, {
+      app: app as never,
+      title: "UICore 时间线",
+      items: [{
+        title: "讨论验收",
+        displayParts: [{ type: "text" as const, text: "讨论验收" }],
+        occurredAt: Date.parse("2026-05-14"),
+        sourcePath: "Daily.md",
+        line: 8
+      }],
+      item: (item) => item
+    });
+    LifeOSUICore.renderCalendarHeatmap(host as never, {
+      app: app as never,
+      title: "UICore 热力图",
+      days: [{
+        day: "2026-05-14",
+        count: 1,
+        totalTime: 2,
+        net: -30,
+        items: [{ sourcePath: "Daily.md", line: 9, displayText: "午餐", amount: -30, time: 2 }]
+      }]
+    });
+
+    const rendered = host.text();
+    assert.match(rendered, /lifeos-source-openable/);
+    assert.match(rendered, /lifeos-uicore-timeline/);
+    assert.match(rendered, /UICore 时间线/);
+    assert.match(rendered, /讨论验收/);
+    assert.match(rendered, /UICore 热力图/);
+    assert.match(rendered, /lifeos-calendar-controls/);
+    assert.match(rendered, /lifeos-calendar-month-grid/);
+    assert.deepEqual(opened, [{ path: "Daily.md", line: 7 }]);
+  });
+
   it("registerLifeOSView provides stable extension context with ui and openSource", async () => {
     const registry = new ViewRegistry();
     const opened: Array<{ path: string; line?: number }> = [];

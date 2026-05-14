@@ -103,6 +103,7 @@ function renderDiaryProfile(
     dashboard.empty();
     columns.empty();
     renderDiaryDashboard(dashboard, visible, livingItems, diaryDay);
+    renderDiaryActivityHeatmap(context, dashboard, allItems, diaryDay);
     renderDiaryColumns(context, columns, visible);
   };
 
@@ -198,6 +199,25 @@ function renderDiaryKpi(container: HTMLElement, label: string, value: string, de
   card.createDiv({ cls: "lifeos-diary-kpi-value", text: value });
   card.createDiv({ cls: "lifeos-diary-kpi-label", text: label });
   card.createDiv({ cls: "lifeos-diary-kpi-detail", text: detail });
+}
+
+function renderDiaryActivityHeatmap(context: { app: App }, container: HTMLElement, allItems: ActivityFilterAtom[], diaryDay: string | null): void {
+  const end = diaryDay ? parseDayKey(diaryDay) ?? new Date() : new Date();
+  const start = addDays(end, -29);
+  const recent = allItems.filter((item) => {
+    const day = dayKey(item.occurredAt);
+    const date = day ? parseDayKey(day) : null;
+    return Boolean(date && date >= start && date <= end);
+  });
+  LifeOSUICore.renderCalendarHeatmap(container, {
+    app: context.app,
+    title: "近 30 天活动热力",
+    detail: "日记画像复用 UICore CalendarHeatmap",
+    days: groupActivityByDay(recent),
+    initialScope: "month",
+    initialGrain: "day",
+    initialMode: "all"
+  });
 }
 
 function renderDiaryColumns(context: { app: App }, container: HTMLElement, items: ActivityFilterAtom[]): void {

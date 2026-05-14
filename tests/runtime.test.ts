@@ -1,5 +1,6 @@
 import { beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { indexedDB } from "fake-indexeddb";
 import { createDefaultContractRegistry } from "../src/contracts/builtin-contracts";
 import { MemoryIndexStore } from "../src/index/memory-index-store";
@@ -1270,6 +1271,8 @@ aliases:
     const rendered = host.text();
     assert.equal(emitted, 2);
     assert.match(rendered, /lifeos-filterbar-facets/);
+    assert.match(rendered, /is-collapsed/);
+    assert.equal(findByClass(host, "lifeos-filterbar-content")?.style.display ?? "", "");
     assert.match(rendered, /标签/);
     assert.match(rendered, /链接/);
     assert.match(rendered, /工作/);
@@ -1299,6 +1302,23 @@ aliases:
     assert.match(rendered, /标签/);
     assert.doesNotMatch(rendered, /链接/);
     assert.doesNotMatch(rendered, /03 人物\/钱包/);
+  });
+
+  it("M3.4 keeps mobile layout contracts in CSS", () => {
+    const css = readFileSync("styles.css", "utf8");
+
+    assert.match(css, /container-type:\s*inline-size/);
+    assert.match(css, /@container \(max-width:\s*520px\)[\s\S]*\.lifeos-roster-table[\s\S]*display:\s*none/);
+    assert.match(css, /@container \(max-width:\s*520px\)[\s\S]*\.lifeos-roster-cards[\s\S]*display:\s*block/);
+    assert.match(css, /@media \(max-width:\s*640px\)[\s\S]*\.lifeos-diary-columns[\s\S]*grid-template-columns:\s*1fr/);
+    assert.match(css, /\.lifeos-uicore-chart-shell\s*\{[\s\S]*overflow-x:\s*auto/);
+    assert.match(css, /\.lifeos-uicore-chart-shell\s*\{[\s\S]*-webkit-overflow-scrolling:\s*touch/);
+    assert.match(css, /@container \(max-width:\s*520px\)[\s\S]*min-height:\s*44px/);
+    assert.match(css, /\.lifeos-filterbar\.is-collapsed \.lifeos-filterbar-content > :not\(input\[type="search"\]\)[\s\S]*display:\s*none/);
+
+    const uiCore = readFileSync("src/view/uicore.ts", "utf8");
+    assert.doesNotMatch(uiCore, /createEl\("svg"/);
+    assert.doesNotMatch(uiCore, /createSvg/);
   });
 
   it("LifeOSUICore renderRoster provides responsive table and card surfaces", () => {

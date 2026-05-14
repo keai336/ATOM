@@ -568,7 +568,7 @@ export class ViewKit {
     });
     const setCollapsed = () => {
       bar.toggleClass("is-collapsed", collapsed);
-      content.style.display = collapsed ? "none" : "";
+      content.style.display = "";
       if (toggleButton) toggleButton.textContent = collapsed ? "筛选" : "收起";
     };
     toggleButton?.addEventListener("click", () => {

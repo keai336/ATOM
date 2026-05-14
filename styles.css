@@ -262,6 +262,10 @@
   padding: 6px 8px;
 }
 
+.lifeos-filterbar.is-collapsed .lifeos-filterbar-content > :not(input[type="search"]) {
+  display: none;
+}
+
 .lifeos-filterbar input,
 .lifeos-filterbar select {
   min-width: 220px;
@@ -393,10 +397,17 @@
 
 .lifeos-uicore-chart-shell {
   min-width: 0;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
 }
 
+.lifeos-uicore-chart-shell canvas,
 .lifeos-uicore-chart-shell svg {
+  display: block;
+  min-width: 320px;
+  min-height: 220px;
   max-width: 100%;
 }
 
@@ -465,6 +476,16 @@
 }
 
 @container (max-width: 520px) {
+  .lifeos-filterbar input,
+  .lifeos-filterbar select,
+  .lifeos-filterbar-chip,
+  .lifeos-filterbar-toggle,
+  .lifeos-filterbar-mode,
+  .lifeos-filterbar-clear,
+  .lifeos-filterbar-date-preset {
+    min-height: 44px;
+  }
+
   .lifeos-filterbar-content,
   .lifeos-filterbar input,
   .lifeos-filterbar select,
@@ -484,6 +505,17 @@
 
   .lifeos-roster-cards {
     display: block;
+  }
+
+  .lifeos-roster-card,
+  .lifeos-rank-row,
+  .lifeos-transaction-row {
+    min-height: 44px;
+  }
+
+  .lifeos-uicore-chart-shell canvas,
+  .lifeos-uicore-chart-shell svg {
+    min-width: 360px;
   }
 }
 

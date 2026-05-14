@@ -181,14 +181,14 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
     }
   }
 
-  const total = positiveBalance + liabilities;
+  const currentBalance = positiveBalance + liabilities;
   const eventAtoms = atoms.filter((atom) => atom.atomType === "event");
   const billAtoms = atoms.filter((atom) => atom.atomType === "bill");
   const totalTime = eventAtoms.reduce((sum, atom) => sum + Number(atom.value.time ?? 0), 0);
   const emotionValues = eventAtoms.map((atom) => Number(atom.value.emotion ?? 0)).filter((value) => value !== 0);
   const averageEmotion = emotionValues.length ? emotionValues.reduce((sum, value) => sum + value, 0) / emotionValues.length : 0;
   const creditLimit = Number(config.creditLimit ?? 0);
-  const availableCredit = creditLimit > 0 ? Math.max(0, creditLimit + liabilities) : null;
+  const availableCredit = creditLimit + currentBalance;
   return {
     projectionId: projectionId(namespace, object.objectId),
     namespace,
@@ -205,8 +205,9 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
       transactionCount: billAtoms.length,
       totalTime,
       averageEmotion,
-      totalAmount: total,
-      balance: positiveBalance,
+      totalAmount: currentBalance,
+      balance: currentBalance,
+      positiveBalance,
       liabilities: Math.abs(liabilities),
       creditLimit,
       availableCredit,

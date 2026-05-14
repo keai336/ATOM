@@ -162,7 +162,7 @@ aliases:
   });
 
   it("wallet profile dataset includes config, kpis, transactions, related events, and extensions", async () => {
-    const wallet = snapshotFromMarkdown("钱包A.md", "---\ntags: [钱包]\n信用额度: 1000\n初始余额: 50\n---\n");
+    const wallet = snapshotFromMarkdown("钱包A.md", "---\ntags: [钱包]\n信用: 1000\n初始余额: 50\n---\n");
     const diary = snapshotFromMarkdown("01 日记/2026-05-10.md", "- [[钱包A]] 咖啡 #记账\n  - -20\n  - BILL:2026-05-10\n- [[钱包A]] 复盘\n  - 1, 1\n");
     for (const snapshot of [wallet, diary]) {
       const parsed = await parser.parse(snapshot);
@@ -239,6 +239,102 @@ aliases:
     assert.equal(profile.summary.futureOutflow, -320);
   });
 
+  it("wallet credit contract keeps ordinary credit-card consumption out of liabilities", async () => {
+    const wallet = snapshotFromMarkdown("03 人物/钱包/普通信用卡.md", "---\ntags: [钱包]\n信用: 12000\n---\n");
+    const diary = snapshotFromMarkdown("01 日记/2026-05-21.md", "- [[03 人物/钱包/普通信用卡|普通信用卡]] 普通消费 #记账\n  - -5000\n  - BILL:2026-05-21\n");
+    for (const snapshot of [wallet, diary]) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+
+    const consumers = new LifeOSConsumers(store);
+    const collection = await consumers.wallet.collection();
+    const item = collection.items.find((row) => row.name === "普通信用卡") as Record<string, number>;
+    const profile = (await consumers.wallet.profile({ path: "03 人物/钱包/普通信用卡.md" })).items[0] as {
+      summary: Record<string, number>;
+      repaymentBills: Array<Record<string, unknown>>;
+    };
+
+    assert.equal(item.balance, -5000);
+    assert.equal(item.liabilities, 0);
+    assert.equal(item.availableCredit, 7000);
+    assert.equal(profile.summary.currentBalance, -5000);
+    assert.equal(profile.summary.debt, 0);
+    assert.equal(profile.summary.availableCredit, 7000);
+    assert.equal(profile.repaymentBills.length, 0);
+  });
+
+  it("wallet loan and installment contracts enter liabilities and repayment plans", async () => {
+    const wallet = snapshotFromMarkdown("03 人物/钱包/授信钱包.md", "---\ntags: [钱包]\n信用: 3000\n还款日: [15, 14, 15]\n---\n");
+    const diary = snapshotFromMarkdown("01 日记/2026-05-22.md", "- [[03 人物/钱包/授信钱包|授信钱包]] 贷款消费 #记账 #贷款\n  - -600\n  - BILL:2026-05-22\n- [[03 人物/钱包/授信钱包|授信钱包]] 分期消费 #记账\n  - -900\n  - BILL:2026-05-22; MULTI:3\n");
+    for (const snapshot of [wallet, diary]) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+
+    const profile = (await new LifeOSConsumers(store).wallet.profile({ path: "03 人物/钱包/授信钱包.md" })).items[0] as {
+      summary: Record<string, number>;
+      repaymentBills: Array<Record<string, unknown>>;
+    };
+
+    assert.equal(profile.summary.currentBalance, -1500);
+    assert.equal(profile.summary.debt, -1500);
+    assert.equal(profile.summary.availableCredit, 1500);
+    assert.equal(profile.repaymentBills.length, 4);
+    assert.deepEqual(
+      profile.repaymentBills.filter((bill) => bill.type === "default").map((bill) => [bill.date, bill.value]),
+      [["2026-06-15", -600]]
+    );
+    assert.deepEqual(
+      profile.repaymentBills.filter((bill) => bill.type === "installment").map((bill) => [bill.date, bill.value]),
+      [["2026-06-15", -300], ["2026-07-15", -300], ["2026-08-15", -300]]
+    );
+  });
+
+  it("composite wallet splits ordinary balance and explicit loan liabilities", async () => {
+    const wallet = snapshotFromMarkdown("03 人物/钱包/支付宝复合钱包.md", "---\ntags: [钱包]\n信用: 8000\n还款日: [15, 14, 15]\n---\n");
+    const diary = snapshotFromMarkdown("01 日记/2026-05-23.md", "- [[03 人物/钱包/支付宝复合钱包|支付宝复合钱包]] 余额消费 #记账\n  - -1000\n  - BILL:2026-05-23\n- [[03 人物/钱包/支付宝复合钱包|支付宝复合钱包]] 花呗贷款消费 #记账 #贷款\n  - -300\n  - BILL:2026-05-23\n");
+    for (const snapshot of [wallet, diary]) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+
+    const profile = (await new LifeOSConsumers(store).wallet.profile({ path: "03 人物/钱包/支付宝复合钱包.md" })).items[0] as {
+      summary: Record<string, number>;
+      repaymentBills: Array<Record<string, unknown>>;
+    };
+
+    assert.equal(profile.summary.positiveBalance, -1000);
+    assert.equal(profile.summary.debt, -300);
+    assert.equal(profile.summary.currentBalance, -1300);
+    assert.equal(profile.summary.availableCredit, 6700);
+    assert.equal(profile.repaymentBills.length, 1);
+  });
+
+  it("wallet without credit limit uses balance as available credit", async () => {
+    const wallet = snapshotFromMarkdown("03 人物/钱包/现金钱包.md", "---\ntags: [钱包]\n---\n");
+    const diary = snapshotFromMarkdown("01 日记/2026-05-24.md", "- [[03 人物/钱包/现金钱包|现金钱包]] 现金消费 #记账\n  - -40\n  - BILL:2026-05-24\n");
+    for (const snapshot of [wallet, diary]) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+
+    const collection = await new LifeOSConsumers(store).wallet.collection();
+    const item = collection.items.find((row) => row.name === "现金钱包") as Record<string, number>;
+
+    assert.equal(item.balance, -40);
+    assert.equal(item.liabilities, 0);
+    assert.equal(item.availableCredit, -40);
+  });
+
   it("person profile exposes solar and lunar birthday countdown", async () => {
     const solarPerson = snapshotFromMarkdown("03 人物/人/小明.md", "---\ntags: [人物]\n生日: 2000-12-31\n生日类型: 公历\n---\n");
     const lunarPerson = snapshotFromMarkdown("03 人物/人/弟弟.md", "---\ntags: [人物]\n生日: 10-15\n生日类型: 阴历\n---\n");
@@ -263,7 +359,7 @@ aliases:
   });
 
   it("profile consumers resolve object selectors by path and name", async () => {
-    const wallet = snapshotFromMarkdown("03 人物/钱包/样例信用卡.md", "---\ntags: [钱包]\n信用额度: 1000\n---\n");
+    const wallet = snapshotFromMarkdown("03 人物/钱包/样例信用卡.md", "---\ntags: [钱包]\n信用: 1000\n---\n");
     const project = snapshotFromMarkdown("04 项目/验收项目.md", "---\ntags: [项目]\n状态: 进行中\n---\n");
     const diary = snapshotFromMarkdown("01 日记/2026-05-11.md", "- [[03 人物/钱包/样例信用卡|样例信用卡]] 会员 #记账\n  - -365\n  - BILL:2026-05-11; LIFE:365\n- [[04 项目/验收项目|验收项目]] 写报告\n  - 2, 1\n");
     for (const snapshot of [wallet, project, diary]) {
@@ -286,7 +382,7 @@ aliases:
 
   it("default plugin views render acceptance datasets from registered view types", async () => {
     const snapshots = [
-      snapshotFromMarkdown("03 人物/钱包/样例信用卡.md", "---\ntags: [钱包]\n信用额度: 1000\n---\n"),
+      snapshotFromMarkdown("03 人物/钱包/样例信用卡.md", "---\ntags: [钱包]\n信用: 1000\n---\n"),
       snapshotFromMarkdown("03 人物/人/小明.md", "---\ntags: [人物]\n关系: friend\n---\n"),
       snapshotFromMarkdown("04 项目/验收项目.md", "---\ntags: [项目]\n状态: 进行中\n---\n"),
       snapshotFromMarkdown("04 项目/插件任务验收.md", "---\ntags: [任务]\n状态: 进行中\n---\n"),

@@ -73,7 +73,7 @@ export function createDefaultContractRegistry(): ContractRegistry {
 
   registry.register(objectConfigContract("walletConfig", "wallet", CONTRACT_VERSIONS.walletConfig, (object) => ({
     walletKind: readProp(object, ["类型", "walletType", "type"]),
-    creditLimit: numberProp(object, ["信用额度", "信用", "creditLimit"]),
+    creditLimit: numberProp(object, ["信用", "creditLimit"]),
     billingDay: numberProp(object, ["账单日", "billingDay"]),
     repaymentDay: numberProp(object, ["还款日", "repaymentDay"]),
     repaymentTerms: repaymentTermsProp(object),

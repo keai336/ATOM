@@ -813,7 +813,7 @@ function walletSummaryFromExtensions(
     currentBalance,
     netWorth: currentBalance,
     creditLimit,
-    availableCredit: creditLimit + debt,
+    availableCredit: creditLimit + currentBalance,
     futureInflow,
     futureOutflow,
     billCount: repaymentBills.length

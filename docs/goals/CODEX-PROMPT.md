@@ -81,3 +81,7 @@ M1.2 → M1.3 → M1.4 → M3.6(Chart.js) → M3.1 → M3.2~M3.5 → M5
 ```
 
 例如：`执行 Goal M3.6`，我会读取对应的 Goal 文件并按 Step 逐步执行。
+
+## 2026-05-14 M3.2 execution note
+
+M3.2 now includes wallet credit / loan / available-credit parity. Before marking it complete, audit legacy `FinanceCore.js` / `Wallet`: ordinary spending affects current balance; only `#贷款`, `REPAY/还款`, and `MULTI` enter liabilities and repayment plans; `availableCredit` follows `creditLimit + currentBalance`.

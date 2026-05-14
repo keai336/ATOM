@@ -430,7 +430,9 @@ export class ViewKit {
     }
 
     const chartHost = container.createDiv({ cls: `lifeos-horizontal-bar-chart ${options.chartClassName ?? ""}`.trim() });
-    chartHost.style.minHeight = `${options.height ?? Math.max(120, rows.length * 26 + 36)}px`;
+    chartHost.style.height = `${options.height ?? Math.max(120, rows.length * 26 + 36)}px`;
+    chartHost.style.position = "relative";
+    chartHost.style.width = "100%";
     const theme = ChartAdapter.theme(chartHost);
     const chart = ChartAdapter.createChart(chartHost, {
       type: "bar",
@@ -787,7 +789,7 @@ export class ViewKit {
 }
 
 function isPrimaryLinkColumn(key: string): boolean {
-  return ["name", "title", "displayText"].includes(key);
+  return ["name", "title", "displayText", "description", "cleanText", "text", "wallet", "task", "project", "person", "method"].includes(key);
 }
 
 function dateQuickRangePresets(): Array<{ label: string; range: () => { startDate: string; endDate: string } }> {

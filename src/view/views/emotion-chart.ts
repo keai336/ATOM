@@ -1,4 +1,4 @@
-﻿import type { App } from "obsidian";
+import type { App } from "obsidian";
 import type { ViewRegistry } from "../view-registry";
 import * as Shared from "./shared";
 
@@ -133,7 +133,7 @@ function renderEmotionTrend(container: HTMLElement, context: { app: App }, items
       ? `${point.label ?? point.key} 当日情绪 ${formatSignedNumber(point.leftValue)} (${Number(point.meta?.count ?? 0)} 条)`
       : `${point.label ?? point.key} E-I 累积评分 ${formatSignedNumber(point.rightValue)}`
   });
-  renderEmotionSummary(body, series);
+  renderEmotionSummary(container, series);
   renderTimelineModule(context, container, "情绪来源", items.slice(0, 20) as never);
 }
 

@@ -71,7 +71,7 @@ export interface LifeOSChartTheme {
   purple: string;
 }
 
-type ManagedChart = { destroy(): void; update(mode?: "none"): void };
+type ManagedChart = { destroy(): void; update(mode?: "none"): void; canvas?: HTMLCanvasElement | null };
 
 const charts = new WeakMap<HTMLElement, ManagedChart>();
 const liveCharts = new Set<ManagedChart>();
@@ -191,6 +191,11 @@ function startThemeObserver(): void {
   observerStarted = true;
   const observer = new MutationObserver(() => {
     for (const chart of liveCharts) {
+      if (chart.canvas && !document.contains(chart.canvas)) {
+        chart.destroy();
+        liveCharts.delete(chart);
+        continue;
+      }
       chart.update("none");
     }
   });

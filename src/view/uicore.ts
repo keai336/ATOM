@@ -355,7 +355,6 @@ export class LifeOSUICore {
       detail: spec.detail
     });
     addClasses(body, "lifeos-uicore-chart-shell", spec.priority ? `is-${spec.priority}` : undefined, spec.className);
-    if (spec.height) body.style.minHeight = `${spec.height}px`;
     return body;
   }
 
@@ -376,8 +375,12 @@ export class LifeOSUICore {
       ViewKit.renderEmptyState(body, spec.emptyTitle ?? "暂无图表数据", spec.emptyDetail ?? "当前窗口内没有可绘制的记录。");
       return;
     }
+    const chartHost = body.createDiv({ cls: "lifeos-chart-host" });
+    chartHost.style.position = "relative";
+    chartHost.style.height = `${spec.height ?? 260}px`;
+    chartHost.style.width = "100%";
     const theme = ChartAdapter.theme(body);
-    const chart = ChartAdapter.createChart(body, {
+    const chart = ChartAdapter.createChart(chartHost, {
       type: "bar",
       data: {
         labels: rows.map((row) => row.label),
@@ -443,8 +446,12 @@ export class LifeOSUICore {
       ViewKit.renderEmptyState(body, spec.emptyTitle ?? "暂无趋势数据", spec.emptyDetail ?? "当前窗口内没有可绘制的趋势记录。");
       return;
     }
+    const chartHost = body.createDiv({ cls: "lifeos-chart-host" });
+    chartHost.style.position = "relative";
+    chartHost.style.height = `${spec.height ?? 290}px`;
+    chartHost.style.width = "100%";
     const theme = ChartAdapter.theme(body);
-    const chart = ChartAdapter.createChart(body, {
+    const chart = ChartAdapter.createChart(chartHost, {
       type: "line",
       data: {
         labels: points.map((point) => point.label ?? point.key),
@@ -519,8 +526,12 @@ export class LifeOSUICore {
       ViewKit.renderEmptyState(body, spec.emptyTitle ?? "暂无趋势数据", spec.emptyDetail ?? "当前窗口内没有可绘制的趋势记录。");
       return body;
     }
+    const chartHost = body.createDiv({ cls: "lifeos-chart-host" });
+    chartHost.style.position = "relative";
+    chartHost.style.height = `${spec.height ?? 290}px`;
+    chartHost.style.width = "100%";
     const theme = ChartAdapter.theme(body);
-    const chart = ChartAdapter.createChart(body, {
+    const chart = ChartAdapter.createChart(chartHost, {
       type: "line",
       data: {
         labels: points.map((point) => point.label ?? point.key),

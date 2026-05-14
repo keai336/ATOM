@@ -276,12 +276,30 @@ export class IndexedDbIndexStore implements IndexStore {
   }
 
   private async getMany<T>(storeName: StoreName, keys: IDBValidKey[]): Promise<T[]> {
-    const rows: T[] = [];
-    for (const key of keys) {
-      const row = await this.get<T>(storeName, key);
-      if (row) rows.push(row);
-    }
-    return rows;
+    const uniqueKeys = [...new Set(keys)];
+    if (!uniqueKeys.length) return [];
+    return new Promise<T[]>((resolve, reject) => {
+      const tx = this.requireDb().transaction(storeName, "readonly");
+      const store = tx.objectStore(storeName);
+      const rows: T[] = [];
+      let pending = uniqueKeys.length;
+      
+      tx.onerror = () => reject(tx.error ?? new Error("IndexedDB getMany failed"));
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB getMany aborted"));
+      
+      for (const key of uniqueKeys) {
+        const req = store.get(key);
+        req.onsuccess = () => {
+          if (req.result !== undefined && req.result !== null) rows.push(req.result as T);
+          pending--;
+          if (pending === 0) resolve(rows);
+        };
+        req.onerror = () => {
+          pending--;
+          if (pending === 0) resolve(rows);
+        };
+      }
+    });
   }
 
   private async put<T>(storeName: StoreName, value: T): Promise<void> {
@@ -299,8 +317,35 @@ export class IndexedDbIndexStore implements IndexStore {
   }
 
   private async getManyByIndex<T>(storeName: StoreName, indexName: string, values: IDBValidKey[]): Promise<T[]> {
-    const rows = await Promise.all([...new Set(values)].map((value) => this.allByIndex<T>(storeName, indexName, value)));
-    return rows.flat();
+    const uniqueValues = [...new Set(values)];
+    if (!uniqueValues.length) return [];
+    const db = this.requireDb();
+    if (!db.transaction(storeName, "readonly").objectStore(storeName).indexNames.contains(indexName)) {
+      return this.all<T>(storeName);
+    }
+    return new Promise<T[]>((resolve, reject) => {
+      const tx = db.transaction(storeName, "readonly");
+      const store = tx.objectStore(storeName);
+      const index = store.index(indexName);
+      const rows: T[] = [];
+      let pending = uniqueValues.length;
+      
+      tx.onerror = () => reject(tx.error ?? new Error("IndexedDB getManyByIndex failed"));
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB getManyByIndex aborted"));
+      
+      for (const value of uniqueValues) {
+        const req = index.getAll(value);
+        req.onsuccess = () => {
+          if (Array.isArray(req.result)) rows.push(...(req.result as T[]));
+          pending--;
+          if (pending === 0) resolve(rows);
+        };
+        req.onerror = () => {
+          pending--;
+          if (pending === 0) resolve(rows);
+        };
+      }
+    });
   }
 
   private async firstIndexedQuery<T>(

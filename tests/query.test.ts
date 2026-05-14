@@ -1,0 +1,132 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { MemoryIndexStore } from "../src/index/memory-index-store";
+import { executeQuery, queryRows, readQueryField } from "../src/query/query-executor";
+import { parseQueryBlock, QueryParseError } from "../src/query/query-parser";
+import type { AtomRecord, ObjectRecord, ProjectionRecord } from "../src/types";
+
+describe("lifeos-query DSL", () => {
+  it("parses from, repeated where, sort, limit, display, and columns", () => {
+    const spec = parseQueryBlock(`
+from: atoms
+where: atomType = "bill"
+where: amount < -100
+sort: occurredAt desc
+limit: 20
+display: table
+columns: displayText, amount, occurredAt
+`);
+
+    assert.equal(spec.from, "atoms");
+    assert.equal(spec.where.length, 2);
+    assert.deepEqual(spec.sort, { field: "occurredAt", direction: "desc" });
+    assert.equal(spec.limit, 20);
+    assert.equal(spec.display, "table");
+    assert.deepEqual(spec.columns, ["displayText", "amount", "occurredAt"]);
+  });
+
+  it("executes where, nested payload fields, sort, limit, and table row projection", async () => {
+    const store = new MemoryIndexStore();
+    await store.open();
+    store.atoms.set("a1", atom({ atomId: "a1", displayText: "Coffee", value: { amount: -50 }, occurredAt: 3 }));
+    store.atoms.set("a2", atom({ atomId: "a2", displayText: "Rent", value: { amount: -250 }, occurredAt: 1 }));
+    store.atoms.set("a3", atom({ atomId: "a3", displayText: "Groceries", value: { amount: -150 }, occurredAt: 2 }));
+    store.atoms.set("a4", atom({ atomId: "a4", atomType: "event", displayText: "Meeting", value: { time: 60 }, occurredAt: 4 }));
+
+    const result = await executeQuery(store, parseQueryBlock(`
+from: atoms
+where: atomType = "bill"
+where: amount < -100
+sort: amount asc
+limit: 1
+columns: displayText, amount
+`), 123);
+
+    assert.equal(result.generatedAt, 123);
+    assert.deepEqual(result.items.map((item) => readQueryField(item, "atomId")), ["a2"]);
+    assert.deepEqual(queryRows(result), [{ displayText: "Rent", amount: -250 }]);
+  });
+
+  it("supports contains and startsWith against object props and direct fields", async () => {
+    const store = new MemoryIndexStore();
+    await store.open();
+    store.objects.set("o1", object({ objectId: "o1", name: "Main Wallet", props: { status: "active" } }));
+    store.objects.set("o2", object({ objectId: "o2", name: "Archive", props: { status: "inactive" } }));
+
+    const contains = await executeQuery(store, parseQueryBlock(`
+from: objects
+where: name contains "wallet"
+columns: name, status
+`));
+    const startsWith = await executeQuery(store, parseQueryBlock(`
+from: objects
+where: status startsWith "act"
+columns: name
+`));
+
+    assert.deepEqual(queryRows(contains), [{ name: "Main Wallet", status: "active" }]);
+    assert.deepEqual(queryRows(startsWith), [{ name: "Main Wallet" }]);
+  });
+
+  it("queries projections and applies default columns", async () => {
+    const store = new MemoryIndexStore();
+    await store.open();
+    await store.upsertProjection(projection({ projectionId: "p1", namespace: "walletSummary", key: "wallets" }));
+
+    const result = await executeQuery(store, parseQueryBlock("from: projections\n"));
+
+    assert.deepEqual(result.columns, ["namespace", "key", "ownerId", "dirty"]);
+    assert.equal(readQueryField(result.items[0], "namespace"), "walletSummary");
+  });
+
+  it("reports graceful parse errors for invalid syntax", () => {
+    assert.throws(() => parseQueryBlock("where atomType = bill"), QueryParseError);
+    assert.throws(() => parseQueryBlock("from: atoms\nlimit: nope"), /positive integer/);
+    assert.throws(() => parseQueryBlock("from: nope"), /Unsupported source/);
+  });
+});
+
+function atom(overrides: Partial<AtomRecord>): AtomRecord {
+  return {
+    atomId: "atom",
+    atomType: "bill",
+    sourcePath: "Daily.md",
+    text: "text",
+    cleanText: "text",
+    displayText: "text",
+    displayParts: [{ type: "text", text: "text" }],
+    value: {},
+    rawText: "text",
+    sourceHash: "hash",
+    parserVersion: "test",
+    ...overrides
+  };
+}
+
+function object(overrides: Partial<ObjectRecord>): ObjectRecord {
+  return {
+    objectId: "object",
+    objectType: "wallet",
+    supertag: "wallet",
+    sourcePath: "Wallet.md",
+    name: "Wallet",
+    aliases: [],
+    props: {},
+    sourceHash: "hash",
+    ...overrides
+  };
+}
+
+function projection(overrides: Partial<ProjectionRecord>): ProjectionRecord {
+  return {
+    projectionId: "projection",
+    namespace: "namespace",
+    key: "key",
+    payload: {},
+    dependencies: [],
+    dirty: false,
+    computedAt: 0,
+    version: "test",
+    ...overrides
+  };
+}

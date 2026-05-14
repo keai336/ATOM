@@ -4,6 +4,9 @@ import { DEFAULT_SETTINGS } from "./settings/defaults";
 import { LifeOSSettingTab } from "./settings/SettingsTab";
 import type { LifeOSSettings } from "./settings/types";
 import { MarkdownParserRuntime } from "./parser/markdown-parser";
+import { executeQuery } from "./query/query-executor";
+import { parseQueryBlock } from "./query/query-parser";
+import { renderQueryError, renderQueryResult } from "./query/query-renderer";
 import { type LifeOSViewExtension, type LifeOSViewExtensionOptions, parseViewBlock } from "./view/view-registry";
 
 const DIAGNOSTICS_VIEW_TYPE = "lifeos-index-diagnostics";
@@ -68,6 +71,17 @@ export default class LifeOSPlugin extends Plugin {
       el.addClass("lifeos-view");
       const block = parseViewBlock(source);
       await this.runtime.views.render(block.name, el, { app: this.app, consumers: this.runtime.consumers }, block.params);
+    });
+
+    this.registerMarkdownCodeBlockProcessor("lifeos-query", async (source, el) => {
+      if (!this.runtime.status().started) await this.runtime.start();
+      try {
+        const spec = parseQueryBlock(source);
+        const result = await executeQuery(this.runtime.store, spec);
+        renderQueryResult(el, result, { app: this.app, display: spec.display });
+      } catch (error) {
+        renderQueryError(el, error);
+      }
     });
 
     this.app.workspace.onLayoutReady(() => {

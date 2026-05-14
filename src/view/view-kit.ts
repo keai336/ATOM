@@ -54,6 +54,7 @@ export interface FilterBarRenderOptions {
   storageKey?: string;
   sortFields?: FilterSortOption[];
   dateRange?: boolean;
+  dateQuickRanges?: boolean;
   emitInitial?: boolean;
   facets?: boolean;
   collapsible?: boolean;
@@ -291,7 +292,22 @@ export class ViewKit {
       }
       for (const column of normalized) {
         const value = column.format ? column.format(item[column.key], item) : String(item[column.key] ?? "");
-        row.createEl("td", { cls: column.numeric ? "lifeos-number" : undefined, text: value });
+        const cell = row.createEl("td", { cls: column.numeric ? "lifeos-number" : undefined });
+        if (options.app && source?.sourcePath && isPrimaryLinkColumn(column.key)) {
+          const target = source.sourcePath;
+          const link = cell.createEl("a", {
+            cls: "internal-link lifeos-table-link",
+            text: value,
+            attr: { "data-href": target, href: target }
+          });
+          link.addEventListener("click", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            void options.app?.workspace.openLinkText(target, target, false, { eState: { line: source.line } });
+          });
+        } else {
+          cell.textContent = value;
+        }
       }
     }
   }
@@ -344,7 +360,9 @@ export class ViewKit {
           text: label,
           attr: { "data-href": target, href: target }
         });
-        link.addEventListener("click", () => {
+        link.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
           void options.app?.workspace.openLinkText(target, target, false);
         });
       } else {
@@ -625,6 +643,23 @@ export class ViewKit {
         currentState.endDate = end.value;
         emit();
       });
+      if (options.dateQuickRanges !== false) {
+        const quick = content.createDiv({ cls: "lifeos-filterbar-date-presets" });
+        for (const preset of dateQuickRangePresets()) {
+          quick.createEl("button", {
+            cls: "lifeos-filterbar-date-preset",
+            text: preset.label,
+            attr: { type: "button" }
+          }).addEventListener("click", () => {
+            const range = preset.range();
+            currentState.startDate = range.startDate;
+            currentState.endDate = range.endDate;
+            start.value = range.startDate;
+            end.value = range.endDate;
+            emit();
+          });
+        }
+      }
     }
 
     if (options.sortFields?.length) {
@@ -655,6 +690,43 @@ export class ViewKit {
     else if (isDatasetMode) count.textContent = `${sourceItems.length} / ${sourceItems.length}`;
     else count.textContent = input.value ? "已筛选" : "全部";
   }
+}
+
+function isPrimaryLinkColumn(key: string): boolean {
+  return ["name", "title", "displayText"].includes(key);
+}
+
+function dateQuickRangePresets(): Array<{ label: string; range: () => { startDate: string; endDate: string } }> {
+  return [
+    { label: "本周", range: () => dateRangeForPreset("week") },
+    { label: "本月", range: () => dateRangeForPreset("month") },
+    { label: "近30天", range: () => dateRangeForPreset("last30") },
+    { label: "近90天", range: () => dateRangeForPreset("last90") }
+  ];
+}
+
+function dateRangeForPreset(kind: "week" | "month" | "last30" | "last90"): { startDate: string; endDate: string } {
+  const end = startOfToday();
+  const start = new Date(end);
+  if (kind === "week") {
+    const day = start.getDay();
+    start.setDate(start.getDate() + (day === 0 ? -6 : 1 - day));
+  } else if (kind === "month") {
+    start.setDate(1);
+  } else {
+    start.setDate(start.getDate() - (kind === "last30" ? 29 : 89));
+  }
+  return { startDate: formatDateKey(start), endDate: formatDateKey(end) };
+}
+
+function startOfToday(): Date {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+function formatDateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function renderFacetGroup<T extends FilterableItem>(

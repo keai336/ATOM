@@ -306,7 +306,8 @@
 .lifeos-filterbar-chip,
 .lifeos-filterbar-toggle,
 .lifeos-filterbar-mode,
-.lifeos-filterbar-clear {
+.lifeos-filterbar-clear,
+.lifeos-filterbar-date-preset {
   min-height: 28px;
   padding: 2px 8px;
   border: 1px solid var(--background-modifier-border);
@@ -321,10 +322,18 @@
 .lifeos-filterbar-chip.is-active,
 .lifeos-filterbar-toggle:hover,
 .lifeos-filterbar-mode:hover,
-.lifeos-filterbar-clear:hover {
+.lifeos-filterbar-clear:hover,
+.lifeos-filterbar-date-preset:hover {
   color: var(--text-normal);
   border-color: color-mix(in srgb, var(--interactive-accent) 48%, var(--background-modifier-border));
   background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+}
+
+.lifeos-filterbar-date-presets {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
 }
 
 .lifeos-filterbar-controls {
@@ -1712,6 +1721,17 @@
   color: var(--text-muted);
   font-size: 0.86em;
   font-weight: 600;
+}
+
+.lifeos-table-link {
+  color: var(--link-color);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.lifeos-table-link:hover {
+  color: var(--link-color-hover);
+  text-decoration: underline;
 }
 
 .lifeos-number {

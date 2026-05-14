@@ -16,6 +16,7 @@ import { ViewKit } from "../src/view/view-kit";
 import { LifeOSUICore } from "../src/view/uicore";
 import { atomToViewItem, financeCategoryToViewItem, financeDailyToViewItem, livingCostToViewItem, objectToViewItem } from "../src/view/view-items";
 import { registerDefaultViews } from "../src/view/views";
+import { renderTransactionModule } from "../src/view/views/shared";
 import { LifeOSViewExtensionRegistry, registerLifeOSView, ViewRegistry } from "../src/view/view-registry";
 import type { AtomRecord, ExtensionRecord } from "../src/types";
 
@@ -715,16 +716,23 @@ aliases:
     ViewKit.renderModuleShell(actionHost as never, { title: "Exportable", actionLabel: "导出 CSV", onAction: () => undefined });
     assert.match(actionHost.text(), /导出 CSV/);
 
+    const openedRank: string[] = [];
     const rankHost = new FakeElement("div");
     ViewKit.renderRankList(rankHost as never, {
+      app: { workspace: { openLinkText: async (path: string) => { openedRank.push(path); } } } as never,
       rows: [
         { label: "项目A", target: "04 项目/项目A.md", value: 10, meta: "2 个事件" },
         { label: "项目B", target: "04 项目/项目B.md", value: 4, meta: "1 个事件" }
       ]
     });
     assert.match(rankHost.text(), /lifeos-rank-list/);
+    assert.match(rankHost.text(), /internal-link/);
     assert.match(rankHost.text(), /项目A/);
     assert.match(rankHost.text(), /2 个事件/);
+
+    findByClass(rankHost, "lifeos-rank-name")?.click();
+    assert.equal(openedRank.length, 1);
+    assert.match(openedRank[0] ?? "", /\.md$/);
 
     const debugHost = new FakeElement("div");
     ViewKit.renderDebugPanel(debugHost as never, {
@@ -813,6 +821,22 @@ aliases:
     assert.match(transactionHost.text(), /lifeos-transaction-row/);
     assert.match(transactionHost.text(), /-¥38\.00/);
     assert.doesNotMatch(transactionHost.text(), /lifeos-table/);
+
+    let exportedCount = 0;
+    const originalExport = ViewKit.exportAtomsToCsv;
+    ViewKit.exportAtomsToCsv = ((rows: AtomRecord[]) => {
+      exportedCount = rows.length;
+      return "";
+    }) as typeof ViewKit.exportAtomsToCsv;
+    try {
+      const moduleHost = new FakeElement("div");
+      renderTransactionModule({ app: app as never }, moduleHost as never, "交易导出", atoms as never);
+      assert.match(moduleHost.text(), /导出 CSV/);
+      findByClass(moduleHost, "lifeos-module-action")?.click();
+      assert.equal(exportedCount, 1);
+    } finally {
+      ViewKit.exportAtomsToCsv = originalExport;
+    }
   });
 
   it("ViewItem maps atom values to shared filter fields and hides current object self links", () => {
@@ -1237,8 +1261,10 @@ aliases:
       { displayText: "C", tags: ["工作"], links: ["小明"], occurredAt: Date.parse("2026-05-12") }
     ];
     let emitted = 0;
-    ViewKit.renderFilterBar(host as never, items, (visible) => {
+    let emittedState: { startDate?: unknown; endDate?: unknown } = {};
+    ViewKit.renderFilterBar(host as never, items, (visible, state) => {
       emitted = visible.length;
+      emittedState = state;
     }, { tags: ["工作"], matchMode: "and" }, { emitInitial: true, dateRange: true });
 
     const rendered = host.text();
@@ -1249,6 +1275,12 @@ aliases:
     assert.match(rendered, /工作/);
     assert.match(rendered, /项目A/);
     assert.match(rendered, /AND/);
+    assert.match(rendered, /本周/);
+    assert.match(rendered, /本月/);
+    assert.match(rendered, /近30天/);
+    findByText(host, "近30天")?.click();
+    assert.match(String(emittedState.startDate ?? ""), /^\d{4}-\d{2}-\d{2}$/);
+    assert.match(String(emittedState.endDate ?? ""), /^\d{4}-\d{2}-\d{2}$/);
     assert.match(rendered, /清除/);
     assert.match(rendered, /2 \/ 3/);
   });
@@ -1271,7 +1303,8 @@ aliases:
 
   it("LifeOSUICore renderRoster provides responsive table and card surfaces", () => {
     const host = new FakeElement("div");
-    const app = { workspace: { openLinkText: async () => undefined } };
+    const openedRoster: string[] = [];
+    const app = { workspace: { openLinkText: async (path: string) => { openedRoster.push(path); } } };
     LifeOSUICore.renderRoster(host as never, {
       title: "钱包详情",
       storageKey: "wallet-roster-test",
@@ -1298,7 +1331,12 @@ aliases:
     assert.match(rendered, /lifeos-uicore-roster/);
     assert.match(rendered, /lifeos-roster-table/);
     assert.match(rendered, /lifeos-roster-cards/);
+    assert.match(rendered, /lifeos-table-link/);
     assert.match(rendered, /lifeos-source-openable/);
+    findByClass(host, "lifeos-table-link")?.click();
+    findByClass(host, "lifeos-roster-card")?.click();
+    assert.equal(openedRoster.length, 2);
+    assert.ok(openedRoster.every((path) => path.endsWith(".md")));
     assert.match(rendered, /钱包详情/);
     assert.doesNotMatch(rendered, /链接/);
   });
@@ -1524,9 +1562,11 @@ class FakeElement {
   readonly children: FakeElement[] = [];
   private textValue = "";
   private classText = "";
+  private readonly listeners = new Map<string, Array<(event: FakeEvent) => void>>();
   value = "";
   style: Record<string, string> = {};
   dataset: Record<string, string> = {};
+  attributes: Record<string, string> = {};
 
   constructor(readonly tagName: string) {}
 
@@ -1565,13 +1605,22 @@ class FakeElement {
     if (options.text !== undefined) child.appendText(String(options.text));
     if (options.cls) child.setClassName(options.cls);
     if (options.type) child.setClassName([child.className, options.type].filter(Boolean).join(" "));
+    if (options.type) child.setAttribute("type", options.type);
+    for (const [key, value] of Object.entries(options.attr ?? {})) child.setAttribute(key, value);
     this.children.push(child);
     return child;
   }
 
-  addEventListener(): void {}
+  addEventListener(type: string, listener: (event: FakeEvent) => void): void {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+  }
+
+  click(): void {
+    this.dispatch("click");
+  }
 
   setAttribute(key: string, value: string): void {
+    this.attributes[key] = value;
     this.dataset[key] = value;
   }
 
@@ -1581,6 +1630,14 @@ class FakeElement {
 
   querySelectorAll(): FakeElement[] {
     return this.children;
+  }
+
+  private dispatch(type: string): void {
+    const event: FakeEvent = {
+      preventDefault: () => undefined,
+      stopPropagation: () => undefined
+    };
+    for (const listener of this.listeners.get(type) ?? []) listener(event);
   }
 
   text(): string {
@@ -1602,6 +1659,29 @@ interface FakeElementOptions {
   type?: string;
   placeholder?: string;
   attr?: Record<string, string>;
+}
+
+interface FakeEvent {
+  preventDefault: () => void;
+  stopPropagation: () => void;
+}
+
+function findByClass(root: FakeElement, className: string): FakeElement | null {
+  if (root.className.split(/\s+/).includes(className)) return root;
+  for (const child of root.children) {
+    const match = findByClass(child, className);
+    if (match) return match;
+  }
+  return null;
+}
+
+function findByText(root: FakeElement, text: string): FakeElement | null {
+  if (root.textContent.includes(text)) return root;
+  for (const child of root.children) {
+    const match = findByText(child, text);
+    if (match) return match;
+  }
+  return null;
 }
 
 function escapeRegExp(value: string): string {

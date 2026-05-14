@@ -1,5 +1,6 @@
 import type { App } from "obsidian";
 import type { AtomRecord, DisplayPart, LifeOSDataset } from "../types";
+import { ChartAdapter, colorWithAlpha } from "./chart-adapter";
 import { applyFilterBar, loadFilterState, saveFilterState, type FilterBarState, type FilterableItem, type FilterStorage } from "./filter-bar";
 
 export interface TableColumn {
@@ -89,6 +90,24 @@ export interface RankListOptions {
   maxEvidence?: number;
   formatMeta?: (row: RankListRow) => string;
   formatValue?: (value: number, row: RankListRow) => string;
+}
+
+export interface HorizontalBarSummaryRow {
+  label: string;
+  value: number;
+  meta?: string;
+  className?: string;
+}
+
+export interface HorizontalBarSummaryOptions {
+  rows: HorizontalBarSummaryRow[];
+  emptyText?: string;
+  emptyDetail?: string;
+  className?: string;
+  chartClassName?: string;
+  height?: number;
+  maxRows?: number;
+  valueLabel?: (value: number, row: HorizontalBarSummaryRow) => string;
 }
 
 export interface DebugPanelOptions {
@@ -345,12 +364,10 @@ export class ViewKit {
       return;
     }
     const list = container.createDiv({ cls: "lifeos-rank-list" });
-    const maxValue = Math.max(1, ...rows.map((row) => Math.abs(rankValue(row))));
     rows.forEach((row, index) => {
       const target = row.target ?? row.path ?? "";
       const label = row.label ?? row.name ?? (target || "未命名");
       const value = rankValue(row);
-      const pct = Math.max(4, Math.min(100, (Math.abs(value) / maxValue) * 100));
       const item = list.createDiv({ cls: "lifeos-rank-row" });
       item.createDiv({ cls: "lifeos-rank-index", text: String(index + 1) });
       const main = item.createDiv({ cls: "lifeos-rank-main" });
@@ -371,8 +388,6 @@ export class ViewKit {
       main.createDiv({ cls: "lifeos-rank-meta", text: options.formatMeta?.(row) ?? defaultRankMeta(row) });
       const side = item.createDiv({ cls: "lifeos-rank-side" });
       side.createDiv({ cls: "lifeos-rank-value", text: options.formatValue?.(value, row) ?? defaultRankValue(row) });
-      const track = side.createDiv({ cls: "lifeos-rank-track" });
-      track.createDiv({ cls: "lifeos-rank-bar", attr: { style: `width:${pct.toFixed(1)}%` } });
       const evidence = (row.evidence ?? []).slice(0, Math.max(1, options.maxEvidence ?? 2));
       if (evidence.length && options.app) {
         const evidenceHost = side.createDiv({ cls: "lifeos-rank-evidence" });
@@ -381,6 +396,85 @@ export class ViewKit {
         }
       }
     });
+    this.renderHorizontalBarSummary(container, {
+      rows: rows.map((row) => ({
+        label: row.label ?? row.name ?? row.target ?? row.path ?? "未命名",
+        value: rankValue(row),
+        meta: options.formatMeta?.(row) ?? defaultRankMeta(row)
+      })),
+      className: "lifeos-rank-chart",
+      chartClassName: "lifeos-rank-chart-canvas",
+      height: Math.max(120, Math.min(280, rows.length * 26 + 36)),
+      valueLabel: (value, row) => {
+        const source = rows.find((candidate) => (candidate.label ?? candidate.name ?? candidate.target ?? candidate.path ?? "未命名") === row.label);
+        return source ? options.formatValue?.(value, source) ?? defaultRankValue(source) : formatSignedNumber(value);
+      }
+    });
+  }
+
+  static renderHorizontalBarSummary(container: HTMLElement, options: HorizontalBarSummaryOptions): void {
+    const rows = (Array.isArray(options.rows) ? options.rows : [])
+      .filter((row) => Number.isFinite(row.value))
+      .slice(0, options.maxRows ?? 12);
+    if (!rows.length) {
+      this.renderEmptyState(container, options.emptyText ?? "暂无分布数据", options.emptyDetail ?? "当前集合没有可绘制的统计数据。");
+      return;
+    }
+
+    const summary = container.createDiv({ cls: `lifeos-horizontal-bar-summary ${options.className ?? ""}`.trim() });
+    for (const row of rows) {
+      const item = summary.createDiv({ cls: `lifeos-horizontal-bar-row ${row.className ?? ""}`.trim() });
+      item.createDiv({ cls: "lifeos-horizontal-bar-label", text: row.label });
+      if (row.meta) item.createDiv({ cls: "lifeos-horizontal-bar-meta", text: row.meta });
+      item.createDiv({ cls: "lifeos-horizontal-bar-value", text: options.valueLabel?.(row.value, row) ?? formatSignedNumber(row.value) });
+    }
+
+    const chartHost = container.createDiv({ cls: `lifeos-horizontal-bar-chart ${options.chartClassName ?? ""}`.trim() });
+    chartHost.style.minHeight = `${options.height ?? Math.max(120, rows.length * 26 + 36)}px`;
+    const theme = ChartAdapter.theme(chartHost);
+    const chart = ChartAdapter.createChart(chartHost, {
+      type: "bar",
+      data: {
+        labels: rows.map((row) => row.label),
+        datasets: [{
+          label: "分布",
+          data: rows.map((row) => row.value),
+          backgroundColor: rows.map((row) => colorWithAlpha(horizontalBarColor(row, theme), 0.72)),
+          borderColor: rows.map((row) => horizontalBarColor(row, theme)),
+          borderWidth: 1,
+          borderRadius: 5,
+          barPercentage: 0.76,
+          categoryPercentage: 0.78
+        }]
+      },
+      options: {
+        indexAxis: "y",
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (item) => {
+                const row = rows[item.dataIndex];
+                return [options.valueLabel?.(row.value, row) ?? formatSignedNumber(row.value), row.meta].filter(Boolean).join(" · ");
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            border: { display: false },
+            ticks: { display: false }
+          },
+          y: {
+            grid: { display: false },
+            border: { display: false },
+            ticks: { display: false }
+          }
+        }
+      }
+    });
+    if (!chart) chartHost.addClass("is-fallback");
   }
 
   static renderDebugPanel(container: HTMLElement, options: DebugPanelOptions = {}): void {
@@ -856,6 +950,15 @@ function defaultRankValue(row: RankListRow): string {
   if (row.money !== undefined) return formatMoney(row.money);
   if (row.time !== undefined) return formatSignedNumber(row.time);
   return formatSignedNumber(rankValue(row));
+}
+
+function horizontalBarColor(row: HorizontalBarSummaryRow, theme: ReturnType<typeof ChartAdapter.theme>): string {
+  const marker = `${row.className ?? ""} ${row.label}`.toLowerCase();
+  if (marker.includes("done") || marker.includes("完成") || marker.includes("在役")) return theme.green;
+  if (marker.includes("paused") || marker.includes("warning") || marker.includes("暂停") || marker.includes("搁置")) return theme.orange;
+  if (marker.includes("planned") || marker.includes("muted") || marker.includes("未设置") || marker.includes("未开始")) return theme.muted;
+  if (row.value < 0) return theme.red;
+  return theme.blue;
 }
 
 function defaultDebugRows(dataset?: DebugPanelOptions["dataset"], interaction?: unknown): Array<[string, unknown]> {

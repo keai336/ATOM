@@ -79,6 +79,9 @@ export function registerTaskCompassView(
         title: "任务详情",
         items: rosterItems,
         columns: taskRosterColumns(),
+        app: context.app,
+        sourcePath: (item) => String(item.sourcePath ?? ""),
+        sourceLine: (item) => Number.isFinite(Number(item.line)) ? Number(item.line) : undefined,
         mobileCard: {
           title: (item) => String(item.name ?? "未命名任务"),
           subtitle: (item) => taskRosterSubtitle(item),

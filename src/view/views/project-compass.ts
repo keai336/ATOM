@@ -79,6 +79,9 @@ export function registerProjectCompassView(
         title: "项目详情",
         items: rosterItems,
         columns: projectRosterColumns(),
+        app: context.app,
+        sourcePath: (item) => String(item.sourcePath ?? ""),
+        sourceLine: (item) => Number.isFinite(Number(item.line)) ? Number(item.line) : undefined,
         mobileCard: {
           title: (item) => String(item.name ?? "未命名项目"),
           subtitle: (item) => projectRosterSubtitle(item),
@@ -154,18 +157,18 @@ function renderDistributionRows(
     ViewKit.renderEmptyState(container, "暂无分布数据", "当前集合还没有可统计的状态或进度。");
     return;
   }
-  const list = container.createDiv({ cls: "lifeos-distribution-list" });
-  for (const [label, count] of entries) {
-    const percent = total > 0 ? (count / total) * 100 : 0;
-    const row = list.createDiv({ cls: `lifeos-distribution-row ${className(label)}` });
-    row.createDiv({ cls: "lifeos-distribution-label", text: label });
-    row.createDiv({ cls: "lifeos-distribution-count", text: `${count} · ${percent.toFixed(0)}%` });
-    const track = row.createDiv({ cls: "lifeos-distribution-track" });
-    track.createDiv({
-      cls: "lifeos-distribution-bar",
-      attr: { style: `width:${Math.max(4, percent).toFixed(1)}%` }
-    });
-  }
+  ViewKit.renderHorizontalBarSummary(container, {
+    rows: entries.map(([label, count]) => ({
+      label,
+      value: count,
+      meta: `${total > 0 ? (count / total * 100).toFixed(0) : "0"}%`,
+      className: `lifeos-distribution-row ${className(label)}`
+    })),
+    className: "lifeos-distribution-list",
+    chartClassName: "lifeos-distribution-chart",
+    height: Math.max(120, Math.min(240, entries.length * 28 + 36)),
+    valueLabel: (value, row) => `${value} · ${row.meta ?? "0%"}`
+  });
 }
 
 function statusClassName(status: string): string {

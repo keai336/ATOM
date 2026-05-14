@@ -82,6 +82,9 @@ export function registerWalletCollectionView(
         title: "钱包详情",
         items: rosterItems,
         columns: walletRosterColumns(),
+        app: context.app,
+        sourcePath: (item) => String(item.sourcePath ?? ""),
+        sourceLine: (item) => Number.isFinite(Number(item.line)) ? Number(item.line) : undefined,
         mobileCard: {
           title: (item) => String(item.name ?? "未命名钱包"),
           subtitle: (item) => walletRosterSubtitle(item),

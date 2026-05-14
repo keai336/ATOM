@@ -201,18 +201,51 @@
   font-variant-numeric: tabular-nums;
 }
 
-.lifeos-rank-track {
-  width: 88px;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--background-modifier-border);
+.lifeos-horizontal-bar-summary {
+  display: grid;
+  gap: 7px;
+  margin-top: 8px;
 }
 
-.lifeos-rank-bar {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--interactive-accent);
+.lifeos-horizontal-bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  align-items: baseline;
+}
+
+.lifeos-horizontal-bar-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.lifeos-horizontal-bar-meta {
+  grid-column: 1;
+  color: var(--text-muted);
+  font-size: 0.82em;
+  overflow-wrap: anywhere;
+}
+
+.lifeos-horizontal-bar-value {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  justify-self: end;
+  color: var(--text-muted);
+  font-size: 0.84em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lifeos-horizontal-bar-chart {
+  margin-top: 8px;
+  min-width: 0;
+}
+
+.lifeos-horizontal-bar-chart canvas {
+  width: 100%;
 }
 
 .lifeos-debug-body {
@@ -858,53 +891,8 @@
 }
 
 .lifeos-distribution-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  align-items: center;
-}
-
-.lifeos-distribution-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 700;
-}
-
-.lifeos-distribution-count {
-  color: var(--text-muted);
-  font-size: 0.82em;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.lifeos-distribution-track {
-  grid-column: 1 / -1;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--background-modifier-border);
-  overflow: hidden;
-}
-
-.lifeos-distribution-bar {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--interactive-accent);
-}
-
-.lifeos-distribution-row.is-done .lifeos-distribution-bar {
-  background: var(--color-green);
-}
-
-.lifeos-distribution-row.is-paused .lifeos-distribution-bar,
-.lifeos-distribution-row.is-warning .lifeos-distribution-bar {
-  background: var(--color-orange);
-}
-
-.lifeos-distribution-row.is-planned .lifeos-distribution-bar,
-.lifeos-distribution-row.is-muted .lifeos-distribution-bar {
-  background: var(--text-muted);
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--background-modifier-border);
 }
 
 .lifeos-cost-list {

@@ -17,7 +17,7 @@ import { ViewKit } from "../src/view/view-kit";
 import { LifeOSUICore } from "../src/view/uicore";
 import { atomToViewItem, financeCategoryToViewItem, financeDailyToViewItem, livingCostToViewItem, objectToViewItem } from "../src/view/view-items";
 import { registerDefaultViews } from "../src/view/views";
-import { renderTransactionModule } from "../src/view/views/shared";
+import { renderDistributionRows, renderTransactionModule } from "../src/view/views/shared";
 import { LifeOSViewExtensionRegistry, registerLifeOSView, ViewRegistry } from "../src/view/view-registry";
 import type { AtomRecord, ExtensionRecord } from "../src/types";
 
@@ -448,6 +448,8 @@ aliases:
         assert.match(container.text(), /lifeos-uicore-roster/);
         assert.match(container.text(), /lifeos-roster-table/);
         assert.match(container.text(), /lifeos-roster-cards/);
+        assert.match(container.text(), /internal-link/);
+        assert.match(container.text(), /lifeos-table-link/);
         assert.match(container.text(), /钱包资产分布/);
         assert.match(container.text(), /未来现金流/);
         assert.match(container.text(), /钱包/);
@@ -459,6 +461,7 @@ aliases:
         assert.match(container.text(), /lifeos-uicore-roster/);
         assert.match(container.text(), /lifeos-roster-table/);
         assert.match(container.text(), /lifeos-roster-cards/);
+        assert.match(container.text(), /lifeos-table-link/);
         assert.match(container.text(), /人物/);
         assert.match(container.text(), /小明/);
         assert.doesNotMatch(container.text(), /03 人物\/人/);
@@ -468,6 +471,7 @@ aliases:
         assert.match(container.text(), /lifeos-uicore-roster/);
         assert.match(container.text(), /lifeos-roster-table/);
         assert.match(container.text(), /lifeos-roster-cards/);
+        assert.match(container.text(), /lifeos-table-link/);
         assert.match(container.text(), /项目/);
         assert.match(container.text(), /进行中/);
         assert.doesNotMatch(container.text(), /04 项目/);
@@ -477,6 +481,7 @@ aliases:
         assert.match(container.text(), /lifeos-uicore-roster/);
         assert.match(container.text(), /lifeos-roster-table/);
         assert.match(container.text(), /lifeos-roster-cards/);
+        assert.match(container.text(), /lifeos-table-link/);
         assert.match(container.text(), /任务/);
         assert.match(container.text(), /插件任务验收/);
         assert.doesNotMatch(container.text(), /04 项目\/插件任务验收/);
@@ -730,12 +735,21 @@ aliases:
     });
     assert.match(rankHost.text(), /lifeos-rank-list/);
     assert.match(rankHost.text(), /internal-link/);
+    assert.match(rankHost.text(), /lifeos-chartjs-canvas/);
+    assert.doesNotMatch(rankHost.text(), /lifeos-rank-track|lifeos-rank-bar/);
     assert.match(rankHost.text(), /项目A/);
     assert.match(rankHost.text(), /2 个事件/);
 
     findByClass(rankHost, "lifeos-rank-name")?.click();
     assert.equal(openedRank.length, 1);
     assert.match(openedRank[0] ?? "", /\.md$/);
+
+    const distributionHost = new FakeElement("div");
+    renderDistributionRows(distributionHost as never, [["进行中", 2], ["完成", 1]], 3, (label) => label === "完成" ? "is-done" : "is-active");
+    assert.match(distributionHost.text(), /lifeos-distribution-list/);
+    assert.match(distributionHost.text(), /lifeos-chartjs-canvas/);
+    assert.match(distributionHost.text(), /2 · 67%/);
+    assert.doesNotMatch(distributionHost.text(), /lifeos-distribution-track|lifeos-distribution-bar/);
 
     const debugHost = new FakeElement("div");
     ViewKit.renderDebugPanel(debugHost as never, {

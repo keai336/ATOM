@@ -80,6 +80,9 @@ export function registerPersonCompassView(
         title: "人物详情",
         items: rosterItems,
         columns: personRosterColumns(),
+        app: context.app,
+        sourcePath: (item) => String(item.sourcePath ?? ""),
+        sourceLine: (item) => Number.isFinite(Number(item.line)) ? Number(item.line) : undefined,
         mobileCard: {
           title: (item) => String(item.name ?? "未命名人物"),
           subtitle: (item) => personRosterSubtitle(item),

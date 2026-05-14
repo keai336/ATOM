@@ -7,6 +7,8 @@ import { MarkdownParserRuntime } from "./parser/markdown-parser";
 import { executeQuery } from "./query/query-executor";
 import { parseQueryBlock } from "./query/query-parser";
 import { renderQueryError, renderQueryResult } from "./query/query-renderer";
+import { createScriptContext } from "./script/script-context";
+import { ScriptBlockRunner } from "./script/script-runner";
 import { type LifeOSViewExtension, type LifeOSViewExtensionOptions, parseViewBlock } from "./view/view-registry";
 
 const DIAGNOSTICS_VIEW_TYPE = "lifeos-index-diagnostics";
@@ -82,6 +84,17 @@ export default class LifeOSPlugin extends Plugin {
       } catch (error) {
         renderQueryError(el, error);
       }
+    });
+
+    this.registerMarkdownCodeBlockProcessor("lifeos-script", async (source, el) => {
+      if (!this.runtime.status().started) await this.runtime.start();
+      const context = createScriptContext({
+        app: this.app,
+        store: this.runtime.store,
+        consumers: this.runtime.consumers,
+        container: el
+      });
+      await new ScriptBlockRunner().execute(source, context);
     });
 
     this.app.workspace.onLayoutReady(() => {

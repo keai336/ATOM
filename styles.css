@@ -1921,6 +1921,74 @@
   overflow-wrap: anywhere;
 }
 
+.lifeos-script-error-panel,
+.lifeos-script-empty {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 14px;
+  background: var(--background-secondary);
+}
+
+.lifeos-script-error-panel {
+  border-color: var(--color-red);
+}
+
+.lifeos-script-error-title,
+.lifeos-script-empty-title {
+  color: var(--text-normal);
+  font-weight: 750;
+}
+
+.lifeos-script-error-message,
+.lifeos-script-empty-detail {
+  margin-top: 6px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.lifeos-script-error-detail {
+  margin-top: 6px;
+  color: var(--color-orange);
+  font-size: 0.9em;
+}
+
+.lifeos-script-code-frame {
+  margin: 12px 0 0;
+  padding: 10px;
+  overflow-x: auto;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+}
+
+.lifeos-script-code-frame div {
+  display: grid;
+  grid-template-columns: 4ch minmax(0, 1fr);
+  gap: 10px;
+}
+
+.lifeos-script-code-frame .is-error-line {
+  background: color-mix(in srgb, var(--color-red) 14%, transparent);
+}
+
+.lifeos-script-code-line-no {
+  color: var(--text-faint);
+  user-select: none;
+}
+
+.lifeos-script-error-stack {
+  margin-top: 10px;
+}
+
+.lifeos-script-error-stack pre {
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.lifeos-script-error-copy {
+  margin-top: 10px;
+}
+
 @media (max-width: 640px) {
   .lifeos-metrics,
   .lifeos-card-grid {

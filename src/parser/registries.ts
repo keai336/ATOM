@@ -19,10 +19,22 @@ export class AtomTypeRegistry {
     this.definitions.set(definition.type, definition);
   }
 
+  unregister(type: string): boolean {
+    return this.definitions.delete(type);
+  }
+
+  has(type: string): boolean {
+    return this.definitions.has(type);
+  }
+
   resolve(text: string): AtomTypeDefinition {
-    for (const definition of this.definitions.values()) {
+    const definitions = [...this.definitions.values()];
+    for (const definition of definitions.reverse()) {
+      if (definition.type === "event") continue;
       if (definition.matches(text)) return definition;
     }
+    const event = this.definitions.get("event");
+    if (event) return event;
     return {
       type: "event",
       matches: () => true,
@@ -40,6 +52,14 @@ export class ObjectTypeRegistry {
 
   register(definition: ObjectTypeDefinition): void {
     this.definitions.set(definition.objectType, definition);
+  }
+
+  unregister(objectType: string): boolean {
+    return this.definitions.delete(objectType);
+  }
+
+  has(objectType: string): boolean {
+    return this.definitions.has(objectType);
   }
 
   resolve(frontmatter: Record<string, unknown>): ObjectTypeDefinition | null {
@@ -102,4 +122,3 @@ export interface ParsedMarkdownDocument {
   object: ObjectRecord | null;
   atoms: AtomRecord[];
 }
-

@@ -6,6 +6,8 @@ import type { ContractDefinition, ContractRegistryChange } from "../contracts/co
 import { diagnosticsSnapshot } from "../diagnostics";
 import type { IndexStore } from "../index/index-store";
 import { SourceIndexer, type IndexerQueueState, type IndexStatusListener } from "../index/source-indexer";
+import { MarkdownParserRuntime } from "../parser/markdown-parser";
+import { createDefaultAtomRegistry, createDefaultObjectRegistry, type AtomTypeDefinition, type ObjectTypeDefinition } from "../parser/registries";
 import { createIndexStore } from "../index/store-factory";
 import { createDefaultProjectionRegistry } from "../projection/builtin-projections";
 import { ProjectionEngine, type ProjectionDefinition, type ProjectionRegistry } from "../projection/projection-engine";
@@ -34,11 +36,14 @@ export class LifeOSRuntime {
   source: SourceAdapter;
   private readonly contractRegistry = createDefaultContractRegistry();
   private readonly projectionRegistry: ProjectionRegistry = createDefaultProjectionRegistry();
+  private readonly atomRegistry = createDefaultAtomRegistry();
+  private readonly objectRegistry = createDefaultObjectRegistry();
   private started = false;
   private initialScanStarted = false;
   private unregisterVaultEvents: (() => void) | null = null;
   private unregisterContractChanges: (() => void) | null = null;
   private readonly contractChangeTasks = new Set<Promise<void>>();
+  private readonly registryRebuildTasks = new Set<Promise<void>>();
 
   constructor(
     private readonly app: App,
@@ -61,6 +66,10 @@ export class LifeOSRuntime {
     this.indexer = new SourceIndexer({
       source: this.source,
       store: this.store,
+      parser: new MarkdownParserRuntime({
+        atomRegistry: this.atomRegistry,
+        objectRegistry: this.objectRegistry
+      }),
       contracts: this.contractRegistry,
       batchSize: this.settings.maxIndexBatchSize,
       afterDrain: () => this.projectionEngine.rebuildAll(),
@@ -100,7 +109,7 @@ export class LifeOSRuntime {
     this.unregisterVaultEvents = null;
     this.unregisterContractChanges?.();
     this.unregisterContractChanges = null;
-    await Promise.allSettled(this.contractChangeTasks);
+    await Promise.allSettled([...this.contractChangeTasks, ...this.registryRebuildTasks]);
     await this.store?.close();
     this.started = false;
   }
@@ -169,6 +178,30 @@ export class LifeOSRuntime {
     return this.extensions.register(name, renderer, options);
   }
 
+  registerAtomType(definition: AtomTypeDefinition): () => void {
+    this.atomRegistry.register(definition);
+    this.scheduleRegistryRebuild();
+    let active = true;
+    return () => {
+      if (!active) return;
+      active = false;
+      this.atomRegistry.unregister(definition.type);
+      this.scheduleRegistryRebuild();
+    };
+  }
+
+  registerObjectType(definition: ObjectTypeDefinition): () => void {
+    this.objectRegistry.register(definition);
+    this.scheduleRegistryRebuild();
+    let active = true;
+    return () => {
+      if (!active) return;
+      active = false;
+      this.objectRegistry.unregister(definition.objectType);
+      this.scheduleRegistryRebuild();
+    };
+  }
+
   registerProjection(definition: ProjectionDefinition): () => void {
     this.projectionRegistry.register(definition);
     if (this.started) {
@@ -205,6 +238,14 @@ export class LifeOSRuntime {
       }
     }
     await this.projectionEngine.rebuildAll();
+  }
+
+  private scheduleRegistryRebuild(): void {
+    if (!this.started) return;
+    const task = this.rebuildAll()
+      .catch((error) => console.error("LifeOS parser registry rebuild failed", error))
+      .finally(() => this.registryRebuildTasks.delete(task));
+    this.registryRebuildTasks.add(task);
   }
 
   private async affectedContractSourcePaths(namespace: string): Promise<string[]> {

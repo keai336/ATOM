@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { indexedDB } from "fake-indexeddb";
 import { ContractRegistry, type ContractDefinition } from "../src/contracts/contract-registry";
 import { LifeOSRuntime } from "../src/core/LifeOSRuntime";
+import { createLifeOSExtensionAPI } from "../src/api";
 import { MemoryIndexStore } from "../src/index/memory-index-store";
 import { SourceIndexer } from "../src/index/source-indexer";
 import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markdown-parser";
@@ -107,6 +108,71 @@ describe("Contract hot-swap", () => {
     unregister();
     await waitFor(async () => (await runtime.store.queryExtensions({ namespace: "mood" })).length === 0);
     assert.doesNotMatch((await runtime.diagnostics()).contractFingerprint, /\bmood@1\b/);
+    await runtime.stop();
+  });
+
+  it("exposes unified Extension SDK API for atom, projection, view, store, and diagnostics", async () => {
+    const snapshot = snapshotFromMarkdown("Areas/Reading.md", `---
+tags: [reading-area]
+---
+- Finished chapter READ:42
+`);
+    const runtime = new LifeOSRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId: `extension-sdk-${Date.now()}`
+    });
+    runtime.source = new SnapshotSourceAdapter([snapshot]);
+    const api = createLifeOSExtensionAPI(runtime);
+
+    const unregisterAtom = api.registerAtomType({
+      type: "reading",
+      matches: (text) => /\bREAD\s*:/i.test(text),
+      parseValue: (text) => ({ pages: Number(text.match(/\bREAD\s*:\s*(\d+)/i)?.[1] ?? 0) })
+    });
+    const unregisterObject = api.registerObjectType({
+      objectType: "readingArea",
+      supertags: ["reading-area"],
+      version: "readingArea@1"
+    });
+
+    await api.rebuildIndex();
+    assert.equal((await api.store.queryAtoms({ atomType: "reading" })).length, 1);
+    assert.equal((await api.store.queryObjects({ objectType: "readingArea" })).length, 1);
+    assert.equal("reset" in api.store, false);
+
+    const unregisterProjection = api.registerProjection({
+      namespace: "readingSummary",
+      version: "readingSummary@1",
+      async compute(store) {
+        const atoms = await store.queryAtoms({ atomType: "reading" });
+        return [{
+          projectionId: "readingSummary:all",
+          namespace: "readingSummary",
+          key: "all",
+          payload: { count: atoms.length },
+          dependencies: atoms.map((atom) => atom.sourcePath),
+          dirty: false,
+          computedAt: Date.now(),
+          version: "readingSummary@1"
+        }];
+      }
+    });
+    await waitFor(async () => (await api.store.queryProjections({ namespace: "readingSummary" })).length === 1);
+
+    const unregisterView = api.registerView("sdk-reading", () => undefined, { description: "SDK reading test" });
+    assert.equal(runtime.views.has("sdk-reading"), true);
+    assert.deepEqual(runtime.extensions.list(), [{ id: "sdk-reading", description: "SDK reading test", source: "extension" }]);
+    assert.equal((await api.diagnostics()).sourceFiles, 1);
+
+    unregisterView();
+    unregisterProjection();
+    unregisterObject();
+    unregisterAtom();
+    await waitFor(async () => (await api.store.queryAtoms({ atomType: "reading" })).length === 0);
+    await waitFor(async () => (await api.store.queryObjects({ objectType: "readingArea" })).length === 0);
+    assert.equal(runtime.views.has("sdk-reading"), false);
     await runtime.stop();
   });
 });

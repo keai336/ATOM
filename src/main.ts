@@ -10,6 +10,7 @@ import { renderQueryError, renderQueryResult } from "./query/query-renderer";
 import { createScriptContext } from "./script/script-context";
 import { ScriptBlockRunner } from "./script/script-runner";
 import { type LifeOSViewExtension, type LifeOSViewExtensionOptions, parseViewBlock } from "./view/view-registry";
+import { createLifeOSExtensionAPI, type LifeOSExtensionAPI } from "./api";
 
 const DIAGNOSTICS_VIEW_TYPE = "lifeos-index-diagnostics";
 
@@ -123,6 +124,10 @@ export default class LifeOSPlugin extends Plugin {
 
   registerLifeOSView(name: string, renderer: LifeOSViewExtension, options?: LifeOSViewExtensionOptions): () => void {
     return this.runtime.registerViewExtension(name, renderer, options);
+  }
+
+  getAPI(): LifeOSExtensionAPI {
+    return createLifeOSExtensionAPI(this.runtime);
   }
 
   private insertViewBlock(checking: boolean, viewType: string): boolean {

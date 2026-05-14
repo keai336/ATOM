@@ -138,17 +138,17 @@ function renderBirthdayRadar(container: HTMLElement, context: { app: App }, item
         ? { item, birthday, days }
         : null;
     })
-    .filter((entry): entry is { item: Record<string, unknown>; birthday: Record<string, unknown>; days: number } => !!entry)
+    .filter((entry): entry is { item: Record<string, unknown>; birthday: Record<string, unknown>; days: number } => !!entry && entry.days <= limit)
     .sort((left, right) => left.days - right.days);
 
   const top = upcoming.slice(0, Math.max(1, limit));
   const body = ViewKit.renderModuleShell(container, {
-    title: "生日雷达",
+    title: `未来${limit}天生日`,
     count: top.length,
-    detail: upcoming.length ? `Top ${top.length}/${upcoming.length}` : "近期生日"
+    detail: upcoming.length ? `${top.length}/${upcoming.length}` : "近期生日"
   });
   if (!upcoming.length) {
-    ViewKit.renderEmptyState(body, "近期没有生日记录", "人物对象缺少生日字段，或生日格式暂不可识别。");
+    ViewKit.renderEmptyState(body, `未来${limit}天没有生日记录`, "人物对象缺少生日字段，或生日不在当前窗口内。");
     return;
   }
 

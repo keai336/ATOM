@@ -1,6 +1,6 @@
 {
   "name": "lifeos-indexeddb-runtime",
-  "version": "0.1.0-alpha.77",
+  "version": "0.1.0-alpha.78",
   "private": true,
   "description": "LifeOS Obsidian plugin runtime backed by rebuildable IndexedDB indexes.",
   "main": "main.js",

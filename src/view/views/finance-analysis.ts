@@ -111,8 +111,8 @@ function renderFinanceDashboard(
     className: "lifeos-finance-chart is-category"
   });
   renderBarChartModule(grid, context, {
-    title: "账户现金流",
-    detail: "点击账户打开钱包对象",
+    title: "按钱包汇总",
+    detail: "账户现金流 · 点击账户打开钱包对象",
     rows: (analysis.account.items as Array<Record<string, unknown>>).map((item) => ({
       label: String(item.method ?? "未归属账户"),
       value: Number(item.net ?? 0),

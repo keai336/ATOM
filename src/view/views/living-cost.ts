@@ -144,15 +144,15 @@ interface LivingCostTrendPoint {
 
 function renderLivingCostTrendModule(container: HTMLElement, items: Array<Record<string, unknown>>): void {
   const host = container.createDiv();
-  let mode: LivingCostTrendMode = "week";
+  let mode: LivingCostTrendMode = "month";
   const render = () => {
     host.empty();
     const trend = buildLivingCostTrend(items, mode);
     const hasValue = trend.some((point) => point.expected !== 0 || point.actual !== 0);
     LifeOSUICore.renderLineChart(host, {
-      title: "成本趋势",
+      title: "月度成本趋势",
       count: items.length,
-      detail: "预期/实际日均 · 周/月/年",
+      detail: "预期/实际日均 · 月度默认，可切换周/月/年",
       height: 310,
       className: "lifeos-living-cost-trend",
       svgClassName: "lifeos-cost-trend-svg",

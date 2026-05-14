@@ -496,7 +496,7 @@ aliases:
         assert.match(container.text(), /lifeos-uicore-page-stack/);
         assert.match(container.text(), /lifeos-uicore-chart-shell/);
         assert.match(container.text(), /lifeos-uicore-bounded-list/);
-        assert.match(container.text(), /成本趋势/);
+        assert.match(container.text(), /月度成本趋势/);
         assert.match(container.text(), /预期/);
         assert.match(container.text(), /实际/);
         assert.match(container.text(), /lifeos-filterbar-facets/);
@@ -507,6 +507,7 @@ aliases:
         assert.match(container.text(), /lifeos-uicore-chart-shell/);
         assert.match(container.text(), /现金流趋势/);
         assert.match(container.text(), /分类收支图/);
+        assert.match(container.text(), /按钱包汇总/);
         assert.match(container.text(), /账户现金流/);
         assert.match(container.text(), /TOP 交易/);
         assert.match(container.text(), /lifeos-filterbar-facets/);
@@ -577,10 +578,11 @@ aliases:
     await registry.render("person-compass", container as never, context, {});
     const rendered = container.text();
 
-    assert.match(rendered, /生日雷达/);
-    assert.match(rendered, /Top 2\/2/);
+    assert.match(rendered, /未来30天生日/);
+    assert.match(rendered, /1\/1/);
     assert.match(rendered, /D-3/);
-    assert.ok(rendered.indexOf("近生日") < rendered.indexOf("远生日"));
+    const birthdayModule = rendered.slice(0, rendered.indexOf("互动时长排行"));
+    assert.doesNotMatch(birthdayModule, /远生日/);
   });
 
   it("project compass renders status and progress distributions", async () => {
@@ -676,7 +678,7 @@ aliases:
     const rendered = container.text();
 
     assert.match(rendered, /在役日均/);
-    assert.match(rendered, /成本趋势/);
+    assert.match(rendered, /月度成本趋势/);
     assert.match(rendered, /lifeos-uicore-chart-fallback/);
     assert.match(rendered, /预期/);
     assert.match(rendered, /实际/);

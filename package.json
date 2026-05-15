@@ -1,6 +1,6 @@
 {
   "name": "lifeos-indexeddb-runtime",
-  "version": "0.1.0-alpha.85",
+  "version": "1.1.0-alpha.1",
   "private": true,
   "description": "LifeOS Obsidian plugin runtime backed by rebuildable IndexedDB indexes.",
   "main": "main.js",
@@ -16,7 +16,7 @@
     "test": "node --test --import tsx tests/*.test.ts",
     "test:coverage": "node --test --experimental-test-coverage --import tsx tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "release:prepare": "npm run build && node scripts/prepare-release.mjs"
+    "release:prepare": "node scripts/release-prepare.mjs"
   },
   "keywords": [
     "obsidian",

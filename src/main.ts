@@ -1,4 +1,4 @@
-import { ItemView, MarkdownView, Notice, Plugin, WorkspaceLeaf } from "obsidian";
+import { ItemView, MarkdownView, Modal, Notice, Plugin, Setting, WorkspaceLeaf } from "obsidian";
 import { LifeOSRuntime } from "./core/LifeOSRuntime";
 import { DEFAULT_SETTINGS } from "./settings/defaults";
 import { LifeOSSettingTab } from "./settings/SettingsTab";
@@ -13,6 +13,7 @@ import { type LifeOSViewExtension, type LifeOSViewExtensionOptions, parseViewBlo
 import { createLifeOSExtensionAPI, type LifeOSExtensionAPI } from "./api";
 
 const DIAGNOSTICS_VIEW_TYPE = "lifeos-index-diagnostics";
+const CONTRACT_EXPLORER_VIEW_TYPE = "lifeos-contract-explorer";
 
 export default class LifeOSPlugin extends Plugin {
   settings: LifeOSSettings = DEFAULT_SETTINGS;
@@ -23,6 +24,7 @@ export default class LifeOSPlugin extends Plugin {
     this.addSettingTab(new LifeOSSettingTab(this.app, this));
     this.runtime = new LifeOSRuntime(this.app, this.settings);
     this.registerView(DIAGNOSTICS_VIEW_TYPE, (leaf) => new DiagnosticsView(leaf, this));
+    this.registerView(CONTRACT_EXPLORER_VIEW_TYPE, (leaf) => new ContractExplorerView(leaf, this));
 
     this.addCommand({
       id: "lifeos-rebuild-index",
@@ -55,6 +57,26 @@ export default class LifeOSPlugin extends Plugin {
       id: "lifeos-open-diagnostics",
       name: "LifeOS: open diagnostics",
       callback: () => this.openDiagnostics()
+    });
+    this.addCommand({
+      id: "lifeos-open-contract-explorer",
+      name: "LifeOS: open contract explorer",
+      callback: () => this.openContractExplorer()
+    });
+    this.addCommand({
+      id: "lifeos-insert-contract-template",
+      name: "LifeOS: insert contract template",
+      checkCallback: (checking) => this.insertContractTemplate(checking)
+    });
+    this.addCommand({
+      id: "lifeos-insert-contract-view",
+      name: "LifeOS: insert contract view",
+      checkCallback: (checking) => this.insertContractView(checking)
+    });
+    this.addCommand({
+      id: "lifeos-create-contract-object-note",
+      name: "LifeOS: create contract object note",
+      callback: () => this.createContractObjectNote()
     });
     this.addCommand({
       id: "lifeos-export-diagnostics",
@@ -137,10 +159,70 @@ export default class LifeOSPlugin extends Plugin {
     return true;
   }
 
-  private async openDiagnostics(): Promise<void> {
+  private insertContractTemplate(checking: boolean): boolean {
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view) return false;
+    if (!checking) new ContractTemplateModal(this, "editor").open();
+    return true;
+  }
+
+  private insertContractView(checking: boolean): boolean {
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view) return false;
+    if (!checking) new ContractTemplateModal(this, "editor", "view").open();
+    return true;
+  }
+
+  private createContractObjectNote(): void {
+    new ContractTemplateModal(this, "new-note", "object").open();
+  }
+
+  async openDiagnostics(): Promise<void> {
     const leaf = this.app.workspace.getLeaf(true);
     await leaf.setViewState({ type: DIAGNOSTICS_VIEW_TYPE, active: true });
     this.app.workspace.revealLeaf(leaf);
+  }
+
+  async openContractExplorer(): Promise<void> {
+    const leaf = this.app.workspace.getLeaf(true);
+    await leaf.setViewState({ type: CONTRACT_EXPLORER_VIEW_TYPE, active: true });
+    this.app.workspace.revealLeaf(leaf);
+  }
+
+  async insertRenderedContractTemplate(templateId: string, params: Record<string, unknown>, targetOverride?: "editor" | "new-note" | "clipboard"): Promise<void> {
+    const found = this.runtime.applicationContracts.findTemplate(templateId);
+    if (!found) throw new Error(`Unknown template ${templateId}`);
+    const target = targetOverride ?? found.template.target;
+    const currentPath = this.app.workspace.getActiveFile()?.path;
+    const markdown = await this.runtime.applicationContracts.renderTemplate(templateId, params, { currentPath });
+    if (target === "new-note") {
+      const requestedName = String(params.name ?? found.template.label ?? "LifeOS contract note").trim() || "LifeOS contract note";
+      const path = await this.nextAvailablePath(`${requestedName}.md`);
+      await this.app.vault.create(path, markdown);
+      await this.app.workspace.openLinkText(path, path, false);
+      new Notice(`LifeOS contract note created: ${path}`);
+      return;
+    }
+    if (target === "clipboard") {
+      await navigator.clipboard?.writeText(markdown);
+      new Notice("LifeOS contract template copied");
+      return;
+    }
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view) throw new Error("An active Markdown editor is required.");
+    view.editor.replaceSelection(markdown.endsWith("\n") ? markdown : `${markdown}\n`);
+    new Notice(`Inserted ${found.contract.label}: ${found.template.label}`);
+  }
+
+  private async nextAvailablePath(fileName: string): Promise<string> {
+    const base = fileName.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").replace(/\.md$/i, "");
+    let path = `${base}.md`;
+    let counter = 2;
+    while (this.app.vault.getAbstractFileByPath(path)) {
+      path = `${base} ${counter}.md`;
+      counter += 1;
+    }
+    return path;
   }
 
   private async exportDiagnostics(): Promise<void> {
@@ -273,4 +355,148 @@ class DiagnosticsView extends ItemView {
       consumers: this.plugin.runtime.consumers
     });
   }
+}
+
+class ContractExplorerView extends ItemView {
+  constructor(leaf: WorkspaceLeaf, private readonly plugin: LifeOSPlugin) {
+    super(leaf);
+  }
+
+  getViewType(): string {
+    return CONTRACT_EXPLORER_VIEW_TYPE;
+  }
+
+  getDisplayText(): string {
+    return "LifeOS Contract Explorer";
+  }
+
+  async onOpen(): Promise<void> {
+    if (!this.plugin.runtime.status().started) await this.plugin.runtime.start();
+    await this.plugin.runtime.views.render("contract-explorer", this.containerEl.children[1] as HTMLElement, {
+      app: this.plugin.app,
+      consumers: this.plugin.runtime.consumers
+    });
+  }
+}
+
+class ContractTemplateModal extends Modal {
+  private selectedContractId = "";
+  private selectedTemplateId = "";
+  private params: Record<string, unknown> = {};
+
+  constructor(
+    private readonly plugin: LifeOSPlugin,
+    private readonly target?: "editor" | "new-note" | "clipboard",
+    private readonly kind?: "atom" | "object" | "view" | "example" | "migration"
+  ) {
+    super(plugin.app);
+  }
+
+  onOpen(): void {
+    this.render();
+  }
+
+  private render(): void {
+    const { contentEl } = this;
+    contentEl.empty();
+    contentEl.createEl("h2", { text: "Insert contract template" });
+    const contracts = this.plugin.runtime.applicationContracts.list().filter((contract) =>
+      contract.templates.some((template) => this.matchesTemplate(template))
+    );
+    if (!contracts.length) {
+      contentEl.createDiv({ text: "No matching contract templates." });
+      return;
+    }
+    if (!this.selectedContractId || !contracts.some((contract) => contract.id === this.selectedContractId)) {
+      this.selectedContractId = contracts[0].id;
+    }
+    const selectedContract = contracts.find((contract) => contract.id === this.selectedContractId) ?? contracts[0];
+    const templates = selectedContract.templates.filter((template) => this.matchesTemplate(template));
+    if (!this.selectedTemplateId || !templates.some((template) => template.id === this.selectedTemplateId)) {
+      this.selectedTemplateId = templates[0]?.id ?? "";
+      this.params = {};
+    }
+    const selectedTemplate = templates.find((template) => template.id === this.selectedTemplateId) ?? templates[0];
+
+    new Setting(contentEl)
+      .setName("Contract")
+      .addDropdown((dropdown) => {
+        for (const contract of contracts) dropdown.addOption(contract.id, contract.label);
+        dropdown.setValue(selectedContract.id);
+        dropdown.onChange((value) => {
+          this.selectedContractId = value;
+          this.selectedTemplateId = "";
+          this.params = {};
+          this.render();
+        });
+      });
+
+    new Setting(contentEl)
+      .setName("Template")
+      .addDropdown((dropdown) => {
+        for (const template of templates) dropdown.addOption(template.id, `${template.label} (${template.kind})`);
+        dropdown.setValue(selectedTemplate.id);
+        dropdown.onChange((value) => {
+          this.selectedTemplateId = value;
+          this.params = {};
+          this.render();
+        });
+      });
+
+    for (const field of selectedTemplate.fields ?? []) {
+      const current = this.params[field.name] ?? defaultModalFieldValue(field.default);
+      this.params[field.name] = current;
+      new Setting(contentEl)
+        .setName(field.label)
+        .setDesc(field.description ?? "")
+        .addText((text) => {
+          text.setValue(String(current ?? ""));
+          text.onChange((value) => {
+            this.params[field.name] = field.type === "number" ? Number(value) : value;
+            this.updatePreview(selectedContract.id, selectedTemplate.id);
+          });
+        });
+    }
+
+    const preview = contentEl.createEl("pre", { cls: "lifeos-contract-template-preview" });
+    preview.setAttribute("data-preview", "1");
+    void this.updatePreview(selectedContract.id, selectedTemplate.id);
+
+    new Setting(contentEl)
+      .addButton((button) => button
+        .setButtonText(selectedTemplate.target === "new-note" || this.target === "new-note" ? "Create" : "Insert")
+        .setCta()
+        .onClick(async () => {
+          await this.plugin.insertRenderedContractTemplate(`${selectedContract.id}:${selectedTemplate.id}`, this.params, this.target);
+          this.close();
+        }));
+  }
+
+  private matchesTemplate(template: { kind: string; target: string }): boolean {
+    if (this.kind && template.kind !== this.kind) return false;
+    if (this.target === "new-note") return template.target === "new-note";
+    if (this.target === "editor") return template.target === "editor";
+    if (this.target === "clipboard") return template.target === "clipboard";
+    return true;
+  }
+
+  private async updatePreview(contractId: string, templateId: string): Promise<void> {
+    const preview = this.contentEl.querySelector("[data-preview='1']");
+    if (!preview) return;
+    try {
+      preview.textContent = await this.plugin.runtime.applicationContracts.renderTemplate(`${contractId}:${templateId}`, this.params, {
+        currentPath: this.plugin.app.workspace.getActiveFile()?.path
+      });
+    } catch (error) {
+      preview.textContent = error instanceof Error ? error.message : String(error);
+    }
+  }
+}
+
+function defaultModalFieldValue(value: unknown): unknown {
+  if (value === "{{today}}") {
+    const date = new Date();
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  }
+  return value ?? "";
 }

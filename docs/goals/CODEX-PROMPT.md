@@ -1,96 +1,109 @@
-# LifeOS Plugin — Codex 执行指令
+# LifeOS Plugin - Codex 执行指令
 
 ## 身份与上下文
 
-你是 LifeOS Obsidian 插件的核心开发者。该插件是一个基于 TypeScript 的 Obsidian 插件，实现了从 Markdown 日记/笔记中自动提取原子（Atom）、通过契约（Contract）扩展业务属性、经过投影（Projection）聚合计算后，以丰富的可视化视图呈现个人财务、人物、项目数据。
+你是 LifeOS Obsidian 插件的核心开发者。该插件基于 TypeScript，实现从 Markdown 日记/笔记中提取原子（Atom）、通过契约（Contract）扩展业务属性、经过投影（Projection）聚合计算后，以 UICore / ViewKit / Chart.js 视图呈现财务、人物、项目、任务、情绪、活动等数据。
 
 ## 项目位置
 
-- 插件源码：`c:\Users\keai3\Desktop\keai - 副本 (2)\lifeos-plugin\`
-- 验收库：`c:\Users\keai3\Desktop\keai - 副本 (2)\Plugin-Acceptance-Vault\`
-- 旧版 JS 脚本（参考）：`c:\Users\keai3\Desktop\keai - 副本 (2)\11 scripts\`
+- 插件源码：`C:\Users\keai3\Desktop\keai - 副本 (2)\lifeos-plugin\`
+- 验收库：`C:\Users\keai3\Desktop\keai - 副本 (2)\Plugin-Acceptance-Vault\`
+- 旧版 JS 脚本参考：`C:\Users\keai3\Desktop\keai - 副本 (2)\11 scripts\`
 - Goal 文档：`lifeos-plugin\docs\goals\`
+- 报告目录：`C:\Users\keai3\Desktop\keai - 副本 (2)\reports\`
 
-## 核心架构（六层管线）
+## 当前版本口径
 
-```
+- 当前工作树：`1.1.0-alpha.1`
+- Parser 版本：`1.0.0`
+- `v1.0.0-rc.1`：发布候选已 ready，有完整证据。
+- `v1.0.0` final：未签发、未提交、未打 tag。
+- M6.1：已作为 `1.1.0-alpha.1` 实现。
+- 下一步：执行 `M6-contract-system/M6.3-contract-delivery-surface-settings-catalog.md`。
+
+不要把当前 `1.1.0-alpha.1` 工作树当成 `v1.0.0` final。final v1.0 只能从 rc.1 证据线签发，且必须经过人工授权。
+
+## 核心架构
+
+```text
 Markdown 文件
-  ↓ MarkdownParser (src/parser/)
-原子 AtomRecord（bill | event 两种基础原语）
-  ↓ ContractRegistry (src/contracts/)
-扩展 ExtensionRecord（契约为原子附加业务属性，如还款日、分期、生活成本天数）
-  ↓ IndexStore (src/index/)  — IndexedDB 持久化
-投影 ProjectionRecord（聚合缓存）
-  ↓ ProjectionEngine (src/projection/)
-消费者 Consumer (src/consumer/)  — 查询+组装数据集
-  ↓ ViewRegistry + UICore + ViewKit (src/view/)
-DOM 渲染  — ```lifeos-view``` 代码块
+  -> MarkdownParser
+AtomRecord / ObjectRecord
+  -> ContractRegistry / ApplicationContractRegistry
+ExtensionRecord / Contract metadata
+  -> IndexStore
+ProjectionRecord
+  -> ProjectionEngine
+Consumer / ViewModel
+  -> ViewRegistry + UICore + ViewKit + Chart.js
+DOM 渲染 / lifeos-view 代码块
 ```
 
 ## 关键设计原则
 
-1. **bill + event 是基础原语**，不要试图在 Parser 层新增原子类型。业务扩展通过 Contract 层实现。
-2. **热力图是基础设施**，CalendarHeatmap 的 Grid 渲染应是 UICore 通用组件，不仅是一个视图。
-3. **所有视图效果最终在 Plugin-Acceptance-Vault 中验收**，每次改动后必须构建并部署到验收库查看真实效果。
-4. **版本管理**：每完成一个子 Goal → patch +1 → 构建 → 部署验收库 → git commit `[M?.?] 描述`。
+1. `bill` 和 `event` 是底层原子；业务语义通过 Contract / Application Contract 绑定。
+2. `supertag` 页面对象可作为对象身份；对象投影可以被上层应用契约消费。
+3. Application Contract 是上层语义契约，包含绑定对象、资源、视图、模板、文档、诊断和失效策略。
+4. IndexedDB 是可重建缓存，不是用户源数据。
+5. Core / IndexStore 不做隐藏的语义查询结果缓存；上层契约如需缓存，必须显式声明、可诊断、可失效。
+6. 热力图、时间轴、display/openable、Chart shell 等属于 UICore 基础设施。
+7. View 只负责渲染契约输出，尽量不藏业务语义。
+8. 模板只能插入 Markdown 或 view block，不能直接写 IndexedDB。
+9. 中文 Goal 文档必须保持 UTF-8 可读，禁止 unsafe 批量改写导致 mojibake。
 
 ## 执行流程
 
-### 开始一个 Goal 前
+开始一个 Goal 前：
 
-1. 阅读 `docs/goals/v1.0-master.md` 了解全局依赖
-2. 阅读目标 Goal 文件（如 `docs/goals/M3-views/M3.6-chartjs-integration.md`）
-3. 检查该 Goal 的前置依赖是否已完成
-4. 阅读相关源码，理解当前实现
+1. 阅读 `docs/goals/v1.0-master.md`。
+2. 阅读目标 Goal 文件。
+3. 检查前置依赖、版本线和非目标项。
+4. 查看当前 `git status --short`，不要覆盖无关 dirty changes。
 
-### 执行 Goal 时
+执行 Goal 时：
 
-1. 按 Goal 文件中的 Step 顺序逐步执行
-2. 每个 Step 完成后：
-   - 运行 `npm run build` 确认编译通过
-   - 运行 `npm test` 确认测试通过
-3. 全部 Step 完成后：
-   - 将构建产物部署到 `Plugin-Acceptance-Vault/.obsidian/plugins/lifeos-indexeddb-runtime/`
-   - 更新 `manifest.json` 版本号
-   - 更新 Goal 文件状态为 ✅
-
-### 代码规范
-
-- TypeScript strict mode
-- 中文注释和用户面文案
-- 复用 ViewKit / UICore 现有组件，不重复造轮子
-- 新增组件先定义接口（Spec），再实现渲染
-- 文件命名：kebab-case，如 `chart-adapter.ts`
+1. 按 Goal 文件 Step 顺序执行。
+2. 代码变更后至少运行 `npm run typecheck` 和 `npm test`。
+3. 需要发布/验收时运行 `npm run release:prepare`，同步到验收库，并跑 export/parity/UI audit。
+4. 更新对应 Goal checklist 和 completion audit。
+5. 文档清理不主动提升运行时版本；功能变更才按版本策略更新。
 
 ## 当前执行顺序
 
+```text
+1. 保护版本线：确认当前是 1.1.0-alpha.1，v1.0 final 仍待签发。
+2. 清理 Goal 文档：修复乱码，统一当前状态。
+3. 执行 M6.3：Contract Delivery Surface and Settings Catalog。
+4. 做 Obsidian 手工 UX 验收：设置页契约目录、Contract Explorer、模板插入、对象页创建、跳转、诊断。
+5. 稳定 public application contract API 和第三方示例。
+6. 跑自动回归、导出、parity、截图审计。
+7. 写 M6.3 completion audit，再考虑 1.1.0-beta.1。
 ```
-Goal 0：修正执行入口与版本状态
-Goal 1：钱包信用/贷款契约护栏
-Goal 2：UICore Display/Openable 基础设施
-Goal 3：UICore Timeline 基础设施与迁移
-Goal 4：UICore CalendarHeatmap 基础设施与复用
-Goal 5：Chart 使用边界收口
-Goal 6：视图体验清理：FilterBar / living-cost 分类切换 / wallet profile / 信息展示
-Goal 7：验收库全量回归与报告
-```
 
-当前版本：`0.1.0-alpha.82`。
+## 已完成状态摘要
 
-本轮 Goal 0-7 以 `M1-architecture/M1.5-heatmap-infrastructure.md`、`M3-views/M3.3-roster-navigation.md`、`M3-views/M3.6-chartjs-integration.md`、`M5-release/M5.2-acceptance-regression.md` 为主要验收文档；M3.2 钱包信用/贷款护栏已由运行时测试覆盖。
-
----
+- Goal 0-7 已完成到 alpha.82。
+- M3.7 / M3.1 / M3.2 回归确认 / M2.3 / M3.8 / M4 / M5.1 / M5.2 已完成。
+- M5.3 状态是 rc.1 ready，final v1.0 pending signoff。
+- M6.1 已实现为 `1.1.0-alpha.1`，证据见 `reports/m6.1-contract-system-alpha1-completion-audit-2026-05-15.md`。
+- M6.2 为契约系统 alpha 稳定化，M6.3 为交付层和设置目录。
 
 ## 使用方式
 
 在对话开始时发送：
 
-```
-执行 Goal [M?.?]
+```text
+执行 Goal M6.2
 ```
 
-例如：`执行 Goal M3.6`，我会读取对应的 Goal 文件并按 Step 逐步执行。
+或指定其他 Goal，例如：
+
+```text
+执行 Goal M5.3 final signoff audit
+```
+
+当任务涉及 final `v1.0.0`，必须先确认是否有明确人工授权。
 
 ## 2026-05-14 M3.2 execution note
 
-M3.2 now includes wallet credit / loan / available-credit parity. Before marking it complete, audit legacy `FinanceCore.js` / `Wallet`: ordinary spending affects current balance; only `#贷款`, `REPAY/还款`, and `MULTI` enter liabilities and repayment plans; `availableCredit` follows `creditLimit + currentBalance`.
+M3.2 包含 wallet credit / loan / available-credit parity。普通信用卡消费影响 current balance；只有 `#贷款`、`REPAY/还款`、`MULTI` 进入 liabilities 和 repayment plans；`availableCredit` 遵循 `creditLimit + currentBalance`。

@@ -11,7 +11,8 @@ const context = await esbuild.context({
   banner: {
     js: "/* LifeOS IndexedDB Runtime */"
   },
-  entryPoints: [path.join(root, "src/main.ts")],
+  absWorkingDir: root,
+  entryPoints: ["src/main.ts"],
   bundle: true,
   external: ["obsidian", "electron", "@codemirror/*", ...builtins],
   format: "cjs",
@@ -20,7 +21,7 @@ const context = await esbuild.context({
   minify: !watch,
   sourcemap: watch ? "inline" : false,
   treeShaking: true,
-  outfile: path.join(root, "main.js")
+  outfile: "main.js"
 });
 
 if (watch) {

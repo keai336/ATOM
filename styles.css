@@ -239,13 +239,36 @@
   white-space: nowrap;
 }
 
-.lifeos-horizontal-bar-chart {
-  margin-top: 8px;
-  min-width: 0;
+.lifeos-microbar-track {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 12%, transparent);
 }
 
-.lifeos-horizontal-bar-chart canvas {
-  width: 100%;
+.lifeos-microbar-fill {
+  height: 100%;
+  min-width: 3px;
+  border-radius: inherit;
+  background: var(--color-blue);
+}
+
+.lifeos-microbar-fill.is-positive {
+  background: var(--color-green);
+}
+
+.lifeos-microbar-fill.is-negative {
+  background: var(--color-red);
+}
+
+.lifeos-microbar-fill.is-warning {
+  background: var(--color-orange);
+}
+
+.lifeos-microbar-fill.is-muted {
+  background: var(--text-muted);
 }
 
 .lifeos-debug-body {
@@ -1975,6 +1998,89 @@
 
 .lifeos-script-error-copy {
   margin-top: 10px;
+}
+
+.lifeos-contract-explorer {
+  display: grid;
+  gap: 14px;
+}
+
+.lifeos-settings-contract-surface {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.lifeos-settings-contract-note {
+  color: var(--text-muted);
+  font-size: 0.92em;
+}
+
+.lifeos-settings-contract-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.lifeos-contract-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  padding-bottom: 8px;
+}
+
+.lifeos-contract-tabs button {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  background: var(--background-secondary);
+}
+
+.lifeos-contract-tabs button.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
+
+.lifeos-contract-body input[type="search"] {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.lifeos-contract-detail-group,
+.lifeos-contract-template-group {
+  margin-top: 14px;
+}
+
+.lifeos-contract-template {
+  border-top: 1px solid var(--background-modifier-border);
+  padding: 10px 0;
+}
+
+.lifeos-contract-template-title {
+  font-weight: 700;
+}
+
+.lifeos-contract-template-desc {
+  color: var(--text-muted);
+  font-size: 0.9em;
+  margin-top: 2px;
+}
+
+.lifeos-contract-template pre,
+.lifeos-contract-template-preview {
+  margin: 8px 0 0;
+  padding: 10px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+}
+
+.lifeos-warning {
+  color: var(--color-orange);
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 640px) {

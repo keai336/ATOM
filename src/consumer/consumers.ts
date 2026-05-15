@@ -64,7 +64,13 @@ export class WalletConsumer {
   }
 
   async collection(): Promise<WalletCollectionDataset> {
-    const dataset = await liveObjectSummaryDataset(this.store, "walletSummary", "wallet");
+    const startedAt = perfNow();
+    const projectionStartedAt = perfNow();
+    const projectionDataset = await cleanObjectProjectionDataset(this.store, "walletSummary", "wallet");
+    const projectionMs = elapsedMs(projectionStartedAt);
+    const liveStartedAt = perfNow();
+    const dataset = projectionDataset ?? await liveObjectSummaryDataset(this.store, "walletSummary", "wallet");
+    const liveMs = projectionDataset ? 0 : elapsedMs(liveStartedAt);
     const totalBalance = dataset.items.reduce((sum, item) => sum + Number(item.balance ?? item.totalAmount ?? 0), 0);
     const cashBalance = dataset.items.reduce((sum, item) => {
       const explicit = Number(item.positiveBalance);
@@ -74,7 +80,9 @@ export class WalletConsumer {
     const liabilities = dataset.items.reduce((sum, item) => sum + Number(item.liabilities ?? 0), 0);
     const availableCredit = dataset.items.reduce((sum, item) => sum + Number(item.availableCredit ?? 0), 0);
     const futureBillCount = dataset.items.reduce((sum, item) => sum + Number(item.futureBillCount ?? 0), 0);
+    const futureBillsStartedAt = perfNow();
     const futureBills = await walletCollectionFutureBills(this.store);
+    const futureBillsMs = elapsedMs(futureBillsStartedAt);
     const futureInflow = futureBills.filter((bill) => bill.value > 0).reduce((sum, bill) => sum + bill.value, 0);
     const futureOutflow = futureBills.filter((bill) => bill.value < 0).reduce((sum, bill) => sum + bill.value, 0);
     return {
@@ -89,7 +97,12 @@ export class WalletConsumer {
         availableCredit,
         futureBillCount,
         futureInflow,
-        futureOutflow
+        futureOutflow,
+        "telemetry.consumerQueryMs": elapsedMs(startedAt),
+        "telemetry.walletProjectionQueryMs": projectionMs,
+        "telemetry.walletLiveFallbackMs": liveMs,
+        "telemetry.walletFutureBillsQueryMs": futureBillsMs,
+        "telemetry.walletCollectionSource": dataset.source
       }
     };
   }
@@ -430,6 +443,29 @@ async function projectionDataset(store: IndexStore, namespace: string): Promise<
   };
 }
 
+async function cleanObjectProjectionDataset(
+  store: IndexStore,
+  namespace: string,
+  objectType: string
+): Promise<LifeOSDataset<ProjectionRecord["payload"]> | null> {
+  const projections = await store.queryProjections({ namespace });
+  const clean = projections.filter((projection) => !projection.dirty);
+  if (!clean.length || clean.length !== projections.length) return null;
+  const objects = await store.queryObjects({ objectType });
+  if (objects.length && clean.length < objects.length) return null;
+  const objectIds = new Set(objects.map((object) => object.objectId));
+  const items = clean
+    .filter((projection) => !objectIds.size || (projection.ownerId && objectIds.has(projection.ownerId)))
+    .map((projection) => projection.payload);
+  if (objects.length && items.length < objects.length) return null;
+  return {
+    kind: namespace,
+    generatedAt: Date.now(),
+    items,
+    source: "projection"
+  };
+}
+
 async function profileTimeline(store: IndexStore, selector: ObjectSelectorInput, kind: string, objectType?: string): Promise<LifeOSDataset> {
   const object = await resolveObject(store, selector, objectType);
   const atoms = object ? await profileAtomsForObject(store, object) : await atomsForSelector(store, selector);
@@ -537,7 +573,8 @@ async function activityDataset(store: IndexStore, kind: string, atoms: AtomRecor
 async function liveObjectSummaryDataset(store: IndexStore, namespace: string, objectType: string): Promise<LifeOSDataset<ProjectionRecord["payload"]>> {
   const objects = await store.queryObjects({ objectType });
   if (!objects.length) return projectionDataset(store, namespace);
-  const items = await Promise.all(objects.map((object) => liveObjectSummary(store, object)));
+  const allAtoms = objectType === "wallet" ? undefined : await store.queryAtoms({});
+  const items = await Promise.all(objects.map((object) => liveObjectSummary(store, object, allAtoms)));
   return {
     kind: namespace,
     generatedAt: Date.now(),
@@ -546,8 +583,8 @@ async function liveObjectSummaryDataset(store: IndexStore, namespace: string, ob
   };
 }
 
-async function liveObjectSummary(store: IndexStore, object: ObjectRecord): Promise<ProjectionRecord["payload"]> {
-  const atoms = await profileAtomsForObject(store, object);
+async function liveObjectSummary(store: IndexStore, object: ObjectRecord, allAtoms?: AtomRecord[]): Promise<ProjectionRecord["payload"]> {
+  const atoms = await profileAtomsForObject(store, object, allAtoms);
   const extensions = atoms.length ? await store.queryExtensions({ ownerType: "atom", ownerIds: atoms.map((atom) => atom.atomId) }) : [];
   const walletExtensions = extensions.filter((extension) => extension.namespace === "wallet");
   const config = (await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }))[0]?.payload ?? {};
@@ -749,6 +786,14 @@ function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
   return map;
 }
 
+function perfNow(): number {
+  return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
+}
+
+function elapsedMs(start: number): number {
+  return Math.round((perfNow() - start) * 100) / 100;
+}
+
 function walletKpis(extensions: ExtensionRecord[]): Record<string, number> {
   const amounts = extensions.map((extension) => Number(extension.payload.amount ?? 0));
   const income = amounts.filter((amount) => amount > 0).reduce((sum, amount) => sum + amount, 0);
@@ -875,10 +920,13 @@ async function walletCollectionFutureBills(store: IndexStore): Promise<WalletCol
   const tagsByAtom = groupBy(tags, (tag) => tag.atomId);
   const linksByAtom = groupBy(links, (link) => link.atomId);
   const configByPath = new Map<string, Record<string, unknown>>();
+  const objectConfigExtensions = objects.length
+    ? await store.queryExtensions({ ownerType: "object", ownerIds: objects.map((object) => object.objectId), namespace: "walletConfig" })
+    : [];
+  const configByObjectId = new Map(objectConfigExtensions.map((extension) => [extension.ownerId, extension.payload]));
 
   for (const object of objects) {
-    const config = (await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }))
-      .find((extension) => extension.namespace === "walletConfig")?.payload ?? {};
+    const config = configByObjectId.get(object.objectId) ?? {};
     configByPath.set(object.sourcePath, config);
     configByPath.set(object.name, config);
     for (const alias of object.aliases) configByPath.set(alias, config);

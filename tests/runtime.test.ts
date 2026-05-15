@@ -126,7 +126,7 @@ aliases:
     await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
     const dataset = await new LifeOSConsumers(store).wallet.collection();
 
-    assert.equal(dataset.source, "query");
+    assert.equal(dataset.source, "projection");
     assert.equal(dataset.items.length, 1);
     assert.equal(dataset.items[0].name, "钱包A");
   });
@@ -737,8 +737,9 @@ aliases:
     });
     assert.match(rankHost.text(), /lifeos-rank-list/);
     assert.match(rankHost.text(), /internal-link/);
-    assert.match(rankHost.text(), /lifeos-chartjs-canvas/);
-    assert.doesNotMatch(rankHost.text(), /lifeos-rank-track|lifeos-rank-bar/);
+    assert.doesNotMatch(rankHost.text(), /lifeos-chartjs-canvas/);
+    assert.match(rankHost.text(), /lifeos-microbar-track/);
+    assert.match(rankHost.text(), /lifeos-microbar-fill/);
     assert.match(rankHost.text(), /项目A/);
     assert.match(rankHost.text(), /2 个事件/);
 
@@ -749,9 +750,9 @@ aliases:
     const distributionHost = new FakeElement("div");
     renderDistributionRows(distributionHost as never, [["进行中", 2], ["完成", 1]], 3, (label) => label === "完成" ? "is-done" : "is-active");
     assert.match(distributionHost.text(), /lifeos-distribution-list/);
-    assert.match(distributionHost.text(), /lifeos-chartjs-canvas/);
+    assert.doesNotMatch(distributionHost.text(), /lifeos-chartjs-canvas/);
+    assert.match(distributionHost.text(), /lifeos-microbar-fill/);
     assert.match(distributionHost.text(), /2 · 67%/);
-    assert.doesNotMatch(distributionHost.text(), /lifeos-distribution-track|lifeos-distribution-bar/);
 
     const debugHost = new FakeElement("div");
     ViewKit.renderDebugPanel(debugHost as never, {
@@ -1092,6 +1093,59 @@ aliases:
     assert.equal(parsed.atoms.length, 0);
     assert.equal(escaped.atoms.length, 0);
     assert.equal(inlineAmount.atoms.length, 0);
+  });
+
+  it("ports core parser case: wallet-only rows under one journal parent share the parent description", async () => {
+    const snapshot = snapshotFromMarkdown("01 日记/2026-07-18.md", "- 买胶布 #记账\n  - [[中国银行]] #转账\n    - -10\n  - [[微信0991]] #转账\n    - 10\n  - [[中国银行]] #杂费\n    - -3\n");
+    const parsed = await parser.parse(snapshot);
+
+    assert.equal(parsed.atoms.length, 3);
+    assert.deepEqual(parsed.atoms.map((atom) => atom.cleanText), ["买胶布", "买胶布", "买胶布"]);
+    assert.deepEqual(parsed.atoms.map((atom) => atom.displayText), ["买胶布", "买胶布", "买胶布"]);
+    assert.deepEqual(parsed.atoms.map((atom) => atom.value.amount), [-10, 10, -3]);
+  });
+
+  it("ports core parser case: direct wallet journal rows do not display the wallet name", async () => {
+    const walletPage = snapshotFromMarkdown("03 人物/钱包/中国银行.md", "---\ntags: [钱包]\n---\n");
+    const snapshot = snapshotFromMarkdown("01 日记/2026-07-20.md", "- [[中国银行]] 午饭 #记账 #吃饭\n  - -25\n");
+    for (const file of [walletPage, snapshot]) {
+      const parsed = await parser.parse(file);
+      await store.replaceFileIndex(file.path, { ...parsed, extensions: [] });
+    }
+    const parsed = await parser.parse(snapshot);
+
+    assert.equal(parsed.atoms.length, 1);
+    assert.equal(parsed.atoms[0].atomType, "bill");
+    assert.equal(parsed.atoms[0].cleanText, "午饭");
+    assert.equal(parsed.atoms[0].displayText, "午饭");
+    assert.ok(parsed.links.some((link) => link.role === "wallet" && link.targetName === "中国银行"));
+  });
+
+  it("person collection reuses one full atom scan across object summaries", async () => {
+    const people = [
+      snapshotFromMarkdown("03 人物/人/小明.md", "---\ntags: [人物]\n---\n"),
+      snapshotFromMarkdown("03 人物/人/小红.md", "---\ntags: [人物]\n---\n")
+    ];
+    const diary = snapshotFromMarkdown("01 日记/2026-05-11.md", "- 和 [[小明]] 讨论验收\n  - 2, 1\n- 和 [[小红]] 复盘\n  - 1, 0\n");
+    for (const file of [...people, diary]) {
+      const parsed = await parser.parse(file);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(file.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+
+    const originalQueryAtoms = store.queryAtoms.bind(store);
+    let fullScanCount = 0;
+    (store as typeof store & { queryAtoms: typeof store.queryAtoms }).queryAtoms = async (query) => {
+      if (!query || Object.keys(query).length === 0) fullScanCount += 1;
+      return originalQueryAtoms(query);
+    };
+
+    const dataset = await new LifeOSConsumers(store).person.collection();
+
+    assert.equal(dataset.source, "query");
+    assert.equal(dataset.items.length, 2);
+    assert.equal(fullScanCount, 1);
   });
 
   it("ports core parser case: frontmatter structured journal creates a virtual atom", async () => {

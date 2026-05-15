@@ -113,8 +113,11 @@ export class MarkdownParserRuntime {
       if (!hasJournalSignal && !hasEventSignal && !defaultLinkedEvent && !hasCustomAtomSignal) continue;
       const atomType = hasCustomAtomSignal ? atomDefinition.type : hasJournalSignal ? "bill" : "event";
       const atomId = `atom:${stableHashSync(`${snapshot.path}:${node.blockId ?? node.line}:${withoutBlock}:${PARSER_VERSION}`)}`;
+      const inheritedDescription = nearestAncestorBusinessDescription(node);
       const displayParts = toDisplayParts(displaySourceText(withoutBlock, atomType, node, inheritedLinks));
-      const displayText = partsToText(displayParts);
+      const displayText = atomType === "bill"
+        ? partsToText(displayParts) || inheritedDescription
+        : partsToText(displayParts);
       const value = atomType === "bill"
         ? parseBillValue(rawForContracts, valueChild?.text)
         : atomType === "event"
@@ -122,7 +125,9 @@ export class MarkdownParserRuntime {
           : atomDefinition.parseValue(rawForContracts);
       if (atomType === "bill" && !hasNonZeroVector(value)) continue;
       if (atomType === "event" && valueChild && !hasNonZeroVector(value)) continue;
-      const cleanText = cleanSourceText(withoutBlock, atomType, node);
+      const cleanText = atomType === "bill"
+        ? cleanSourceText(withoutBlock, atomType, node) || inheritedDescription
+        : cleanSourceText(withoutBlock, atomType, node);
       if (atomType === "event" && !cleanText && !displayText) continue;
       if (atomType === "event" && isLinkOnly(withoutBlock) && node.children.some((child) => /<--/.test(child.text))) continue;
       const atom: AtomRecord = {
@@ -434,6 +439,17 @@ function nearestAncestorLinks(node: { parent?: { text: string; parent?: unknown 
     parent = parent.parent as typeof parent;
   }
   return [];
+}
+
+function nearestAncestorBusinessDescription(node: { parent?: { text: string; children?: Array<{ text: string }>; parent?: unknown } }): string {
+  let parent = node.parent;
+  while (parent) {
+    if (hasDirectValueChild(parent)) break;
+    const description = semanticText(parent.text);
+    if (description) return description;
+    parent = parent.parent as typeof parent;
+  }
+  return "";
 }
 
 function linkParts(text: string): { target: string; alias?: string; text: string }[] {

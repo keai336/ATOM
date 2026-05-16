@@ -531,6 +531,11 @@ export class ViewKit {
           cls: "lifeos-transaction-date",
           text: atom.occurredAt ? formatDate(atom.occurredAt) : pathDate(atom.sourcePath)
         });
+        const tags = transactionDisplayTags(atom);
+        if (tags.length) {
+          const tagHost = meta.createDiv({ cls: "lifeos-transaction-tags" });
+          for (const tag of tags) tagHost.createEl("span", { cls: "lifeos-transaction-tag", text: tag });
+        }
         this.renderSourceRef(app, meta, atom);
         row.createDiv({ cls: "lifeos-transaction-amount", text: formatMoney(amount) });
       }
@@ -1099,6 +1104,13 @@ function atomFacetList(atom: AtomRecord, key: "tags" | "links"): string[] {
   return Array.isArray(value)
     ? value.map((item) => String(item ?? "")).filter(Boolean)
     : [];
+}
+
+function transactionDisplayTags(atom: AtomRecord): string[] {
+  const tags = atomFacetList(atom, "tags")
+    .map((tag) => tag.replace(/^#/, "").trim())
+    .filter((tag) => tag && tag !== "转账");
+  return [...new Set(tags)];
 }
 
 function csvCell(value: unknown): string {

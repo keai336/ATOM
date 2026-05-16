@@ -876,8 +876,9 @@ aliases:
       value: { amount: -38, time: 0, emotion: 0 },
       rawText: "- Lunch",
       sourceHash: "hash",
-      parserVersion: "test"
-    } as AtomRecord];
+      parserVersion: "test",
+      tags: ["记账", "餐饮", "转账"]
+    } as AtomRecord & { tags: string[] }];
 
     const timelineHost = new FakeElement("div");
     ViewKit.renderTimeline(app as never, timelineHost as never, atoms, 10);
@@ -891,6 +892,9 @@ aliases:
     ViewKit.renderTransactionList(app as never, transactionHost as never, atoms, 10);
     assert.match(transactionHost.text(), /lifeos-transaction-list/);
     assert.match(transactionHost.text(), /lifeos-transaction-row/);
+    assert.match(transactionHost.text(), /lifeos-transaction-tag/);
+    assert.match(transactionHost.text(), /餐饮/);
+    assert.doesNotMatch(transactionHost.text(), /转账/);
     assert.match(transactionHost.text(), /-¥38\.00/);
     assert.doesNotMatch(transactionHost.text(), /lifeos-table/);
 

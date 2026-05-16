@@ -140,6 +140,25 @@ export interface DivergingBarChartSpec extends ChartSpec {
   onOpenTarget?: (row: DivergingBarDatum) => void;
 }
 
+export interface DoughnutChartDatum {
+  label: string;
+  value: number;
+  meta?: string;
+  target?: string;
+  line?: number;
+  path?: string[];
+}
+
+export interface DoughnutChartSpec extends ChartSpec {
+  rows: DoughnutChartDatum[];
+  valueLabel: (value: number) => string;
+  emptyTitle?: string;
+  emptyDetail?: string;
+  onSelect?: (row: DoughnutChartDatum) => void;
+  legend?: boolean;
+  svgClassName?: string;
+}
+
 export interface LineChartPoint {
   key: string;
   label?: string;
@@ -440,6 +459,66 @@ export class LifeOSUICore {
     });
     if (!chart) {
       renderDivergingBarFallback(body, rows, spec.valueLabel);
+    }
+  }
+
+  static renderDoughnutChart(container: HTMLElement, spec: DoughnutChartSpec): void {
+    const rows = [...spec.rows].filter((row) => Number.isFinite(row.value) && row.value !== 0).sort((left, right) => Math.abs(right.value) - Math.abs(left.value));
+    const body = LifeOSUICore.renderChartShell(container, {
+      title: spec.title,
+      count: spec.count ?? rows.length,
+      detail: spec.detail,
+      height: spec.height ?? 280,
+      priority: spec.priority,
+      className: spec.className
+    });
+    if (!rows.length) {
+      ViewKit.renderEmptyState(body, spec.emptyTitle ?? "暂无饼图数据", spec.emptyDetail ?? "当前窗口内没有可切分的记录。");
+      return;
+    }
+    const chartHost = body.createDiv({ cls: "lifeos-chart-host" });
+    chartHost.style.position = "relative";
+    chartHost.style.height = `${spec.height ?? 280}px`;
+    chartHost.style.width = "100%";
+    const theme = ChartAdapter.theme(body);
+    const palette = [theme.blue, theme.green, theme.orange, theme.purple, theme.red, "#06b6d4", "#84cc16", "#f59e0b", "#8b5cf6", "#ef4444"];
+    const chart = ChartAdapter.createChart(chartHost, {
+      type: "doughnut",
+      data: {
+        labels: rows.map((row) => row.label),
+        datasets: [{
+          label: spec.title,
+          data: rows.map((row) => Math.abs(row.value)),
+          backgroundColor: rows.map((_, index) => colorWithAlpha(palette[index % palette.length], 0.84)),
+          borderColor: rows.map((_, index) => palette[index % palette.length]),
+          borderWidth: 1,
+          hoverOffset: 5
+        }]
+      },
+      options: {
+        cutout: "58%",
+        plugins: {
+          legend: { display: spec.legend !== false, position: "right" },
+          tooltip: {
+            callbacks: {
+              label: (item) => {
+                const row = rows[item.dataIndex];
+                return [row.label, spec.valueLabel(row.value), row.meta].filter(Boolean).join(" · ");
+              }
+            }
+          }
+        },
+        onClick: (_event, elements) => {
+          const row = rows[elements[0]?.index ?? -1];
+          if (row && spec.onSelect) spec.onSelect(row);
+        }
+      }
+    });
+    if (!chart) {
+      const fallback = body.createDiv({ cls: "lifeos-doughnut-fallback" });
+      for (const row of rows) {
+        fallback.createDiv({ text: `${row.label} ${spec.valueLabel(row.value)}${row.meta ? ` · ${row.meta}` : ""}` });
+      }
     }
   }
 

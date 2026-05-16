@@ -1,8 +1,10 @@
 import {
+  ArcElement,
   BarController,
   BarElement,
   CategoryScale,
   Chart,
+  DoughnutController,
   Filler,
   Legend,
   LinearScale,
@@ -45,10 +47,12 @@ const thresholdLinePlugin = {
 };
 
 Chart.register(
+  ArcElement,
   BarController,
   BarElement,
   CategoryScale,
   Filler,
+  DoughnutController,
   Legend,
   LinearScale,
   LineController,

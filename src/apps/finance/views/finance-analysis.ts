@@ -13,6 +13,27 @@ type DiagnosticsSnapshot = Shared.DiagnosticsSnapshot;
 type FilterSortOption = Shared.FilterSortOption;
 type RankListRow = Shared.RankListRow;
 type ActivityDayBucket = Shared.ActivityDayBucket;
+interface FinanceRow extends Record<string, unknown> {
+  amount: number;
+  day: string;
+  category: string;
+  method: string;
+  walletPath: string;
+  sourcePath: string;
+  line?: number;
+  tags: string[];
+  displayText: string;
+  cleanText: string;
+  occurredAt?: number;
+}
+type FinanceAnalysisWindow = {
+  overview: LifeOSDataset;
+  daily: LifeOSDataset;
+  category: LifeOSDataset;
+  account: LifeOSDataset;
+  trend: LifeOSDataset;
+  transactions: LifeOSDataset;
+};
 
 const {
   ViewKit,
@@ -62,34 +83,297 @@ const {
   renderProjectRankLists
 } = Shared;
 
+const FINANCE_PROTOCOL_TAGS = new Set(["记账", "转账", "贷款", "还款"]);
+const FINANCE_COLLECTION_LINKS = [
+  { label: "钱包集合", sourcePath: "聚合/钱包集合.md" },
+  { label: "财务分析", sourcePath: "聚合/财务分析.md" },
+  { label: "生活成本", sourcePath: "聚合/生活成本.md" },
+  { label: "财务应用集", sourcePath: "聚合/财务应用集.md" }
+];
+
 export function registerFinanceAnalysisView(
   registry: ViewRegistry
 ): void {
-  registry.register("finance-analysis", async (container, context) => {
-      const window = defaultFinanceWindow();
-      const analysis = await context.consumers.finance.analysisWindow(window);
-      const overview = analysis.overview;
+  registry.register("finance-analysis", async (container, context, params) => {
+    const state = createFinanceAnalysisState(params);
+    const rerender = async () => {
+      container.empty();
+      const analysis = await context.consumers.finance.analysisWindow({
+        startDate: state.startDate,
+        endDate: state.endDate
+      });
       await LifeOSUICore.renderPageStack(container, {
         modules: [
           {
-            key: "finance-metrics",
-            priority: "primary",
-            render: (host) => {
-              host.createDiv({ cls: "lifeos-view-meta", text: `统计窗口 ${window.startDate} ~ ${window.endDate}` });
-              ViewKit.renderMetricCards(host, {
-                收入: formatMoney(overview.metrics?.income ?? 0),
-                支出: formatMoney(overview.metrics?.expense ?? 0),
-                净流量: formatMoney(overview.metrics?.net ?? 0),
-                交易数: String(overview.metrics?.count ?? 0)
-              });
+            className: "lifeos-finance-analysis-shell",
+            render: async (host) => {
+              renderFinanceAnalysisPage(host, context, analysis, state, rerender);
             }
-          },
-          { key: "finance-dashboard", priority: "primary", render: (host) => renderFinanceDashboard(host, context, analysis) },
-          { key: "finance-category", priority: "secondary", render: (host) => renderFinanceCategoryBreakdown(host, context, analysis.category, window) },
-          { key: "finance-daily", priority: "secondary", render: (host) => renderFinanceDailySummary(host, analysis.daily, window) }
+          }
         ]
       });
+    };
+    await rerender();
+  });
+}
+
+function renderFinanceAnalysisPage(
+  container: HTMLElement,
+  context: { app: App },
+  analysis: FinanceAnalysisWindow,
+  state: FinanceAnalysisState,
+  rerender: () => Promise<void>
+): void {
+  const rows = analysis.transactions.items as FinanceRow[];
+  const overview = analysis.overview;
+  const window = { startDate: state.startDate, endDate: state.endDate };
+
+  renderFinanceCollectionBar(container, context);
+
+  ViewKit.renderMetricCards(container, {
+    收入: formatMoney(overview.metrics?.income ?? 0),
+    支出: formatMoney(overview.metrics?.expense ?? 0),
+    净流量: formatMoney(overview.metrics?.net ?? 0),
+    交易数: String(overview.metrics?.count ?? 0)
+  });
+
+  const controls = ViewKit.renderModuleShell(container, {
+    title: "时间范围",
+    count: rows.length,
+    detail: `${state.startDate || "全部"} ~ ${state.endDate || "全部"} · 点击饼图进入下钻`
+  });
+  renderDateRangeControls(controls, state, rerender);
+
+  const trendShell = ViewKit.renderModuleShell(container, {
+    title: "现金流趋势",
+    count: (analysis.trend.items as Array<Record<string, unknown>>).length,
+    detail: "收入 / 支出 / 净流量"
+  });
+  renderFinanceTrendChart(trendShell, analysis.trend.items as Array<Record<string, unknown>>);
+
+  const chartGrid = container.createDiv({ cls: "lifeos-finance-pie-grid" });
+  renderFinanceDrillPanel(chartGrid, context, "expense", "支出分析", state, rows, rerender);
+  renderFinanceDrillPanel(chartGrid, context, "income", "收入分析", state, rows, rerender);
+
+  const selectedSign = state.focus;
+  const activePath = selectedSign === "income" ? state.incomePath : state.expensePath;
+  const selectedRows = filterFinanceRows(rows, selectedSign, activePath);
+  const detailShell = ViewKit.renderModuleShell(container, {
+    title: "分类排行",
+    count: selectedRows.length,
+    detail: `${selectedSign === "income" ? "收入" : "支出"} · ${financePathLabel(activePath)} · ${formatMoney(selectedRows.reduce((sum, row) => sum + row.amount, 0))}`
+  });
+  renderFinanceDetailTable(detailShell, context, selectedRows);
+
+  renderFinanceDashboard(container, context, analysis);
+  renderFinanceCategoryBreakdown(container, context, analysis.category, window);
+}
+
+function renderFinanceCollectionBar(container: HTMLElement, context: { app: App }): void {
+  const activePath = currentFilePath({ app: context.app }) ?? "";
+  const bar = container.createDiv({ cls: "lifeos-finance-collection-bar" });
+  for (const link of FINANCE_COLLECTION_LINKS) {
+    const button = bar.createEl("button", {
+      cls: `lifeos-finance-collection-chip${pathBaseName(activePath) === pathBaseName(link.sourcePath) ? " is-active" : ""}`,
+      text: link.label,
+      attr: { type: "button" }
     });
+    ViewKit.bindSourceOpen(context.app, button, { sourcePath: link.sourcePath });
+  }
+}
+
+function renderDateRangeControls(container: HTMLElement, state: FinanceAnalysisState, rerender: () => Promise<void>): void {
+  const controls = container.createDiv({ cls: "lifeos-finance-range-controls" });
+  const startField = renderDateField(controls, "开始", state.startDate);
+  const endField = renderDateField(controls, "结束", state.endDate);
+  const quickBar = controls.createDiv({ cls: "lifeos-finance-quick-ranges" });
+  for (const [label, days] of [["7天", 7], ["30天", 30], ["90天", 90], ["全部", 0]] as const) {
+    const button = quickBar.createEl("button", { cls: "lifeos-finance-range-chip", text: label, attr: { type: "button" } });
+    button.addEventListener("click", () => {
+      if (days === 0) {
+        state.startDate = "";
+        state.endDate = "";
+      } else {
+        const end = startOfLocalDay(new Date());
+        const start = new Date(end);
+        start.setDate(start.getDate() - (days - 1));
+        state.startDate = dateInputValue(start);
+        state.endDate = dateInputValue(end);
+      }
+      void rerender();
+    });
+  }
+  startField.addEventListener("change", () => {
+    state.startDate = startField.value.trim();
+    void rerender();
+  });
+  endField.addEventListener("change", () => {
+    state.endDate = endField.value.trim();
+    void rerender();
+  });
+}
+
+function renderDateField(container: HTMLElement, label: string, value: string): HTMLInputElement {
+  const field = container.createDiv({ cls: "lifeos-finance-range-field" });
+  field.createDiv({ cls: "lifeos-finance-range-label", text: label });
+  const input = field.createEl("input", {
+    cls: "lifeos-finance-range-input",
+    attr: { type: "date", value }
+  }) as HTMLInputElement;
+  input.value = value;
+  return input;
+}
+
+function renderFinanceDrillPanel(
+  container: HTMLElement,
+  context: { app: App },
+  sign: "expense" | "income",
+  title: string,
+  state: FinanceAnalysisState,
+  rows: FinanceRow[],
+  rerender: () => Promise<void>
+): void {
+  const path = sign === "income" ? state.incomePath : state.expensePath;
+  const buckets = buildFinanceBuckets(rows, sign, path);
+  const module = ViewKit.renderModuleShell(container, {
+    title,
+    count: buckets.length,
+    detail: `${financePathLabel(path)} · ${sign === "income" ? "收入" : "支出"}`
+  });
+  renderFinanceDrillHeader(module, sign, path, state, rerender);
+  const chartHost = module.createDiv({ cls: "lifeos-finance-drill-chart" });
+  LifeOSUICore.renderDoughnutChart(chartHost, {
+    title,
+    count: buckets.length,
+    detail: path.length ? `下钻到 ${financePathLabel(path)}` : "点击扇区进入一级分类",
+    rows: buckets.map((bucket) => ({
+      label: bucket.label,
+      value: bucket.amount,
+      meta: `${bucket.count} 笔`,
+      path: bucket.path
+    })),
+    valueLabel: formatMoney,
+    legend: true,
+    emptyTitle: `暂无${title}`,
+    emptyDetail: "当前时间窗口没有可展示的分类记录。",
+    onSelect: (bucket) => {
+      const nextPath = bucket.path ?? [...path, bucket.label];
+      if (sign === "income") state.incomePath = nextPath;
+      else state.expensePath = nextPath;
+      state.focus = sign;
+      void rerender();
+    }
+  });
+}
+
+function renderFinanceDrillHeader(
+  container: HTMLElement,
+  sign: "expense" | "income",
+  path: string[],
+  state: FinanceAnalysisState,
+  rerender: () => Promise<void>
+): void {
+  const bar = container.createDiv({ cls: "lifeos-finance-drill-bar" });
+  const crumbs = bar.createDiv({ cls: "lifeos-finance-crumbs" });
+  crumbs.createDiv({ cls: "lifeos-finance-crumb-label", text: financePathLabel(path) });
+  const actions = bar.createDiv({ cls: "lifeos-finance-drill-actions" });
+  const back = actions.createEl("button", { cls: "lifeos-finance-drill-chip", text: "上一级", attr: { type: "button" } }) as HTMLButtonElement;
+  const reset = actions.createEl("button", { cls: "lifeos-finance-drill-chip", text: "重置", attr: { type: "button" } }) as HTMLButtonElement;
+  back.disabled = path.length === 0;
+  back.addEventListener("click", () => {
+    if (!path.length) return;
+    if (sign === "income") state.incomePath = path.slice(0, -1);
+    else state.expensePath = path.slice(0, -1);
+    state.focus = sign;
+    void rerender();
+  });
+  reset.addEventListener("click", () => {
+    if (sign === "income") state.incomePath = [];
+    else state.expensePath = [];
+    state.focus = sign;
+    void rerender();
+  });
+}
+
+function renderFinanceDetailTable(container: HTMLElement, context: { app: App }, rows: FinanceRow[]): void {
+  const host = container.createDiv({ cls: "lifeos-table-scroll" });
+  ViewKit.renderDataTable(host, {
+    kind: "finance-analysis.detail",
+    generatedAt: Date.now(),
+    items: rows,
+    source: "query"
+  }, [
+    { key: "day", label: "日期" },
+    { key: "displayText", label: "描述" },
+    { key: "method", label: "钱包" },
+    { key: "amount", label: "金额", format: formatMoney, numeric: true },
+    { key: "category", label: "一级标签" }
+  ], {
+    app: context.app,
+    source: (item) => ({
+      sourcePath: String(item.sourcePath ?? ""),
+      line: Number.isFinite(Number(item.line)) ? Number(item.line) : undefined
+    })
+  });
+}
+
+function createFinanceAnalysisState(params: Record<string, string>): FinanceAnalysisState {
+  const window = defaultFinanceWindow();
+  return {
+    startDate: params.startDate?.trim() || params.start?.trim() || window.startDate,
+    endDate: params.endDate?.trim() || params.end?.trim() || window.endDate,
+    focus: params.focus === "income" ? "income" : "expense",
+    expensePath: [],
+    incomePath: []
+  };
+}
+
+interface FinanceAnalysisState {
+  startDate: string;
+  endDate: string;
+  focus: "expense" | "income";
+  expensePath: string[];
+  incomePath: string[];
+}
+
+interface FinanceDrillBucket {
+  label: string;
+  amount: number;
+  count: number;
+  path: string[];
+}
+
+function financeBusinessTags(tags: string[]): string[] {
+  return tags.map((tag) => String(tag).trim()).filter((tag) => tag && !FINANCE_PROTOCOL_TAGS.has(tag));
+}
+
+function financePathLabel(path: string[]): string {
+  return path.length ? path.join(" / ") : "全部";
+}
+
+function buildFinanceBuckets(rows: FinanceRow[], sign: "expense" | "income", path: string[]): FinanceDrillBucket[] {
+  const filtered = filterFinanceRows(rows, sign, path);
+  const buckets = new Map<string, FinanceDrillBucket>();
+  for (const row of filtered) {
+    const businessTags = financeBusinessTags(row.tags ?? []);
+    const nextLabel = businessTags[path.length] ?? "未分类";
+    const nextPath = [...path, nextLabel];
+    const key = nextPath.join(" / ");
+    const bucket = buckets.get(key) ?? { label: nextLabel, amount: 0, count: 0, path: nextPath };
+    bucket.amount += row.amount;
+    bucket.count += 1;
+    buckets.set(key, bucket);
+  }
+  return [...buckets.values()].sort((left, right) => Math.abs(right.amount) - Math.abs(left.amount));
+}
+
+function filterFinanceRows(rows: FinanceRow[], sign: "expense" | "income", path: string[]): FinanceRow[] {
+  return rows.filter((row) => {
+    if (sign === "income" && row.amount <= 0) return false;
+    if (sign === "expense" && row.amount >= 0) return false;
+    const businessTags = financeBusinessTags(row.tags ?? []);
+    return path.every((segment, index) => businessTags[index] === segment);
+  });
 }
 
 function renderFinanceDashboard(

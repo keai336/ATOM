@@ -26,9 +26,18 @@ const {
   LifeOSUICore,
   formatMoney,
   formatShortDate,
+  currentFilePath,
+  pathBaseName,
   objectSummaryFilterItem,
   renderDebugPanelIfRequested
 } = Shared;
+
+const WALLET_COLLECTION_LINKS = [
+  { label: "钱包集合", sourcePath: "聚合/钱包集合.md" },
+  { label: "财务分析", sourcePath: "聚合/财务分析.md" },
+  { label: "生活成本", sourcePath: "聚合/生活成本.md" },
+  { label: "财务应用集", sourcePath: "聚合/财务应用集.md" }
+];
 
 export function registerWalletCollectionView(registry: ViewRegistry): void {
   registry.register("wallet-collection", async (container, context, params) => {
@@ -39,6 +48,7 @@ export function registerWalletCollectionView(registry: ViewRegistry): void {
     const metrics = dataset.metrics ?? {};
     const prediction = predictionOptions(params);
 
+    renderWalletCollectionBar(container, context);
     ViewKit.renderMetricCards(container, {
       钱包数: Number(metrics.wallets ?? dataset.items.length),
       当前余额: formatMoney(metrics.totalBalance ?? 0),
@@ -58,6 +68,19 @@ export function registerWalletCollectionView(registry: ViewRegistry): void {
     renderDebugPanelIfRequested(container, params, dataset, "WalletCollection Debug");
     recordMetric(dataset, "telemetry.walletDomRenderMs", elapsedMs(startedAt));
   });
+}
+
+function renderWalletCollectionBar(container: HTMLElement, context: { app: App }): void {
+  const activePath = currentFilePath({ app: context.app }) ?? "";
+  const bar = container.createDiv({ cls: "lifeos-wallet-collection-bar" });
+  for (const link of WALLET_COLLECTION_LINKS) {
+    const button = bar.createEl("button", {
+      cls: `lifeos-wallet-collection-chip${pathBaseName(activePath) === pathBaseName(link.sourcePath) ? " is-active" : ""}`,
+      text: link.label,
+      attr: { type: "button" }
+    });
+    ViewKit.bindSourceOpen(context.app, button, { sourcePath: link.sourcePath });
+  }
 }
 
 function renderPredictionHeader(

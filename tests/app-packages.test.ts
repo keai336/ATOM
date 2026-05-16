@@ -68,6 +68,7 @@ describe("app package registry", () => {
       assert.equal(existsSync(join(appDir, "manifest.ts")), true, `${appId} manifest.ts should exist`);
       assert.equal(existsSync(join(appDir, "index.ts")), true, `${appId} index.ts should exist`);
       assert.equal(existsSync(join(appDir, "views.ts")), true, `${appId} app view registration should exist`);
+      assert.equal(existsSync(join(appDir, "contract.ts")), true, `${appId} application contract should exist`);
       assert.equal(existsSync(join(appDir, "docs", "README.md")), true, `${appId} README should exist`);
       assert.equal(existsSync(join(appDir, "docs", "contract.md")), true, `${appId} contract doc should exist`);
       assert.equal(existsSync(join(appDir, "docs", "relation.mmd")), true, `${appId} relation graph should exist`);
@@ -75,6 +76,26 @@ describe("app package registry", () => {
       assert.equal(existsSync(join(appDir, "resources", "README.md")), true, `${appId} resources folder should exist`);
       assert.equal(existsSync(join(appDir, "views", "README.md")), true, `${appId} views folder should exist`);
       assert.equal(existsSync(join(appDir, "templates", "README.md")), true, `${appId} templates folder should exist`);
+    }
+  });
+
+  it("keeps manifest templates backed by app-owned template files", () => {
+    const root = process.cwd();
+    const registry = createDefaultAppPackageRegistry({
+      atomTypes: createDefaultAtomRegistry().list(),
+      objectTypes: createDefaultObjectRegistry().list(),
+      contracts: createDefaultApplicationContractRegistry().list()
+    });
+
+    for (const app of registry.list()) {
+      const appDir = join(root, "src", "apps", app.id);
+      for (const templateId of app.templates) {
+        assert.equal(
+          existsSync(join(appDir, "templates", templateFileName(templateId))),
+          true,
+          `${app.id} template ${templateId} should be implemented by an app-owned template file`
+        );
+      }
     }
   });
 
@@ -103,3 +124,17 @@ describe("app package registry", () => {
     assert.match(diagnostics.warnings.join("\n"), /missing shared atom|missing atom/i);
   });
 });
+
+function templateFileName(templateId: string): string {
+  const name = templateId.split(".").slice(1).join(".");
+  const mapped: Record<string, string> = {
+    "bill.minimal": "bill-minimal.ts",
+    "bill.example": "bill-example.ts",
+    object: "object.ts",
+    view: "view.ts",
+    atom: "atom.ts",
+    "profile-view": "profile-view.ts",
+    "collection-view": "collection-view.ts"
+  };
+  return mapped[name] ?? `${name.replace(/\./g, "-")}.ts`;
+}

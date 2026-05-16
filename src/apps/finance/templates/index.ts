@@ -1,0 +1,1 @@
+export { financeViewTemplate } from "./view";

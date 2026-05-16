@@ -1,4 +1,5 @@
 import { CONTRACT_VERSIONS, PARSER_VERSION, PROJECTION_VERSIONS } from "../constants";
+import { createBuiltInAppApplicationContracts } from "../apps/application-contracts";
 import type { AppPackageRegistry } from "../apps/app-registry";
 import type { AtomTypeDefinition, ObjectTypeDefinition } from "../parser/registries";
 import type { ProjectionDefinition } from "../projection/projection-engine";
@@ -310,90 +311,8 @@ export function createDefaultApplicationContractRegistry(input: ContractRegistry
 }
 
 export function builtInApplicationContracts(input: ContractRegistryInput = {}): LifeOSApplicationContractDefinition[] {
-  const projectionNamespaces = new Set((input.projectionDefinitions ?? []).map((projection) => projection.namespace));
-  const projection = (namespace: keyof typeof PROJECTION_VERSIONS, contractId: string, scope: ContractResourceScope, description: string) => ({
-    namespace,
-    version: `${namespace}@${PROJECTION_VERSIONS[namespace]}`,
-    scope,
-    owner: "contract" as const,
-    description: projectionNamespaces.size && !projectionNamespaces.has(namespace)
-      ? `${description} (not registered in current runtime)`
-      : description
-  });
   return [
-    contract({
-      id: "wallet",
-      label: "Wallet",
-      namespace: "wallet",
-      version: CONTRACT_VERSIONS.wallet,
-      description: "Money movement atoms, wallet object pages, wallet summaries, and wallet views.",
-      bindings: {
-        atoms: [{ type: "bill", atomRef: "bill", required: true, description: "BILL-style transaction or numeric money line." }],
-        objects: [{ objectType: "wallet", objectRef: "wallet", supertags: ["钱包"], description: "Wallet profile page." }],
-        extensions: [
-          { namespace: "wallet", ownerType: "atom", required: true, description: "Parsed wallet transaction extension." },
-          { namespace: "walletConfig", ownerType: "object", description: "Wallet frontmatter configuration." }
-        ],
-        tags: [{ tag: "贷款", role: "liability", description: "Marks a bill as loan/liability movement." }]
-      },
-      resources: {
-        projections: [projection("walletSummary", "wallet", "object", "Per-wallet balance, liability, activity, and future bill summary.")],
-        metrics: [{ key: "wallet.hitCount", unit: "count", description: "Wallet contract extension count." }]
-      },
-      templates: [
-        template("wallet.bill.minimal", "Minimal bill", "Insert a minimal wallet bill atom.", "atom", "BILL: {{date}} {{amount}} [[{{wallet}}]] #记账", [
-          field("date", "Date", "date", true, "{{today}}"),
-          field("amount", "Amount", "number", true, -10),
-          field("wallet", "Wallet", "string", true, "样例现金")
-        ]),
-        template("wallet.bill.example", "Bill with source", "Insert a richer bill with source evidence.", "example", "BILL: {{date}} {{amount}} [[{{wallet}}]] SOURCE:[[{{source}}]] #记账\n", [
-          field("date", "Date", "date", true, "{{today}}"),
-          field("amount", "Amount", "number", true, -36),
-          field("wallet", "Wallet", "string", true, "样例现金"),
-          field("source", "Source note", "string", false, "发票或订单")
-        ]),
-        template("wallet.object", "Wallet page", "Create a wallet object page skeleton.", "object", "---\ntags: [钱包]\ntype: cash\ninitialBalance: 0\n---\n# {{name}}\n", [
-          field("name", "Name", "string", true, "新钱包")
-        ], "new-note"),
-        template("wallet.view", "Wallet collection view", "Insert the wallet collection view block.", "view", "```lifeos-view\ntype: wallet-collection\n```\n")
-      ],
-      views: [
-        view("wallet.collection", "Wallet collection", "wallet-collection", "projection", ["wallet.view"]),
-        view("wallet.profile", "Wallet profile", "wallet-profile", "mixed", ["wallet.view"])
-      ],
-      docs: docs("Wallet", "Use bill atoms as source facts and wallet pages as object identities.", "BILL: 2026-05-15 -20 [[样例现金]] #记账", [
-        docField("amount", "number", true, "Transaction amount. Negative means expense."),
-        docField("wallet", "link", true, "Wallet target link.")
-      ], ["Wallet projections are rebuildable from Markdown atoms and wallet object pages."])
-    }),
-    contract({
-      id: "living-cost",
-      label: "Living Cost",
-      namespace: "livingCost",
-      version: CONTRACT_VERSIONS.livingCost,
-      description: "Living-cost day allocation attached to bill atoms.",
-      bindings: {
-        atoms: [{ type: "bill", atomRef: "bill", required: true, description: "Bill atom containing LIFE directive." }],
-        extensions: [{ namespace: "livingCost", ownerType: "atom", required: true, description: "Parsed LIFE days and retirement state." }]
-      },
-      resources: {
-        projections: [projection("livingCostSummary", "living-cost", "global", "Global living-cost cost-per-day summary.")],
-        metrics: [{ key: "livingCost.days", unit: "count", description: "Total allocated living days." }]
-      },
-      templates: [
-        template("living-cost.atom", "Living-cost bill", "Insert a bill with LIFE allocation.", "atom", "BILL: {{date}} {{amount}} [[{{wallet}}]] LIFE:{{days}} #生活成本\n", [
-          field("date", "Date", "date", true, "{{today}}"),
-          field("amount", "Amount", "number", true, -30),
-          field("wallet", "Wallet", "string", true, "样例现金"),
-          field("days", "Days", "number", true, 1)
-        ]),
-        template("living-cost.view", "Living-cost view", "Insert the living-cost view block.", "view", "```lifeos-view\ntype: living-cost\n```\n")
-      ],
-      views: [view("living-cost.main", "Living cost", "living-cost", "projection", ["living-cost.view"])],
-      docs: docs("Living Cost", "LIFE directives distribute spending over usable days.", "BILL: 2026-05-15 -30 [[样例现金]] LIFE:1 #生活成本", [
-        docField("days", "number", true, "Number of days this spend should cover.")
-      ], ["Living-cost summaries are derived from wallet atoms with LIFE metadata."])
-    }),
+    ...createBuiltInAppApplicationContracts(input),
     contract({
       id: "source",
       label: "Source Evidence",
@@ -410,37 +329,13 @@ export function builtInApplicationContracts(input: ContractRegistryInput = {}): 
       },
       templates: [
         template("source.evidence", "Source evidence", "Insert SOURCE evidence on the current line.", "atom", "SOURCE:[[{{source}}]]", [
-          field("source", "Source note", "string", true, "证据")
+          field("source", "Source note", "string", true, "??")
         ])
       ],
       views: [],
-      docs: docs("Source Evidence", "SOURCE keeps evidence links visible without storing semantic state in IndexedDB.", "SOURCE:[[合同扫描件]]", [
+      docs: docs("Source Evidence", "SOURCE keeps evidence links visible without storing semantic state in IndexedDB.", "SOURCE:[[?????]]", [
         docField("source", "link", true, "Evidence note link.")
       ], ["Evidence links stay Markdown-first and can be rebuilt."])
-    }),
-    objectContract("person", "Person", "personConfig", CONTRACT_VERSIONS.personConfig, "personSummary", "person-compass", "person-profile", "人物", "Person profile and relationship activity."),
-    objectContract("project", "Project", "projectConfig", CONTRACT_VERSIONS.projectConfig, "projectSummary", "project-compass", "project-profile", "项目", "Project profile, status, progress, and related activity."),
-    objectContract("task", "Task", "taskConfig", CONTRACT_VERSIONS.taskConfig, "taskSummary", "task-compass", "task-profile", "任务", "Task profile, status, due date, and related activity."),
-    contract({
-      id: "finance-analysis",
-      label: "Finance Analysis",
-      namespace: "finance",
-      version: `finance@${PARSER_VERSION}`,
-      description: "Finance analysis resources derived from wallet transaction projections.",
-      bindings: {
-        extensions: [{ namespace: "wallet", ownerType: "atom", required: true, description: "Wallet transaction facts." }]
-      },
-      resources: {
-        projections: [
-          projection("financeDailySummary", "finance-analysis", "time-window", "Daily finance totals."),
-          projection("financeCategorySummary", "finance-analysis", "global", "Category finance totals.")
-        ]
-      },
-      templates: [template("finance.view", "Finance analysis view", "Insert finance analysis view block.", "view", "```lifeos-view\ntype: finance-analysis\n```\n")],
-      views: [view("finance.analysis", "Finance analysis", "finance-analysis", "projection", ["finance.view"])],
-      docs: docs("Finance Analysis", "Finance views aggregate wallet bill facts into day and category summaries.", "```lifeos-view\ntype: finance-analysis\n```", [
-        docField("window", "date range", false, "Optional date window in view params.")
-      ], ["Finance analysis never writes its own semantic source state."])
     }),
     infrastructureContract("activity", "Activity Stream", ["event-stream", "diary-profile"], "Event and diary timeline infrastructure over indexed atoms."),
     infrastructureContract("calendar-heatmap", "Calendar Heatmap", ["calendar-heatmap"], "Calendar density visualization over indexed activity."),

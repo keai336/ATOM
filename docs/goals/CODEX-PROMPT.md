@@ -14,14 +14,14 @@
 
 ## 当前版本口径
 
-- 当前工作树：`1.1.0-alpha.1`
+- 当前工作树：`1.1.0-alpha.4`
 - Parser 版本：`1.0.0`
 - `v1.0.0-rc.1`：发布候选已 ready，有完整证据。
 - `v1.0.0` final：未签发、未提交、未打 tag。
 - M6.1：已作为 `1.1.0-alpha.1` 实现。
 - 下一步：执行 `M6-contract-system/M6.3-contract-delivery-surface-settings-catalog.md`。
 
-不要把当前 `1.1.0-alpha.1` 工作树当成 `v1.0.0` final。final v1.0 只能从 rc.1 证据线签发，且必须经过人工授权。
+不要把当前 `1.1.0-alpha.4` 工作树当成 `v1.0.0` final。final v1.0 只能从 rc.1 证据线签发，且必须经过人工授权。
 
 ## 核心架构
 
@@ -71,7 +71,7 @@ DOM 渲染 / lifeos-view 代码块
 ## 当前执行顺序
 
 ```text
-1. 保护版本线：确认当前是 1.1.0-alpha.1，v1.0 final 仍待签发。
+1. 保护版本线：确认当前是 1.1.0-alpha.4，v1.0 final 仍待签发。
 2. 清理 Goal 文档：修复乱码，统一当前状态。
 3. 执行 M6.3：Contract Delivery Surface and Settings Catalog。
 4. 做 Obsidian 手工 UX 验收：设置页契约目录、Contract Explorer、模板插入、对象页创建、跳转、诊断。

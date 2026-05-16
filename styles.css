@@ -60,7 +60,8 @@
 }
 
 .lifeos-wallet-collection-bar,
-.lifeos-finance-collection-bar {
+.lifeos-finance-collection-bar,
+.lifeos-living-cost-collection-bar {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -70,6 +71,7 @@
 
 .lifeos-wallet-collection-chip,
 .lifeos-finance-collection-chip,
+.lifeos-living-cost-collection-chip,
 .lifeos-finance-range-chip,
 .lifeos-finance-drill-chip {
   border: 1px solid var(--background-modifier-border);
@@ -83,7 +85,8 @@
 }
 
 .lifeos-wallet-collection-chip.is-active,
-.lifeos-finance-collection-chip.is-active {
+.lifeos-finance-collection-chip.is-active,
+.lifeos-living-cost-collection-chip.is-active {
   border-color: var(--interactive-accent);
   background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
   color: var(--text-normal);
@@ -163,6 +166,15 @@
 .lifeos-finance-analysis-shell {
   display: grid;
   gap: 14px;
+}
+
+.lifeos-finance-dashboard-tabs {
+  display: grid;
+  gap: 10px;
+}
+
+.lifeos-finance-dashboard-body {
+  min-width: 0;
 }
 
 .lifeos-doughnut-fallback {

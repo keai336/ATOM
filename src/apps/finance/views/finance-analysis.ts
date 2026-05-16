@@ -1,5 +1,6 @@
 ﻿import type { App } from "obsidian";
 import type { ViewRegistry } from "../../../view/view-registry";
+import { renderAppCollectionBar } from "../../collection-links";
 import * as Shared from "../../../view/views/shared";
 
 type ActivityAtom = Shared.ActivityAtom;
@@ -42,7 +43,6 @@ const {
   formatSignedNumber,
   formatTimestamp,
   atomsToViewItems,
-  financeCategoryToViewItem,
   financeDailyToViewItem,
   livingCostToViewItem,
   objectToViewItem,
@@ -50,7 +50,6 @@ const {
   averageNonZero,
   addDays,
   compactSubtitle,
-  currentFilePath,
   dateToTime,
   dayKey,
   exportFileName,
@@ -63,7 +62,6 @@ const {
   objectSummarySortFields,
   objectTypeLabel,
   parseDayKey,
-  pathBaseName,
   rankRows,
   renderBarChartModule,
   renderConfigModule,
@@ -84,12 +82,6 @@ const {
 } = Shared;
 
 const FINANCE_PROTOCOL_TAGS = new Set(["记账", "转账", "贷款", "还款"]);
-const FINANCE_COLLECTION_LINKS = [
-  { label: "钱包集合", sourcePath: "聚合/钱包集合.md" },
-  { label: "财务分析", sourcePath: "聚合/财务分析.md" },
-  { label: "生活成本", sourcePath: "聚合/生活成本.md" },
-  { label: "财务应用集", sourcePath: "聚合/财务应用集.md" }
-];
 
 export function registerFinanceAnalysisView(
   registry: ViewRegistry
@@ -128,7 +120,7 @@ function renderFinanceAnalysisPage(
   const overview = analysis.overview;
   const window = { startDate: state.startDate, endDate: state.endDate };
 
-  renderFinanceCollectionBar(container, context);
+  renderAppCollectionBar(container, context, "lifeos-finance-collection-bar", "lifeos-finance-collection-chip");
 
   ViewKit.renderMetricCards(container, {
     收入: formatMoney(overview.metrics?.income ?? 0),
@@ -144,42 +136,17 @@ function renderFinanceAnalysisPage(
   });
   renderDateRangeControls(controls, state, rerender);
 
-  const trendShell = ViewKit.renderModuleShell(container, {
-    title: "现金流趋势",
-    count: (analysis.trend.items as Array<Record<string, unknown>>).length,
-    detail: "收入 / 支出 / 净流量"
-  });
-  renderFinanceTrendChart(trendShell, analysis.trend.items as Array<Record<string, unknown>>);
+  const drillRegion = container.createDiv({ cls: "lifeos-finance-drill-region" });
+  const renderDrillRegion = () => {
+    drillRegion.empty();
+    const chartGrid = drillRegion.createDiv({ cls: "lifeos-finance-pie-grid" });
+    renderFinanceDrillPanel(chartGrid, context, "expense", "支出分析", state, rows, renderDrillRegion);
+    renderFinanceDrillPanel(chartGrid, context, "income", "收入分析", state, rows, renderDrillRegion);
+    renderFinanceSelectedDetail(drillRegion, context, state, rows);
+  };
+  renderDrillRegion();
 
-  const chartGrid = container.createDiv({ cls: "lifeos-finance-pie-grid" });
-  renderFinanceDrillPanel(chartGrid, context, "expense", "支出分析", state, rows, rerender);
-  renderFinanceDrillPanel(chartGrid, context, "income", "收入分析", state, rows, rerender);
-
-  const selectedSign = state.focus;
-  const activePath = selectedSign === "income" ? state.incomePath : state.expensePath;
-  const selectedRows = filterFinanceRows(rows, selectedSign, activePath);
-  const detailShell = ViewKit.renderModuleShell(container, {
-    title: "分类排行",
-    count: selectedRows.length,
-    detail: `${selectedSign === "income" ? "收入" : "支出"} · ${financePathLabel(activePath)} · ${formatMoney(selectedRows.reduce((sum, row) => sum + row.amount, 0))}`
-  });
-  renderFinanceDetailTable(detailShell, context, selectedRows);
-
-  renderFinanceDashboard(container, context, analysis);
-  renderFinanceCategoryBreakdown(container, context, analysis.category, window);
-}
-
-function renderFinanceCollectionBar(container: HTMLElement, context: { app: App }): void {
-  const activePath = currentFilePath({ app: context.app }) ?? "";
-  const bar = container.createDiv({ cls: "lifeos-finance-collection-bar" });
-  for (const link of FINANCE_COLLECTION_LINKS) {
-    const button = bar.createEl("button", {
-      cls: `lifeos-finance-collection-chip${pathBaseName(activePath) === pathBaseName(link.sourcePath) ? " is-active" : ""}`,
-      text: link.label,
-      attr: { type: "button" }
-    });
-    ViewKit.bindSourceOpen(context.app, button, { sourcePath: link.sourcePath });
-  }
+  renderFinanceDashboard(container, context, analysis, state, window);
 }
 
 function renderDateRangeControls(container: HTMLElement, state: FinanceAnalysisState, rerender: () => Promise<void>): void {
@@ -231,7 +198,7 @@ function renderFinanceDrillPanel(
   title: string,
   state: FinanceAnalysisState,
   rows: FinanceRow[],
-  rerender: () => Promise<void>
+  refreshDrillRegion: () => void
 ): void {
   const path = sign === "income" ? state.incomePath : state.expensePath;
   const buckets = buildFinanceBuckets(rows, sign, path);
@@ -240,7 +207,7 @@ function renderFinanceDrillPanel(
     count: buckets.length,
     detail: `${financePathLabel(path)} · ${sign === "income" ? "收入" : "支出"}`
   });
-  renderFinanceDrillHeader(module, sign, path, state, rerender);
+  renderFinanceDrillHeader(module, sign, path, state, refreshDrillRegion);
   const chartHost = module.createDiv({ cls: "lifeos-finance-drill-chart" });
   LifeOSUICore.renderDoughnutChart(chartHost, {
     title,
@@ -261,7 +228,7 @@ function renderFinanceDrillPanel(
       if (sign === "income") state.incomePath = nextPath;
       else state.expensePath = nextPath;
       state.focus = sign;
-      void rerender();
+      refreshDrillRegion();
     }
   });
 }
@@ -271,7 +238,7 @@ function renderFinanceDrillHeader(
   sign: "expense" | "income",
   path: string[],
   state: FinanceAnalysisState,
-  rerender: () => Promise<void>
+  refreshDrillRegion: () => void
 ): void {
   const bar = container.createDiv({ cls: "lifeos-finance-drill-bar" });
   const crumbs = bar.createDiv({ cls: "lifeos-finance-crumbs" });
@@ -285,14 +252,31 @@ function renderFinanceDrillHeader(
     if (sign === "income") state.incomePath = path.slice(0, -1);
     else state.expensePath = path.slice(0, -1);
     state.focus = sign;
-    void rerender();
+    refreshDrillRegion();
   });
   reset.addEventListener("click", () => {
     if (sign === "income") state.incomePath = [];
     else state.expensePath = [];
     state.focus = sign;
-    void rerender();
+    refreshDrillRegion();
   });
+}
+
+function renderFinanceSelectedDetail(
+  container: HTMLElement,
+  context: { app: App },
+  state: FinanceAnalysisState,
+  rows: FinanceRow[]
+): void {
+  const selectedSign = state.focus;
+  const activePath = selectedSign === "income" ? state.incomePath : state.expensePath;
+  const selectedRows = filterFinanceRows(rows, selectedSign, activePath);
+  const detailShell = ViewKit.renderModuleShell(container, {
+    title: "下钻明细",
+    count: selectedRows.length,
+    detail: `${selectedSign === "income" ? "收入" : "支出"} · ${financePathLabel(activePath)} · ${formatMoney(selectedRows.reduce((sum, row) => sum + row.amount, 0))}`
+  });
+  renderFinanceDetailTable(detailShell, context, selectedRows);
 }
 
 function renderFinanceDetailTable(container: HTMLElement, context: { app: App }, rows: FinanceRow[]): void {
@@ -323,6 +307,7 @@ function createFinanceAnalysisState(params: Record<string, string>): FinanceAnal
     startDate: params.startDate?.trim() || params.start?.trim() || window.startDate,
     endDate: params.endDate?.trim() || params.end?.trim() || window.endDate,
     focus: params.focus === "income" ? "income" : "expense",
+    dashboardTab: financeDashboardTab(params.tab),
     expensePath: [],
     incomePath: []
   };
@@ -332,8 +317,15 @@ interface FinanceAnalysisState {
   startDate: string;
   endDate: string;
   focus: "expense" | "income";
+  dashboardTab: FinanceDashboardTab;
   expensePath: string[];
   incomePath: string[];
+}
+
+type FinanceDashboardTab = "trend" | "category" | "account" | "top" | "rank";
+
+function financeDashboardTab(value?: string): FinanceDashboardTab {
+  return value === "category" || value === "account" || value === "top" || value === "rank" ? value : "trend";
 }
 
 interface FinanceDrillBucket {
@@ -379,14 +371,47 @@ function filterFinanceRows(rows: FinanceRow[], sign: "expense" | "income", path:
 function renderFinanceDashboard(
   container: HTMLElement,
   context: { app: App },
-  analysis: { trend: LifeOSDataset; category: LifeOSDataset; account: LifeOSDataset; transactions: LifeOSDataset }
+  analysis: { trend: LifeOSDataset; category: LifeOSDataset; account: LifeOSDataset; transactions: LifeOSDataset },
+  state: FinanceAnalysisState,
+  window: FinanceWindow
 ): void {
-  const grid = container.createDiv({ cls: "lifeos-chart-grid lifeos-finance-dashboard" });
-  renderFinanceTrendChart(grid, analysis.trend.items as Array<Record<string, unknown>>);
-  renderBarChartModule(grid, context, {
+  const host = container.createDiv({ cls: "lifeos-finance-dashboard-tabs" });
+  const tabHost = host.createDiv({ cls: "lifeos-finance-dashboard-tabbar" });
+  const body = host.createDiv({ cls: "lifeos-finance-dashboard-body" });
+  const categoryRows = analysis.category.items as Array<Record<string, unknown>>;
+  const accountRows = analysis.account.items as Array<Record<string, unknown>>;
+  const transactionRows = analysis.transactions.items as Array<Record<string, unknown>>;
+  const render = () => {
+    ViewKit.renderSegmentedControl(tabHost, {
+      value: state.dashboardTab,
+      ariaLabel: "财务分析视图切换",
+      options: [
+        { key: "trend", label: "趋势", count: (analysis.trend.items as Array<Record<string, unknown>>).length },
+        { key: "category", label: "分类图", count: categoryRows.length },
+        { key: "account", label: "钱包", count: accountRows.length },
+        { key: "top", label: "TOP", count: Math.min(10, transactionRows.length) },
+        { key: "rank", label: "分类排行", count: categoryRows.length }
+      ],
+      onChange: (next) => {
+        state.dashboardTab = financeDashboardTab(next);
+        render();
+      }
+    });
+    body.empty();
+    if (state.dashboardTab === "trend") renderFinanceTrendChart(body, analysis.trend.items as Array<Record<string, unknown>>);
+    if (state.dashboardTab === "category") renderFinanceCategoryChart(body, context, categoryRows);
+    if (state.dashboardTab === "account") renderFinanceAccountChart(body, context, accountRows);
+    if (state.dashboardTab === "top") renderFinanceTopTransactions(body, context, transactionRows);
+    if (state.dashboardTab === "rank") renderFinanceCategoryRank(body, context, categoryRows, window);
+  };
+  render();
+}
+
+function renderFinanceCategoryChart(container: HTMLElement, context: { app: App }, rows: Array<Record<string, unknown>>): void {
+  renderBarChartModule(container, context, {
     title: "分类收支图",
     detail: "按金额绝对值排序",
-    rows: (analysis.category.items as Array<Record<string, unknown>>).map((item) => ({
+    rows: rows.map((item) => ({
       label: String(item.category ?? "未分类"),
       value: Number(item.amount ?? 0),
       meta: Number(item.amount ?? 0) >= 0 ? "收入分类" : "支出分类"
@@ -394,10 +419,13 @@ function renderFinanceDashboard(
     valueLabel: formatMoney,
     className: "lifeos-finance-chart is-category"
   });
-  renderBarChartModule(grid, context, {
+}
+
+function renderFinanceAccountChart(container: HTMLElement, context: { app: App }, rows: Array<Record<string, unknown>>): void {
+  renderBarChartModule(container, context, {
     title: "按钱包汇总",
     detail: "账户现金流 · 点击账户打开钱包对象",
-    rows: (analysis.account.items as Array<Record<string, unknown>>).map((item) => ({
+    rows: rows.map((item) => ({
       label: String(item.method ?? "未归属账户"),
       value: Number(item.net ?? 0),
       meta: `收入 ${formatMoney(item.income ?? 0)} · 支出 ${formatMoney(item.expense ?? 0)} · ${Number(item.count ?? 0)} 笔`,
@@ -406,7 +434,10 @@ function renderFinanceDashboard(
     valueLabel: formatMoney,
     className: "lifeos-finance-chart is-account"
   });
-  const topRows = (analysis.transactions.items as Array<Record<string, unknown>>)
+}
+
+function renderFinanceTopTransactions(container: HTMLElement, context: { app: App }, rows: Array<Record<string, unknown>>): void {
+  const topRows = rows
     .slice(0, 10)
     .map((item) => ({
       label: String(item.displayText ?? item.cleanText ?? item.day ?? "交易"),
@@ -416,13 +447,30 @@ function renderFinanceDashboard(
       line: typeof item.line === "number" ? item.line : undefined,
       occurredAt: typeof item.occurredAt === "number" ? item.occurredAt : undefined
     }));
-  renderBarChartModule(grid, context, {
+  renderBarChartModule(container, context, {
     title: "TOP 交易",
     detail: "点击打开来源记录",
     rows: topRows,
     valueLabel: formatMoney,
     className: "lifeos-finance-chart is-top"
   });
+}
+
+function renderFinanceCategoryRank(container: HTMLElement, context: { app: App }, rows: Array<Record<string, unknown>>, window: FinanceWindow): void {
+  const visible = [...rows].sort((left, right) => Math.abs(Number(right.amount ?? 0)) - Math.abs(Number(left.amount ?? 0)));
+  const total = visible.reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
+  const body = ViewKit.renderModuleShell(container, {
+    title: "分类排行",
+    count: visible.length,
+    detail: `${window.startDate} ~ ${window.endDate} · 合计 ${formatMoney(total)}`
+  });
+  const rankRows = visible.map((item) => ({
+    label: String(item.category ?? "未分类"),
+    value: Math.abs(Number(item.amount ?? 0)),
+    money: Number(item.amount ?? 0),
+    meta: Number(item.amount ?? 0) >= 0 ? "收入分类" : "支出分类"
+  } satisfies RankListRow));
+  ViewKit.renderRankList(body, { app: context.app, rows: rankRows });
 }
 
 function renderFinanceTrendChart(container: HTMLElement, rows: Array<Record<string, unknown>>): void {
@@ -510,45 +558,6 @@ function renderFinanceDailySummary(container: HTMLElement, dataset: LifeOSDatase
     emitInitial: true,
     sortFields: [
       { key: "day", label: "按日期", direction: "desc" },
-      { key: "amount", label: "按金额", numeric: true, absolute: true, direction: "desc" }
-    ]
-  });
-}
-
-function renderFinanceCategoryBreakdown(container: HTMLElement, context: { app: App }, dataset: LifeOSDataset, window?: FinanceWindow): void {
-  const rows = (dataset.items as Array<Record<string, unknown>>).map((item) => financeCategoryToViewItem(item, formatMoney));
-  const shell = container.createDiv({ cls: "lifeos-filtered-module" });
-  const filterHost = shell.createDiv();
-  const body = shell.createDiv({ cls: "lifeos-activity-body" });
-  const renderRows = (visible: Array<Record<string, unknown>>) => {
-    body.empty();
-    const total = visible.reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
-    const moduleBody = ViewKit.renderModuleShell(body, {
-      title: "分类排行",
-      count: visible.length,
-      detail: `${window ? `${window.startDate} ~ ${window.endDate} · ` : ""}筛选合计 ${formatMoney(total)}`
-    });
-    const rankRows = visible
-      .map((item) => ({
-        label: String(item.category ?? "未分类"),
-        value: Math.abs(Number(item.amount ?? 0)),
-        money: Number(item.amount ?? 0),
-        meta: Number(item.amount ?? 0) >= 0 ? "收入分类" : "支出分类"
-      } satisfies RankListRow))
-      .sort((left, right) => Math.abs(Number(right.money ?? 0)) - Math.abs(Number(left.money ?? 0)));
-    ViewKit.renderRankList(moduleBody, { app: context.app, rows: rankRows });
-    const tableHost = moduleBody.createDiv({ cls: "lifeos-table-scroll" });
-    ViewKit.renderDataTable(tableHost, { ...dataset, items: visible }, [
-      { key: "category", label: "分类" },
-      { key: "amount", label: "金额", format: formatMoney, numeric: true }
-    ]);
-  };
-  ViewKit.renderFilterBar(filterHost, rows as never, (visible) => renderRows(visible as never), {}, {
-    placeholder: "筛选分类",
-    storageKey: "finance-analysis:category",
-    emitInitial: true,
-    sortFields: [
-      { key: "category", label: "按分类", direction: "asc" },
       { key: "amount", label: "按金额", numeric: true, absolute: true, direction: "desc" }
     ]
   });

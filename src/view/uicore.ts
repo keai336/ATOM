@@ -464,6 +464,7 @@ export class LifeOSUICore {
 
   static renderDoughnutChart(container: HTMLElement, spec: DoughnutChartSpec): void {
     const rows = [...spec.rows].filter((row) => Number.isFinite(row.value) && row.value !== 0).sort((left, right) => Math.abs(right.value) - Math.abs(left.value));
+    const totalAbs = rows.reduce((sum, row) => sum + Math.abs(row.value), 0);
     const body = LifeOSUICore.renderChartShell(container, {
       title: spec.title,
       count: spec.count ?? rows.length,
@@ -503,7 +504,8 @@ export class LifeOSUICore {
             callbacks: {
               label: (item) => {
                 const row = rows[item.dataIndex];
-                return [row.label, spec.valueLabel(row.value), row.meta].filter(Boolean).join(" · ");
+                const percent = totalAbs ? `${(Math.abs(row.value) / totalAbs * 100).toFixed(1)}%` : "";
+                return [row.label, spec.valueLabel(row.value), percent, row.meta].filter(Boolean).join(" · ");
               }
             }
           }

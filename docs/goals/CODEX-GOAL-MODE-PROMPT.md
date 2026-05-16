@@ -5,7 +5,7 @@
 
 当前策略：
 1. 先读取 lifeos-plugin/docs/goals/v1.0-master.md，确认当前版本线、依赖图和执行顺序。
-2. 当前工作树版本是 1.1.0-alpha.1；PARSER_VERSION 是 1.0.0。
+2. 当前工作树版本是 1.1.0-alpha.4；PARSER_VERSION 是 1.0.0。
 3. v1.0.0-rc.1 已 ready，但 final v1.0.0 仍 pending signoff，不要在未授权时打 tag 或切 final。
 4. 当前优先目标是 M6.3 Contract Delivery Surface and Settings Catalog，路径是：
    - 设置页契约目录与关系可见化；
@@ -30,7 +30,7 @@
 10. 不要用可能破坏中文编码的批量重写脚本；中文 Markdown 必须保持 UTF-8 可读。
 
 当前状态提醒：
-- 当前版本：1.1.0-alpha.1，测试 91/91。
+- 当前版本：1.1.0-alpha.4，测试通过。
 - v1.0.0-rc.1 发布候选证据完整；final v1.0.0 尚未签发。
 - M6.1 已实现为 1.1.0-alpha.1。
 - M6.2 为 alpha 稳定化，M6.3 是当前交付层目标。

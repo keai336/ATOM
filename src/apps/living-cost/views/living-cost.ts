@@ -1,5 +1,6 @@
 ﻿import type { App } from "obsidian";
 import type { ViewRegistry } from "../../../view/view-registry";
+import { renderAppCollectionBar } from "../../collection-links";
 import * as Shared from "../../../view/views/shared";
 
 type ActivityAtom = Shared.ActivityAtom;
@@ -29,7 +30,6 @@ const {
   averageNonZero,
   addDays,
   compactSubtitle,
-  currentFilePath,
   dateToTime,
   dayKey,
   exportFileName,
@@ -42,7 +42,6 @@ const {
   objectSummarySortFields,
   objectTypeLabel,
   parseDayKey,
-  pathBaseName,
   rankRows,
   renderBarChartModule,
   renderConfigModule,
@@ -66,16 +65,17 @@ export function registerLivingCostView(
   registry: ViewRegistry
 ): void {
   registry.register("living-cost", async (container, context) => {
-      const dataset = await context.consumers.livingCost.summary();
-      const item = (dataset.items[0] ?? {}) as Record<string, unknown>;
-      const items = await context.consumers.livingCost.items();
-      const livingItems = items.items as Array<Record<string, unknown>>;
-      await LifeOSUICore.renderPageStack(container, {
-        modules: [
-          {
-            key: "living-metrics",
-            priority: "primary",
-            render: (host) => {
+    renderAppCollectionBar(container, context, "lifeos-living-cost-collection-bar", "lifeos-living-cost-collection-chip");
+    const dataset = await context.consumers.livingCost.summary();
+    const item = (dataset.items[0] ?? {}) as Record<string, unknown>;
+    const items = await context.consumers.livingCost.items();
+    const livingItems = items.items as Array<Record<string, unknown>>;
+    await LifeOSUICore.renderPageStack(container, {
+      modules: [
+        {
+          key: "living-metrics",
+          priority: "primary",
+          render: (host) => {
               ViewKit.renderMetricCards(host, {
                 项目数: String(item.count ?? 0),
                 覆盖天数: String(item.totalDays ?? 0),

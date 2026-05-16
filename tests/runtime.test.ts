@@ -11,6 +11,7 @@ import { ProjectionEngine, ProjectionRegistry } from "../src/projection/projecti
 import { LifeOSConsumers } from "../src/consumer/consumers";
 import { IndexedDbIndexStore } from "../src/index/indexeddb-index-store";
 import { IndexQueue } from "../src/indexer/IndexQueue";
+import { ChartAdapter } from "../src/view/chart-adapter";
 import { extractMarkdownListTree, extractMarkdownListTreeFromMetadata, flattenListTree } from "../src/parser/list-tree";
 import { applyFilterBar, clearFilterState, loadFilterState, saveFilterState } from "../src/view/filter-bar";
 import { ViewKit } from "../src/view/view-kit";
@@ -552,6 +553,8 @@ aliases:
         assert.match(container.text(), /日记账单/);
       }
       if (view === "living-cost") {
+        assert.match(container.text(), /lifeos-living-cost-collection-bar/);
+        assert.match(container.text(), /lifeos-living-cost-collection-chip/);
         assert.match(container.text(), /lifeos-uicore-page-stack/);
         assert.match(container.text(), /lifeos-uicore-chart-shell/);
         assert.match(container.text(), /lifeos-uicore-bounded-list/);
@@ -564,12 +567,14 @@ aliases:
       if (view === "finance-analysis") {
         assert.match(container.text(), /lifeos-uicore-page-stack/);
         assert.match(container.text(), /lifeos-uicore-chart-shell/);
+        assert.match(container.text(), /lifeos-finance-dashboard-tabs/);
         assert.match(container.text(), /现金流趋势/);
-        assert.match(container.text(), /分类收支图/);
-        assert.match(container.text(), /按钱包汇总/);
-        assert.match(container.text(), /账户现金流/);
-        assert.match(container.text(), /TOP 交易/);
-        assert.match(container.text(), /lifeos-filterbar-facets/);
+        assert.ok(findByAttr(container, "data-value", "trend"));
+        assert.ok(findByAttr(container, "data-value", "rank"));
+        assert.doesNotMatch(container.text(), /lifeos-rank-list/);
+        findByAttr(container, "data-value", "rank")?.click();
+        assert.match(container.text(), /lifeos-rank-list/);
+        assert.match(container.text(), /分类排行/);
         assert.match(container.text(), /收入/);
         assert.match(container.text(), /支出/);
       }
@@ -584,6 +589,55 @@ aliases:
         assert.match(container.text(), /lifeos-uicore-chart-fallback/);
         assert.match(container.text(), /E-I/);
       }
+    }
+
+    const chartAdapter = ChartAdapter as unknown as {
+      createChart: (
+        container: HTMLElement,
+        config: {
+          type?: string;
+          options?: {
+            plugins?: { tooltip?: { callbacks?: { label?: (item: { dataIndex: number }) => string } } };
+            onClick?: (event: unknown, elements: Array<{ index?: number }>) => void;
+          };
+        }
+      ) => unknown;
+    };
+    const originalCreateChart = chartAdapter.createChart;
+    const doughnutConfigs: Array<{
+      options?: {
+        plugins?: { tooltip?: { callbacks?: { label?: (item: { dataIndex: number }) => string } } };
+        onClick?: (event: unknown, elements: Array<{ index?: number }>) => void;
+      };
+    }> = [];
+    try {
+      chartAdapter.createChart = ((container: HTMLElement, config: {
+        type?: string;
+        options?: {
+          plugins?: { tooltip?: { callbacks?: { label?: (item: { dataIndex: number }) => string } } };
+          onClick?: (event: unknown, elements: Array<{ index?: number }>) => void;
+        };
+      }) => {
+        if (config.type === "doughnut") doughnutConfigs.push(config);
+        return { destroy: () => undefined, update: () => undefined };
+      }) as typeof chartAdapter.createChart;
+
+      const drillHost = new FakeElement("div");
+      await registry.render("finance-analysis", drillHost as never, context, {});
+      const sentinel = drillHost.createDiv({ text: "sentinel" });
+      assert.ok(doughnutConfigs.length >= 1);
+
+      const firstDoughnut = doughnutConfigs[0];
+      if (!firstDoughnut) throw new Error("Expected at least one doughnut chart");
+      const tooltipLabel = firstDoughnut.options?.plugins?.tooltip?.callbacks?.label;
+      assert.match(tooltipLabel?.({ dataIndex: 0 }) ?? "", /%/);
+      firstDoughnut.options?.onClick?.(undefined, [{ index: 0 }]);
+
+      assert.ok(drillHost.children.includes(sentinel));
+      assert.match(drillHost.text(), /下钻明细/);
+      assert.match(drillHost.text(), /sentinel/);
+    } finally {
+      chartAdapter.createChart = originalCreateChart;
     }
 
     const templateContext = {

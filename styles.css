@@ -1875,6 +1875,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
+  max-width: 100%;
   min-height: 1.45em;
   margin-right: 6px;
   padding: 0;
@@ -1882,9 +1883,12 @@
   background: transparent;
   color: var(--text-muted);
   font-size: 0.82em;
+  line-height: 1.35;
   cursor: pointer;
+  overflow: hidden;
+  text-decoration: none;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  font: inherit;
 }
 
 .lifeos-source-ref:hover {
@@ -1921,8 +1925,8 @@
 
 .lifeos-timeline-item {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
-  gap: 8px 12px;
+  grid-template-columns: 74px minmax(0, 1fr) minmax(42px, auto);
+  gap: 6px 12px;
   align-items: start;
   position: relative;
   margin-bottom: 10px;
@@ -1949,6 +1953,7 @@
   font-size: 0.82em;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  line-height: 1.5;
 }
 
 .lifeos-timeline-text {
@@ -1959,19 +1964,22 @@
 
 .lifeos-timeline-main {
   min-width: 0;
+  display: grid;
+  gap: 2px;
 }
 
 .lifeos-timeline-source-row {
-  margin-top: 3px;
   color: var(--text-muted);
   font-size: 0.86em;
   line-height: 1.35;
+  min-width: 0;
 }
 
 .lifeos-timeline-meta {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
+  align-content: flex-start;
   gap: 5px;
   min-width: 48px;
 }
@@ -2022,10 +2030,10 @@
 
 .lifeos-transaction-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(72px, auto);
   gap: 12px;
-  align-items: center;
-  padding: 10px 0;
+  align-items: start;
+  padding: 12px 0;
   border-bottom: 1px dashed var(--background-modifier-border);
 }
 
@@ -2035,6 +2043,8 @@
 
 .lifeos-transaction-main {
   min-width: 0;
+  display: grid;
+  gap: 3px;
 }
 
 .lifeos-transaction-text {
@@ -2044,20 +2054,28 @@
 }
 
 .lifeos-transaction-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  margin-top: 3px;
+  display: grid;
+  gap: 2px;
+  align-items: start;
   color: var(--text-muted);
   font-size: 0.82em;
   font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+
+.lifeos-transaction-date {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lifeos-transaction-amount {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  justify-self: end;
+  padding-top: 2px;
 }
 
 .lifeos-transaction-row.is-income .lifeos-transaction-amount {
@@ -2270,9 +2288,14 @@
     white-space: nowrap;
   }
 
-  .lifeos-timeline-item,
+  .lifeos-timeline-item {
+    grid-template-columns: 64px minmax(0, 1fr) minmax(36px, auto);
+    gap: 5px 8px;
+    padding: 9px 10px;
+  }
+
   .lifeos-transaction-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(64px, auto);
   }
 
   .lifeos-timeline-evidence {
@@ -2280,10 +2303,10 @@
   }
 
   .lifeos-timeline-meta {
-    justify-content: flex-start;
+    justify-content: flex-end;
   }
 
   .lifeos-transaction-amount {
-    justify-self: start;
+    justify-self: end;
   }
 }

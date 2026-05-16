@@ -527,7 +527,10 @@ export class ViewKit {
         const text = main.createDiv({ cls: "lifeos-transaction-text" });
         this.renderDisplayParts(app, text, atom.displayParts, atom.displayText);
         const meta = main.createDiv({ cls: "lifeos-transaction-meta" });
-        meta.createEl("span", { text: atom.occurredAt ? formatDate(atom.occurredAt) : pathDate(atom.sourcePath) });
+        meta.createEl("span", {
+          cls: "lifeos-transaction-date",
+          text: atom.occurredAt ? formatDate(atom.occurredAt) : pathDate(atom.sourcePath)
+        });
         this.renderSourceRef(app, meta, atom);
         row.createDiv({ cls: "lifeos-transaction-amount", text: formatMoney(amount) });
       }

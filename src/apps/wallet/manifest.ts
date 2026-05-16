@@ -25,6 +25,12 @@ export const walletAppPackage: AppPackageManifest = {
   resources: ["walletSummary", "walletLedger"],
   views: ["wallet.profile", "wallet.collection"],
   templates: ["wallet.bill.minimal", "wallet.object", "wallet.view"],
+  scripts: [
+    { id: "register", path: "scripts/register.ts", kind: "register", description: "Registers the wallet app package with core." },
+    { id: "application-contract", path: "contract.ts", kind: "application-contract", description: "Owns wallet application contract metadata and template bindings." },
+    { id: "runtime-contract", path: "contracts/runtime.ts", kind: "runtime-contract", description: "Parses wallet bill and wallet object config extensions." },
+    { id: "view", path: "views.ts", kind: "view", description: "Registers wallet profile and collection views." }
+  ],
   docs: ["README.md", "contract.md", "relation.mmd"],
   relationGraph: "bill atom -> wallet object -> walletSummary -> wallet profile / wallet collection"
 };

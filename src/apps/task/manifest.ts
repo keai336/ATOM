@@ -16,6 +16,12 @@ export const taskAppPackage: AppPackageManifest = {
   resources: ["taskSummary", "taskTimeline"],
   views: ["task.profile", "task.collection"],
   templates: ["task.object", "task.profile-view", "task.collection-view"],
+  scripts: [
+    { id: "register", path: "scripts/register.ts", kind: "register", description: "Registers the task app package with core." },
+    { id: "application-contract", path: "contract.ts", kind: "application-contract", description: "Owns task application contract metadata and template bindings." },
+    { id: "runtime-contract", path: "contracts/runtime.ts", kind: "runtime-contract", description: "Parses task object config extensions." },
+    { id: "view", path: "views.ts", kind: "view", description: "Registers task profile and compass views." }
+  ],
   docs: ["README.md", "contract.md", "relation.mmd"],
   relationGraph: "linked atoms -> task object -> taskSummary -> task profile / compass"
 };

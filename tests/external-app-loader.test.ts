@@ -17,9 +17,11 @@ describe("external app package loader", () => {
         resources: [],
         views: [],
         templates: [],
+        scripts: [{ id: "register", path: "scripts/register.js", kind: "register", description: "Register sample app." }],
         docs: ["README.md"],
         relationGraph: "event -> sample"
-      })
+      }),
+      "lifeos-apps/sample/scripts/register.js": "export function register(api, manifest) { return api.registerAppPackage(manifest); }"
     });
 
     const result = await loadExternalAppPackages(adapter, "lifeos-apps");
@@ -27,6 +29,32 @@ describe("external app package loader", () => {
     assert.deepEqual(result.warnings, []);
     assert.equal(result.loaded.length, 1);
     assert.equal(result.loaded[0].id, "sample");
+  });
+
+  it("reports missing script files declared by an external app manifest", async () => {
+    const adapter = memoryAdapter({
+      "lifeos-apps/sample/manifest.json": JSON.stringify({
+        id: "sample",
+        title: "Sample App",
+        version: "1",
+        description: "External app manifest.",
+        atomRefs: ["event"],
+        objectRefs: [],
+        contracts: [],
+        consumes: [],
+        resources: [],
+        views: [],
+        templates: [],
+        scripts: [{ id: "register", path: "scripts/register.js", kind: "register", description: "Register sample app." }],
+        docs: ["README.md"],
+        relationGraph: "event -> sample"
+      })
+    });
+
+    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+
+    assert.equal(result.loaded.length, 1);
+    assert.match(result.warnings.join("\n"), /missing script scripts\/register\.js/i);
   });
 
   it("reports invalid external manifests as warnings", async () => {

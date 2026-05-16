@@ -24,6 +24,11 @@ export const financeAppPackage: AppPackageManifest = {
   resources: ["financeDailySummary", "financeCategorySummary"],
   views: ["finance.analysis"],
   templates: ["finance.view"],
+  scripts: [
+    { id: "register", path: "scripts/register.ts", kind: "register", description: "Registers the finance app package with core." },
+    { id: "application-contract", path: "contract.ts", kind: "application-contract", description: "Owns finance application contract metadata and template bindings." },
+    { id: "view", path: "views/finance-analysis.ts", kind: "view", description: "Renders finance analysis views." }
+  ],
   docs: ["README.md", "contract.md", "relation.mmd"],
   relationGraph: "bill atom -> wallet extension -> finance summaries -> finance view"
 };

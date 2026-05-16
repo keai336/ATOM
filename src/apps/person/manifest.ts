@@ -16,6 +16,12 @@ export const personAppPackage: AppPackageManifest = {
   resources: ["personSummary", "personTimeline"],
   views: ["person.profile", "person.collection"],
   templates: ["person.object", "person.profile-view", "person.collection-view"],
+  scripts: [
+    { id: "register", path: "scripts/register.ts", kind: "register", description: "Registers the person app package with core." },
+    { id: "application-contract", path: "contract.ts", kind: "application-contract", description: "Owns person application contract metadata and template bindings." },
+    { id: "runtime-contract", path: "contracts/runtime.ts", kind: "runtime-contract", description: "Parses person object config extensions." },
+    { id: "view", path: "views.ts", kind: "view", description: "Registers person profile and compass views." }
+  ],
   docs: ["README.md", "contract.md", "relation.mmd"],
   relationGraph: "linked atoms -> person object -> personSummary -> person profile / compass"
 };

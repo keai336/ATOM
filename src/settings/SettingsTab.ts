@@ -100,7 +100,7 @@ function renderAppPackageSurface(containerEl: HTMLElement, plugin: LifeOSPlugin)
   const tableShell = panel.createDiv({ cls: "lifeos-table-scroll" });
   const table = tableShell.createEl("table", { cls: "lifeos-table" });
   const head = table.createEl("thead").createEl("tr");
-  for (const label of ["App", "Atom refs", "Object refs", "Consumes", "Resources", "Views", "Docs"]) {
+  for (const label of ["App", "Atom refs", "Object refs", "Consumes", "Resources", "Views", "Scripts", "Docs"]) {
     head.createEl("th", { text: label });
   }
   const body = table.createEl("tbody");
@@ -112,6 +112,7 @@ function renderAppPackageSurface(containerEl: HTMLElement, plugin: LifeOSPlugin)
     row.createEl("td", { text: appPackage.consumes.map((item) => consumeLabel(item)).join("; ") || "-" });
     row.createEl("td", { text: appPackage.resources.join(", ") || "-" });
     row.createEl("td", { text: appPackage.views.join(", ") || "-" });
+    row.createEl("td", { text: (appPackage.scripts ?? []).map((script) => `${script.kind}:${script.path}`).join(", ") || "-" });
     row.createEl("td", { text: appPackage.docs.join(", ") || "-" });
   }
 }

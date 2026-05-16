@@ -19,6 +19,12 @@ export const livingCostAppPackage: AppPackageManifest = {
   resources: ["livingCostSummary"],
   views: ["living-cost.main"],
   templates: ["living-cost.atom", "living-cost.view"],
+  scripts: [
+    { id: "register", path: "scripts/register.ts", kind: "register", description: "Registers the living-cost app package with core." },
+    { id: "application-contract", path: "contract.ts", kind: "application-contract", description: "Owns living-cost application contract metadata and template bindings." },
+    { id: "runtime-contract", path: "contracts/runtime.ts", kind: "runtime-contract", description: "Parses LIFE metadata from bill atoms." },
+    { id: "view", path: "views/living-cost.ts", kind: "view", description: "Renders the living-cost application view." }
+  ],
   docs: ["README.md", "contract.md", "relation.mmd"],
   relationGraph: "bill atom -> livingCost extension -> livingCostSummary -> living-cost view"
 };

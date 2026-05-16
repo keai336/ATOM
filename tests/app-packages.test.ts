@@ -69,6 +69,7 @@ describe("app package registry", () => {
       assert.equal(existsSync(join(appDir, "index.ts")), true, `${appId} index.ts should exist`);
       assert.equal(existsSync(join(appDir, "views.ts")), true, `${appId} app view registration should exist`);
       assert.equal(existsSync(join(appDir, "contract.ts")), true, `${appId} application contract should exist`);
+      assert.equal(existsSync(join(appDir, "scripts", "register.ts")), true, `${appId} registration script should exist`);
       if (appId !== "finance") {
         assert.equal(existsSync(join(appDir, "contracts", "runtime.ts")), true, `${appId} runtime contract should exist`);
       }
@@ -97,6 +98,13 @@ describe("app package registry", () => {
           existsSync(join(appDir, "templates", templateFileName(templateId))),
           true,
           `${app.id} template ${templateId} should be implemented by an app-owned template file`
+        );
+      }
+      for (const script of app.scripts ?? []) {
+        assert.equal(
+          existsSync(join(appDir, script.path)),
+          true,
+          `${app.id} script ${script.id} should be implemented by ${script.path}`
         );
       }
     }

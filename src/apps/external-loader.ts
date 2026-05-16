@@ -33,6 +33,7 @@ export async function loadExternalAppPackages(adapter: ExternalAppAdapter, rootP
         warnings.push(`${manifestPath}: invalid LifeOS app package manifest.`);
         continue;
       }
+      warnings.push(...await validatePackageFiles(adapter, manifestPath, parsed));
       loaded.push(parsed);
     } catch (error) {
       warnings.push(`${manifestPath}: ${messageOf(error)}`);
@@ -55,8 +56,24 @@ function isAppPackageManifest(value: unknown): value is AppPackageManifest {
     && Array.isArray(record.resources)
     && Array.isArray(record.views)
     && Array.isArray(record.templates)
+    && (record.scripts === undefined || Array.isArray(record.scripts))
     && Array.isArray(record.docs)
     && typeof record.relationGraph === "string";
+}
+
+async function validatePackageFiles(adapter: ExternalAppAdapter, manifestPath: string, manifest: AppPackageManifest): Promise<string[]> {
+  const warnings: string[] = [];
+  const packageRoot = manifestPath.replace(/\/manifest\.json$/, "");
+  for (const script of manifest.scripts ?? []) {
+    if (!script?.path) continue;
+    const scriptPath = `${packageRoot}/${normalizePath(script.path)}`;
+    try {
+      await adapter.read(scriptPath);
+    } catch (error) {
+      warnings.push(`${manifestPath}: missing script ${script.path} (${messageOf(error)})`);
+    }
+  }
+  return warnings;
 }
 
 function normalizePath(path: string): string {

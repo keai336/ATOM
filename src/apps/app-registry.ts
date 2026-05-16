@@ -12,6 +12,7 @@ export type AppRelationKind =
   | "owns-resource"
   | "owns-view"
   | "owns-template"
+  | "owns-script"
   | "documents"
   | "references-atom"
   | "references-object"
@@ -47,6 +48,13 @@ export interface AppConsumeBinding {
   description: string;
 }
 
+export interface AppPackageScript {
+  id: string;
+  path: string;
+  kind: "register" | "runtime-contract" | "application-contract" | "view" | "projection" | "template" | "utility";
+  description: string;
+}
+
 export interface AppPackageManifest {
   id: string;
   title: string;
@@ -59,13 +67,14 @@ export interface AppPackageManifest {
   resources: string[];
   views: string[];
   templates: string[];
+  scripts?: AppPackageScript[];
   docs: string[];
   relationGraph: string;
 }
 
 export interface AppPackageGraphNode {
   id: string;
-  kind: "app" | "atom" | "object" | "contract" | "resource" | "view" | "template" | "doc";
+  kind: "app" | "atom" | "object" | "contract" | "resource" | "view" | "template" | "script" | "doc";
   label: string;
   description?: string;
 }
@@ -199,6 +208,10 @@ export class AppPackageRegistry {
         addNode({ id: `template:${template}`, kind: "template", label: template });
         addEdge(`app:${app.id}`, `template:${template}`, "owns-template", "template");
       }
+      for (const script of app.scripts ?? []) {
+        addNode({ id: `script:${app.id}:${script.id}`, kind: "script", label: script.path, description: script.description });
+        addEdge(`app:${app.id}`, `script:${app.id}:${script.id}`, "owns-script", script.kind);
+      }
       for (const doc of app.docs) {
         addNode({ id: `doc:${app.id}:${doc}`, kind: "doc", label: doc });
         addEdge(`app:${app.id}`, `doc:${app.id}:${doc}`, "documents", "doc");
@@ -321,7 +334,8 @@ function normalizePackage(manifest: AppPackageManifest): AppPackageManifest {
     id: normalizeId(manifest.id),
     atomRefs: manifest.atomRefs.map(normalizeId),
     objectRefs: manifest.objectRefs.map(normalizeId),
-    contracts: manifest.contracts.map(normalizeId)
+    contracts: manifest.contracts.map(normalizeId),
+    scripts: (manifest.scripts ?? []).map((script) => ({ ...script, id: normalizeId(script.id) }))
   };
 }
 
@@ -348,6 +362,11 @@ function validatePackage(
     if (binding.atomRef && !atoms.has(normalizeId(binding.atomRef))) warnings.push(`${manifest.id}: consume references missing atom ${binding.atomRef}.`);
     if (binding.objectRef && !objects.has(normalizeId(binding.objectRef))) warnings.push(`${manifest.id}: consume references missing object ${binding.objectRef}.`);
     if (!binding.description) warnings.push(`${manifest.id}: consume binding needs description.`);
+  }
+  for (const script of manifest.scripts ?? []) {
+    if (!script.id) warnings.push(`${manifest.id}: script id is required.`);
+    if (!script.path) warnings.push(`${manifest.id}: script ${script.id} path is required.`);
+    if (!script.description) warnings.push(`${manifest.id}: script ${script.id} needs description.`);
   }
   return warnings;
 }

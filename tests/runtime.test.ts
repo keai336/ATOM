@@ -890,6 +890,7 @@ aliases:
 
     const transactionHost = new FakeElement("div");
     ViewKit.renderTransactionList(app as never, transactionHost as never, atoms, 10);
+    assert.match(transactionHost.text(), /lifeos-record-list/);
     assert.match(transactionHost.text(), /lifeos-transaction-list/);
     assert.match(transactionHost.text(), /lifeos-transaction-row/);
     assert.match(transactionHost.text(), /lifeos-transaction-tag/);

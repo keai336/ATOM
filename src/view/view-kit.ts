@@ -140,6 +140,24 @@ export interface TransactionListOptions {
   displayTags?: (atom: AtomRecord) => string[];
 }
 
+export interface RecordListOptions<T> {
+  items: T[];
+  app?: App;
+  pageSize?: number;
+  label?: string;
+  listClass?: string;
+  emptyTitle?: string;
+  emptyDetail?: string;
+  displayParts?: (item: T) => DisplayPart[] | undefined;
+  displayText: (item: T) => string;
+  date?: (item: T) => string;
+  tags?: (item: T) => string[];
+  amount?: (item: T) => number | undefined;
+  amountLabel?: (value: number, item: T) => string;
+  amountClass?: (value: number, item: T) => string;
+  source?: (item: T) => Pick<AtomRecord, "sourcePath" | "line" | "occurredAt"> | undefined;
+}
+
 const DEFAULT_PROGRESSIVE_PAGE_SIZE = 50;
 
 export class ViewKit {
@@ -520,35 +538,64 @@ export class ViewKit {
     pageSize = DEFAULT_PROGRESSIVE_PAGE_SIZE,
     options: TransactionListOptions = {}
   ): void {
-    if (!atoms.length) {
-      this.renderEmptyState(container, "暂无交易", "当前对象还没有关联到账单原子。");
-      return;
-    }
-    const list = container.createDiv({ cls: "lifeos-transaction-list" });
-    this.renderProgressiveList(container, {
+    this.renderRecordList(container, {
+      app,
       items: atoms,
       pageSize,
       label: "交易",
+      emptyTitle: "暂无交易",
+      emptyDetail: "当前对象还没有关联到账单原子。",
+      displayParts: (atom) => atom.displayParts,
+      displayText: (atom) => atom.displayText,
+      date: (atom) => atom.occurredAt ? formatDate(atom.occurredAt) : pathDate(atom.sourcePath),
+      tags: (atom) => options.showTags === false ? [] : transactionDisplayTags(atom, options),
+      amount: (atom) => Number(atom.value.amount ?? 0),
+      source: (atom) => atom
+    });
+  }
+
+  static renderRecordList<T>(container: HTMLElement, options: RecordListOptions<T>): void {
+    const items = Array.isArray(options.items) ? options.items : [];
+    if (!items.length) {
+      this.renderEmptyState(container, options.emptyTitle ?? "暂无记录", options.emptyDetail ?? "当前没有可显示的记录。");
+      return;
+    }
+    const list = container.createDiv({
+      cls: ["lifeos-record-list", "lifeos-transaction-list", options.listClass].filter(Boolean).join(" ")
+    });
+    this.renderProgressiveList(container, {
+      items,
+      pageSize: options.pageSize ?? DEFAULT_PROGRESSIVE_PAGE_SIZE,
+      label: options.label ?? "记录",
       list,
-      renderItem: (target, atom) => {
-        const amount = Number(atom.value.amount ?? 0);
-        const row = target.createDiv({ cls: `lifeos-transaction-row${amount > 0 ? " is-income" : amount < 0 ? " is-expense" : ""}` });
-        this.bindSourceOpen(app, row, atom);
-        const main = row.createDiv({ cls: "lifeos-transaction-main" });
-        const text = main.createDiv({ cls: "lifeos-transaction-text" });
-        this.renderDisplayParts(app, text, atom.displayParts, atom.displayText);
-        const meta = main.createDiv({ cls: "lifeos-transaction-meta" });
-        meta.createEl("span", {
-          cls: "lifeos-transaction-date",
-          text: atom.occurredAt ? formatDate(atom.occurredAt) : pathDate(atom.sourcePath)
+      renderItem: (target, item) => {
+        const amount = options.amount?.(item);
+        const amountClass = amount === undefined
+          ? ""
+          : options.amountClass?.(amount, item) ?? (amount > 0 ? "is-income" : amount < 0 ? "is-expense" : "");
+        const row = target.createDiv({
+          cls: ["lifeos-record-row", "lifeos-transaction-row", amountClass].filter(Boolean).join(" ")
         });
-        const tags = options.showTags === false ? [] : transactionDisplayTags(atom, options);
+        const source = options.source?.(item);
+        if (options.app && source?.sourcePath) this.bindSourceOpen(options.app, row, source);
+        const main = row.createDiv({ cls: "lifeos-record-main lifeos-transaction-main" });
+        const text = main.createDiv({ cls: "lifeos-record-text lifeos-transaction-text" });
+        this.renderDisplayParts(options.app ?? null, text, options.displayParts?.(item) ?? [], options.displayText(item));
+        const meta = main.createDiv({ cls: "lifeos-record-meta lifeos-transaction-meta" });
+        const date = options.date?.(item);
+        if (date) meta.createEl("span", { cls: "lifeos-record-date lifeos-transaction-date", text: date });
+        const tags = [...new Set((options.tags?.(item) ?? []).map((tag) => String(tag).replace(/^#/, "").trim()).filter(Boolean))];
         if (tags.length) {
-          const tagHost = meta.createDiv({ cls: "lifeos-transaction-tags" });
-          for (const tag of tags) tagHost.createEl("span", { cls: "lifeos-transaction-tag", text: tag });
+          const tagHost = meta.createDiv({ cls: "lifeos-record-tags lifeos-transaction-tags" });
+          for (const tag of tags) tagHost.createEl("span", { cls: "lifeos-record-tag lifeos-transaction-tag", text: tag });
         }
-        this.renderSourceRef(app, meta, atom);
-        row.createDiv({ cls: "lifeos-transaction-amount", text: formatMoney(amount) });
+        if (options.app && source) this.renderSourceRef(options.app, meta, source);
+        if (amount !== undefined) {
+          row.createDiv({
+            cls: "lifeos-record-amount lifeos-transaction-amount",
+            text: options.amountLabel?.(amount, item) ?? formatMoney(amount)
+          });
+        }
       }
     });
   }

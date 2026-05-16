@@ -110,8 +110,14 @@ ViewCore primitives must stay business-neutral. They may render common shapes su
 When an app needs special display behavior, pass it through a mapper or hook at the app layer:
 
 ```ts
-ViewKit.renderTransactionList(ctx.app, list, atoms, 50, {
-  displayTags: (atom) => atom.tags.filter((tag) => tag !== "转账")
+ViewKit.renderRecordList(list, {
+  app: ctx.app,
+  items: atoms,
+  displayText: (atom) => atom.displayText,
+  date: (atom) => formatTimestamp(atom.occurredAt),
+  tags: (atom) => atom.tags.filter((tag) => tag !== "转账"),
+  amount: (atom) => atom.value.amount,
+  source: (atom) => atom
 });
 ```
 

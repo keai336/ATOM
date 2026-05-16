@@ -16,6 +16,8 @@ describe("application contract metadata registry", () => {
     assert.ok(registry.get("living-cost"));
     assert.ok(registry.get("finance-analysis"));
     assert.ok(registry.get("calendar-heatmap"));
+    assert.ok(registry.templates("finance-analysis").some((template) => template.id === "finance-analysis:finance.bill-heatmap-tag"));
+    assert.ok(registry.templates("finance-analysis").some((template) => template.id === "finance-analysis:finance.bill-heatmap-link"));
 
     const diagnostics = registry.diagnostics();
     assert.equal(diagnostics.warningCount, 0);

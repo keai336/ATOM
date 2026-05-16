@@ -93,6 +93,7 @@ Common `lifeos-view` entries:
 wallet-collection
 wallet-profile
 finance-analysis
+bill-heatmap
 living-cost
 person-compass
 person-profile
@@ -138,6 +139,26 @@ Micro UI does not use Chart.js:
 Those micro components render with lightweight DOM/CSS so large collection pages stay responsive.
 
 ## Query Blocks
+
+## Parameterized Heatmaps
+
+Use `bill-heatmap` before writing custom JavaScript. Change only `tag`, `link`, and optionally `measure`.
+
+````markdown
+```lifeos-view
+type: bill-heatmap
+tag: 零食
+measure: amount
+```
+
+```lifeos-view
+type: bill-heatmap
+link: 04 项目/FSWB.md
+measure: amount
+```
+````
+
+`measure: amount` sums bill amounts per day. `measure: count` counts bill records per day.
 
 `lifeos-query` provides read-only table/list/card/timeline output:
 

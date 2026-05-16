@@ -93,7 +93,7 @@ export default class LifeOSPlugin extends Plugin {
       name: "LifeOS: export diagnostics",
       callback: () => this.exportDiagnostics()
     });
-    for (const viewType of ["wallet-collection", "person-compass", "project-compass", "task-compass", "wallet-profile", "person-profile", "project-profile", "task-profile", "object-profile", "living-cost", "finance-analysis", "diary-profile", "event-stream", "calendar-heatmap", "emotion-chart"]) {
+    for (const viewType of ["wallet-collection", "person-compass", "project-compass", "task-compass", "wallet-profile", "person-profile", "project-profile", "task-profile", "object-profile", "living-cost", "finance-analysis", "bill-heatmap", "diary-profile", "event-stream", "calendar-heatmap", "emotion-chart"]) {
       this.addCommand({
         id: `lifeos-insert-${viewType}`,
         name: `LifeOS: insert ${viewType} view`,

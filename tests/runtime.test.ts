@@ -765,6 +765,51 @@ aliases:
     assert.equal(items.items.length, 1);
   });
 
+  it("bill heatmap view renders parameterized tag and linked-object templates", async () => {
+    const snapshots = [
+      snapshotFromMarkdown("04 项目/FSWB.md", "---\ntags: [项目]\n---\n"),
+      snapshotFromMarkdown("01 日记/2026-05-12.md", "- [[钱包A]] 薯片 #记账 #零食\n  - -18\n  - BILL:2026-05-12\n- [[钱包A]] [[04 项目/FSWB|FSWB]] 材料 #记账\n  - -80\n  - BILL:2026-05-12\n")
+    ];
+    for (const snapshot of snapshots) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    const registry = new ViewRegistry();
+    registerDefaultViews(registry, async () => ({
+      schemaVersion: 1,
+      parserVersion: "test",
+      contractFingerprint: "test",
+      sourceFiles: snapshots.length,
+      atoms: (await store.queryAtoms({})).length,
+      objects: (await store.queryObjects({})).length,
+      extensions: (await store.queryExtensions({})).length,
+      projections: 0,
+      dirtyProjections: 0,
+      queuePending: 0,
+      queueCompleted: 0,
+      lastIndexDuration: 0,
+      errors: [],
+      warnings: []
+    }));
+    const context = {
+      app: { workspace: { openLinkText: async () => undefined, getActiveFile: () => null } },
+      consumers: new LifeOSConsumers(store)
+    } as never;
+
+    const tagHost = new FakeElement("div");
+    await registry.render("bill-heatmap", tagHost as never, context, { tag: "零食" });
+    assert.match(tagHost.text(), /零食账单热力图/);
+    assert.match(tagHost.text(), /薯片/);
+    assert.doesNotMatch(tagHost.text(), /材料/);
+
+    const linkHost = new FakeElement("div");
+    await registry.render("bill-heatmap", linkHost as never, context, { link: "04 项目/FSWB.md" });
+    assert.match(linkHost.text(), /FSWB相关账单热力图/);
+    assert.match(linkHost.text(), /材料/);
+    assert.doesNotMatch(linkHost.text(), /薯片/);
+  });
+
   it("ViewKit renders rank lists and opt-in debug panels", () => {
     const moduleHost = new FakeElement("div");
     const moduleBody = ViewKit.renderModuleShell(moduleHost as never, { title: "模块", count: 1, detail: "初始" });

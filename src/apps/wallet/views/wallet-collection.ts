@@ -242,8 +242,8 @@ function renderWalletUpcomingBills(
     if (group.sourcePath) ViewKit.bindSourceOpen(context.app, row, { sourcePath: group.sourcePath, line: group.line });
     row.createDiv({ cls: "lifeos-bill-date", text: formatShortDate(group.date) });
     const main = row.createDiv({ cls: "lifeos-bill-main" });
-    main.createDiv({ cls: "lifeos-bill-title", text: group.bills.length > 1 ? `${group.bills.length}笔账单` : String(group.bills[0]?.displayText ?? group.bills[0]?.description ?? "未命名账单") });
-    main.createDiv({ cls: "lifeos-bill-meta", text: group.wallet });
+    renderBillGroupTitle(main, context, group);
+    renderWalletLink(main, context, group);
     row.createDiv({
       cls: `lifeos-bill-amount ${amount >= 0 ? "is-income" : "is-expense"}`,
       text: formatMoney(amount)
@@ -253,6 +253,32 @@ function renderWalletUpcomingBills(
       ViewKit.renderSourceRef(context.app, source, { sourcePath: group.sourcePath, line: group.line });
     }
   }
+}
+
+function renderBillGroupTitle(container: HTMLElement, context: { app: App }, group: WalletBillGroup): void {
+  const title = container.createDiv({ cls: "lifeos-bill-title" });
+  const bill = group.bills[0];
+  if (!bill || group.bills.length > 1) {
+    title.textContent = `${group.bills.length}笔账单`;
+    return;
+  }
+  ViewKit.renderDisplayParts(context.app, title, bill.displayParts ?? [], String(bill.displayText ?? bill.description ?? "未命名账单"));
+}
+
+function renderWalletLink(container: HTMLElement, context: { app: App }, group: WalletBillGroup): void {
+  const meta = container.createDiv({ cls: "lifeos-bill-meta" });
+  LifeOSUICore.renderOpenableText(meta, {
+    app: context.app,
+    text: group.wallet,
+    sourcePath: openableWalletPath(group),
+    className: "lifeos-bill-wallet-link"
+  });
+}
+
+function openableWalletPath(group: WalletBillGroup): string | undefined {
+  const path = String(group.walletPath ?? "").trim();
+  if (!path || path === group.wallet) return undefined;
+  return path;
 }
 
 function renderWalletOverview(container: HTMLElement, context: { app: App }, items: Array<Record<string, unknown>>): void {

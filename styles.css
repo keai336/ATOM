@@ -886,6 +886,16 @@
   font-size: 0.82em;
 }
 
+.lifeos-bill-wallet-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.lifeos-bill-wallet-link:hover {
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+
 .lifeos-bill-amount {
   font-weight: 700;
   font-variant-numeric: tabular-nums;

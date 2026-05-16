@@ -18,6 +18,7 @@ interface WalletCollectionBill {
   walletPath: string;
   sourcePath: string;
   line?: number;
+  displayParts: AtomRecord["displayParts"];
   description: string;
   displayText: string;
   type: string;
@@ -869,6 +870,7 @@ interface WalletRepaymentBill {
   walletTarget: string;
   sourcePath: string;
   line?: number;
+  displayParts: AtomRecord["displayParts"];
   description: string;
   displayText: string;
   type: "default" | "installment" | "manual";
@@ -955,6 +957,7 @@ function walletRepaymentBills(
         walletTarget: String(extension.payload.walletTarget ?? ""),
         sourcePath: atom.sourcePath,
         line: atom.line,
+        displayParts: atom.displayParts,
         description: atom.cleanText,
         displayText: atom.displayText,
         type: record.type
@@ -1026,6 +1029,7 @@ async function walletCollectionLedger(store: IndexStore): Promise<{
         walletPath,
         sourcePath: bill.sourcePath,
         line: bill.line,
+        displayParts: bill.displayParts,
         description: bill.description,
         displayText: bill.displayText,
         type: bill.type

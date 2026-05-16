@@ -42,6 +42,7 @@ export interface WalletBill {
   value?: number;
   wallet?: string;
   walletPath?: string;
+  displayParts?: AtomRecord["displayParts"];
   displayText?: string;
   description?: string;
   sourcePath?: string;

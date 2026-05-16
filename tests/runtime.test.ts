@@ -435,7 +435,7 @@ aliases:
       snapshotFromMarkdown("03 人物/人/小明.md", "---\ntags: [人物]\n关系: friend\n---\n"),
       snapshotFromMarkdown("04 项目/验收项目.md", "---\ntags: [项目]\n状态: 进行中\n---\n"),
       snapshotFromMarkdown("04 项目/插件任务验收.md", "---\ntags: [任务]\n状态: 进行中\n---\n"),
-      snapshotFromMarkdown("01 日记/2026-05-11.md", "- [[03 人物/钱包/样例信用卡|样例信用卡]] 午餐 #记账 #餐饮\n  - -38\n  - BILL:2026-05-11\n- 和 [[03 人物/人/小明|小明]] 讨论验收\n  - 2, 1\n- [[04 项目/验收项目|验收项目]]\n  - 替换默认视图\n    - 1, 0\n- [[04 项目/插件任务验收|插件任务验收]] 检查渲染\n  - 1, 1\n")
+      snapshotFromMarkdown("01 日记/2026-05-11.md", "- [[03 人物/钱包/样例信用卡|样例信用卡]] 午餐 #记账 #餐饮\n  - -38\n  - BILL:2026-05-11\n- [[03 人物/钱包/样例信用卡|样例信用卡]] [[05 商家/瑞幸咖啡|瑞幸咖啡]] #记账 #贷款 #餐饮\n  - -99\n  - BILL:2026-06-01\n- 和 [[03 人物/人/小明|小明]] 讨论验收\n  - 2, 1\n- [[04 项目/验收项目|验收项目]]\n  - 替换默认视图\n    - 1, 0\n- [[04 项目/插件任务验收|插件任务验收]] 检查渲染\n  - 1, 1\n")
     ];
     for (const snapshot of snapshots) {
       const parsed = await parser.parse(snapshot);
@@ -504,6 +504,8 @@ aliases:
         assert.match(container.text(), /余额预测/);
         assert.match(container.text(), /lifeos-wallet-forecast-chart/);
         assert.match(container.text(), /资金雷达/);
+        assert.match(container.text(), /lifeos-bill-wallet-link/);
+        assert.match(container.text(), /lifeos-display-link/);
         assert.match(container.text(), /综合/);
         assert.match(container.text(), /正值/);
         assert.match(container.text(), /负债/);

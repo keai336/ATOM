@@ -127,7 +127,7 @@ function renderUpcomingBillsModule(container: HTMLElement, context: { app: App }
     }
     row.createDiv({ cls: "lifeos-bill-date", text: formatShortDate(bill.date) });
     const main = row.createDiv({ cls: "lifeos-bill-main" });
-    main.createDiv({ cls: "lifeos-bill-title", text: String(bill.displayText ?? bill.description ?? "未命名账单") });
+    renderBillTitle(main, context, bill);
     main.createDiv({ cls: "lifeos-bill-meta", text: [bill.type, bill.date].filter(Boolean).join(" · ") });
     row.createDiv({
       cls: `lifeos-bill-amount ${amount >= 0 ? "is-income" : "is-expense"}`,
@@ -142,6 +142,11 @@ function renderUpcomingBillsModule(container: HTMLElement, context: { app: App }
       });
     }
   }
+}
+
+function renderBillTitle(container: HTMLElement, context: { app: App }, bill: WalletBill): void {
+  const title = container.createDiv({ cls: "lifeos-bill-title" });
+  ViewKit.renderDisplayParts(context.app, title, bill.displayParts ?? [], String(bill.displayText ?? bill.description ?? "未命名账单"));
 }
 
 function sortWalletBillsByDate(bills: WalletBill[]): WalletBill[] {

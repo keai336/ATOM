@@ -142,23 +142,32 @@ Those micro components render with lightweight DOM/CSS so large collection pages
 
 ## Parameterized Heatmaps
 
-Use `bill-heatmap` before writing custom JavaScript. Change only `tag`, `link`, and optionally `measure`.
+Use `bill-heatmap` before writing custom JavaScript. Change only `kind`, `tags`, `link`, and optionally `measure`.
 
 ````markdown
 ```lifeos-view
 type: bill-heatmap
-tag: 零食
+kind: 账单
+tags: 零食
 measure: amount
 ```
 
 ```lifeos-view
 type: bill-heatmap
+kind: 专注
+tags: 零食,!记账
+measure: time
+```
+
+```lifeos-view
+type: bill-heatmap
+kind: 全部
 link: 04 项目/FSWB.md
 measure: amount
 ```
 ````
 
-`measure: amount` sums bill amounts per day. `measure: count` counts bill records per day.
+`kind` can be `账单`, `专注`, or `全部`. `tags` accepts comma-separated values and `!标签` / `-标签` for exclusion. `link` filters records linked to a page or object. `measure: auto` follows `kind`; `measure: amount` sums money, `measure: time` sums focus time, and `measure: count` counts records.
 
 `lifeos-query` provides read-only table/list/card/timeline output:
 

@@ -768,7 +768,7 @@ aliases:
   it("bill heatmap view renders parameterized tag and linked-object templates", async () => {
     const snapshots = [
       snapshotFromMarkdown("04 项目/FSWB.md", "---\ntags: [项目]\n---\n"),
-      snapshotFromMarkdown("01 日记/2026-05-12.md", "- [[钱包A]] 薯片 #记账 #零食\n  - -18\n  - BILL:2026-05-12\n- [[钱包A]] [[04 项目/FSWB|FSWB]] 材料 #记账\n  - -80\n  - BILL:2026-05-12\n")
+      snapshotFromMarkdown("01 日记/2026-05-12.md", "- [[钱包A]] 薯片 #记账 #零食\n  - -18\n  - BILL:2026-05-12\n- [[钱包A]] [[04 项目/FSWB|FSWB]] 材料 #记账\n  - -80\n  - BILL:2026-05-12\n- 刷题 #零食\n  - 2\n")
     ];
     for (const snapshot of snapshots) {
       const parsed = await parser.parse(snapshot);
@@ -799,15 +799,33 @@ aliases:
 
     const tagHost = new FakeElement("div");
     await registry.render("bill-heatmap", tagHost as never, context, { tag: "零食" });
-    assert.match(tagHost.text(), /零食账单热力图/);
+    assert.match(tagHost.text(), /#零食 账单热力图/);
     assert.match(tagHost.text(), /薯片/);
     assert.doesNotMatch(tagHost.text(), /材料/);
 
     const linkHost = new FakeElement("div");
     await registry.render("bill-heatmap", linkHost as never, context, { link: "04 项目/FSWB.md" });
-    assert.match(linkHost.text(), /FSWB相关账单热力图/);
+    assert.match(linkHost.text(), /FSWB 账单热力图/);
     assert.match(linkHost.text(), /材料/);
     assert.doesNotMatch(linkHost.text(), /薯片/);
+
+    const focusHost = new FakeElement("div");
+    await registry.render("bill-heatmap", focusHost as never, context, { kind: "专注", tag: "零食" });
+    assert.match(focusHost.text(), /#零食 专注热力图/);
+    assert.match(focusHost.text(), /刷题/);
+    assert.doesNotMatch(focusHost.text(), /薯片/);
+
+    const allHost = new FakeElement("div");
+    await registry.render("bill-heatmap", allHost as never, context, { kind: "全部", tag: "零食" });
+    assert.match(allHost.text(), /薯片/);
+    findByAttr(allHost, "data-value", "time")?.click();
+    assert.match(allHost.text(), /刷题/);
+    assert.doesNotMatch(allHost.text(), /薯片/);
+
+    const excludedHost = new FakeElement("div");
+    await registry.render("bill-heatmap", excludedHost as never, context, { kind: "全部", tags: "零食,!记账", measure: "专注" });
+    assert.match(excludedHost.text(), /刷题/);
+    assert.doesNotMatch(excludedHost.text(), /薯片/);
   });
 
   it("ViewKit renders rank lists and opt-in debug panels", () => {
@@ -2136,6 +2154,15 @@ function findByText(root: FakeElement, text: string): FakeElement | null {
   if (root.textContent.includes(text)) return root;
   for (const child of root.children) {
     const match = findByText(child, text);
+    if (match) return match;
+  }
+  return null;
+}
+
+function findByAttr(root: FakeElement, key: string, value: string): FakeElement | null {
+  if (root.attributes[key] === value) return root;
+  for (const child of root.children) {
+    const match = findByAttr(child, key, value);
     if (match) return match;
   }
   return null;

@@ -242,6 +242,15 @@ export interface CalendarHeatmapSpec extends ChartSpec {
   emptyTitle?: string;
   emptyDetail?: string;
   sourceForDay?: (day: CalendarHeatmapDay, series: "net" | "time") => { sourcePath?: string; line?: number } | undefined;
+  onViewChange?: (view: CalendarHeatmapViewState) => void;
+}
+
+export interface CalendarHeatmapViewState {
+  scope: "month" | "week" | "year";
+  grain: "day" | "week" | "month";
+  mode: "all" | "net" | "time";
+  period: { start: Date; end: Date };
+  visibleDays: CalendarHeatmapDay[];
 }
 
 export interface GradientLegendItemSpec {
@@ -669,11 +678,13 @@ export class LifeOSUICore {
       const visibleDays = days.filter((day) => isUICoreDayInPeriod(day.day, period));
       if (!visibleDays.length) {
         ViewKit.renderEmptyState(stage, "当前范围暂无记录", `${uicoreCalendarPeriodLabel(state)} 内没有匹配当前筛选条件的原子。`);
+        spec.onViewChange?.({ ...state, period, visibleDays: [] });
         return;
       }
       renderUICoreCalendarStats(stage, visibleDays, period);
       if (state.mode === "all" || state.mode === "net") renderUICoreCalendarSection(stage, spec, "净值热力图", "net", state, visibleDays);
       if (state.mode === "all" || state.mode === "time") renderUICoreCalendarSection(stage, spec, "专注热力图", "time", state, visibleDays);
+      spec.onViewChange?.({ ...state, period, visibleDays });
     };
     render();
   }

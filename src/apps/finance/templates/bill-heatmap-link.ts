@@ -3,11 +3,12 @@ import { appField, appTemplate } from "../../app-contract-helpers";
 export const financeBillHeatmapLinkTemplate = appTemplate(
   "finance.bill-heatmap-link",
   "Bill heatmap by link",
-  "Insert a bill heatmap filtered by linked object or page.",
+  "Insert a parameterized activity heatmap filtered by linked object or page.",
   "view",
-  "```lifeos-view\ntype: bill-heatmap\nlink: {{link}}\nmeasure: {{measure}}\n```\n",
+  "```lifeos-view\ntype: bill-heatmap\nkind: {{kind}}\nlink: {{link}}\nmeasure: {{measure}}\n```\n",
   [
+    appField("kind", "Kind", "select", false, "账单"),
     appField("link", "Link", "string", true, "04 项目/FSWB.md"),
-    appField("measure", "Measure", "select", false, "amount")
+    appField("measure", "Measure", "select", false, "auto")
   ]
 );

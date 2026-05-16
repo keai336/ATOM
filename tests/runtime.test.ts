@@ -945,6 +945,47 @@ aliases:
     assert.equal(item.displayParts.some((part) => part.type === "link" && part.target === "04 项目/验收项目.md"), true);
   });
 
+  it("ViewItem keeps sentence self links but removes context-only self links", () => {
+    const base = {
+      atomId: "a-inline",
+      atomType: "event" as const,
+      sourcePath: "Daily.md",
+      occurredAt: Date.parse("2026-06-23T00:00:00"),
+      text: "pick up Alex, late",
+      cleanText: "pick up Alex, late",
+      displayText: "pick up Alex, late",
+      value: { amount: 0, time: 1, emotion: 0 },
+      rawText: "raw",
+      sourceHash: "hash",
+      parserVersion: "test"
+    };
+    const inline = atomToViewItem({
+      ...base,
+      displayParts: [
+        { type: "text" as const, text: "pick up " },
+        { type: "link" as const, target: "People/Alex.md", text: "Alex" },
+        { type: "text" as const, text: ", late" }
+      ]
+    }, {
+      hideSelfLinks: ["People/Alex.md", "Alex"],
+      objectType: "person"
+    });
+    const trailing = atomToViewItem({
+      ...base,
+      atomId: "a-trailing",
+      displayParts: [
+        { type: "text" as const, text: "pick up " },
+        { type: "link" as const, target: "People/Alex.md", text: "Alex" }
+      ]
+    }, {
+      hideSelfLinks: ["People/Alex.md", "Alex"],
+      objectType: "person"
+    });
+
+    assert.equal(inline.displayText, "pick up Alex, late");
+    assert.equal(trailing.displayText, "pick up");
+  });
+
   it("ViewItem maps object, finance, and living cost rows to shared filter fields", () => {
     const objectItem = objectToViewItem({
       objectType: "project",

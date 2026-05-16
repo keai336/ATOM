@@ -103,7 +103,9 @@ export function renderProfileActivitySections(
   options: { kind: string; title: string; emptyTitle: string; filterPlaceholder: string }
 ): void {
   const activity = atomsToViewItems(profile.timeline ?? [], {
-    hideSelfLinks: [profile.object?.sourcePath, profile.object?.name]
+    hideSelfLinks: [profile.object?.sourcePath, profile.object?.name],
+    objectType: profile.object?.objectType,
+    supertag: profile.object?.supertag
   });
   const host = container.createDiv({ cls: "lifeos-profile-activity" });
   host.createDiv({ cls: "lifeos-section-title", text: options.title });

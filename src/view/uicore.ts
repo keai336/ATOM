@@ -1250,17 +1250,22 @@ function formatSignedNumberLike(value: number): string {
 
 function timelineDate(item: TimelineItemView): string {
   const value = item.date ?? item.occurredAt;
-  if (value instanceof Date) return formatDateKey(value);
-  if (typeof value === "number" && Number.isFinite(value) && value > 0) return formatDateKey(new Date(value));
+  if (value instanceof Date) return formatShortDateKey(value);
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) return formatShortDateKey(new Date(value));
   if (typeof value === "string" && value.trim()) {
     const parsed = new Date(value);
-    return Number.isFinite(parsed.getTime()) ? formatDateKey(parsed) : value;
+    return Number.isFinite(parsed.getTime()) ? formatShortDateKey(parsed) : value;
   }
-  return item.sourcePath?.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? "";
+  const sourceDate = item.sourcePath?.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? "";
+  return sourceDate ? sourceDate.slice(5) : "";
 }
 
 function formatDateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function formatShortDateKey(date: Date): string {
+  return `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function renderDivergingBarFallback(container: HTMLElement, rows: DivergingBarDatum[], valueLabel: (value: number) => string): void {

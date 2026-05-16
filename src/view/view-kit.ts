@@ -499,7 +499,7 @@ export class ViewKit {
       renderItem: (list, atom) => {
         const item = list.createDiv({ cls: "lifeos-timeline-item" });
         this.bindSourceOpen(app, item, atom);
-        item.createDiv({ cls: "lifeos-timeline-date", text: atom.occurredAt ? formatDate(atom.occurredAt) : pathDate(atom.sourcePath) });
+        item.createDiv({ cls: "lifeos-timeline-date", text: atom.occurredAt ? formatShortDate(atom.occurredAt) : pathShortDate(atom.sourcePath) });
         const text = item.createDiv({ cls: "lifeos-timeline-text" });
         this.renderDisplayParts(app, text, atom.displayParts, atom.displayText);
         const evidence = item.createDiv({ cls: "lifeos-timeline-evidence" });
@@ -1039,6 +1039,11 @@ function formatDate(value: number): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+function formatShortDate(value: number): string {
+  const date = new Date(value);
+  return `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 function formatDateWithWeek(value: number): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
@@ -1065,6 +1070,11 @@ export function formatTimestamp(value: unknown): string {
 
 function pathDate(path: string): string {
   return path.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? path.split("/").pop()?.replace(/\.md$/i, "") ?? path;
+}
+
+function pathShortDate(path: string): string {
+  const full = path.match(/\d{4}-\d{2}-\d{2}/)?.[0];
+  return full ? full.slice(5) : pathDate(path);
 }
 
 function sourceLabel(item: Pick<AtomRecord, "sourcePath" | "line" | "occurredAt">): string {

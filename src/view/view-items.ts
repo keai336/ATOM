@@ -18,9 +18,15 @@ export interface GenericViewItem extends Record<string, unknown> {
   date?: string | number | Date;
 }
 
+interface ViewItemContext {
+  hideSelfLinks?: Array<string | undefined>;
+  objectType?: string;
+  supertag?: string;
+}
+
 export function atomToViewItem<T extends AtomRecord & { tags?: string[]; links?: string[]; date?: number; [key: string]: unknown }>(
   atom: T,
-  context: { hideSelfLinks?: Array<string | undefined> } = {}
+  context: ViewItemContext = {}
 ): ActivityViewItem & Omit<T, keyof AtomRecord> {
   const displayParts = filterPartsForView(atom.displayParts ?? [], context);
   const displayText = displayPartsToText(displayParts) || atom.displayText;
@@ -39,21 +45,25 @@ export function atomToViewItem<T extends AtomRecord & { tags?: string[]; links?:
 
 export function atomsToViewItems<T extends AtomRecord & { tags?: string[]; links?: string[]; date?: number; [key: string]: unknown }>(
   atoms: T[],
-  context: { hideSelfLinks?: Array<string | undefined> } = {}
+  context: ViewItemContext = {}
 ): ActivityViewItem[] {
   return atoms.map((atom) => atomToViewItem(atom, context));
 }
 
 export function filterPartsForView(
   parts: DisplayPart[],
-  context: { hideSelfLinks?: Array<string | undefined> } = {}
+  context: ViewItemContext = {}
 ): DisplayPart[] {
-  const hidden = new Set(normalizeStringList(context.hideSelfLinks));
+  const hidden = new Set(normalizeLinkTokens(context.hideSelfLinks));
   if (!hidden.size) return parts;
-  return parts.filter((part) => {
+  const alwaysHideSelfLinks = isWalletContext(context, hidden);
+  return parts.filter((part, index) => {
     if (part.type !== "link") return true;
-    const candidates = normalizeStringList([part.target, part.alias, part.text]);
-    return !candidates.some((candidate) => hidden.has(candidate));
+    const candidates = normalizeLinkTokens([part.target, part.alias, part.text]);
+    const isSelfLink = candidates.some((candidate) => hidden.has(candidate));
+    if (!isSelfLink) return true;
+    if (alwaysHideSelfLinks) return false;
+    return hasFollowingBodyPart(parts, index, hidden);
   });
 }
 
@@ -142,6 +152,39 @@ export function amountTags(amount: number): string[] {
 function normalizeStringList(values: unknown): string[] {
   const list = Array.isArray(values) ? values : values === undefined || values === null ? [] : [values];
   return [...new Set(list.map((value) => String(value).replace(/^#/, "").replace(/\.md$/i, "").trim()).filter(Boolean))];
+}
+
+function normalizeLinkTokens(values: unknown): string[] {
+  const list = Array.isArray(values) ? values : values === undefined || values === null ? [] : [values];
+  const tokens: string[] = [];
+  for (const value of list) {
+    const raw = String(value ?? "").replace(/^#/, "").replace(/\\/g, "/").replace(/\.md$/i, "").trim();
+    if (!raw) continue;
+    const base = raw.split("/").filter(Boolean).pop() ?? raw;
+    tokens.push(raw.toLowerCase(), base.toLowerCase());
+  }
+  return [...new Set(tokens.filter(Boolean))];
+}
+
+function hasFollowingBodyPart(parts: DisplayPart[], linkIndex: number, hidden: Set<string>): boolean {
+  for (let index = linkIndex + 1; index < parts.length; index += 1) {
+    const part = parts[index];
+    if (part.type === "text") {
+      if (/[a-zA-Z0-9\u4e00-\u9fa5]/.test(part.text)) return true;
+    } else {
+      const candidates = normalizeLinkTokens([part.target, part.alias, part.text]);
+      if (!candidates.some((candidate) => hidden.has(candidate))) return true;
+    }
+  }
+  return false;
+}
+
+function isWalletContext(context: ViewItemContext, hidden: Set<string>): boolean {
+  const contextHit = normalizeStringList([context.objectType, context.supertag]).some((token) => {
+    const normalized = token.toLowerCase();
+    return normalized === "wallet" || normalized.includes("钱包");
+  });
+  return contextHit || [...hidden].some((token) => token.includes("wallet") || token.includes("钱包"));
 }
 
 function displayPartsToText(parts: DisplayPart[]): string {

@@ -400,7 +400,7 @@
   padding: 6px 8px;
 }
 
-.lifeos-filterbar.is-collapsed .lifeos-filterbar-content > :not(input[type="search"]) {
+.lifeos-filterbar.is-collapsed .lifeos-filterbar-content {
   display: none;
 }
 
@@ -449,7 +449,8 @@
 .lifeos-filterbar-toggle,
 .lifeos-filterbar-mode,
 .lifeos-filterbar-clear,
-.lifeos-filterbar-date-preset {
+.lifeos-filterbar-date-preset,
+.lifeos-filterbar-more {
   min-height: 28px;
   padding: 2px 8px;
   border: 1px solid var(--background-modifier-border);
@@ -465,7 +466,8 @@
 .lifeos-filterbar-toggle:hover,
 .lifeos-filterbar-mode:hover,
 .lifeos-filterbar-clear:hover,
-.lifeos-filterbar-date-preset:hover {
+.lifeos-filterbar-date-preset:hover,
+.lifeos-filterbar-more:hover {
   color: var(--text-normal);
   border-color: color-mix(in srgb, var(--interactive-accent) 48%, var(--background-modifier-border));
   background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
@@ -531,6 +533,11 @@
 .lifeos-profile-transaction-list {
   display: grid;
   gap: 10px;
+}
+
+.lifeos-profile-timeline-list {
+  position: relative;
+  padding-left: 16px;
 }
 
 .lifeos-uicore-chart-shell {
@@ -1867,13 +1874,11 @@
 .lifeos-source-ref {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 1.45em;
-  height: 1.45em;
-  margin-left: 4px;
+  justify-content: flex-start;
+  min-height: 1.45em;
+  margin-right: 6px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
   background: transparent;
   color: var(--text-muted);
   font-size: 0.82em;
@@ -1897,19 +1902,46 @@
 
 .lifeos-timeline {
   display: grid;
-  gap: 10px;
+  gap: 0;
   margin-top: 10px;
+  position: relative;
+  padding-left: 16px;
+}
+
+.lifeos-timeline::before,
+.lifeos-profile-timeline-list::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: var(--background-modifier-border);
 }
 
 .lifeos-timeline-item {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
+  grid-template-columns: 72px minmax(0, 1fr) auto;
   gap: 8px 12px;
   align-items: start;
-  border-left: 3px solid color-mix(in srgb, var(--interactive-accent) 72%, var(--background-modifier-border));
-  border-radius: 0 8px 8px 0;
-  padding: 9px 10px 9px 12px;
+  position: relative;
+  margin-bottom: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 10px 12px;
   background: color-mix(in srgb, var(--background-secondary) 46%, transparent);
+}
+
+.lifeos-timeline-item::before {
+  content: "";
+  position: absolute;
+  left: -17px;
+  top: 16px;
+  width: 7px;
+  height: 7px;
+  border: 2px solid color-mix(in srgb, var(--interactive-accent) 55%, var(--text-muted));
+  border-radius: 999px;
+  background: var(--background-primary);
 }
 
 .lifeos-timeline-date {
@@ -1923,6 +1955,58 @@
   min-width: 0;
   overflow-wrap: anywhere;
   font-weight: 600;
+}
+
+.lifeos-timeline-main {
+  min-width: 0;
+}
+
+.lifeos-timeline-source-row {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 0.86em;
+  line-height: 1.35;
+}
+
+.lifeos-timeline-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 48px;
+}
+
+.lifeos-timeline-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 0.82em;
+  font-weight: 700;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--background-primary) 80%, transparent);
+  color: var(--text-muted);
+}
+
+.lifeos-timeline-badge.is-time {
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  color: var(--text-accent);
+}
+
+.lifeos-timeline-badge.is-emotion {
+  background: rgba(233, 30, 99, 0.12);
+  color: #d81b60;
+}
+
+.lifeos-timeline-badge.is-income {
+  background: rgba(76, 175, 80, 0.12);
+  color: #2e7d32;
+}
+
+.lifeos-timeline-badge.is-expense {
+  background: rgba(244, 67, 54, 0.12);
+  color: #c62828;
 }
 
 .lifeos-timeline-evidence {
@@ -2193,6 +2277,10 @@
 
   .lifeos-timeline-evidence {
     grid-column: auto;
+  }
+
+  .lifeos-timeline-meta {
+    justify-content: flex-start;
   }
 
   .lifeos-transaction-amount {

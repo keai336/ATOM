@@ -192,12 +192,17 @@ export class ViewKit {
   }
 
   static renderSourceRef(app: App, container: HTMLElement, item: Pick<AtomRecord, "sourcePath" | "line" | "occurredAt">): void {
-    const date = item.occurredAt ? formatDate(item.occurredAt) : pathDate(item.sourcePath);
-    const label = date ? `来源 ${date}` : "来源";
-    const ref = container.createEl("span", {
+    const sourceText = sourceLabel(item);
+    const label = sourceText ? `来源 ${sourceText}` : "来源";
+    const ref = container.createEl("a", {
       cls: "lifeos-source-ref",
-      text: "↗",
-      attr: { title: `${label}${item.sourcePath ? ` · ${item.sourcePath}` : ""}`, "aria-label": label }
+      text: sourceText ? `R:${sourceText}` : "R:来源",
+      attr: {
+        title: `${label}${item.sourcePath ? ` · ${item.sourcePath}` : ""}`,
+        "aria-label": label,
+        href: item.sourcePath ?? "",
+        "data-href": item.sourcePath ?? ""
+      }
     });
     this.bindSourceOpen(app, ref, item);
   }
@@ -621,6 +626,7 @@ export class ViewKit {
     const sourceItems = isDatasetMode ? itemsOrInput : [];
     const collapsible = options.collapsible ?? isDatasetMode;
     let collapsed = collapsible ? options.collapsedByDefault ?? true : false;
+    const expandedFacets = new Set<"tags" | "links">();
     const bar = container.createDiv({ cls: `lifeos-filterbar${collapsed ? " is-collapsed" : ""}` });
     const summary = bar.createDiv({ cls: "lifeos-filterbar-summary" });
     const toggleButton = collapsible ? summary.createEl("button", {
@@ -652,7 +658,7 @@ export class ViewKit {
     });
     const setCollapsed = () => {
       bar.toggleClass("is-collapsed", collapsed);
-      content.style.display = "";
+      content.style.display = collapsed ? "none" : "";
       if (toggleButton) toggleButton.textContent = collapsed ? "筛选" : "收起";
     };
     toggleButton?.addEventListener("click", () => {
@@ -679,10 +685,18 @@ export class ViewKit {
       const policy = options.facetPolicy ?? {};
       const maxChips = policy.maxVisible ?? options.maxFacetChips ?? 8;
       if (policy.tags !== false) {
-        renderFacetGroup(facetHost, "标签", "tags", collectFacetValues(sourceItems, "tags", facetPolicyFor("tags", policy)), currentState, emit, maxChipsFor("tags", policy, maxChips));
+        renderFacetGroup(facetHost, "标签", "tags", collectFacetValues(sourceItems, "tags", facetPolicyFor("tags", policy)), currentState, emit, maxChipsFor("tags", policy, maxChips), expandedFacets.has("tags"), (expanded) => {
+          if (expanded) expandedFacets.add("tags");
+          else expandedFacets.delete("tags");
+          rerenderFacets();
+        });
       }
       if (policy.links !== false) {
-        renderFacetGroup(facetHost, "链接", "links", collectFacetValues(sourceItems, "links", facetPolicyFor("links", policy)), currentState, emit, maxChipsFor("links", policy, maxChips));
+        renderFacetGroup(facetHost, "链接", "links", collectFacetValues(sourceItems, "links", facetPolicyFor("links", policy)), currentState, emit, maxChipsFor("links", policy, maxChips), expandedFacets.has("links"), (expanded) => {
+          if (expanded) expandedFacets.add("links");
+          else expandedFacets.delete("links");
+          rerenderFacets();
+        });
       }
     };
 
@@ -820,13 +834,15 @@ function renderFacetGroup<T extends FilterableItem>(
   values: string[],
   state: FilterBarState,
   emit: () => void,
-  maxChips = 24
+  maxChips = 24,
+  expanded = false,
+  onExpandedChange?: (expanded: boolean) => void
 ): void {
   if (!values.length) return;
   const group = container.createDiv({ cls: "lifeos-filterbar-facet-group" });
   group.createDiv({ cls: "lifeos-filterbar-facet-label", text: label });
   const selected = new Set(state[field] ?? []);
-  const visibleValues = visibleFacetValues(values, selected, maxChips);
+  const visibleValues = expanded ? values : visibleFacetValues(values, selected, maxChips);
   for (const value of visibleValues) {
     const active = selected.has(value);
     const chip = group.createEl("button", {
@@ -846,7 +862,13 @@ function renderFacetGroup<T extends FilterableItem>(
     });
   }
   const hiddenCount = Math.max(0, values.length - visibleValues.length);
-  if (hiddenCount > 0) group.createDiv({ cls: "lifeos-filterbar-more", text: `+${hiddenCount}` });
+  if (hiddenCount > 0 || expanded && values.length > maxChips) {
+    group.createEl("button", {
+      cls: "lifeos-filterbar-more",
+      text: expanded ? "收起" : `+${hiddenCount}`,
+      attr: { type: "button" }
+    }).addEventListener("click", () => onExpandedChange?.(!expanded));
+  }
 }
 
 function visibleFacetValues(values: string[], selected: Set<string>, maxChips: number): string[] {
@@ -1014,6 +1036,13 @@ function formatDate(value: number): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+function formatDateWithWeek(value: number): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const week = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][date.getDay()];
+  return `${formatDate(value)} ${week}`;
+}
+
 export function formatMoney(value: unknown): string {
   const amount = Number(value ?? 0);
   if (!Number.isFinite(amount)) return "";
@@ -1033,6 +1062,23 @@ export function formatTimestamp(value: unknown): string {
 
 function pathDate(path: string): string {
   return path.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? path.split("/").pop()?.replace(/\.md$/i, "") ?? path;
+}
+
+function sourceLabel(item: Pick<AtomRecord, "sourcePath" | "line" | "occurredAt">): string {
+  if (item.occurredAt && isDiaryPath(item.sourcePath ?? "")) return formatDateWithWeek(item.occurredAt);
+  const path = String(item.sourcePath ?? "");
+  const pathDateValue = path.match(/\d{4}-\d{2}-\d{2}/)?.[0];
+  if (pathDateValue) {
+    const parsed = Date.parse(`${pathDateValue}T00:00:00`);
+    return Number.isFinite(parsed) ? formatDateWithWeek(parsed) : pathDateValue;
+  }
+  return path.split(/[\\/]/).filter(Boolean).pop()?.replace(/\.md$/i, "") ?? "";
+}
+
+function isDiaryPath(path: string): boolean {
+  const normalized = path.replace(/\\/g, "/").toLowerCase();
+  return /(^|\/)(\d+\s*)?(日记|daily|diary|journal)(\/|$)/i.test(normalized)
+    || /\d{4}-\d{2}-\d{2}/.test(normalized);
 }
 
 function atomFacetList(atom: AtomRecord, key: "tags" | "links"): string[] {

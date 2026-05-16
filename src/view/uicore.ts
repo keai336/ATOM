@@ -88,6 +88,9 @@ export interface TimelineItemView {
   displayParts?: DisplayPart[];
   date?: string | number | Date;
   meta?: string;
+  amount?: number;
+  time?: number;
+  emotion?: number;
   sourcePath?: string;
   line?: number;
   occurredAt?: number;
@@ -818,7 +821,8 @@ function renderTimelineItem(container: HTMLElement, app: App, item: TimelineItem
   const row = container.createDiv({ cls: "lifeos-timeline-item" });
   if (item.sourcePath) ViewKit.bindSourceOpen(app, row, { sourcePath: item.sourcePath, line: item.line });
   row.createDiv({ cls: "lifeos-timeline-date", text: timelineDate(item) });
-  const text = row.createDiv({ cls: "lifeos-timeline-text" });
+  const main = row.createDiv({ cls: "lifeos-timeline-main" });
+  const text = main.createDiv({ cls: "lifeos-timeline-text" });
   LifeOSUICore.renderDisplay(text, {
     app,
     parts: item.displayParts,
@@ -826,16 +830,38 @@ function renderTimelineItem(container: HTMLElement, app: App, item: TimelineItem
     sourcePath: item.sourcePath,
     line: item.line
   });
-  if (item.meta) row.createDiv({ cls: "lifeos-timeline-meta", text: item.meta });
-  const evidence = row.createDiv({ cls: "lifeos-timeline-evidence" });
+  const sourceRow = main.createDiv({ cls: "lifeos-timeline-source-row" });
   const evidenceItems = item.evidence?.length
     ? item.evidence
     : item.sourcePath
       ? [{ sourcePath: item.sourcePath, line: item.line, occurredAt: item.occurredAt }]
       : [];
   for (const evidenceItem of evidenceItems) {
-    ViewKit.renderSourceRef(app, evidence, typeof evidenceItem === "string" ? { sourcePath: evidenceItem } : evidenceItem);
+    ViewKit.renderSourceRef(app, sourceRow, typeof evidenceItem === "string" ? { sourcePath: evidenceItem } : evidenceItem);
   }
+  if (item.meta && !evidenceItems.length) sourceRow.createEl("span", { text: item.meta });
+  const meta = row.createDiv({ cls: "lifeos-timeline-meta" });
+  renderTimelineBadges(meta, item);
+}
+
+function renderTimelineBadges(container: HTMLElement, item: TimelineItemView): void {
+  const time = Number(item.time ?? 0);
+  const emotion = Number(item.emotion ?? 0);
+  const amount = Number(item.amount ?? 0);
+  if (time !== 0) container.createEl("span", { cls: "lifeos-timeline-badge is-time", text: `T ${formatCompactNumber(time)}` });
+  if (emotion !== 0) container.createEl("span", { cls: "lifeos-timeline-badge is-emotion", text: `♥${formatCompactNumber(emotion)}` });
+  if (amount !== 0) container.createEl("span", {
+    cls: `lifeos-timeline-badge ${amount > 0 ? "is-income" : "is-expense"}`,
+    text: formatTimelineMoney(amount)
+  });
+}
+
+function formatCompactNumber(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(2);
+}
+
+function formatTimelineMoney(value: number): string {
+  return `${value < 0 ? "-" : ""}¥${Math.abs(value).toFixed(2)}`;
 }
 
 type UICoreCalendarScope = "month" | "week" | "year";

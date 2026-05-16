@@ -489,7 +489,7 @@ aliases:
       const container = new FakeElement("div");
       await registry.render(view, container as never, context, params);
       assert.match(container.text(), new RegExp(escapeRegExp(expectedText)));
-      if (view === "wallet-profile") assert.doesNotMatch(container.text(), /\bR:\d{4}-\d{2}-\d{2}/);
+      if (view === "wallet-profile") assert.match(container.text(), /\bR:\d{4}-\d{2}-\d{2}/);
       if (view === "wallet-collection") {
         assert.match(container.text(), /internal-link/);
         assert.match(container.text(), /lifeos-table-link/);
@@ -884,6 +884,7 @@ aliases:
     assert.match(timelineHost.text(), /lifeos-timeline/);
     assert.match(timelineHost.text(), /2026-05-11/);
     assert.match(timelineHost.text(), /lifeos-source-ref/);
+    assert.match(timelineHost.text(), /R:2026-05-11/);
     assert.match(timelineHost.text(), /午餐/);
 
     const transactionHost = new FakeElement("div");
@@ -1511,7 +1512,7 @@ aliases:
     assert.equal(emitted, 2);
     assert.match(rendered, /lifeos-filterbar-facets/);
     assert.match(rendered, /is-collapsed/);
-    assert.equal(findByClass(host, "lifeos-filterbar-content")?.style.display ?? "", "");
+    assert.equal(findByClass(host, "lifeos-filterbar-content")?.style.display ?? "", "none");
     assert.match(rendered, /标签/);
     assert.match(rendered, /链接/);
     assert.match(rendered, /工作/);
@@ -1525,6 +1526,27 @@ aliases:
     assert.match(String(emittedState.endDate ?? ""), /^\d{4}-\d{2}-\d{2}$/);
     assert.match(rendered, /清除/);
     assert.match(rendered, /2 \/ 3/);
+  });
+
+  it("ViewKit FilterBar expands hidden facet chips and fully collapses content", () => {
+    const host = new FakeElement("div");
+    const items = [
+      { displayText: "A", tags: ["a"], links: ["L1"] },
+      { displayText: "B", tags: ["b"], links: ["L2"] },
+      { displayText: "C", tags: ["c"], links: ["L3"] },
+      { displayText: "D", tags: ["d"], links: ["L4"] }
+    ];
+    ViewKit.renderFilterBar(host as never, items, () => undefined, {}, {
+      emitInitial: true,
+      maxFacetChips: 2
+    });
+
+    assert.equal(findByClass(host, "lifeos-filterbar-content")?.style.display ?? "", "none");
+    assert.match(host.text(), /\+2/);
+    assert.doesNotMatch(host.text(), /\bd\b/);
+    findByText(host, "+2")?.click();
+    assert.match(host.text(), /\bd\b/);
+    assert.match(host.text(), /收起/);
   });
 
   it("ViewKit FilterBar facet policy can hide collection links", () => {
@@ -1553,7 +1575,7 @@ aliases:
     assert.match(css, /\.lifeos-uicore-chart-shell\s*\{[\s\S]*overflow-x:\s*auto/);
     assert.match(css, /\.lifeos-uicore-chart-shell\s*\{[\s\S]*-webkit-overflow-scrolling:\s*touch/);
     assert.match(css, /@container \(max-width:\s*520px\)[\s\S]*min-height:\s*44px/);
-    assert.match(css, /\.lifeos-filterbar\.is-collapsed \.lifeos-filterbar-content > :not\(input\[type="search"\]\)[\s\S]*display:\s*none/);
+    assert.match(css, /\.lifeos-filterbar\.is-collapsed \.lifeos-filterbar-content\s*\{[\s\S]*display:\s*none/);
 
     const uiCore = readFileSync("src/view/uicore.ts", "utf8");
     assert.doesNotMatch(uiCore, /createEl\("svg"/);
@@ -1780,6 +1802,8 @@ aliases:
         title: "讨论验收",
         displayParts: [{ type: "text" as const, text: "讨论验收" }],
         occurredAt: Date.parse("2026-05-14"),
+        time: 2,
+        emotion: -1,
         sourcePath: "Daily.md",
         line: 8
       }],
@@ -1802,6 +1826,9 @@ aliases:
     assert.match(rendered, /lifeos-uicore-timeline/);
     assert.match(rendered, /UICore 时间线/);
     assert.match(rendered, /讨论验收/);
+    assert.match(rendered, /T 2/);
+    assert.match(rendered, /♥-1/);
+    assert.match(rendered, /R:Daily/);
     assert.match(rendered, /UICore 热力图/);
     assert.match(rendered, /lifeos-calendar-controls/);
     assert.match(rendered, /lifeos-calendar-month-grid/);

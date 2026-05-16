@@ -422,6 +422,9 @@ function timelineItem(atom: ActivityAtom): {
   title: string;
   displayParts: AtomRecord["displayParts"];
   occurredAt?: number;
+  amount: number;
+  time: number;
+  emotion: number;
   sourcePath: string;
   line?: number;
 } {
@@ -429,6 +432,9 @@ function timelineItem(atom: ActivityAtom): {
     title: atom.displayText || atom.cleanText || atom.text,
     displayParts: atom.displayParts,
     occurredAt: atom.occurredAt,
+    amount: Number(atom.value?.amount ?? atom.amount ?? 0),
+    time: Number(atom.value?.time ?? atom.time ?? 0),
+    emotion: Number(atom.value?.emotion ?? atom.emotion ?? 0),
     sourcePath: atom.sourcePath,
     line: atom.line
   };

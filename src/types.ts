@@ -223,6 +223,35 @@ export interface MarkdownFileSnapshot {
   };
   content: string;
   frontmatter: Record<string, unknown>;
+  markdownMetadata?: MarkdownMetadataSnapshot;
+}
+
+export interface MarkdownMetadataSnapshot {
+  listItems?: MarkdownListItemSnapshot[];
+  sections?: MarkdownSectionSnapshot[];
+}
+
+export interface MarkdownListItemSnapshot {
+  id?: string;
+  parent: number;
+  position: MarkdownPositionSnapshot;
+}
+
+export interface MarkdownSectionSnapshot {
+  id?: string;
+  type: string;
+  position: MarkdownPositionSnapshot;
+}
+
+export interface MarkdownPositionSnapshot {
+  start: MarkdownPointSnapshot;
+  end: MarkdownPointSnapshot;
+}
+
+export interface MarkdownPointSnapshot {
+  line: number;
+  col?: number;
+  offset?: number;
 }
 
 export interface LifeOSDataset<T = unknown> {

@@ -17,7 +17,7 @@ import {
   frontmatterTags,
   type ObjectTypeRegistry
 } from "./registries";
-import { extractMarkdownListTree, flattenListTree } from "./list-tree";
+import { extractMarkdownListTree, extractMarkdownListTreeFromMetadata, flattenListTree } from "./list-tree";
 
 export interface MarkdownParserOptions {
   atomRegistry?: AtomTypeRegistry;
@@ -34,7 +34,7 @@ export class MarkdownParserRuntime {
   }
 
   async parse(snapshot: MarkdownFileSnapshot): Promise<Omit<FileIndexResult, "extensions">> {
-    const contentHash = await stableHash(snapshot.content);
+    const contentHash = await stableHash(markdownSnapshotIndexInput(snapshot));
     const sourceFile: SourceFileRecord = {
       path: snapshot.path,
       mtime: snapshot.stat.mtime,
@@ -92,8 +92,9 @@ export class MarkdownParserRuntime {
       tags.push(...frontmatterAtom.tags);
     }
     const parsedContent = parseFrontmatter(snapshot.content);
-    const roots = extractMarkdownListTree(parsedContent.body);
-    const bodyStartLine = parsedContent.bodyStartLine ?? 1;
+    const roots = snapshot.markdownMetadata
+      ? extractMarkdownListTreeFromMetadata(snapshot.content, snapshot.markdownMetadata)
+      : extractMarkdownListTree(parsedContent.body, parsedContent.bodyStartLine ?? 1);
     for (const node of flattenListTree(roots)) {
       const withoutBlock = node.text;
       if (!withoutBlock) continue;
@@ -140,7 +141,7 @@ export class MarkdownParserRuntime {
         atomType,
         sourcePath: snapshot.path,
         blockId: node.blockId,
-        line: bodyStartLine + node.line - 1,
+        line: node.line,
         occurredAt: extractDate(rawForContracts, snapshot.path) ?? timestampFrom(readFrontmatter(snapshot.frontmatter, ["创建时间", "created", "createdAt"])),
         text: withoutBlock,
         cleanText,
@@ -279,6 +280,11 @@ export function snapshotFromMarkdown(path: string, content: string, frontmatter?
     content,
     frontmatter: frontmatter ?? parsed.frontmatter
   };
+}
+
+export function markdownSnapshotIndexInput(snapshot: MarkdownFileSnapshot): string {
+  if (!snapshot.markdownMetadata) return snapshot.content;
+  return `${snapshot.content}\n\n<!-- lifeos-metadata:${stableHashSync(JSON.stringify(snapshot.markdownMetadata))} -->`;
 }
 
 export function stripProtocolText(text: string): string {

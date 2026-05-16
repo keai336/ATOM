@@ -11,7 +11,7 @@ import { ProjectionEngine, ProjectionRegistry } from "../src/projection/projecti
 import { LifeOSConsumers } from "../src/consumer/consumers";
 import { IndexedDbIndexStore } from "../src/index/indexeddb-index-store";
 import { IndexQueue } from "../src/indexer/IndexQueue";
-import { extractMarkdownListTree, flattenListTree } from "../src/parser/list-tree";
+import { extractMarkdownListTree, extractMarkdownListTreeFromMetadata, flattenListTree } from "../src/parser/list-tree";
 import { applyFilterBar, clearFilterState, loadFilterState, saveFilterState } from "../src/view/filter-bar";
 import { ViewKit } from "../src/view/view-kit";
 import { LifeOSUICore } from "../src/view/uicore";
@@ -25,6 +25,13 @@ Object.defineProperty(globalThis, "indexedDB", {
   value: indexedDB,
   configurable: true
 });
+
+function pos(startLine: number, endLine: number) {
+  return {
+    start: { line: startLine, col: 0, offset: 0 },
+    end: { line: endLine, col: 0, offset: 0 }
+  };
+}
 
 describe("LifeOS IndexedDB runtime", () => {
   let store: MemoryIndexStore;
@@ -1070,6 +1077,77 @@ aliases:
     assert.equal(flat[0].line, 1);
     assert.equal(flat[0].blockId, "a");
     assert.equal(flat[1].parent?.text, "parent");
+  });
+
+  it("extracts markdown list tree from Obsidian metadata and skips code sections", () => {
+    const content = [
+      "```markdown",
+      "- [[支付宝0991]] 手机 #记账 #贷款",
+      "  - -3000",
+      "```",
+      "- [[支付宝0991]] #记账",
+      "  - 午餐",
+      "    - -43"
+    ].join("\n");
+    const tree = extractMarkdownListTreeFromMetadata(content, {
+      sections: [
+        { type: "code", position: pos(0, 3) },
+        { type: "list", position: pos(4, 6) }
+      ],
+      listItems: [
+        { parent: -1, position: pos(1, 1) },
+        { parent: 1, position: pos(2, 2) },
+        { parent: -4, position: pos(4, 4) },
+        { parent: 4, position: pos(5, 5) },
+        { parent: 5, position: pos(6, 6) }
+      ]
+    });
+    const flat = flattenListTree(tree);
+
+    assert.equal(tree.length, 1);
+    assert.equal(flat.length, 3);
+    assert.equal(flat[0].line, 5);
+    assert.equal(flat[0].text, "[[支付宝0991]] #记账");
+    assert.equal(flat[1].parent?.text, "[[支付宝0991]] #记账");
+  });
+
+  it("uses Obsidian metadata list items for atom parsing so fenced examples do not create bills", async () => {
+    const content = [
+      "---",
+      "tags: [说明]",
+      "---",
+      "```markdown",
+      "- [[支付宝0991]] 手机 #记账 #贷款",
+      "  - -3000",
+      "```",
+      "- [[支付宝0991]] #记账",
+      "  - 午餐",
+      "    - -43"
+    ].join("\n");
+    const snapshot = {
+      ...snapshotFromMarkdown("钱包脚本使用说明.md", content),
+      markdownMetadata: {
+        sections: [
+          { type: "yaml", position: pos(0, 2) },
+          { type: "code", position: pos(3, 6) },
+          { type: "list", position: pos(7, 9) }
+        ],
+        listItems: [
+          { parent: -4, position: pos(4, 4) },
+          { parent: 4, position: pos(5, 5) },
+          { parent: -7, position: pos(7, 7) },
+          { parent: 7, position: pos(8, 8) },
+          { parent: 8, position: pos(9, 9) }
+        ]
+      }
+    };
+    const parsed = await parser.parse(snapshot);
+
+    assert.equal(parsed.atoms.length, 1);
+    assert.equal(parsed.atoms[0].atomType, "bill");
+    assert.equal(parsed.atoms[0].displayText, "午餐");
+    assert.equal(parsed.atoms[0].value.amount, -43);
+    assert.equal(parsed.atoms[0].line, 9);
   });
 
   it("dedupes queued files and supports pause resume", async () => {

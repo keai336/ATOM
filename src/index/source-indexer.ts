@@ -2,7 +2,7 @@ import { INDEX_SCHEMA_VERSION, PARSER_VERSION } from "../constants";
 import { createDefaultContractRegistry } from "../contracts/builtin-contracts";
 import type { ContractRegistry } from "../contracts/contract-registry";
 import { IndexQueue, type IndexQueueState } from "../indexer/IndexQueue";
-import { MarkdownParserRuntime } from "../parser/markdown-parser";
+import { MarkdownParserRuntime, markdownSnapshotIndexInput } from "../parser/markdown-parser";
 import { stableHash } from "../parser/hash";
 import type { SourceAdapter, SourceFileInfo } from "../source/SourceAdapter";
 import type { DiagnosticsSnapshot, MarkdownFileSnapshot } from "../types";
@@ -167,7 +167,7 @@ export class SourceIndexer {
         try {
           const snapshot = await this.toSnapshot(item);
           const previous = await this.options.store.getSourceFile(snapshot.path);
-          const hash = await stableHash(snapshot.content);
+          const hash = await stableHash(markdownSnapshotIndexInput(snapshot));
           if (previous && previous.contentHash === hash && previous.parserVersion === PARSER_VERSION && previous.contractFingerprint === this.contractFingerprint()) {
             return;
           }

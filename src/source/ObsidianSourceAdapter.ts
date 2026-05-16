@@ -1,5 +1,5 @@
-import type { App, EventRef, TAbstractFile, TFile } from "obsidian";
-import type { MarkdownFileSnapshot } from "../types";
+import type { App, CachedMetadata, EventRef, Pos, TAbstractFile, TFile } from "obsidian";
+import type { MarkdownFileSnapshot, MarkdownMetadataSnapshot, MarkdownPositionSnapshot } from "../types";
 import { parseFrontmatter } from "../parser/markdown-parser";
 import type { SourceAdapter, SourceFileInfo, VaultEvent } from "./SourceAdapter";
 
@@ -15,6 +15,7 @@ export class ObsidianSourceAdapter implements SourceAdapter {
     if (!file) throw new Error(`Markdown file not found: ${path}`);
     const content = await this.app.vault.cachedRead(file);
     const parsed = parseFrontmatter(content);
+    const cache = this.app.metadataCache.getFileCache(file);
     return {
       path: file.path,
       basename: file.basename,
@@ -23,7 +24,8 @@ export class ObsidianSourceAdapter implements SourceAdapter {
         size: file.stat.size
       },
       content,
-      frontmatter: this.app.metadataCache.getFileCache(file)?.frontmatter ?? parsed.frontmatter
+      frontmatter: cache?.frontmatter ?? parsed.frontmatter,
+      markdownMetadata: cache ? metadataSnapshot(cache) : emptyMetadataSnapshot()
     };
   }
 
@@ -56,6 +58,10 @@ export class ObsidianSourceAdapter implements SourceAdapter {
         if (info || oldPath.endsWith(".md")) {
           callback({ type: "rename", file: info ?? fallbackInfo(oldPath), oldPath });
         }
+      }),
+      this.app.metadataCache.on("resolve", (file) => {
+        const info = markdownInfo(file);
+        if (info) callback({ type: "modify", file: info });
       })
     ];
     return () => {
@@ -67,6 +73,43 @@ export class ObsidianSourceAdapter implements SourceAdapter {
     const file = this.app.vault.getAbstractFileByPath(path);
     return isMarkdownFile(file) ? file : null;
   }
+}
+
+function metadataSnapshot(cache: CachedMetadata): MarkdownMetadataSnapshot {
+  return {
+    listItems: cache.listItems?.map((item) => ({
+      id: item.id,
+      parent: item.parent,
+      position: positionSnapshot(item.position)
+    })),
+    sections: cache.sections?.map((section) => ({
+      id: section.id,
+      type: section.type,
+      position: positionSnapshot(section.position)
+    }))
+  };
+}
+
+function emptyMetadataSnapshot(): MarkdownMetadataSnapshot {
+  return {
+    listItems: [],
+    sections: []
+  };
+}
+
+function positionSnapshot(position: Pos): MarkdownPositionSnapshot {
+  return {
+    start: {
+      line: position.start.line,
+      col: position.start.col,
+      offset: position.start.offset
+    },
+    end: {
+      line: position.end.line,
+      col: position.end.col,
+      offset: position.end.offset
+    }
+  };
 }
 
 function fileInfoFromTFile(file: TFile): SourceFileInfo {
@@ -97,4 +140,3 @@ function fallbackInfo(path: string): SourceFileInfo {
     stat: { mtime: 0, size: 0 }
   };
 }
-

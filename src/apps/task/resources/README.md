@@ -1,3 +1,22 @@
-# 资源
+# Task Resources
 
-任务应用维护 `taskSummary` 和任务时间线资源。
+## Owned Resources
+
+- `taskSummary`
+- `taskTimeline`
+
+## `taskSummary`
+
+Per-task object summary:
+
+- status
+- priority
+- due date
+- progress
+- linked event count
+- linked bill count
+- recent activity
+
+## `taskTimeline`
+
+Ordered list of atoms linked to the task object. The timeline preserves source path and line for jump-back behavior.

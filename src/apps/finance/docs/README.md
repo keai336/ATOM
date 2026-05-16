@@ -1,5 +1,70 @@
 # Finance App
 
-财务应用引用共享 `bill` 原子和钱包扩展，聚合收支、净流量、分类和趋势。
+财务应用引用共享 `bill` 原子和钱包扩展，产出财务汇总、分类趋势和参数化活动热力图。它不重新定义账单原子，只消费已经解析出来的账单、标签、链接和钱包扩展。
 
-财务应用不重新定义账单原子。
+## 边界
+
+- `bill` 原子由 core/shared atom 解析。
+- 钱包事实由 wallet 应用契约提供。
+- 财务应用负责更上层的聚合、分类、热力图和查询模板。
+- 常规热力图优先使用参数化 `lifeos-view`，只有模板无法表达时才写 `lifeos-script`。
+
+## 财务分析视图
+
+```lifeos-view
+type: finance-analysis
+```
+
+该视图展示全局财务概览、日汇总、分类分布和近期交易。转账默认不进入财务分析汇总。
+
+## 参数化热力图
+
+按标签查账单：
+
+```lifeos-view
+type: bill-heatmap
+kind: 账单
+tags: 零食
+measure: auto
+```
+
+按标签查专注事件，并排除某类标签：
+
+```lifeos-view
+type: bill-heatmap
+kind: 专注
+tags: 零食,!记账
+measure: auto
+```
+
+按链接对象查活动：
+
+```lifeos-view
+type: bill-heatmap
+kind: 全部
+link: 04 项目/FSWB.md
+measure: auto
+```
+
+参数说明：
+
+- `kind`: `账单`、`专注`、`全部`。默认 `账单`。
+- `tags`: 逗号、顿号、竖线分隔；`!标签` 或 `-标签` 表示反选。
+- `link` / `links` / `path`: 限定链接到某个页面或对象。
+- `excludeLink` / `excludeLinks`: 链接反选。
+- `match`: 默认 `all`，可设为 `any` / `or`。
+- `measure`: `auto`、`amount`、`time`、`count`。
+
+热力图里的“净值 / 专注 / 全部”切换会同步刷新下方“热力来源”列表。
+
+## 模板
+
+- `finance.view`: 插入财务分析视图。
+- `finance.bill-heatmap-tag`: 插入按标签筛选的活动热力图。
+- `finance.bill-heatmap-link`: 插入按链接筛选的活动热力图。
+
+## 排错
+
+- 热力图来源不对：先检查 `kind`，账单只看金额，专注只看时间。
+- 标签反选不生效：确认写法是 `tags: 零食,!记账`，不要把 `!` 写成中文感叹号后带空格。
+- 链接筛选为空：可使用完整路径 `04 项目/FSWB.md`，也可使用页面名 `FSWB`。

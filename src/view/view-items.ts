@@ -61,9 +61,17 @@ export function objectToViewItem(item: Record<string, unknown>): GenericViewItem
   const status = String(item.status ?? "").trim();
   const objectType = objectTypeLabel(item.objectType);
   const sourcePath = String(item.sourcePath ?? "").trim();
-  const baseTags = [objectType, status];
+  const identityTags = new Set(normalizeStringList([objectType, item.supertag, item.objectType]));
+  const baseTags = [
+    status,
+    ...normalizeStringList(item.fieldFacets),
+    ...normalizeStringList(item.pageFieldFacets)
+  ];
   if (Array.isArray(item.tags)) {
-    for (const tag of item.tags) baseTags.push(String(tag));
+    for (const tag of item.tags) {
+      const normalized = normalizeStringList([tag])[0];
+      if (!identityTags.has(normalized)) baseTags.push(String(tag));
+    }
   }
   return {
     ...item,

@@ -644,9 +644,49 @@ async function liveObjectSummary(store: IndexStore, object: ObjectRecord, allAto
     futureOutflow: walletSummary.futureOutflow,
     futureBillCount: repaymentBills.filter((bill) => Date.parse(String(bill.date)) >= startOfDay(new Date()).getTime()).length,
     birthday: object.objectType === "person" ? birthdayInfo(config) : null,
+    fieldFacets: objectFieldFacets(object, config),
+    pageFieldFacets: objectFieldFacets(object, config),
     lastActivityAt: Math.max(0, ...atoms.map((atom) => atom.occurredAt ?? 0)),
     ...projectFields
   };
+}
+
+function objectFieldFacets(object: ObjectRecord, config: Record<string, unknown>): string[] {
+  const props = object.props ?? {};
+  const candidates = [
+    ...OBJECT_FIELD_FACET_KEYS.map((key) => props[key]),
+    ...OBJECT_FIELD_FACET_KEYS.map((key) => config[key]),
+    object.objectType === "wallet" ? config.walletKind : null,
+    object.objectType === "person" ? config.relation : null,
+    object.objectType === "person" ? config.birthdayType : null
+  ];
+  return normalizeFacetValues(candidates, new Set([object.supertag, object.objectType]));
+}
+
+const OBJECT_FIELD_FACET_KEYS = [
+  "\u7c7b\u578b",
+  "type",
+  "Type",
+  "walletType",
+  "status",
+  "\u72b6\u6001",
+  "relation",
+  "\u5173\u7cfb",
+  "birthdayType",
+  "\u751f\u65e5\u7c7b\u578b"
+];
+
+function normalizeFacetValues(values: unknown[], excluded: Set<string>): string[] {
+  const result: string[] = [];
+  for (const value of values) {
+    const items = Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
+    for (const item of items) {
+      const text = String(item).replace(/^#/, "").replace(/\.md$/i, "").trim();
+      if (!text || excluded.has(text) || result.includes(text)) continue;
+      result.push(text);
+    }
+  }
+  return result;
 }
 
 function finiteNumberOrNull(value: unknown): number | null {

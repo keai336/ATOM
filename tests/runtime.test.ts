@@ -949,11 +949,13 @@ aliases:
       objectType: "project",
       name: "验收项目",
       status: "进行中",
+      fieldFacets: ["验收"],
+      tags: ["项目", "重点"],
       sourcePath: "04 项目/验收项目.md",
       atomCount: 2,
       totalAmount: -120
     });
-    assert.deepEqual(objectItem.tags, ["项目", "进行中"]);
+    assert.deepEqual(objectItem.tags, ["进行中", "验收", "重点"]);
     assert.deepEqual(objectItem.links, ["验收项目", "04 项目/验收项目"]);
     assert.match(objectItem.cleanText, /验收项目/);
 
@@ -976,6 +978,22 @@ aliases:
     assert.equal(living.date, 1778457600000);
     assert.deepEqual(living.tags, ["订阅", "生活成本"]);
     assert.deepEqual(living.links, ["02 事件/年度会员"]);
+  });
+
+  it("object collection facets use page fields instead of supertag identity", async () => {
+    const person = snapshotFromMarkdown("03 人物/弟弟.md", "---\ntags: [人物]\n类型: 家人\n生日类型: 阴历\n---\n");
+    const parsed = await parser.parse(person);
+    const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+    await store.replaceFileIndex(person.path, { ...parsed, extensions });
+
+    const dataset = await new LifeOSConsumers(store).person.collection();
+    const item = dataset.items[0] as Record<string, unknown>;
+    assert.deepEqual(item.fieldFacets, ["家人", "阴历"]);
+
+    const viewItem = objectToViewItem(item);
+    assert.equal(viewItem.tags.includes("人物"), false);
+    assert.equal(viewItem.tags.includes("家人"), true);
+    assert.equal(viewItem.tags.includes("阴历"), true);
   });
 
   it("object profile consumers expose metrics, transactions, events, and config extensions", async () => {

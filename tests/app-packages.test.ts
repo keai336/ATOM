@@ -22,7 +22,7 @@ describe("app package registry", () => {
     assert.ok(bill);
 
     const billApps = registry.appsForAtom("bill").map((app) => app.id).sort();
-    assert.deepEqual(billApps, ["finance", "living-cost", "person", "project", "wallet"]);
+    assert.deepEqual(billApps, ["finance", "living-cost", "person", "project", "task", "wallet"]);
 
     const diagnostics = registry.diagnostics();
     assert.equal(diagnostics.warningCount, 0);
@@ -63,9 +63,11 @@ describe("app package registry", () => {
 
   it("backs built-in app packages with app-owned folders and docs", () => {
     const root = process.cwd();
-    for (const appId of ["wallet", "person", "project", "finance", "living-cost"]) {
+    for (const appId of ["wallet", "person", "project", "task", "finance", "living-cost"]) {
       const appDir = join(root, "src", "apps", appId);
       assert.equal(existsSync(join(appDir, "manifest.ts")), true, `${appId} manifest.ts should exist`);
+      assert.equal(existsSync(join(appDir, "index.ts")), true, `${appId} index.ts should exist`);
+      assert.equal(existsSync(join(appDir, "views.ts")), true, `${appId} app view registration should exist`);
       assert.equal(existsSync(join(appDir, "docs", "README.md")), true, `${appId} README should exist`);
       assert.equal(existsSync(join(appDir, "docs", "contract.md")), true, `${appId} contract doc should exist`);
       assert.equal(existsSync(join(appDir, "docs", "relation.mmd")), true, `${appId} relation graph should exist`);

@@ -1,6 +1,6 @@
 ﻿import type { App } from "obsidian";
-import type { ViewRegistry } from "../view-registry";
-import * as Shared from "./shared";
+import type { ViewRegistry } from "../../../view/view-registry";
+import * as Shared from "../../../view/views/shared";
 
 type ActivityAtom = Shared.ActivityAtom;
 type ActivityFilterAtom = Shared.ActivityFilterAtom;

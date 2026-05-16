@@ -1,0 +1,7 @@
+flowchart LR
+  Event["shared atom: event"] --> Task["object: task"]
+  Bill["shared atom: bill"] --> Task
+  TaskAtom["shared atom: task"] --> Task
+  Task --> Summary["resource: taskSummary"]
+  Summary --> Profile["view: task.profile"]
+  Summary --> Compass["view: task.collection"]

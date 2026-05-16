@@ -1,0 +1,21 @@
+import type { AppPackageManifest } from "../app-registry";
+
+export const taskAppPackage: AppPackageManifest = {
+  id: "task",
+  title: "任务",
+  version: "1",
+  description: "任务对象消费链接到自身的事件、账单和任务原子，产出任务画像、任务罗盘和任务状态资源。",
+  atomRefs: ["event", "bill", "task"],
+  objectRefs: ["task"],
+  contracts: ["task"],
+  consumes: [
+    { atomRef: "event", relation: "linkedToSelf", description: "任务只消费链接到自己的事件事实。" },
+    { atomRef: "bill", relation: "linkedToSelf", description: "任务只消费链接到自己的账单事实。" },
+    { atomRef: "task", relation: "linkedToSelf", description: "任务只消费链接到自己的任务事实。" }
+  ],
+  resources: ["taskSummary", "taskTimeline"],
+  views: ["task.profile", "task.collection"],
+  templates: ["task.object", "task.profile-view", "task.collection-view"],
+  docs: ["README.md", "contract.md", "relation.mmd"],
+  relationGraph: "linked atoms -> task object -> taskSummary -> task profile / compass"
+};

@@ -17,7 +17,7 @@ import { ViewKit } from "../src/view/view-kit";
 import { LifeOSUICore } from "../src/view/uicore";
 import { atomToViewItem, financeCategoryToViewItem, financeDailyToViewItem, livingCostToViewItem, objectToViewItem } from "../src/view/view-items";
 import { registerDefaultViews } from "../src/view/views";
-import { renderDistributionRows, renderTransactionModule } from "../src/view/views/shared";
+import { renderDistributionRows, renderTimelineModule, renderTransactionModule } from "../src/view/views/shared";
 import { LifeOSViewExtensionRegistry, registerLifeOSView, ViewRegistry } from "../src/view/view-registry";
 import type { AtomRecord, ExtensionRecord } from "../src/types";
 
@@ -864,6 +864,21 @@ aliases:
       }
     };
     const atoms = [{
+      atomId: "a0",
+      atomType: "bill",
+      sourcePath: "01 日记/2026-05-01.md",
+      line: 2,
+      occurredAt: Date.parse("2026-05-01T00:00:00Z"),
+      text: "Breakfast",
+      cleanText: "Breakfast",
+      displayText: "早餐",
+      displayParts: [{ type: "text", text: "早餐" }],
+      value: { amount: -12, time: 0, emotion: 0 },
+      rawText: "- Breakfast",
+      sourceHash: "hash-old",
+      parserVersion: "test",
+      tags: ["记账", "餐饮"]
+    } as AtomRecord & { tags: string[] }, {
       atomId: "a1",
       atomType: "bill",
       sourcePath: "01 日记/2026-05-11.md",
@@ -887,6 +902,11 @@ aliases:
     assert.match(timelineHost.text(), /lifeos-source-ref/);
     assert.match(timelineHost.text(), /R:2026-05-11/);
     assert.match(timelineHost.text(), /午餐/);
+    assert.ok(timelineHost.text().indexOf("午餐") < timelineHost.text().indexOf("早餐"));
+
+    const timelineModuleHost = new FakeElement("div");
+    renderTimelineModule({ app: app as never }, timelineModuleHost as never, "事件排序", atoms as never);
+    assert.ok(timelineModuleHost.text().indexOf("午餐") < timelineModuleHost.text().indexOf("早餐"));
 
     const transactionHost = new FakeElement("div");
     ViewKit.renderTransactionList(app as never, transactionHost as never, atoms, 10);
@@ -897,6 +917,7 @@ aliases:
     assert.match(transactionHost.text(), /餐饮/);
     assert.match(transactionHost.text(), /转账/);
     assert.match(transactionHost.text(), /-¥38\.00/);
+    assert.ok(transactionHost.text().indexOf("午餐") < transactionHost.text().indexOf("早餐"));
     assert.doesNotMatch(transactionHost.text(), /lifeos-table/);
 
     let exportedCount = 0;
@@ -911,8 +932,9 @@ aliases:
       assert.match(moduleHost.text(), /导出 CSV/);
       assert.match(moduleHost.text(), /餐饮/);
       assert.doesNotMatch(moduleHost.text(), /转账/);
+      assert.ok(moduleHost.text().indexOf("午餐") < moduleHost.text().indexOf("早餐"));
       findByClass(moduleHost, "lifeos-module-action")?.click();
-      assert.equal(exportedCount, 1);
+      assert.equal(exportedCount, 2);
     } finally {
       ViewKit.exportAtomsToCsv = originalExport;
     }
@@ -1624,6 +1646,7 @@ aliases:
     assert.match(css, /\.lifeos-uicore-chart-shell\s*\{[\s\S]*-webkit-overflow-scrolling:\s*touch/);
     assert.match(css, /@container \(max-width:\s*520px\)[\s\S]*min-height:\s*44px/);
     assert.match(css, /\.lifeos-filterbar\.is-collapsed \.lifeos-filterbar-content\s*\{[\s\S]*display:\s*none/);
+    assert.match(css, /\.lifeos-bill-source\s*\{[\s\S]*grid-column:\s*2\s*\/\s*-1/);
 
     const uiCore = readFileSync("src/view/uicore.ts", "utf8");
     assert.doesNotMatch(uiCore, /createEl\("svg"/);

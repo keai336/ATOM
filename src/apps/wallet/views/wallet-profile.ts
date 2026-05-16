@@ -116,7 +116,7 @@ function renderUpcomingBillsModule(container: HTMLElement, context: { app: App }
     return;
   }
   const list = body.createDiv({ cls: "lifeos-bill-list" });
-  for (const bill of bills) {
+  for (const bill of sortWalletBillsByDate(bills)) {
     const amount = Number(bill.value ?? 0);
     const row = list.createDiv({ cls: "lifeos-bill-row" });
     if (bill.sourcePath) {
@@ -142,6 +142,15 @@ function renderUpcomingBillsModule(container: HTMLElement, context: { app: App }
       });
     }
   }
+}
+
+function sortWalletBillsByDate(bills: WalletBill[]): WalletBill[] {
+  return [...bills].sort((left, right) => billDateTime(left) - billDateTime(right) || String(left.wallet ?? "").localeCompare(String(right.wallet ?? ""), "zh-CN"));
+}
+
+function billDateTime(bill: WalletBill): number {
+  const parsed = Date.parse(String(bill.date ?? ""));
+  return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
 }
 
 function renderWalletTransactionSection(container: HTMLElement, context: { app: App }, profile: WalletProfileModel): void {

@@ -511,9 +511,10 @@ export class ViewKit {
   }
 
   static renderTimeline(app: App, container: HTMLElement, atoms: AtomRecord[], pageSize = DEFAULT_PROGRESSIVE_PAGE_SIZE): void {
+    const ordered = sortAtomsByRecent(atoms);
     const timeline = container.createDiv({ cls: "lifeos-timeline" });
     this.renderProgressiveList(container, {
-      items: atoms,
+      items: ordered,
       pageSize,
       label: "时间线",
       list: timeline,
@@ -538,9 +539,10 @@ export class ViewKit {
     pageSize = DEFAULT_PROGRESSIVE_PAGE_SIZE,
     options: TransactionListOptions = {}
   ): void {
+    const ordered = sortAtomsByRecent(atoms);
     this.renderRecordList(container, {
       app,
-      items: atoms,
+      items: ordered,
       pageSize,
       label: "交易",
       emptyTitle: "暂无交易",
@@ -1138,6 +1140,17 @@ function pathDate(path: string): string {
 function pathShortDate(path: string): string {
   const full = path.match(/\d{4}-\d{2}-\d{2}/)?.[0];
   return full ? full.slice(5) : pathDate(path);
+}
+
+function sortAtomsByRecent(atoms: AtomRecord[]): AtomRecord[] {
+  return [...atoms].sort((left, right) => atomTime(right) - atomTime(left) || Number(right.line ?? 0) - Number(left.line ?? 0));
+}
+
+function atomTime(atom: AtomRecord): number {
+  const direct = Number(atom.occurredAt ?? 0);
+  if (Number.isFinite(direct) && direct > 0) return direct;
+  const fromPath = Date.parse(pathDate(atom.sourcePath));
+  return Number.isFinite(fromPath) ? fromPath : 0;
 }
 
 function sourceLabel(item: Pick<AtomRecord, "sourcePath" | "line" | "occurredAt">): string {

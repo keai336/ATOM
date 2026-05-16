@@ -309,7 +309,8 @@ export function renderFilterableTimelineSection(
   const shell = container.createDiv({ cls: "lifeos-filtered-module" });
   const filterHost = shell.createDiv();
   const body = shell.createDiv({ cls: "lifeos-activity-body" });
-  let visible = options.items;
+  const sourceItems = sortActivityByRecent(options.items);
+  let visible = sourceItems;
 
   const renderBody = () => {
     body.empty();
@@ -326,8 +327,8 @@ export function renderFilterableTimelineSection(
     });
   };
 
-  ViewKit.renderFilterBar(filterHost, options.items, (items) => {
-    visible = items;
+  ViewKit.renderFilterBar(filterHost, sourceItems, (items, state) => {
+    visible = state.sort ? items : sortActivityByRecent(items);
     renderBody();
   }, {}, {
     placeholder: options.placeholder,
@@ -352,7 +353,8 @@ export function renderFilterableTransactionSection(
   const filterHost = shell.createDiv();
   const body = shell.createDiv({ cls: "lifeos-activity-body" });
   let segment = "all";
-  let visible = options.items;
+  const sourceItems = sortActivityByRecent(options.items);
+  let visible = sourceItems;
 
   const renderBody = () => {
     segmentHost.empty();
@@ -384,8 +386,8 @@ export function renderFilterableTransactionSection(
     renderTransactionModule(context, body, options.title, visible);
   };
 
-  ViewKit.renderFilterBar(filterHost, options.items, (items) => {
-    visible = items;
+  ViewKit.renderFilterBar(filterHost, sourceItems, (items, state) => {
+    visible = state.sort ? items : sortActivityByRecent(items);
     renderBody();
   }, {}, {
     placeholder: options.placeholder,
@@ -405,13 +407,14 @@ export function renderTimelineModule(
   title: string,
   atoms: ActivityAtom[]
 ): void {
+  const ordered = sortActivityByRecent(atoms);
   LifeOSUICore.renderTimeline(container, {
     app: context.app,
     title,
-    items: atoms,
+    items: ordered,
     detail: "按最近活动排序",
     actionLabel: "导出 CSV",
-    onAction: () => ViewKit.exportAtomsToCsv(atoms as AtomRecord[], exportFileName(title)),
+    onAction: () => ViewKit.exportAtomsToCsv(ordered as AtomRecord[], exportFileName(title)),
     listClass: "lifeos-profile-timeline-list",
     pageSize: 50,
     emptyTitle: "暂无事件",
@@ -448,13 +451,14 @@ export function renderTransactionModule(
   title: string,
   atoms: ActivityAtom[]
 ): void {
-  const total = atoms.reduce((sum, atom) => sum + Number(atom.value.amount ?? 0), 0);
+  const ordered = sortActivityByRecent(atoms);
+  const total = ordered.reduce((sum, atom) => sum + Number(atom.value.amount ?? 0), 0);
   LifeOSUICore.renderBoundedList(container, {
     title,
-    items: atoms,
+    items: ordered,
     detail: `合计 ${formatMoney(total)}`,
     actionLabel: "导出 CSV",
-    onAction: () => ViewKit.exportAtomsToCsv(atoms as AtomRecord[], exportFileName(title)),
+    onAction: () => ViewKit.exportAtomsToCsv(ordered as AtomRecord[], exportFileName(title)),
     listClass: "lifeos-profile-transaction-list",
     pageSize: 50,
     emptyTitle: "暂无交易",
@@ -485,6 +489,24 @@ function billDisplayTags(atom: AtomRecord): string[] {
     ? (atom as AtomRecord & { tags?: string[] }).tags ?? []
     : [];
   return tags.map((tag) => String(tag).replace(/^#/, "").trim()).filter((tag) => tag && tag !== "转账");
+}
+
+function sortActivityByRecent<T extends { occurredAt?: number; date?: unknown; sourcePath?: string; line?: number }>(items: T[]): T[] {
+  return [...items].sort((left, right) => activityTime(right) - activityTime(left) || Number(right.line ?? 0) - Number(left.line ?? 0));
+}
+
+function activityTime(item: { occurredAt?: number; date?: unknown; sourcePath?: string }): number {
+  const occurredAt = Number(item.occurredAt ?? 0);
+  if (Number.isFinite(occurredAt) && occurredAt > 0) return occurredAt;
+  if (item.date instanceof Date) return item.date.getTime();
+  if (typeof item.date === "number" && Number.isFinite(item.date)) return item.date;
+  if (typeof item.date === "string") {
+    const parsed = Date.parse(item.date);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  const pathDate = String(item.sourcePath ?? "").match(/\d{4}-\d{2}-\d{2}/)?.[0];
+  const parsedPath = pathDate ? Date.parse(pathDate) : NaN;
+  return Number.isFinite(parsedPath) ? parsedPath : 0;
 }
 
 export function renderDistributionRows(

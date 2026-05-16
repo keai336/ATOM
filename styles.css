@@ -900,7 +900,9 @@
 }
 
 .lifeos-bill-source {
-  justify-self: end;
+  grid-column: 2 / -1;
+  min-width: 0;
+  justify-self: start;
 }
 
 .lifeos-birthday-list {

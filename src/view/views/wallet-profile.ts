@@ -85,7 +85,8 @@ export function registerWalletProfileView(
       const summary = profile.summary ?? profile.projection?.payload ?? {};
       ViewKit.renderMetricCards(container, {
         当前余额: formatMoney(summary.currentBalance ?? summary.balance ?? profile.kpis?.net ?? 0),
-        负债: formatMoney(summary.debt ?? -Number(summary.liabilities ?? 0)),
+        现金: formatMoney(summary.positiveBalance ?? 0),
+        贷款: formatMoney(summary.debt ?? -Number(summary.liabilities ?? 0)),
         信用额度: formatMoney(summary.creditLimit ?? 0),
         可用额度: formatMoney(summary.availableCredit ?? 0),
         未来流入: formatMoney(summary.futureInflow ?? 0),

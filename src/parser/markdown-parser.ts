@@ -91,7 +91,9 @@ export class MarkdownParserRuntime {
       links.push(...frontmatterAtom.links);
       tags.push(...frontmatterAtom.tags);
     }
-    const roots = extractMarkdownListTree(parseFrontmatter(snapshot.content).body);
+    const parsedContent = parseFrontmatter(snapshot.content);
+    const roots = extractMarkdownListTree(parsedContent.body);
+    const bodyStartLine = parsedContent.bodyStartLine ?? 1;
     for (const node of flattenListTree(roots)) {
       const withoutBlock = node.text;
       if (!withoutBlock) continue;
@@ -114,7 +116,10 @@ export class MarkdownParserRuntime {
       const atomType = hasCustomAtomSignal ? atomDefinition.type : hasJournalSignal ? "bill" : "event";
       const atomId = `atom:${stableHashSync(`${snapshot.path}:${node.blockId ?? node.line}:${withoutBlock}:${PARSER_VERSION}`)}`;
       const inheritedDescription = nearestAncestorBusinessDescription(node);
-      const displayParts = toDisplayParts(displaySourceText(withoutBlock, atomType, node, inheritedLinks));
+      const displaySource = displaySourceText(withoutBlock, atomType, node, inheritedLinks);
+      const displayParts = toDisplayParts(atomType === "bill" && !normalizeText(displaySource) && inheritedDescription
+        ? inheritedDescription
+        : displaySource);
       const displayText = atomType === "bill"
         ? partsToText(displayParts) || inheritedDescription
         : partsToText(displayParts);
@@ -135,7 +140,7 @@ export class MarkdownParserRuntime {
         atomType,
         sourcePath: snapshot.path,
         blockId: node.blockId,
-        line: node.line,
+        line: bodyStartLine + node.line - 1,
         occurredAt: extractDate(rawForContracts, snapshot.path) ?? timestampFrom(readFrontmatter(snapshot.frontmatter, ["创建时间", "created", "createdAt"])),
         text: withoutBlock,
         cleanText,
@@ -224,10 +229,10 @@ function hasNonZeroVector(value: Record<string, number | string | boolean | null
     || Number(value.emotion ?? 0) !== 0;
 }
 
-export function parseFrontmatter(content: string): { frontmatter: Record<string, unknown>; body: string } {
-  if (!content.startsWith("---")) return { frontmatter: {}, body: content };
+export function parseFrontmatter(content: string): { frontmatter: Record<string, unknown>; body: string; bodyStartLine?: number } {
+  if (!content.startsWith("---")) return { frontmatter: {}, body: content, bodyStartLine: 1 };
   const end = content.indexOf("\n---", 3);
-  if (end < 0) return { frontmatter: {}, body: content };
+  if (end < 0) return { frontmatter: {}, body: content, bodyStartLine: 1 };
   const yaml = content.slice(3, end).trim();
   const frontmatter: Record<string, unknown> = {};
   const lines = yaml.split(/\r?\n/);
@@ -254,7 +259,7 @@ export function parseFrontmatter(content: string): { frontmatter: Record<string,
       frontmatter[key] = unquoteYamlScalar(value);
     }
   }
-  return { frontmatter, body: content.slice(end + 4) };
+  return { frontmatter, body: content.slice(end + 4), bodyStartLine: content.slice(0, end + 4).split(/\r?\n/).length + 1 };
 }
 
 function unquoteYamlScalar(value: string): string {
@@ -418,6 +423,12 @@ function semanticText(text: string): string {
   return normalizeText(stripTags(stripProtocolText(text)).replace(/\[\[[^\]]+\]\]/g, ""));
 }
 
+function linkLabelText(text: string): string {
+  return normalizeText(stripTags(stripProtocolText(text))
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_match, target: string, alias: string | undefined) => alias || target.split(/[\\/]/).pop() || target)
+    .replace(/[\[\]]/g, " "));
+}
+
 function hasDirectValueChild(node: { children?: Array<{ text: string }> }): boolean {
   return (node.children ?? []).some((child) => isValueLine(child.text));
 }
@@ -445,7 +456,7 @@ function nearestAncestorBusinessDescription(node: { parent?: { text: string; chi
   let parent = node.parent;
   while (parent) {
     if (hasDirectValueChild(parent)) break;
-    const description = semanticText(parent.text);
+    const description = linkLabelText(parent.text);
     if (description) return description;
     parent = parent.parent as typeof parent;
   }

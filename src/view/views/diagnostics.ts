@@ -1,4 +1,5 @@
 ﻿import type { App } from "obsidian";
+import type { ApplicationContractRegistry, ContractExplorerInventory, LifeOSApplicationContractDefinition } from "../../contracts/application-contracts";
 import type { ViewRegistry } from "../view-registry";
 import * as Shared from "./shared";
 
@@ -65,7 +66,12 @@ const {
 export function registerDiagnosticsViews(
   registry: ViewRegistry,
   diagnostics: () => Promise<DiagnosticsSnapshot>,
-  actions: { rebuild?: () => Promise<void>; clear?: () => Promise<void> } = {}
+  actions: {
+    rebuild?: () => Promise<void>;
+    clear?: () => Promise<void>;
+    contracts?: () => ApplicationContractRegistry;
+    inventory?: () => ContractExplorerInventory;
+  } = {}
 ): void {
   registry.register("diagnostics", async (container) => {
       const snapshot = await diagnostics();
@@ -87,6 +93,15 @@ export function registerDiagnosticsViews(
       panel.createEl("div", { text: `parser ${snapshot.parserVersion}` });
       panel.createEl("div", { text: snapshot.contractFingerprint });
       panel.createEl("div", { text: `last index ${snapshot.lastIndexDuration}ms` });
+      if (snapshot.telemetry) {
+        panel.createEl("div", { text: `telemetry ${JSON.stringify(snapshot.telemetry)}` });
+      }
+      if (snapshot.applicationContracts) {
+        panel.createEl("div", { text: `application contracts ${snapshot.applicationContracts.contractCount}; templates ${snapshot.applicationContracts.templateCount}; views ${snapshot.applicationContracts.viewCount}; warnings ${snapshot.applicationContracts.warningCount}` });
+      }
+      if (snapshot.applicationPackages) {
+        panel.createEl("div", { text: `application packages ${snapshot.applicationPackages.appCount}; atom defs ${snapshot.applicationPackages.atomDefinitionCount}; object defs ${snapshot.applicationPackages.objectDefinitionCount}; query plans ${snapshot.applicationPackages.queryPlanCount}; warnings ${snapshot.applicationPackages.warningCount}` });
+      }
       for (const warning of snapshot.warnings) panel.createEl("div", { text: warning });
       for (const error of snapshot.errors) panel.createEl("div", { text: error });
       const buttons = container.createDiv({ cls: "lifeos-filterbar" });
@@ -96,6 +111,15 @@ export function registerDiagnosticsViews(
       buttons.createEl("button", { text: "Clear index" }).addEventListener("click", async () => {
         await actions.clear?.();
       });
+    });
+
+  registry.register("contract-explorer", async (container) => {
+      const contracts = actions.contracts?.();
+      if (!contracts) {
+        ViewKit.renderEmptyState(container, "Contract Explorer unavailable", "Runtime did not provide an application contract registry.");
+        return;
+      }
+      renderContractExplorer(container, contracts, actions.inventory?.());
     });
   
   registry.register("legacy-compare", async (container, context) => {
@@ -116,6 +140,272 @@ export function registerDiagnosticsViews(
         text: "当前页显示 IndexedDB consumer 结果。旧 JS ViewCore 对照请看 reports 下的 viewcore parity 报告。"
       });
     });
+}
+
+function renderContractExplorer(container: HTMLElement, registry: ApplicationContractRegistry, inventory?: ContractExplorerInventory): void {
+  container.addClass("lifeos-contract-explorer");
+  const diagnostics = registry.diagnostics();
+  ViewKit.renderMetricCards(container, {
+    contracts: diagnostics.contractCount,
+    templates: diagnostics.templateCount,
+    views: diagnostics.viewCount,
+    resources: diagnostics.resourceCount,
+    warnings: diagnostics.warningCount
+  });
+
+  const tabs = container.createDiv({ cls: "lifeos-contract-tabs" });
+  const body = container.createDiv({ cls: "lifeos-contract-body" });
+  const state = { tab: "overview", contractId: registry.list()[0]?.id ?? "" };
+  const render = () => {
+    body.empty();
+    for (const button of Array.from(tabs.querySelectorAll("button"))) {
+      button.toggleClass("is-active", button.getAttribute("data-tab") === state.tab);
+    }
+    if (state.tab === "overview") {
+      renderContractOverview(body, registry, inventory, (id) => {
+        state.contractId = id;
+        state.tab = "contract";
+        render();
+      });
+    } else if (state.tab === "graph") {
+      renderContractGraph(body, registry);
+    } else if (state.tab === "apps") {
+      renderAppPackageGraph(body, inventory);
+    } else if (state.tab === "contract") {
+      renderContractDetail(body, registry.get(state.contractId) ?? registry.list()[0] ?? null);
+    } else if (state.tab === "templates") {
+      renderTemplateCatalog(body, registry);
+    } else {
+      renderContractDiagnostics(body, registry);
+    }
+  };
+  for (const tab of ["overview", "apps", "graph", "contract", "templates", "diagnostics"]) {
+    tabs.createEl("button", {
+      text: tab,
+      attr: { type: "button", "data-tab": tab }
+    }).addEventListener("click", () => {
+      state.tab = tab;
+      render();
+    });
+  }
+  render();
+}
+
+function renderContractOverview(
+  container: HTMLElement,
+  registry: ApplicationContractRegistry,
+  inventory: ContractExplorerInventory | undefined,
+  openContract: (id: string) => void
+): void {
+  const shell = ViewKit.renderModuleShell(container, {
+    title: "Application contracts",
+    count: registry.list().length,
+    detail: "registered metadata"
+  });
+  const search = shell.createEl("input", { type: "search", placeholder: "Search contract, binding, resource, or view" });
+  const tableHost = shell.createDiv();
+  const renderRows = () => {
+    tableHost.empty();
+    const query = search.value.trim().toLowerCase();
+    const rows = registry.list().filter((contract) => contractSearchText(contract).includes(query));
+    const table = tableHost.createEl("table", { cls: "lifeos-table" });
+    const head = table.createEl("thead").createEl("tr");
+    for (const label of ["Contract", "Namespace", "Bindings", "Resources", "Views", "Templates"]) head.createEl("th", { text: label });
+    const body = table.createEl("tbody");
+    for (const contract of rows) {
+      const row = body.createEl("tr");
+      row.createEl("td").createEl("button", { text: contract.label, attr: { type: "button" } }).addEventListener("click", () => openContract(contract.id));
+      row.createEl("td", { text: contract.namespace });
+      row.createEl("td", { text: String(bindingCount(contract)) });
+      row.createEl("td", { text: String(registry.resources(contract.id).length) });
+      row.createEl("td", { text: String(contract.views.length) });
+      row.createEl("td", { text: String(contract.templates.length) });
+    }
+  };
+  search.addEventListener("input", renderRows);
+  renderRows();
+
+  if (inventory) {
+    const inv = ViewKit.renderModuleShell(container, {
+      title: "Runtime inventory",
+      detail: "atoms, objects, projections, classified views"
+    });
+    inv.createDiv({ text: `Atoms: ${inventory.atoms.map((item) => item.type).join(", ") || "-"}` });
+    inv.createDiv({ text: `Objects: ${inventory.objects.map((item) => `${item.objectType} [${item.supertags.join(", ")}]`).join("; ") || "-"}` });
+    inv.createDiv({ text: `Projections: ${inventory.projections.map((item) => `${item.namespace}@${item.version}`).join(", ") || "-"}` });
+    if (inventory.appPackages) {
+      inv.createDiv({ text: `Apps: ${inventory.appPackages.list().map((item) => item.id).join(", ") || "-"}` });
+      inv.createDiv({ text: `Shared atom refs: ${inventory.appPackages.listAtoms().map((item) => `${item.id} -> ${inventory.appPackages?.appsForAtom(item.id).map((app) => app.id).join("/")}`).join("; ") || "-"}` });
+    }
+  }
+}
+
+function renderAppPackageGraph(container: HTMLElement, inventory?: ContractExplorerInventory): void {
+  const packages = inventory?.appPackages;
+  if (!packages) {
+    ViewKit.renderEmptyState(container, "Application package graph unavailable");
+    return;
+  }
+  const diagnostics = packages.diagnostics();
+  ViewKit.renderMetricCards(container, {
+    apps: diagnostics.appCount,
+    atomDefs: diagnostics.atomDefinitionCount,
+    objectDefs: diagnostics.objectDefinitionCount,
+    consumes: diagnostics.consumeBindingCount,
+    plans: diagnostics.queryPlanCount,
+    warnings: diagnostics.warningCount
+  });
+
+  const shared = ViewKit.renderModuleShell(container, {
+    title: "Shared definitions",
+    detail: "atom/object definitions are referenced by apps instead of duplicated"
+  });
+  for (const atom of packages.listAtoms()) {
+    shared.createDiv({ text: `${atom.label} (${atom.id}) -> ${packages.appsForAtom(atom.id).map((app) => app.title).join(", ") || "-"}` });
+  }
+  for (const object of packages.listObjects()) {
+    shared.createDiv({ text: `${object.label} (${object.id}) -> ${packages.appsForObject(object.id).map((app) => app.title).join(", ") || "-"}` });
+  }
+
+  const body = ViewKit.renderModuleShell(container, {
+    title: "App packages",
+    count: packages.list().length,
+    detail: "app -> atom/object refs -> consumes -> resources -> views"
+  });
+  const table = body.createEl("table", { cls: "lifeos-table" });
+  const head = table.createEl("thead").createEl("tr");
+  for (const label of ["App", "Atom refs", "Object refs", "Consumes", "Resources", "Views", "Docs"]) head.createEl("th", { text: label });
+  const rows = table.createEl("tbody");
+  for (const app of packages.list()) {
+    const row = rows.createEl("tr");
+    row.createEl("td", { text: `${app.title} (${app.id})` });
+    row.createEl("td", { text: app.atomRefs.join(", ") || "-" });
+    row.createEl("td", { text: app.objectRefs.join(", ") || "-" });
+    row.createEl("td", { text: app.consumes.map((item) => `${item.atomRef ?? item.objectRef ?? item.resourceRef ?? item.extensionRef}:${item.relation}`).join("; ") || "-" });
+    row.createEl("td", { text: app.resources.join(", ") || "-" });
+    row.createEl("td", { text: app.views.join(", ") || "-" });
+    row.createEl("td", { text: app.docs.join(", ") || "-" });
+  }
+}
+
+function renderContractGraph(container: HTMLElement, registry: ApplicationContractRegistry): void {
+  const body = ViewKit.renderModuleShell(container, {
+    title: "Relationship graph",
+    count: registry.list().length,
+    detail: "atom/object -> contract -> resource -> view/template/docs"
+  });
+  const table = body.createEl("table", { cls: "lifeos-table" });
+  const head = table.createEl("thead").createEl("tr");
+  for (const label of ["Bindings", "Contract", "Resources", "Views", "Templates", "Docs"]) head.createEl("th", { text: label });
+  const rows = table.createEl("tbody");
+  for (const contract of registry.list()) {
+    const row = rows.createEl("tr");
+    row.createEl("td", { text: bindingLabels(contract).join(", ") });
+    row.createEl("td", { text: `${contract.label} (${contract.version})` });
+    row.createEl("td", { text: registry.resources(contract.id).map((item) => `${item.kind}:${item.namespace}`).join(", ") });
+    row.createEl("td", { text: contract.views.map((item) => `${item.viewType}:${item.owner ?? "contract"}`).join(", ") });
+    row.createEl("td", { text: contract.templates.map((item) => item.id).join(", ") });
+    row.createEl("td", { text: contract.docs.summary });
+  }
+}
+
+function renderContractDetail(container: HTMLElement, contract: LifeOSApplicationContractDefinition | null): void {
+  if (!contract) {
+    ViewKit.renderEmptyState(container, "No contract selected");
+    return;
+  }
+  const body = ViewKit.renderModuleShell(container, {
+    title: contract.label,
+    detail: `${contract.namespace} ${contract.version}`
+  });
+  body.createDiv({ text: contract.description });
+  renderKeyValueList(body, "Bindings", bindingLabels(contract));
+  renderKeyValueList(body, "Resources", [
+    ...(contract.resources.projections ?? []).map((item) => `projection ${item.namespace} ${item.version} (${item.scope})`),
+    ...(contract.resources.caches ?? []).map((item) => `cache ${item.namespace} (${item.scope})`),
+    ...(contract.resources.indexes ?? []).map((item) => `index ${item.namespace}`),
+    ...(contract.resources.metrics ?? []).map((item) => `metric ${item.key}`)
+  ]);
+  renderKeyValueList(body, "Views", contract.views.map((item) => `${item.viewType} (${item.owner ?? "contract"})`));
+  renderKeyValueList(body, "Templates", contract.templates.map((item) => `${item.id}: ${item.description}`));
+  renderKeyValueList(body, "Docs fields", contract.docs.fields.map((item) => `${item.name}: ${item.description}`));
+  renderKeyValueList(body, "Semantics", contract.docs.semantics);
+  renderKeyValueList(body, "Pitfalls", contract.docs.pitfalls.map((item) => `${item.title}: ${item.description}`));
+}
+
+function renderTemplateCatalog(container: HTMLElement, registry: ApplicationContractRegistry): void {
+  const body = ViewKit.renderModuleShell(container, {
+    title: "Templates",
+    count: registry.templates().length,
+    detail: "Markdown-only insertion recipes"
+  });
+  for (const contract of registry.list()) {
+    const group = body.createDiv({ cls: "lifeos-contract-template-group" });
+    group.createDiv({ cls: "lifeos-section-title", text: contract.label });
+    for (const template of contract.templates) {
+      const item = group.createDiv({ cls: "lifeos-contract-template" });
+      item.createDiv({ cls: "lifeos-contract-template-title", text: `${template.label} (${template.kind}, ${template.target})` });
+      item.createDiv({ cls: "lifeos-contract-template-desc", text: template.description });
+      if (template.preview) item.createEl("pre", { text: template.preview });
+    }
+  }
+}
+
+function renderContractDiagnostics(container: HTMLElement, registry: ApplicationContractRegistry): void {
+  const snapshot = registry.diagnostics();
+  const body = ViewKit.renderModuleShell(container, {
+    title: "Contract diagnostics",
+    count: snapshot.warningCount,
+    detail: "metadata validation"
+  });
+  if (!snapshot.warnings.length) {
+    ViewKit.renderEmptyState(body, "No contract metadata warnings");
+    return;
+  }
+  for (const warning of snapshot.warnings) body.createDiv({ cls: "lifeos-warning", text: warning });
+}
+
+function renderKeyValueList(container: HTMLElement, title: string, values: string[]): void {
+  const group = container.createDiv({ cls: "lifeos-contract-detail-group" });
+  group.createDiv({ cls: "lifeos-section-title", text: title });
+  if (!values.length) {
+    group.createDiv({ cls: "lifeos-empty-detail", text: "-" });
+    return;
+  }
+  const list = group.createEl("ul");
+  for (const value of values) list.createEl("li", { text: value });
+}
+
+function contractSearchText(contract: LifeOSApplicationContractDefinition): string {
+  return [
+    contract.id,
+    contract.label,
+    contract.namespace,
+    contract.description,
+    ...bindingLabels(contract),
+    ...contract.views.map((item) => item.viewType),
+    ...contract.templates.map((item) => `${item.id} ${item.label}`),
+    ...[
+      ...(contract.resources.projections ?? []).map((item) => item.namespace),
+      ...(contract.resources.caches ?? []).map((item) => item.namespace),
+      ...(contract.resources.indexes ?? []).map((item) => item.namespace),
+      ...(contract.resources.metrics ?? []).map((item) => item.key)
+    ]
+  ].join(" ").toLowerCase();
+}
+
+function bindingLabels(contract: LifeOSApplicationContractDefinition): string[] {
+  return [
+    ...(contract.bindings.atoms ?? []).map((item) => `atom:${item.atomRef ?? item.type}`),
+    ...(contract.bindings.objects ?? []).map((item) => `object:${item.objectRef ?? item.objectType}`),
+    ...(contract.bindings.extensions ?? []).map((item) => `extension:${item.namespace}`),
+    ...(contract.bindings.tags ?? []).map((item) => `tag:${item.tag}`),
+    ...(contract.bindings.links ?? []).map((item) => `link:${item.role ?? item.targetObjectType ?? "any"}`)
+  ];
+}
+
+function bindingCount(contract: LifeOSApplicationContractDefinition): number {
+  return bindingLabels(contract).length;
 }
 
 

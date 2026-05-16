@@ -156,6 +156,84 @@
   align-items: start;
 }
 
+.lifeos-wallet-prediction {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.lifeos-wallet-prediction-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 8px;
+}
+
+.lifeos-wallet-prediction-field {
+  display: grid;
+  gap: 4px;
+}
+
+.lifeos-wallet-prediction-label {
+  color: var(--text-muted);
+  font-size: 0.82em;
+  font-weight: 600;
+}
+
+.lifeos-wallet-prediction-input {
+  width: 100%;
+  min-height: 34px;
+}
+
+.lifeos-wallet-prediction-result {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+
+.lifeos-wallet-prediction-item {
+  min-width: 0;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: var(--background-primary);
+  font-size: 0.9em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.lifeos-wallet-prediction-item.is-warning {
+  color: var(--text-error);
+}
+
+.lifeos-wallet-js-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.88fr) minmax(360px, 1.12fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.lifeos-wallet-js-column {
+  min-width: 0;
+}
+
+.lifeos-wallet-js-column .lifeos-module-body {
+  max-height: clamp(360px, 58vh, 650px);
+  overflow-y: auto;
+}
+
+.lifeos-wallet-transaction-controls {
+  margin-bottom: 10px;
+}
+
+@container (max-width: 760px) {
+  .lifeos-wallet-js-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 .lifeos-rank-list {
   display: grid;
   gap: 8px;
@@ -188,6 +266,10 @@
 .lifeos-rank-evidence {
   color: var(--text-muted);
   font-size: 0.82em;
+}
+
+.lifeos-rank-bar {
+  margin-top: 6px;
 }
 
 .lifeos-rank-side {
@@ -770,7 +852,7 @@
 
 .lifeos-bill-row {
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr) auto auto;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
   padding: 8px 0;
@@ -1785,10 +1867,13 @@
 .lifeos-source-ref {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  margin-left: 6px;
+  justify-content: center;
+  width: 1.45em;
+  height: 1.45em;
+  margin-left: 4px;
   padding: 0;
   border: 0;
+  border-radius: 50%;
   background: transparent;
   color: var(--text-muted);
   font-size: 0.82em;
@@ -1799,6 +1884,7 @@
 
 .lifeos-source-ref:hover {
   color: var(--text-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
 }
 
 .lifeos-source-openable {

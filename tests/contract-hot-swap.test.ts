@@ -93,7 +93,9 @@ describe("Contract hot-swap", () => {
       maxIndexBatchSize: 10,
       enableBackgroundIndex: false,
       debugMode: false,
-      vaultIndexId: `contract-hot-swap-${Date.now()}`
+      vaultIndexId: `contract-hot-swap-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: "lifeos-apps"
     });
     runtime.source = new SnapshotSourceAdapter([snapshot]);
 
@@ -121,7 +123,9 @@ tags: [reading-area]
       maxIndexBatchSize: 10,
       enableBackgroundIndex: false,
       debugMode: false,
-      vaultIndexId: `extension-sdk-${Date.now()}`
+      vaultIndexId: `extension-sdk-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: "lifeos-apps"
     });
     runtime.source = new SnapshotSourceAdapter([snapshot]);
     const api = createLifeOSExtensionAPI(runtime);

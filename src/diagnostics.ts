@@ -5,7 +5,7 @@ import type { DiagnosticsSnapshot } from "./types";
 export async function diagnosticsSnapshot(
   store: IndexStore,
   queue: Pick<DiagnosticsSnapshot, "queuePending" | "queueCompleted" | "lastIndexDuration" | "errors" | "warnings">
-    & Partial<Pick<DiagnosticsSnapshot, "queueRunning" | "queuePaused" | "queueFailed" | "storeBackend" | "contractFingerprint">>
+    & Partial<Pick<DiagnosticsSnapshot, "queueRunning" | "queuePaused" | "queueFailed" | "storeBackend" | "contractFingerprint" | "applicationContracts" | "applicationPackages" | "telemetry">>
 ): Promise<DiagnosticsSnapshot> {
   const stats = await store.stats();
   return {

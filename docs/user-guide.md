@@ -1,0 +1,181 @@
+# LifeOS IndexedDB Runtime User Guide
+
+This guide describes the v1.0 runtime as implemented in the alpha.86 line.
+
+## Quick Start
+
+1. Copy `main.js`, `manifest.json`, and `styles.css` into `.obsidian/plugins/lifeos-indexeddb-runtime/`.
+2. Enable **LifeOS IndexedDB Runtime** in Obsidian community plugins.
+3. Run **LifeOS: rebuild index** once.
+4. Insert a view block:
+
+````
+```lifeos-view
+wallet-collection
+```
+````
+
+The plugin reads Markdown and frontmatter, rebuilds an IndexedDB cache, and renders views from that cache. If the cache is wrong, clear or rebuild it; do not edit IndexedDB directly.
+
+## Core Model
+
+Markdown is the source of truth. IndexedDB is a local, rebuildable cache.
+
+The data pipeline is:
+
+```text
+Markdown files
+  -> MarkdownParser
+AtomRecord: bill | event
+  -> ContractRegistry
+ExtensionRecord: business attributes attached to atoms or objects
+  -> IndexStore / IndexedDB
+ProjectionRecord: aggregate cache
+  -> Consumers
+ViewRegistry + UICore + ViewKit
+DOM rendered in lifeos-view blocks
+```
+
+Only two built-in atom primitives exist:
+
+- `bill`: money movement.
+- `event`: time, emotion, activity, or narrative event.
+
+Business meaning lives in contracts and extensions, not new parser primitives.
+
+## Object Pages
+
+Objects are Markdown files with frontmatter supertags. Common object types are wallet, person, project, and task. Object pages provide stable identity, aliases, and configuration fields.
+
+Example wallet object:
+
+```markdown
+---
+tags: [钱包]
+aliases: [Main Card]
+信用: 12000
+还款日: [15, 14, 15]
+---
+```
+
+## Inline Records
+
+Use journal bullets or normal Markdown list items for records.
+
+```markdown
+- [[Main Card]] lunch #记账
+  - -36
+  - BILL:2026-05-15
+```
+
+Useful directives:
+
+- `#记账`: marks a bill-like record.
+- `BILL:YYYY-MM-DD`: billing date.
+- `MULTI:N`: installment rule.
+- `LIFE:30d`: living-cost lifecycle.
+- `SOURCE:[[note]]` or `SOURCE:url`: evidence/source link.
+
+## Wallet Contract
+
+Wallet behavior follows the M3.2 contract:
+
+- Ordinary credit-card spending without `#贷款`, `MULTI`, or explicit repayment syntax does not enter liabilities.
+- `#贷款`, `MULTI`, and explicit `REPAY:` records enter debt and repayment planning.
+- `availableCredit = creditLimit + currentBalance`.
+- Markdown remains authoritative; projections are caches and can be rebuilt.
+
+## Views
+
+Common `lifeos-view` entries:
+
+```text
+wallet-collection
+wallet-profile
+finance-analysis
+living-cost
+person-compass
+person-profile
+project-compass
+project-profile
+task-compass
+task-profile
+object-profile
+diary-profile
+event-stream
+calendar-heatmap
+emotion-chart
+diagnostics
+```
+
+Use parameters with `key: value` lines:
+
+````
+```lifeos-view
+wallet-profile
+path: 03 人物/钱包/Main Card.md
+debug: true
+```
+````
+
+`debug: true` shows diagnostic data, including metrics and telemetry when the view exposes it.
+
+## Chart Boundary
+
+Macro charts use Chart.js through `LifeOSUICore`:
+
+- line charts
+- diverging bar charts
+- dual-axis line charts
+
+Micro UI does not use Chart.js:
+
+- rank-list bars
+- distribution rows
+- progress bars inside lists or compact rows
+- heatmap cells
+
+Those micro components render with lightweight DOM/CSS so large collection pages stay responsive.
+
+## Query Blocks
+
+`lifeos-query` provides read-only table/list/card/timeline output:
+
+````
+```lifeos-query
+from: atoms
+where: atomType = bill
+sort: occurredAt desc
+limit: 20
+display: table
+columns: displayText, value.amount, sourcePath
+```
+````
+
+## Script Blocks
+
+`lifeos-script` exposes a restricted read-only runtime for custom rendering. Prefer built-in views and `lifeos-query` for normal use. Use scripts only when a view is not expressive enough.
+
+## Settings and Commands
+
+Commands:
+
+- **LifeOS: rebuild index**
+- **LifeOS: clear index**
+- **LifeOS: reindex current file**
+- **LifeOS: open diagnostics**
+- **LifeOS: insert view block**
+
+Settings:
+
+- `maxIndexBatchSize`: larger values index faster but can use more UI time.
+- `enableBackgroundIndex`: enables automatic background scans.
+- `debugMode`: enables extra diagnostics paths where implemented.
+
+## Troubleshooting
+
+- Empty view: check the view name and required object/frontmatter supertags.
+- Old data: run **LifeOS: rebuild index**.
+- Slow wallet collection: open `wallet-collection` with `debug: true` and inspect projection/query/render telemetry.
+- Wrong credit numbers: check whether records are ordinary spending, `#贷款`, `MULTI`, or explicit repayment records.
+- Mobile layout issue: verify `styles.css` is deployed with `main.js` and `manifest.json`.

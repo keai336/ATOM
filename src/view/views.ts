@@ -1,3 +1,4 @@
+import type { ApplicationContractRegistry, ContractExplorerInventory } from "../contracts/application-contracts";
 import type { DiagnosticsSnapshot } from "../types";
 import type { ViewRegistry } from "./view-registry";
 import { registerCalendarHeatmapView } from "./views/calendar-heatmap";
@@ -20,7 +21,12 @@ import { registerWalletProfileView } from "./views/wallet-profile";
 export function registerDefaultViews(
   registry: ViewRegistry,
   diagnostics: () => Promise<DiagnosticsSnapshot>,
-  actions: { rebuild?: () => Promise<void>; clear?: () => Promise<void> } = {}
+  actions: {
+    rebuild?: () => Promise<void>;
+    clear?: () => Promise<void>;
+    contracts?: () => ApplicationContractRegistry;
+    inventory?: () => ContractExplorerInventory;
+  } = {}
 ): void {
   registerDiagnosticsViews(registry, diagnostics, actions);
   registerWalletCollectionView(registry);

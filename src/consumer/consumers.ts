@@ -23,9 +23,26 @@ interface WalletCollectionBill {
   type: string;
 }
 
+interface WalletCollectionTransaction {
+  atomId: string;
+  date: string;
+  occurredAt?: number;
+  value: number;
+  wallet: string;
+  walletPath: string;
+  sourcePath: string;
+  line?: number;
+  displayText: string;
+  description: string;
+  type: "balance" | "loan";
+  tags: string[];
+  displayParts: AtomRecord["displayParts"];
+}
+
 interface WalletCollectionDataset extends LifeOSDataset<ProjectionRecord["payload"]> {
   cashBalance: number;
   futureBills: WalletCollectionBill[];
+  recentTransactions: WalletCollectionTransaction[];
 }
 
 interface FinanceRow {
@@ -71,37 +88,36 @@ export class WalletConsumer {
     const liveStartedAt = perfNow();
     const dataset = projectionDataset ?? await liveObjectSummaryDataset(this.store, "walletSummary", "wallet");
     const liveMs = projectionDataset ? 0 : elapsedMs(liveStartedAt);
-    const totalBalance = dataset.items.reduce((sum, item) => sum + Number(item.balance ?? item.totalAmount ?? 0), 0);
-    const cashBalance = dataset.items.reduce((sum, item) => {
-      const explicit = Number(item.positiveBalance);
-      if (Number.isFinite(explicit)) return sum + explicit;
-      return sum + Math.max(0, Number(item.balance ?? item.totalAmount ?? 0));
-    }, 0);
-    const liabilities = dataset.items.reduce((sum, item) => sum + Number(item.liabilities ?? 0), 0);
-    const availableCredit = dataset.items.reduce((sum, item) => sum + Number(item.availableCredit ?? 0), 0);
-    const futureBillCount = dataset.items.reduce((sum, item) => sum + Number(item.futureBillCount ?? 0), 0);
-    const futureBillsStartedAt = perfNow();
-    const futureBills = await walletCollectionFutureBills(this.store);
-    const futureBillsMs = elapsedMs(futureBillsStartedAt);
+    const ledgerStartedAt = perfNow();
+    const ledger = await walletCollectionLedger(this.store);
+    const ledgerMs = elapsedMs(ledgerStartedAt);
+    const items = applyWalletCollectionBillMetrics(dataset.items, ledger.futureBills);
+    const totalBalance = items.reduce((sum, item) => sum + Number(item.currentBalance ?? item.balance ?? item.totalAmount ?? 0), 0);
+    const cashBalance = items.reduce((sum, item) => sum + Number(item.positiveBalance ?? Math.max(0, Number(item.currentBalance ?? item.balance ?? item.totalAmount ?? 0))), 0);
+    const liabilities = items.reduce((sum, item) => sum + Math.abs(Number(item.debt ?? item.liabilities ?? 0)), 0);
+    const availableCredit = items.reduce((sum, item) => sum + Number(item.availableCredit ?? 0), 0);
+    const futureBills = ledger.futureBills;
     const futureInflow = futureBills.filter((bill) => bill.value > 0).reduce((sum, bill) => sum + bill.value, 0);
     const futureOutflow = futureBills.filter((bill) => bill.value < 0).reduce((sum, bill) => sum + bill.value, 0);
     return {
       ...dataset,
+      items,
       cashBalance,
       futureBills,
+      recentTransactions: ledger.recentTransactions,
       metrics: {
-        wallets: dataset.items.length,
+        wallets: items.length,
         totalBalance,
         cashBalance,
         liabilities,
         availableCredit,
-        futureBillCount,
+        futureBillCount: futureBills.length,
         futureInflow,
         futureOutflow,
         "telemetry.consumerQueryMs": elapsedMs(startedAt),
         "telemetry.walletProjectionQueryMs": projectionMs,
         "telemetry.walletLiveFallbackMs": liveMs,
-        "telemetry.walletFutureBillsQueryMs": futureBillsMs,
+        "telemetry.walletLedgerQueryMs": ledgerMs,
         "telemetry.walletCollectionSource": dataset.source
       }
     };
@@ -573,8 +589,7 @@ async function activityDataset(store: IndexStore, kind: string, atoms: AtomRecor
 async function liveObjectSummaryDataset(store: IndexStore, namespace: string, objectType: string): Promise<LifeOSDataset<ProjectionRecord["payload"]>> {
   const objects = await store.queryObjects({ objectType });
   if (!objects.length) return projectionDataset(store, namespace);
-  const allAtoms = objectType === "wallet" ? undefined : await store.queryAtoms({});
-  const items = await Promise.all(objects.map((object) => liveObjectSummary(store, object, allAtoms)));
+  const items = await Promise.all(objects.map((object) => liveObjectSummary(store, object)));
   return {
     kind: namespace,
     generatedAt: Date.now(),
@@ -618,9 +633,15 @@ async function liveObjectSummary(store: IndexStore, object: ObjectRecord, allAto
     averageEmotion,
     totalAmount,
     balance: walletSummary.currentBalance,
+    positiveBalance: walletSummary.positiveBalance,
+    debt: walletSummary.debt,
+    currentBalance: walletSummary.currentBalance,
+    netWorth: walletSummary.netWorth,
     liabilities: Math.abs(walletSummary.debt),
     creditLimit,
     availableCredit: walletSummary.availableCredit,
+    futureInflow: walletSummary.futureInflow,
+    futureOutflow: walletSummary.futureOutflow,
     futureBillCount: repaymentBills.filter((bill) => Date.parse(String(bill.date)) >= startOfDay(new Date()).getTime()).length,
     birthday: object.objectType === "person" ? birthdayInfo(config) : null,
     lastActivityAt: Math.max(0, ...atoms.map((atom) => atom.occurredAt ?? 0)),
@@ -828,13 +849,8 @@ function walletSummaryFromExtensions(
     const amount = Number(extension.payload.amount ?? 0);
     const atomId = extension.ownerId;
     const atomTags = tagsByAtom?.get(atomId)?.map(t => t.tag) ?? [];
-    const rawText = atomsById?.get(atomId)?.rawText ?? "";
-    
     const hasLoanTag = atomTags.includes("贷款");
-    const hasRepay = /\b(?:REPAY|还款)\s*:/i.test(rawText);
-    const multiRule = typeof extension.payload.multiRule === "string" ? extension.payload.multiRule : null;
-
-    if (hasLoanTag || hasRepay || multiRule) {
+    if (hasLoanTag) {
       debt += amount;
     } else {
       positiveBalance += amount;
@@ -877,9 +893,9 @@ function walletRepaymentBills(
     if (!atom) continue;
     const tags = tagsByAtom.get(atom.atomId)?.map((tag) => tag.tag) ?? [];
     const hasLoanTag = tags.includes("贷款");
+    if (!hasLoanTag) continue;
     const explicit = parseManualRepaymentRecords(atom.rawText);
     const multiRule = typeof extension.payload.multiRule === "string" ? extension.payload.multiRule : null;
-    if (!hasLoanTag && !explicit.length && !multiRule) continue;
     const baseDate = String(extension.payload.billingDate ?? extension.payload.billDate ?? dateFromTimestamp(atom.occurredAt) ?? "");
     const amount = Number(extension.payload.amount ?? atom.value.amount ?? 0);
     const firstRepaymentDate = calculateNextRepaymentDate(baseDate, repaymentTerms(config));
@@ -908,41 +924,56 @@ function walletRepaymentBills(
   return bills.sort((left, right) => Date.parse(left.date) - Date.parse(right.date));
 }
 
-async function walletCollectionFutureBills(store: IndexStore): Promise<WalletCollectionBill[]> {
-  const walletExtensions = await store.queryExtensions({ namespace: "wallet" });
-  if (!walletExtensions.length) return [];
-  const atomIds = walletExtensions.map((extension) => extension.ownerId);
-  const atoms = await store.queryAtoms({ atomIds });
-  const tags = await store.queryTags({ atomIds });
-  const links = await store.queryLinks({ atomIds });
+async function walletCollectionLedger(store: IndexStore): Promise<{
+  futureBills: WalletCollectionBill[];
+  recentTransactions: WalletCollectionTransaction[];
+}> {
   const objects = await store.queryObjects({ objectType: "wallet" });
-  const atomById = new Map(atoms.map((atom) => [atom.atomId, atom]));
-  const tagsByAtom = groupBy(tags, (tag) => tag.atomId);
-  const linksByAtom = groupBy(links, (link) => link.atomId);
-  const configByPath = new Map<string, Record<string, unknown>>();
+  if (!objects.length) return { futureBills: [], recentTransactions: [] };
   const objectConfigExtensions = objects.length
     ? await store.queryExtensions({ ownerType: "object", ownerIds: objects.map((object) => object.objectId), namespace: "walletConfig" })
     : [];
   const configByObjectId = new Map(objectConfigExtensions.map((extension) => [extension.ownerId, extension.payload]));
 
-  for (const object of objects) {
-    const config = configByObjectId.get(object.objectId) ?? {};
-    configByPath.set(object.sourcePath, config);
-    configByPath.set(object.name, config);
-    for (const alias of object.aliases) configByPath.set(alias, config);
-  }
-
-  const extensionsByWallet = new Map<string, ExtensionRecord[]>();
-  for (const extension of walletExtensions) {
-    const atomLinks = linksByAtom.get(extension.ownerId) ?? [];
-    const walletLink = atomLinks.find((link) => link.role === "wallet");
-    const walletPath = walletLink?.targetPath ?? String(extension.payload.walletTarget ?? "");
-    extensionsByWallet.set(walletPath, [...(extensionsByWallet.get(walletPath) ?? []), extension]);
-  }
-
   const bills: WalletCollectionBill[] = [];
-  for (const [walletPath, extensions] of extensionsByWallet) {
-    const config = configByPath.get(walletPath) ?? configByPath.get(basenameWithoutMd(walletPath)) ?? {};
+  const transactions: WalletCollectionTransaction[] = [];
+  for (const object of objects) {
+    const atoms = await linkedAtomsForObject(store, object);
+    if (!atoms.length) continue;
+    const atomIds = atoms.map((atom) => atom.atomId);
+    const [extensions, tags] = await Promise.all([
+      store.queryExtensions({ ownerType: "atom", ownerIds: atomIds, namespace: "wallet" }),
+      store.queryTags({ atomIds })
+    ]);
+    if (!extensions.length) continue;
+
+    const walletPath = object.sourcePath;
+    const walletName = object.name || basenameWithoutMd(walletPath);
+    const config = configByObjectId.get(object.objectId) ?? {};
+    const atomById = new Map(atoms.map((atom) => [atom.atomId, atom]));
+    const tagsByAtom = groupBy(tags, (tag) => tag.atomId);
+
+    for (const extension of extensions) {
+      const atom = atomById.get(extension.ownerId);
+      if (!atom) continue;
+      const tags = tagsByAtom.get(atom.atomId)?.map((tag) => tag.tag) ?? [];
+      const amount = Number(extension.payload.amount ?? atom.value.amount ?? 0);
+      transactions.push({
+        atomId: atom.atomId,
+        date: normalizeDateString(String(dateFromTimestamp(atom.occurredAt) ?? extension.payload.billingDate ?? extension.payload.billDate ?? "")) || "undated",
+        occurredAt: atom.occurredAt,
+        value: amount,
+        wallet: walletName,
+        walletPath,
+        sourcePath: atom.sourcePath,
+        line: atom.line,
+        displayText: atom.displayText,
+        description: atom.cleanText,
+        type: tags.includes("贷款") ? "loan" : "balance",
+        tags,
+        displayParts: atom.displayParts
+      });
+    }
     const repaymentBills = walletRepaymentBills(extensions, atomById, tagsByAtom, config);
     for (const bill of repaymentBills) {
       const date = Date.parse(bill.date);
@@ -951,8 +982,8 @@ async function walletCollectionFutureBills(store: IndexStore): Promise<WalletCol
         atomId: bill.atomId,
         date: bill.date,
         value: bill.value,
-        wallet: basenameWithoutMd(walletPath || bill.walletTarget),
-        walletPath: walletPath || bill.walletTarget,
+        wallet: walletName,
+        walletPath,
         sourcePath: bill.sourcePath,
         line: bill.line,
         description: bill.description,
@@ -961,7 +992,49 @@ async function walletCollectionFutureBills(store: IndexStore): Promise<WalletCol
       });
     }
   }
-  return bills.sort((left, right) => Date.parse(left.date) - Date.parse(right.date));
+  return {
+    futureBills: bills.sort((left, right) => Date.parse(left.date) - Date.parse(right.date)),
+    recentTransactions: transactions.sort((left, right) => Number(right.occurredAt ?? 0) - Number(left.occurredAt ?? 0)).slice(0, 80)
+  };
+}
+
+function applyWalletCollectionBillMetrics(
+  items: ProjectionRecord["payload"][],
+  futureBills: WalletCollectionBill[]
+): ProjectionRecord["payload"][] {
+  const stats = new Map<string, { count: number; futureInflow: number; futureOutflow: number }>();
+  const addKey = (key: string, bill: WalletCollectionBill) => {
+    const normalized = walletMetricKey(key);
+    if (!normalized) return;
+    const current = stats.get(normalized) ?? { count: 0, futureInflow: 0, futureOutflow: 0 };
+    current.count += 1;
+    if (bill.value > 0) current.futureInflow += bill.value;
+    else if (bill.value < 0) current.futureOutflow += bill.value;
+    stats.set(normalized, current);
+  };
+  for (const bill of futureBills) {
+    addKey(bill.walletPath, bill);
+    addKey(bill.wallet, bill);
+    addKey(basenameWithoutMd(bill.walletPath), bill);
+  }
+  return items.map((item) => {
+    const stat = [
+      item.sourcePath,
+      item.name,
+      basenameWithoutMd(String(item.sourcePath ?? ""))
+    ].map((key) => stats.get(walletMetricKey(String(key ?? "")))).find(Boolean);
+    if (!stat) return item;
+    return {
+      ...item,
+      futureBillCount: stat.count,
+      futureInflow: stat.futureInflow,
+      futureOutflow: stat.futureOutflow
+    };
+  });
+}
+
+function walletMetricKey(value: string): string {
+  return value.replace(/\\/g, "/").replace(/^\/+/, "").replace(/\.md$/i, "").trim().toLowerCase();
 }
 
 function parseManualRepaymentRecords(text: string): Array<{ date: string; value: number; type: "manual" }> {

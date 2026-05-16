@@ -1,0 +1,8 @@
+flowchart TD
+  Bill["shared atom: bill"] --> WalletExt["wallet extension"]
+  WalletExt --> Finance["finance app"]
+  WalletSummary["walletSummary"] --> Finance
+  Finance --> Daily["financeDailySummary"]
+  Finance --> Category["financeCategorySummary"]
+  Daily --> View["finance.analysis"]
+  Category --> View

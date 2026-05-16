@@ -1,0 +1,363 @@
+import type { LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
+import type { AtomTypeDefinition, ObjectTypeDefinition } from "../parser/registries";
+import { financeAppPackage } from "./finance/manifest";
+import { livingCostAppPackage } from "./living-cost/manifest";
+import { personAppPackage } from "./person/manifest";
+import { projectAppPackage } from "./project/manifest";
+import { walletAppPackage } from "./wallet/manifest";
+
+export type AppRelationKind =
+  | "owns-contract"
+  | "owns-resource"
+  | "owns-view"
+  | "owns-template"
+  | "documents"
+  | "references-atom"
+  | "references-object"
+  | "consumes";
+
+export type AppConsumeRelation =
+  | "any"
+  | "linkedToSelf"
+  | "resourceOfObject"
+  | "extensionOfAtom";
+
+export interface SharedAtomDefinitionRef {
+  id: string;
+  type: string;
+  label: string;
+  description: string;
+}
+
+export interface SharedObjectDefinitionRef {
+  id: string;
+  objectType: string;
+  label: string;
+  supertags: string[];
+  description: string;
+}
+
+export interface AppConsumeBinding {
+  atomRef?: string;
+  objectRef?: string;
+  extensionRef?: string;
+  resourceRef?: string;
+  relation: AppConsumeRelation;
+  description: string;
+}
+
+export interface AppPackageManifest {
+  id: string;
+  title: string;
+  version: string;
+  description: string;
+  atomRefs: string[];
+  objectRefs: string[];
+  contracts: string[];
+  consumes: AppConsumeBinding[];
+  resources: string[];
+  views: string[];
+  templates: string[];
+  docs: string[];
+  relationGraph: string;
+}
+
+export interface AppPackageGraphNode {
+  id: string;
+  kind: "app" | "atom" | "object" | "contract" | "resource" | "view" | "template" | "doc";
+  label: string;
+  description?: string;
+}
+
+export interface AppPackageGraphEdge {
+  from: string;
+  to: string;
+  kind: AppRelationKind;
+  label: string;
+}
+
+export interface AppContractQueryPlan {
+  appId: string;
+  contractId: string;
+  consumes: AppConsumeBinding[];
+}
+
+export interface AppPackageDiagnosticsSnapshot {
+  appCount: number;
+  atomDefinitionCount: number;
+  objectDefinitionCount: number;
+  consumeBindingCount: number;
+  queryPlanCount: number;
+  warningCount: number;
+  warnings: string[];
+}
+
+export interface AppPackageGraph {
+  nodes: AppPackageGraphNode[];
+  edges: AppPackageGraphEdge[];
+}
+
+export class AppPackageRegistry {
+  private readonly atoms = new Map<string, SharedAtomDefinitionRef>();
+  private readonly objects = new Map<string, SharedObjectDefinitionRef>();
+  private readonly packages = new Map<string, AppPackageManifest>();
+  private readonly contractIndex = new Map<string, LifeOSApplicationContractDefinition>();
+  private readonly warnings = new Map<string, string[]>();
+
+  registerAtom(definition: SharedAtomDefinitionRef): void {
+    this.atoms.set(normalizeId(definition.id), { ...definition, id: normalizeId(definition.id) });
+  }
+
+  registerObject(definition: SharedObjectDefinitionRef): void {
+    this.objects.set(normalizeId(definition.id), { ...definition, id: normalizeId(definition.id) });
+  }
+
+  registerContract(definition: LifeOSApplicationContractDefinition): void {
+    this.contractIndex.set(normalizeId(definition.id), definition);
+  }
+
+  registerPackage(manifest: AppPackageManifest): () => void {
+    const normalized = normalizePackage(manifest);
+    this.packages.set(normalized.id, normalized);
+    this.warnings.set(normalized.id, validatePackage(normalized, this.atoms, this.objects, this.contractIndex));
+    return () => this.unregisterPackage(normalized.id);
+  }
+
+  unregisterPackage(id: string): boolean {
+    const normalizedId = normalizeId(id);
+    this.warnings.delete(normalizedId);
+    return this.packages.delete(normalizedId);
+  }
+
+  listAtoms(): SharedAtomDefinitionRef[] {
+    return [...this.atoms.values()].sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  listObjects(): SharedObjectDefinitionRef[] {
+    return [...this.objects.values()].sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  list(): AppPackageManifest[] {
+    return [...this.packages.values()].sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  get(id: string): AppPackageManifest | null {
+    return this.packages.get(normalizeId(id)) ?? null;
+  }
+
+  appsForAtom(atomRef: string): AppPackageManifest[] {
+    const normalized = normalizeId(atomRef);
+    return this.list().filter((app) => app.atomRefs.includes(normalized));
+  }
+
+  appsForObject(objectRef: string): AppPackageManifest[] {
+    const normalized = normalizeId(objectRef);
+    return this.list().filter((app) => app.objectRefs.includes(normalized));
+  }
+
+  queryPlans(appId?: string): AppContractQueryPlan[] {
+    const packages = appId ? [this.get(appId)].filter(Boolean) as AppPackageManifest[] : this.list();
+    return packages.flatMap((app) => app.contracts.map((contractId) => ({
+      appId: app.id,
+      contractId,
+      consumes: app.consumes
+    })));
+  }
+
+  graph(appId?: string): AppPackageGraph {
+    const packages = appId ? [this.get(appId)].filter(Boolean) as AppPackageManifest[] : this.list();
+    const nodes = new Map<string, AppPackageGraphNode>();
+    const edges: AppPackageGraphEdge[] = [];
+    const addNode = (node: AppPackageGraphNode) => nodes.set(node.id, node);
+    const addEdge = (from: string, to: string, kind: AppRelationKind, label: string) => edges.push({ from, to, kind, label });
+
+    for (const atom of this.listAtoms()) addNode({ id: `atom:${atom.id}`, kind: "atom", label: atom.label, description: atom.description });
+    for (const object of this.listObjects()) addNode({ id: `object:${object.id}`, kind: "object", label: object.label, description: object.description });
+
+    for (const app of packages) {
+      addNode({ id: `app:${app.id}`, kind: "app", label: app.title, description: app.description });
+      for (const atomRef of app.atomRefs) {
+        addEdge(`app:${app.id}`, `atom:${atomRef}`, "references-atom", "atomRef");
+      }
+      for (const objectRef of app.objectRefs) {
+        addEdge(`app:${app.id}`, `object:${objectRef}`, "references-object", "objectRef");
+      }
+      for (const contractId of app.contracts) {
+        addNode({ id: `contract:${contractId}`, kind: "contract", label: contractId });
+        addEdge(`app:${app.id}`, `contract:${contractId}`, "owns-contract", "contract");
+      }
+      for (const resource of app.resources) {
+        addNode({ id: `resource:${resource}`, kind: "resource", label: resource });
+        addEdge(`app:${app.id}`, `resource:${resource}`, "owns-resource", "resource");
+      }
+      for (const view of app.views) {
+        addNode({ id: `view:${view}`, kind: "view", label: view });
+        addEdge(`app:${app.id}`, `view:${view}`, "owns-view", "view");
+      }
+      for (const template of app.templates) {
+        addNode({ id: `template:${template}`, kind: "template", label: template });
+        addEdge(`app:${app.id}`, `template:${template}`, "owns-template", "template");
+      }
+      for (const doc of app.docs) {
+        addNode({ id: `doc:${app.id}:${doc}`, kind: "doc", label: doc });
+        addEdge(`app:${app.id}`, `doc:${app.id}:${doc}`, "documents", "doc");
+      }
+      for (const consume of app.consumes) {
+        const target = consumeTargetId(consume);
+        if (target) addEdge(`app:${app.id}`, target, "consumes", consume.relation);
+      }
+    }
+
+    return { nodes: [...nodes.values()], edges };
+  }
+
+  diagnostics(appId?: string): AppPackageDiagnosticsSnapshot {
+    const packages = appId ? [this.get(appId)].filter(Boolean) as AppPackageManifest[] : this.list();
+    const warnings = packages.flatMap((app) => this.warnings.get(app.id) ?? []);
+    return {
+      appCount: packages.length,
+      atomDefinitionCount: this.atoms.size,
+      objectDefinitionCount: this.objects.size,
+      consumeBindingCount: packages.reduce((sum, app) => sum + app.consumes.length, 0),
+      queryPlanCount: this.queryPlans(appId).length,
+      warningCount: warnings.length,
+      warnings
+    };
+  }
+}
+
+export interface DefaultAppPackageRegistryInput {
+  atomTypes?: AtomTypeDefinition[];
+  objectTypes?: ObjectTypeDefinition[];
+  contracts?: LifeOSApplicationContractDefinition[];
+}
+
+export function createDefaultAppPackageRegistry(input: DefaultAppPackageRegistryInput = {}): AppPackageRegistry {
+  const registry = new AppPackageRegistry();
+  for (const atom of sharedAtomDefinitions(input.atomTypes ?? [])) registry.registerAtom(atom);
+  for (const object of sharedObjectDefinitions(input.objectTypes ?? [])) registry.registerObject(object);
+  for (const contract of input.contracts ?? []) registry.registerContract(contract);
+  for (const manifest of builtInAppPackages()) registry.registerPackage(manifest);
+  return registry;
+}
+
+function sharedAtomDefinitions(atomTypes: AtomTypeDefinition[]): SharedAtomDefinitionRef[] {
+  const labels: Record<string, string> = {
+    bill: "账单原子",
+    event: "事件原子",
+    task: "任务原子",
+    journal: "日记原子"
+  };
+  const descriptions: Record<string, string> = {
+    bill: "共享财务事实原子，可被钱包、财务、生活成本、人物、项目等契约引用。",
+    event: "共享活动事实原子，可被人物、项目、日记、时间线等契约引用。",
+    task: "共享任务事实原子，可被任务、人物、项目等契约引用。",
+    journal: "共享日记事实原子。"
+  };
+  const seen = new Set<string>();
+  const definitions = atomTypes.map((atom) => {
+    const id = normalizeId(atom.type);
+    seen.add(id);
+    return {
+      id,
+      type: atom.type,
+      label: labels[id] ?? atom.type,
+      description: descriptions[id] ?? `${atom.type} atom definition.`
+    };
+  });
+  for (const fallback of ["bill", "event", "task"]) {
+    if (!seen.has(fallback)) {
+      definitions.push({
+        id: fallback,
+        type: fallback,
+        label: labels[fallback],
+        description: descriptions[fallback]
+      });
+    }
+  }
+  return definitions;
+}
+
+function sharedObjectDefinitions(objectTypes: ObjectTypeDefinition[]): SharedObjectDefinitionRef[] {
+  const labels: Record<string, string> = {
+    wallet: "钱包对象",
+    person: "人物对象",
+    project: "项目对象",
+    task: "任务对象"
+  };
+  const descriptions: Record<string, string> = {
+    wallet: "由 supertag=钱包 建立的钱包身份对象。",
+    person: "人物身份对象，只消费链接到自己的原子。",
+    project: "项目身份对象，只消费链接到自己的原子。",
+    task: "任务身份对象。"
+  };
+  return objectTypes.map((object) => {
+    const id = normalizeId(object.objectType);
+    return {
+      id,
+      objectType: object.objectType,
+      label: labels[id] ?? object.objectType,
+      supertags: object.supertags,
+      description: descriptions[id] ?? `${object.objectType} object definition.`
+    };
+  });
+}
+
+function builtInAppPackages(): AppPackageManifest[] {
+  return [
+    walletAppPackage,
+    personAppPackage,
+    projectAppPackage,
+    financeAppPackage,
+    livingCostAppPackage
+  ];
+}
+
+function normalizePackage(manifest: AppPackageManifest): AppPackageManifest {
+  return {
+    ...manifest,
+    id: normalizeId(manifest.id),
+    atomRefs: manifest.atomRefs.map(normalizeId),
+    objectRefs: manifest.objectRefs.map(normalizeId),
+    contracts: manifest.contracts.map(normalizeId)
+  };
+}
+
+function validatePackage(
+  manifest: AppPackageManifest,
+  atoms: Map<string, SharedAtomDefinitionRef>,
+  objects: Map<string, SharedObjectDefinitionRef>,
+  contracts: Map<string, LifeOSApplicationContractDefinition>
+): string[] {
+  const warnings: string[] = [];
+  if (!manifest.id) warnings.push("App package id is required.");
+  if (!manifest.title) warnings.push(`${manifest.id}: title is required.`);
+  if (!manifest.description) warnings.push(`${manifest.id}: description is required.`);
+  for (const atomRef of manifest.atomRefs) {
+    if (!atoms.has(atomRef)) warnings.push(`${manifest.id}: missing shared atom definition ${atomRef}.`);
+  }
+  for (const objectRef of manifest.objectRefs) {
+    if (!objects.has(objectRef)) warnings.push(`${manifest.id}: missing shared object definition ${objectRef}.`);
+  }
+  for (const contractId of manifest.contracts) {
+    if (!contracts.has(contractId)) warnings.push(`${manifest.id}: missing application contract ${contractId}.`);
+  }
+  for (const binding of manifest.consumes) {
+    if (binding.atomRef && !atoms.has(normalizeId(binding.atomRef))) warnings.push(`${manifest.id}: consume references missing atom ${binding.atomRef}.`);
+    if (binding.objectRef && !objects.has(normalizeId(binding.objectRef))) warnings.push(`${manifest.id}: consume references missing object ${binding.objectRef}.`);
+    if (!binding.description) warnings.push(`${manifest.id}: consume binding needs description.`);
+  }
+  return warnings;
+}
+
+function consumeTargetId(binding: AppConsumeBinding): string | null {
+  if (binding.atomRef) return `atom:${normalizeId(binding.atomRef)}`;
+  if (binding.objectRef) return `object:${normalizeId(binding.objectRef)}`;
+  if (binding.resourceRef) return `resource:${normalizeId(binding.resourceRef)}`;
+  if (binding.extensionRef) return `contract:${normalizeId(binding.extensionRef)}`;
+  return null;
+}
+
+function normalizeId(id: string): string {
+  return String(id ?? "").trim().toLowerCase();
+}

@@ -1,7 +1,32 @@
 export type {
   LifeOSExtensionAPI,
+  LifeOSApplicationContractAPI,
+  LifeOSAppPackageAPI,
   ReadonlyIndexStore
 } from "./api";
+
+export type {
+  AppContractQueryPlan,
+  AppPackageDiagnosticsSnapshot,
+  AppPackageGraph,
+  AppPackageManifest,
+  AppConsumeBinding,
+  SharedAtomDefinitionRef,
+  SharedObjectDefinitionRef
+} from "./apps/app-registry";
+
+export type {
+  ContractBindingSpec,
+  ContractDiagnosticsSnapshot,
+  ContractDocsSpec,
+  ContractResourceSpec,
+  ContractResourceStatus,
+  ContractTemplateContext,
+  ContractTemplateField,
+  ContractTemplateSpec,
+  ContractViewSpec,
+  LifeOSApplicationContractDefinition
+} from "./contracts/application-contracts";
 
 export type {
   AtomTypeDefinition,

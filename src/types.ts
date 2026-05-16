@@ -185,6 +185,23 @@ export interface DiagnosticsSnapshot extends IndexStats {
   schemaVersion: number;
   parserVersion: string;
   contractFingerprint: string;
+  applicationContracts?: {
+    contractCount: number;
+    templateCount: number;
+    viewCount: number;
+    resourceCount: number;
+    warningCount: number;
+    warnings: string[];
+  };
+  applicationPackages?: {
+    appCount: number;
+    atomDefinitionCount: number;
+    objectDefinitionCount: number;
+    consumeBindingCount: number;
+    queryPlanCount: number;
+    warningCount: number;
+    warnings: string[];
+  };
   storeBackend?: "indexeddb" | "memory";
   queuePending: number;
   queueCompleted: number;
@@ -192,6 +209,7 @@ export interface DiagnosticsSnapshot extends IndexStats {
   queuePaused?: boolean;
   queueFailed?: number;
   lastIndexDuration: number;
+  telemetry?: Record<string, number | string | boolean>;
   errors: string[];
   warnings: string[];
 }

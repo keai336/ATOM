@@ -1,4 +1,5 @@
 import { ItemView, MarkdownView, Modal, Notice, Plugin, Setting, WorkspaceLeaf } from "obsidian";
+import { loadExternalAppPackages } from "./apps/external-loader";
 import { LifeOSRuntime } from "./core/LifeOSRuntime";
 import { DEFAULT_SETTINGS } from "./settings/defaults";
 import { LifeOSSettingTab } from "./settings/SettingsTab";
@@ -23,6 +24,7 @@ export default class LifeOSPlugin extends Plugin {
     await this.loadSettings();
     this.addSettingTab(new LifeOSSettingTab(this.app, this));
     this.runtime = new LifeOSRuntime(this.app, this.settings);
+    await this.loadExternalAppPackages();
     this.registerView(DIAGNOSTICS_VIEW_TYPE, (leaf) => new DiagnosticsView(leaf, this));
     this.registerView(CONTRACT_EXPLORER_VIEW_TYPE, (leaf) => new ContractExplorerView(leaf, this));
 
@@ -62,6 +64,14 @@ export default class LifeOSPlugin extends Plugin {
       id: "lifeos-open-contract-explorer",
       name: "LifeOS: open contract explorer",
       callback: () => this.openContractExplorer()
+    });
+    this.addCommand({
+      id: "lifeos-reload-app-packages",
+      name: "LifeOS: reload external app packages",
+      callback: async () => {
+        await this.loadExternalAppPackages();
+        new Notice("LifeOS external app packages reloaded");
+      }
     });
     this.addCommand({
       id: "lifeos-insert-contract-template",
@@ -142,6 +152,17 @@ export default class LifeOSPlugin extends Plugin {
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
+  }
+
+  async loadExternalAppPackages(): Promise<void> {
+    if (!this.settings.enableExternalAppPackages) return;
+    const result = await loadExternalAppPackages(this.app.vault.adapter, this.settings.externalAppPackagesPath);
+    for (const warning of result.warnings) {
+      console.warn("LifeOS external app package warning", warning);
+    }
+    for (const manifest of result.loaded) {
+      this.runtime.appPackages.registerPackage(manifest);
+    }
   }
 
   registerLifeOSView(name: string, renderer: LifeOSViewExtension, options?: LifeOSViewExtensionOptions): () => void {
@@ -332,7 +353,9 @@ function normalizeSettings(loaded: Partial<LifeOSSettings> | null | undefined): 
     maxIndexBatchSize: Math.max(1, Number(loaded?.maxIndexBatchSize) || DEFAULT_SETTINGS.maxIndexBatchSize),
     enableBackgroundIndex: typeof loaded?.enableBackgroundIndex === "boolean" ? loaded.enableBackgroundIndex : DEFAULT_SETTINGS.enableBackgroundIndex,
     debugMode: typeof loaded?.debugMode === "boolean" ? loaded.debugMode : DEFAULT_SETTINGS.debugMode,
-    vaultIndexId: typeof loaded?.vaultIndexId === "string" ? loaded.vaultIndexId : DEFAULT_SETTINGS.vaultIndexId
+    vaultIndexId: typeof loaded?.vaultIndexId === "string" ? loaded.vaultIndexId : DEFAULT_SETTINGS.vaultIndexId,
+    enableExternalAppPackages: typeof loaded?.enableExternalAppPackages === "boolean" ? loaded.enableExternalAppPackages : DEFAULT_SETTINGS.enableExternalAppPackages,
+    externalAppPackagesPath: typeof loaded?.externalAppPackagesPath === "string" ? loaded.externalAppPackagesPath : DEFAULT_SETTINGS.externalAppPackagesPath
   };
 }
 

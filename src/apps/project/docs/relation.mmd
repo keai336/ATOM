@@ -1,0 +1,9 @@
+flowchart TD
+  Event["shared atom: event"] --> Project["project object"]
+  Bill["shared atom: bill"] --> Project
+  Task["shared atom: task"] --> Project
+  Project --> Contract["project contract"]
+  Contract --> Summary["projectSummary"]
+  Contract --> Timeline["projectTimeline"]
+  Summary --> Profile["project.profile"]
+  Summary --> Compass["project.collection"]

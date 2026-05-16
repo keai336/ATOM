@@ -13,6 +13,7 @@ export class LifeOSSettingTab extends PluginSettingTab {
     containerEl.empty();
     containerEl.createEl("h2", { text: "LifeOS IndexedDB Runtime" });
     renderRuntimeSettings(containerEl, this.plugin);
+    renderAppPackageSurface(containerEl, this.plugin);
     renderContractDeliverySurface(containerEl, this.plugin);
   }
 }
@@ -44,6 +45,75 @@ function renderRuntimeSettings(containerEl: HTMLElement, plugin: LifeOSPlugin): 
         plugin.settings.debugMode = value;
         await plugin.saveSettings();
       }));
+  new Setting(panel)
+    .setName("Enable external app packages")
+    .setDesc("Load app package manifests from the vault instead of requiring every app to be compiled into main.js.")
+    .addToggle((toggle) => toggle
+      .setValue(plugin.settings.enableExternalAppPackages)
+      .onChange(async (value) => {
+        plugin.settings.enableExternalAppPackages = value;
+        await plugin.saveSettings();
+        await plugin.loadExternalAppPackages();
+      }));
+  new Setting(panel)
+    .setName("External app package folder")
+    .setDesc("Folder containing app package folders with manifest.json files.")
+    .addText((text) => text
+      .setValue(plugin.settings.externalAppPackagesPath)
+      .onChange(async (value) => {
+        plugin.settings.externalAppPackagesPath = value.trim() || DEFAULT_SETTINGS.externalAppPackagesPath;
+        await plugin.saveSettings();
+      }));
+  new Setting(panel)
+    .setName("Reload external app packages")
+    .setDesc("Read manifest.json files from the external app package folder and register them in the app package graph.")
+    .addButton((button) => button
+      .setButtonText("Reload")
+      .onClick(() => void plugin.loadExternalAppPackages()));
+}
+
+function renderAppPackageSurface(containerEl: HTMLElement, plugin: LifeOSPlugin): void {
+  const registry = plugin.runtime.appPackages;
+  const diagnostics = registry.diagnostics();
+  const panel = containerEl.createDiv({ cls: "lifeos-panel lifeos-settings-app-surface" });
+  panel.createDiv({ cls: "lifeos-section-title", text: "Application package graph" });
+  panel.createDiv({
+    cls: "lifeos-settings-contract-note",
+    text: "Apps reference shared atom/object definitions. Atom definitions are not repeated inside each contract."
+  });
+
+  const metrics = panel.createDiv({ cls: "lifeos-metrics" });
+  renderMetric(metrics, "Apps", diagnostics.appCount);
+  renderMetric(metrics, "Atom defs", diagnostics.atomDefinitionCount);
+  renderMetric(metrics, "Object defs", diagnostics.objectDefinitionCount);
+  renderMetric(metrics, "Consumes", diagnostics.consumeBindingCount);
+  renderMetric(metrics, "Plans", diagnostics.queryPlanCount);
+  renderMetric(metrics, "Warnings", diagnostics.warningCount);
+
+  const atomMap = panel.createDiv({ cls: "lifeos-settings-app-map" });
+  atomMap.createDiv({ cls: "lifeos-section-title", text: "Shared atoms" });
+  for (const atom of registry.listAtoms()) {
+    const apps = registry.appsForAtom(atom.id).map((app) => app.title).join(", ") || "-";
+    atomMap.createDiv({ text: `${atom.label} (${atom.id}) -> ${apps}` });
+  }
+
+  const tableShell = panel.createDiv({ cls: "lifeos-table-scroll" });
+  const table = tableShell.createEl("table", { cls: "lifeos-table" });
+  const head = table.createEl("thead").createEl("tr");
+  for (const label of ["App", "Atom refs", "Object refs", "Consumes", "Resources", "Views", "Docs"]) {
+    head.createEl("th", { text: label });
+  }
+  const body = table.createEl("tbody");
+  for (const appPackage of registry.list()) {
+    const row = body.createEl("tr");
+    row.createEl("td", { text: `${appPackage.title} (${appPackage.id})` });
+    row.createEl("td", { text: appPackage.atomRefs.join(", ") || "-" });
+    row.createEl("td", { text: appPackage.objectRefs.join(", ") || "-" });
+    row.createEl("td", { text: appPackage.consumes.map((item) => consumeLabel(item)).join("; ") || "-" });
+    row.createEl("td", { text: appPackage.resources.join(", ") || "-" });
+    row.createEl("td", { text: appPackage.views.join(", ") || "-" });
+    row.createEl("td", { text: appPackage.docs.join(", ") || "-" });
+  }
 }
 
 function renderContractDeliverySurface(containerEl: HTMLElement, plugin: LifeOSPlugin): void {
@@ -95,6 +165,15 @@ function renderContractDeliverySurface(containerEl: HTMLElement, plugin: LifeOSP
   }
 }
 
+function consumeLabel(item: { atomRef?: string; objectRef?: string; extensionRef?: string; resourceRef?: string; relation: string }): string {
+  const target = item.atomRef ? `atom:${item.atomRef}`
+    : item.objectRef ? `object:${item.objectRef}`
+      : item.resourceRef ? `resource:${item.resourceRef}`
+        : item.extensionRef ? `extension:${item.extensionRef}`
+          : "unknown";
+  return `${target}/${item.relation}`;
+}
+
 function renderMetric(container: HTMLElement, label: string, value: number): void {
   const card = container.createDiv({ cls: "lifeos-metric-card" });
   card.createDiv({ cls: "lifeos-metric-label", text: label });
@@ -120,8 +199,8 @@ function contractViewSummary(contract: LifeOSApplicationContractDefinition): str
 
 function bindingLabels(contract: LifeOSApplicationContractDefinition): string[] {
   return [
-    ...(contract.bindings.atoms ?? []).map((item) => `atom:${item.type}`),
-    ...(contract.bindings.objects ?? []).map((item) => `object:${item.objectType}`),
+    ...(contract.bindings.atoms ?? []).map((item) => `atom:${item.atomRef ?? item.type}`),
+    ...(contract.bindings.objects ?? []).map((item) => `object:${item.objectRef ?? item.objectType}`),
     ...(contract.bindings.extensions ?? []).map((item) => `extension:${item.namespace}`),
     ...(contract.bindings.tags ?? []).map((item) => `tag:${item.tag}`),
     ...(contract.bindings.links ?? []).map((item) => `link:${item.role ?? item.targetObjectType ?? "any"}`)

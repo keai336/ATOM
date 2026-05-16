@@ -270,7 +270,7 @@ aliases:
 
   it("wallet loan and installment contracts enter liabilities and repayment plans", async () => {
     const wallet = snapshotFromMarkdown("03 人物/钱包/授信钱包.md", "---\ntags: [钱包]\n信用: 3000\n还款日: [15, 14, 15]\n---\n");
-    const diary = snapshotFromMarkdown("01 日记/2026-05-22.md", "- [[03 人物/钱包/授信钱包|授信钱包]] 贷款消费 #记账 #贷款\n  - -600\n  - BILL:2026-05-22\n- [[03 人物/钱包/授信钱包|授信钱包]] 分期消费 #记账\n  - -900\n  - BILL:2026-05-22; MULTI:3\n");
+    const diary = snapshotFromMarkdown("01 日记/2026-05-22.md", "- [[03 人物/钱包/授信钱包|授信钱包]] 贷款消费 #记账 #贷款\n  - -600\n  - BILL:2026-05-22\n- [[03 人物/钱包/授信钱包|授信钱包]] 分期消费 #记账 #贷款\n  - -900\n  - BILL:2026-05-22; MULTI:3\n");
     for (const snapshot of [wallet, diary]) {
       const parsed = await parser.parse(snapshot);
       const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
@@ -295,6 +295,28 @@ aliases:
       profile.repaymentBills.filter((bill) => bill.type === "installment").map((bill) => [bill.date, bill.value]),
       [["2026-06-15", -300], ["2026-07-15", -300], ["2026-08-15", -300]]
     );
+  });
+
+  it("wallet MULTI without loan tag stays ordinary balance and creates no repayment plan", async () => {
+    const wallet = snapshotFromMarkdown("03 人物/钱包/普通分期钱包.md", "---\ntags: [钱包]\n信用: 3000\n还款日: [15, 14, 15]\n---\n");
+    const diary = snapshotFromMarkdown("01 日记/2026-05-22.md", "- [[03 人物/钱包/普通分期钱包|普通分期钱包]] 普通分期消费 #记账\n  - -900\n  - BILL:2026-05-22; MULTI:3\n");
+    for (const snapshot of [wallet, diary]) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+
+    const profile = (await new LifeOSConsumers(store).wallet.profile({ path: "03 人物/钱包/普通分期钱包.md" })).items[0] as {
+      summary: Record<string, number>;
+      repaymentBills: Array<Record<string, unknown>>;
+    };
+
+    assert.equal(profile.summary.positiveBalance, -900);
+    assert.equal(profile.summary.debt, 0);
+    assert.equal(profile.summary.currentBalance, -900);
+    assert.equal(profile.summary.availableCredit, 2100);
+    assert.equal(profile.repaymentBills.length, 0);
   });
 
   it("composite wallet splits ordinary balance and explicit loan liabilities", async () => {
@@ -337,6 +359,24 @@ aliases:
     assert.equal(item.availableCredit, -40);
   });
 
+  it("wallet collection ledger only consumes bills linked to wallet objects", async () => {
+    const wallet = snapshotFromMarkdown("03 人物/钱包/现金钱包.md", "---\ntags: [钱包]\n---\n");
+    const person = snapshotFromMarkdown("03 人物/人/小刘.md", "---\ntags: [人物]\n---\n");
+    const diary = snapshotFromMarkdown("01 日记/2026-05-25.md", "- [[03 人物/钱包/现金钱包|现金钱包]] 钱包消费 #记账\n  - -40\n  - BILL:2026-05-25\n- [[03 人物/人/小刘|小刘]] 人物借款记录 #记账\n  - -999\n  - BILL:2026-05-25\n");
+    for (const snapshot of [wallet, person, diary]) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+
+    const collection = await new LifeOSConsumers(store).wallet.collection();
+
+    assert.equal(collection.recentTransactions.length, 1);
+    assert.equal(collection.recentTransactions[0].wallet, "现金钱包");
+    assert.equal(collection.recentTransactions[0].value, -40);
+  });
+
   it("person profile exposes solar and lunar birthday countdown", async () => {
     const solarPerson = snapshotFromMarkdown("03 人物/人/小明.md", "---\ntags: [人物]\n生日: 2000-12-31\n生日类型: 公历\n---\n");
     const lunarPerson = snapshotFromMarkdown("03 人物/人/弟弟.md", "---\ntags: [人物]\n生日: 10-15\n生日类型: 阴历\n---\n");
@@ -376,10 +416,10 @@ aliases:
     const projectDataset = await consumers.project.profile({ name: "验收项目" });
 
     assert.equal((walletDataset.items[0] as { transactions: unknown[] }).transactions.length, 1);
-    assert.equal((projectDataset.items[0] as { transactions: unknown[] }).transactions.length, 1);
+    assert.equal((projectDataset.items[0] as { transactions: unknown[] }).transactions.length, 0);
     assert.equal((projectDataset.items[0] as { events: unknown[] }).events.length, 1);
     assert.equal(projectDataset.metrics?.totalTime, 2);
-    assert.equal(projectDataset.metrics?.net, -365);
+    assert.equal(projectDataset.metrics?.net, 0);
   });
 
   it("default plugin views render acceptance datasets from registered view types", async () => {
@@ -444,19 +484,22 @@ aliases:
       assert.match(container.text(), new RegExp(escapeRegExp(expectedText)));
       if (view === "wallet-profile") assert.doesNotMatch(container.text(), /\bR:\d{4}-\d{2}-\d{2}/);
       if (view === "wallet-collection") {
-        assert.match(container.text(), /lifeos-filterbar-facets/);
-        assert.match(container.text(), /lifeos-uicore-roster/);
-        assert.match(container.text(), /lifeos-roster-table/);
-        assert.match(container.text(), /lifeos-roster-cards/);
         assert.match(container.text(), /internal-link/);
         assert.match(container.text(), /lifeos-table-link/);
-        assert.match(container.text(), /钱包资产分布/);
-        assert.match(container.text(), /未来现金流/);
-        assert.match(container.text(), /现金流预测/);
-        assert.match(container.text(), /安全水位线/);
-        assert.match(container.text(), /钱包/);
-        assert.match(container.text(), /样例信用卡/);
-        assert.doesNotMatch(container.text(), /03 人物\/钱包/);
+        assert.match(container.text(), /lifeos-wallet-prediction/);
+        assert.match(container.text(), /lifeos-wallet-js-layout/);
+        assert.match(container.text(), /lifeos-wallet-js-column is-bills/);
+        assert.match(container.text(), /lifeos-wallet-js-column is-wallets/);
+        assert.match(container.text(), /lifeos-uicore-roster/);
+        assert.match(container.text(), /钱包详情/);
+        assert.match(container.text(), /日消费/);
+        assert.match(container.text(), /预测天数/);
+        assert.match(container.text(), /余额预测/);
+        assert.match(container.text(), /lifeos-wallet-forecast-chart/);
+        assert.match(container.text(), /资金雷达/);
+        assert.match(container.text(), /综合/);
+        assert.match(container.text(), /正值/);
+        assert.match(container.text(), /负债/);
       }
       if (view === "person-compass") {
         assert.match(container.text(), /lifeos-filterbar-facets/);
@@ -740,6 +783,7 @@ aliases:
     assert.doesNotMatch(rankHost.text(), /lifeos-chartjs-canvas/);
     assert.match(rankHost.text(), /lifeos-microbar-track/);
     assert.match(rankHost.text(), /lifeos-microbar-fill/);
+    assert.doesNotMatch(rankHost.text(), /lifeos-rank-chart/);
     assert.match(rankHost.text(), /项目A/);
     assert.match(rankHost.text(), /2 个事件/);
 
@@ -832,7 +876,7 @@ aliases:
     ViewKit.renderTimeline(app as never, timelineHost as never, atoms, 10);
     assert.match(timelineHost.text(), /lifeos-timeline/);
     assert.match(timelineHost.text(), /2026-05-11/);
-    assert.match(timelineHost.text(), /来源 2026-05-11/);
+    assert.match(timelineHost.text(), /lifeos-source-ref/);
     assert.match(timelineHost.text(), /午餐/);
 
     const transactionHost = new FakeElement("div");
@@ -1121,12 +1165,13 @@ aliases:
     assert.ok(parsed.links.some((link) => link.role === "wallet" && link.targetName === "中国银行"));
   });
 
-  it("person collection reuses one full atom scan across object summaries", async () => {
+  it("person profile and collection only consume atoms that explicitly link to the person", async () => {
     const people = [
       snapshotFromMarkdown("03 人物/人/小明.md", "---\ntags: [人物]\n---\n"),
-      snapshotFromMarkdown("03 人物/人/小红.md", "---\ntags: [人物]\n---\n")
+      snapshotFromMarkdown("03 人物/人/弟弟.md", "---\ntags: [人物]\naliases: [弟弟]\n---\n"),
+      snapshotFromMarkdown("03 人物/钱包/抖音月付.md", "---\ntags: [钱包]\n---\n")
     ];
-    const diary = snapshotFromMarkdown("01 日记/2026-05-11.md", "- 和 [[小明]] 讨论验收\n  - 2, 1\n- 和 [[小红]] 复盘\n  - 1, 0\n");
+    const diary = snapshotFromMarkdown("01 日记/2026-05-11.md", "- 和 [[小明]] 讨论验收\n  - 2, 1\n- [[抖音月付]] 方块酥 #记账\n  - -26\n- [[抖音月付]] 还款 #记账 #贷款\n  - 15.6\n- 给 [[弟弟]] 转，让他换成现金给姥姥 #记账\n  - [[抖音月付]]\n    - 280.3\n");
     for (const file of [...people, diary]) {
       const parsed = await parser.parse(file);
       const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
@@ -1134,18 +1179,44 @@ aliases:
     }
     await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
 
-    const originalQueryAtoms = store.queryAtoms.bind(store);
-    let fullScanCount = 0;
-    (store as typeof store & { queryAtoms: typeof store.queryAtoms }).queryAtoms = async (query) => {
-      if (!query || Object.keys(query).length === 0) fullScanCount += 1;
-      return originalQueryAtoms(query);
+    const consumers = new LifeOSConsumers(store);
+    const profile = (await consumers.person.profile({ path: "03 人物/人/弟弟.md" })).items[0] as {
+      timeline: AtomRecord[];
+      transactions: AtomRecord[];
     };
+    const collection = await consumers.person.collection();
+    const brother = (collection.items as Array<Record<string, unknown>>).find((item) => item.name === "弟弟");
 
-    const dataset = await new LifeOSConsumers(store).person.collection();
+    assert.equal(profile.timeline.length, 1);
+    assert.equal(profile.transactions.length, 1);
+    assert.equal(profile.timeline[0]?.displayText, "给 弟弟 转，让他换成现金给姥姥");
+    assert.equal(brother?.atomCount, 1);
+    assert.equal(brother?.transactionCount, 1);
+  });
 
-    assert.equal(dataset.source, "query");
-    assert.equal(dataset.items.length, 2);
-    assert.equal(fullScanCount, 1);
+  it("ports core parser case: nested repayment wallet rows inherit parent repayment description", async () => {
+    const wallet = snapshotFromMarkdown("03 人物/钱包/抖音月付.md", "---\ntags: [钱包]\n还款日: [15, 14, 15]\n---\n");
+    const diary = snapshotFromMarkdown("01 日记/2026-01-15.md", "- 还款 #记账 #转账\n  - [[中国银行]]\n    - -15.6\n  - [[抖音月付]] #贷款\n    - 15.6\n");
+    for (const file of [wallet, diary]) {
+      const parsed = await parser.parse(file);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(file.path, { ...parsed, extensions });
+    }
+
+    const parsed = await parser.parse(diary);
+    const repaymentAtom = parsed.atoms.find((atom) => atom.value.amount === 15.6);
+    assert.equal(repaymentAtom?.cleanText, "还款");
+    assert.equal(repaymentAtom?.displayText, "还款");
+
+    const profile = (await new LifeOSConsumers(store).wallet.profile({ path: "03 人物/钱包/抖音月付.md" })).items[0] as {
+      transactions: AtomRecord[];
+    };
+    assert.equal(profile.transactions.find((atom) => atom.value.amount === 15.6)?.displayText, "还款");
+    assert.equal(profile.transactions.find((atom) => atom.value.amount === 15.6)?.displayParts.map((part) => part.text).join(""), "还款");
+
+    const rendered = new FakeElement("div");
+    ViewKit.renderTransactionList({ workspace: { openLinkText: () => undefined } } as never, rendered as never, profile.transactions, 10);
+    assert.match(rendered.text(), /还款/);
   });
 
   it("ports core parser case: frontmatter structured journal creates a virtual atom", async () => {

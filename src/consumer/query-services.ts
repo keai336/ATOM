@@ -47,12 +47,8 @@ export async function linkedAtomsForObject(store: IndexStore, object: ObjectReco
 }
 
 export async function profileAtomsForObject(store: IndexStore, object: ObjectRecord, allAtoms?: AtomRecord[]): Promise<AtomRecord[]> {
-  const linkedAtoms = await linkedAtomsForObject(store, object);
-  if (object.objectType === "wallet" || !linkedAtoms.length) return linkedAtoms;
-
-  const linkedSourcePaths = new Set(linkedAtoms.map((atom) => atom.sourcePath).filter(Boolean));
-  const atoms = allAtoms ?? await store.queryAtoms({});
-  return atoms.filter((atom) => linkedSourcePaths.has(atom.sourcePath));
+  void allAtoms;
+  return linkedAtomsForObject(store, object);
 }
 
 export async function linkedAtomsForTargets(store: IndexStore, targets: string[]): Promise<AtomRecord[]> {

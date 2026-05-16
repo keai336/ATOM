@@ -1,0 +1,50 @@
+# Changelog
+
+## 1.1.0-alpha.1
+
+### M6.1 Contract System
+
+- Added first-class application contract metadata for wallet, living cost, source, person, project, task, finance analysis, activity stream, calendar heatmap, and emotion chart.
+- Added the public application contract API: list/get/resources/diagnostics/templates/renderTemplate plus third-party register/unregister support.
+- Added `LifeOS: open contract explorer`, `LifeOS: insert contract template`, `LifeOS: insert contract view`, and `LifeOS: create contract object note`.
+- Added the `contract-explorer` operational view with overview, relationship graph, contract detail, template catalog, and metadata diagnostics tabs.
+- Added Markdown-only template insertion and new-note creation paths; templates do not write IndexedDB directly.
+- Kept `PARSER_VERSION` at `1.0.0` because this alpha adds contract metadata/UI/API without changing Markdown parsing semantics.
+
+## 1.0.0-rc.1
+
+### M5 Release Readiness
+
+- Added current README release and development instructions.
+- Added this changelog as release-prep material.
+- Revalidated alpha.90 with typecheck, tests, coverage, production build, release package preparation, current-scope parity, and screenshot audit.
+- Captured real Obsidian first-render performance evidence for wallet collection and emotion chart.
+- Updated the release-candidate bundle gate to `main.js < 450KB` for the Chart.js macro-chart scope.
+
+### M4 Documentation
+
+- Added `docs/user-guide.md`.
+- Added `docs/developer-guide.md`.
+- Added `docs/migration-guide.md`.
+- Updated README for the current IndexedDB runtime architecture.
+
+### M3.8 Performance Hardening
+
+- Reverted rank and distribution micro UI from Chart.js to lightweight DOM/CSS microbars.
+- Kept macro charts on UICore Chart.js primitives.
+- Made wallet collection prefer clean `walletSummary` projection data.
+- Batched wallet future-bill config lookup to avoid per-wallet object config queries.
+- Added telemetry for runtime rebuild/background scan, wallet consumer query, DOM render, and chart render paths.
+
+### Earlier v1.0 Path
+
+- M2.1 introduced `lifeos-query`.
+- M2.2 introduced guarded `lifeos-script`.
+- M2.3 stabilized the Extension SDK.
+- M3.1 restored cashflow prediction.
+- M3.2 aligned wallet credit, loan, and available-credit semantics.
+- M3.3 through M3.7 restored navigation, mobile behavior, view polish, Chart.js macro charts, and UI consistency.
+
+## Release Notes
+
+Markdown remains the source of truth. IndexedDB is rebuildable cache state and is not part of the release artifact.

@@ -151,9 +151,6 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
   const extensions = atoms.length ? await store.queryExtensions({ ownerIds: atoms.map((atom) => atom.atomId) }) : [];
   const walletExtensions = extensions.filter((extension) => extension.namespace === "wallet");
   const config = (await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }))[0]?.payload ?? {};
-  
-  // Implement the wallet-atom contract:
-  // Non-loans affect the positive balance (cash pool). Loans affect the liabilities.
   const atomById = new Map(atoms.map((atom) => [atom.atomId, atom]));
   const tags = atoms.length ? await store.queryTags({ atomIds: atoms.map((atom) => atom.atomId) }) : [];
   const tagsByAtom = new Map<string, Set<string>>();
@@ -164,21 +161,13 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
 
   let positiveBalance = 0;
   let liabilities = 0;
-  
   for (const extension of walletExtensions) {
     const atom = atomById.get(extension.ownerId);
     if (!atom) continue;
-    const atomTags = tagsByAtom.get(atom.atomId) ?? new Set();
     const amount = Number(extension.payload.amount ?? 0);
-    const hasLoanTag = atomTags.has("贷款");
-    const hasRepay = /\b(?:REPAY|还款)\s*:/i.test(atom.rawText);
-    const multiRule = typeof extension.payload.multiRule === "string" ? extension.payload.multiRule : null;
-    
-    if (hasLoanTag || hasRepay || multiRule) {
-      liabilities += amount;
-    } else {
-      positiveBalance += amount;
-    }
+    const hasLoanTag = (tagsByAtom.get(atom.atomId) ?? new Set()).has("贷款");
+    if (hasLoanTag) liabilities += amount;
+    else positiveBalance += amount;
   }
 
   const currentBalance = positiveBalance + liabilities;
@@ -189,6 +178,7 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
   const averageEmotion = emotionValues.length ? emotionValues.reduce((sum, value) => sum + value, 0) / emotionValues.length : 0;
   const creditLimit = Number(config.creditLimit ?? 0);
   const availableCredit = creditLimit + currentBalance;
+
   return {
     projectionId: projectionId(namespace, object.objectId),
     namespace,
@@ -208,6 +198,9 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
       totalAmount: currentBalance,
       balance: currentBalance,
       positiveBalance,
+      debt: liabilities,
+      currentBalance,
+      netWorth: currentBalance,
       liabilities: Math.abs(liabilities),
       creditLimit,
       availableCredit,

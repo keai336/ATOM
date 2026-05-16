@@ -1,0 +1,9 @@
+flowchart TD
+  Bill["shared atom: bill"] --> Link["linkedTo wallet object"]
+  Wallet["shared object: wallet"] --> Contract["wallet contract"]
+  Link --> Contract
+  Contract --> Summary["walletSummary"]
+  Contract --> Ledger["walletLedger"]
+  Summary --> Profile["wallet.profile"]
+  Summary --> Collection["wallet.collection"]
+  Ledger --> Collection

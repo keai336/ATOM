@@ -1,6 +1,8 @@
 import type { App } from "obsidian";
+import { createDefaultAppPackageRegistry } from "../apps/app-registry";
 import { LifeOSConsumers } from "../consumer/consumers";
 import { INDEX_SCHEMA_VERSION, PARSER_VERSION } from "../constants";
+import { createDefaultApplicationContractRegistry, type LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
 import { createDefaultContractRegistry } from "../contracts/builtin-contracts";
 import type { ContractDefinition, ContractRegistryChange } from "../contracts/contract-registry";
 import { diagnosticsSnapshot } from "../diagnostics";
@@ -38,12 +40,23 @@ export class LifeOSRuntime {
   private readonly projectionRegistry: ProjectionRegistry = createDefaultProjectionRegistry();
   private readonly atomRegistry = createDefaultAtomRegistry();
   private readonly objectRegistry = createDefaultObjectRegistry();
+  applicationContracts = createDefaultApplicationContractRegistry({
+    atomTypes: this.atomRegistry.list(),
+    objectTypes: this.objectRegistry.list(),
+    projectionDefinitions: this.projectionRegistry.list()
+  });
+  appPackages = createDefaultAppPackageRegistry({
+    atomTypes: this.atomRegistry.list(),
+    objectTypes: this.objectRegistry.list(),
+    contracts: this.applicationContracts.list()
+  });
   private started = false;
   private initialScanStarted = false;
   private unregisterVaultEvents: (() => void) | null = null;
   private unregisterContractChanges: (() => void) | null = null;
   private readonly contractChangeTasks = new Set<Promise<void>>();
   private readonly registryRebuildTasks = new Set<Promise<void>>();
+  private readonly telemetry: Record<string, number | string | boolean> = {};
 
   constructor(
     private readonly app: App,
@@ -54,6 +67,7 @@ export class LifeOSRuntime {
 
   async start(): Promise<void> {
     if (this.started) return;
+    const startedAt = perfNow();
     const created = await createIndexStore(this.settings.vaultIndexId);
     this.store = created.store;
     this.storeBackend = created.backend;
@@ -88,7 +102,21 @@ export class LifeOSRuntime {
     });
     registerDefaultViews(this.views, () => this.diagnostics(), {
       rebuild: () => this.rebuildAll(),
-      clear: () => this.clearIndex()
+      clear: () => this.clearIndex(),
+      contracts: () => this.applicationContracts,
+      inventory: () => ({
+        atoms: this.atomRegistry.list(),
+        objects: this.objectRegistry.list(),
+        projections: this.projectionRegistry.list(),
+        appPackages: this.appPackages,
+        views: this.applicationContracts.list().flatMap((contract) => contract.views.map((view) => ({
+          id: view.viewType,
+          owner: view.owner ?? "contract",
+          contractId: contract.id,
+          label: view.label,
+          description: view.description
+        })))
+      })
     });
     this.unregisterVaultEvents = this.source.onVaultEvent((event) => this.handleVaultEvent(event));
     this.unregisterContractChanges = this.contractRegistry.onChange((change) => {
@@ -99,6 +127,8 @@ export class LifeOSRuntime {
       this.contractChangeTasks.add(task);
     });
     this.started = true;
+    this.telemetry["runtime.startMs"] = elapsedMs(startedAt);
+    this.telemetry["runtime.startedAt"] = Date.now();
     if (this.settings.enableBackgroundIndex) {
       this.scheduleInitialScan();
     }
@@ -127,8 +157,16 @@ export class LifeOSRuntime {
   }
 
   async rebuildAll(): Promise<void> {
+    const startedAt = perfNow();
+    this.telemetry["index.rebuildRunning"] = true;
     await this.indexer.fullRebuild();
+    this.telemetry["index.rebuildScanMs"] = elapsedMs(startedAt);
+    const projectionStartedAt = perfNow();
     await this.projectionEngine.rebuildAll();
+    this.telemetry["index.rebuildProjectionMs"] = elapsedMs(projectionStartedAt);
+    this.telemetry["index.rebuildMs"] = elapsedMs(startedAt);
+    this.telemetry["index.rebuildRunning"] = false;
+    this.telemetry["index.rebuildCompletedAt"] = Date.now();
   }
 
   async clearIndex(): Promise<void> {
@@ -148,9 +186,24 @@ export class LifeOSRuntime {
     if (this.initialScanStarted) return;
     this.initialScanStarted = true;
     window.setTimeout(() => {
+      const startedAt = perfNow();
+      this.telemetry["index.backgroundScanRunning"] = true;
       void this.indexer.scanVault()
-        .then(() => this.projectionEngine.rebuildAll())
-        .catch((error) => console.error("LifeOS background index failed", error));
+        .then(async () => {
+          this.telemetry["index.backgroundScanMs"] = elapsedMs(startedAt);
+          const projectionStartedAt = perfNow();
+          await this.projectionEngine.rebuildAll();
+          this.telemetry["index.backgroundProjectionMs"] = elapsedMs(projectionStartedAt);
+          this.telemetry["index.backgroundTotalMs"] = elapsedMs(startedAt);
+          this.telemetry["index.backgroundScanCompletedAt"] = Date.now();
+        })
+        .catch((error) => {
+          this.telemetry["index.backgroundScanError"] = String(error instanceof Error ? error.message : error);
+          console.error("LifeOS background index failed", error);
+        })
+        .finally(() => {
+          this.telemetry["index.backgroundScanRunning"] = false;
+        });
     }, 0);
   }
 
@@ -166,7 +219,10 @@ export class LifeOSRuntime {
       errors: queue.errors,
       warnings: queue.warnings,
       contractFingerprint: this.contractRegistry.fingerprint(),
-      storeBackend: this.storeBackend
+      applicationContracts: this.applicationContracts.diagnostics(),
+      applicationPackages: this.appPackages.diagnostics(),
+      storeBackend: this.storeBackend,
+      telemetry: { ...this.telemetry }
     });
   }
 
@@ -223,6 +279,12 @@ export class LifeOSRuntime {
     };
   }
 
+  registerApplicationContract(definition: LifeOSApplicationContractDefinition): () => void {
+    const unregisterContract = this.applicationContracts.register(definition);
+    this.appPackages.registerContract(definition);
+    return unregisterContract;
+  }
+
   private async handleContractChange(change: ContractRegistryChange): Promise<void> {
     const affectedSourcePaths = change.type === "unregister"
       ? await this.affectedContractSourcePaths(change.namespace)
@@ -269,4 +331,12 @@ export class LifeOSRuntime {
     }
     if (this.settings.enableBackgroundIndex) this.indexer.enqueueFile(event.file);
   }
+}
+
+function perfNow(): number {
+  return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
+}
+
+function elapsedMs(start: number): number {
+  return Math.round((perfNow() - start) * 100) / 100;
 }

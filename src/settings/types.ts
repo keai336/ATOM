@@ -3,4 +3,6 @@ export interface LifeOSSettings {
   enableBackgroundIndex: boolean;
   debugMode: boolean;
   vaultIndexId: string;
+  enableExternalAppPackages: boolean;
+  externalAppPackagesPath: string;
 }

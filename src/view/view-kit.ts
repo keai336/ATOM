@@ -1,6 +1,5 @@
 import type { App } from "obsidian";
 import type { AtomRecord, DisplayPart, LifeOSDataset } from "../types";
-import { ChartAdapter, colorWithAlpha } from "./chart-adapter";
 import { applyFilterBar, loadFilterState, saveFilterState, type FilterBarState, type FilterableItem, type FilterStorage } from "./filter-bar";
 
 export interface TableColumn {
@@ -88,6 +87,7 @@ export interface RankListOptions {
   rows: RankListRow[];
   emptyText?: string;
   maxEvidence?: number;
+  showEvidence?: boolean;
   formatMeta?: (row: RankListRow) => string;
   formatValue?: (value: number, row: RankListRow) => string;
 }
@@ -193,10 +193,11 @@ export class ViewKit {
 
   static renderSourceRef(app: App, container: HTMLElement, item: Pick<AtomRecord, "sourcePath" | "line" | "occurredAt">): void {
     const date = item.occurredAt ? formatDate(item.occurredAt) : pathDate(item.sourcePath);
-    const ref = container.createEl("button", {
+    const label = date ? `来源 ${date}` : "来源";
+    const ref = container.createEl("span", {
       cls: "lifeos-source-ref",
-      text: `来源 ${date}`,
-      attr: { type: "button", title: item.sourcePath }
+      text: "↗",
+      attr: { title: `${label}${item.sourcePath ? ` · ${item.sourcePath}` : ""}`, "aria-label": label }
     });
     this.bindSourceOpen(app, ref, item);
   }
@@ -364,6 +365,7 @@ export class ViewKit {
       return;
     }
     const list = container.createDiv({ cls: "lifeos-rank-list" });
+    const maxAbsValue = Math.max(1, ...rows.map((row) => Math.abs(rankValue(row))));
     rows.forEach((row, index) => {
       const target = row.target ?? row.path ?? "";
       const label = row.label ?? row.name ?? (target || "未命名");
@@ -386,28 +388,23 @@ export class ViewKit {
         main.createDiv({ cls: "lifeos-rank-name", text: label });
       }
       main.createDiv({ cls: "lifeos-rank-meta", text: options.formatMeta?.(row) ?? defaultRankMeta(row) });
+      const track = main.createDiv({
+        cls: "lifeos-microbar-track lifeos-rank-bar",
+        attr: { "aria-label": `${label} ${options.formatValue?.(value, row) ?? defaultRankValue(row)}` }
+      });
+      const fill = track.createDiv({ cls: `lifeos-microbar-fill ${microbarClassName({ label, value })}`.trim() });
+      fill.style.width = `${Math.max(3, Math.min(100, Math.round(Math.abs(value) / maxAbsValue * 100)))}%`;
+      fill.setAttribute("data-value", String(value));
       const side = item.createDiv({ cls: "lifeos-rank-side" });
       side.createDiv({ cls: "lifeos-rank-value", text: options.formatValue?.(value, row) ?? defaultRankValue(row) });
-      const evidence = (row.evidence ?? []).slice(0, Math.max(1, options.maxEvidence ?? 2));
+      const evidence = options.showEvidence === true
+        ? (row.evidence ?? []).slice(0, Math.max(1, options.maxEvidence ?? 2))
+        : [];
       if (evidence.length && options.app) {
         const evidenceHost = side.createDiv({ cls: "lifeos-rank-evidence" });
         for (const evidenceItem of evidence) {
           this.renderSourceRef(options.app, evidenceHost, typeof evidenceItem === "string" ? { sourcePath: evidenceItem } : evidenceItem);
         }
-      }
-    });
-    this.renderHorizontalBarSummary(container, {
-      rows: rows.map((row) => ({
-        label: row.label ?? row.name ?? row.target ?? row.path ?? "未命名",
-        value: rankValue(row),
-        meta: options.formatMeta?.(row) ?? defaultRankMeta(row)
-      })),
-      className: "lifeos-rank-chart",
-      chartClassName: "lifeos-rank-chart-canvas",
-      height: Math.max(120, Math.min(280, rows.length * 26 + 36)),
-      valueLabel: (value, row) => {
-        const source = rows.find((candidate) => (candidate.label ?? candidate.name ?? candidate.target ?? candidate.path ?? "未命名") === row.label);
-        return source ? options.formatValue?.(value, source) ?? defaultRankValue(source) : formatSignedNumber(value);
       }
     });
   }
@@ -427,26 +424,16 @@ export class ViewKit {
       item.createDiv({ cls: "lifeos-horizontal-bar-label", text: row.label });
       if (row.meta) item.createDiv({ cls: "lifeos-horizontal-bar-meta", text: row.meta });
       item.createDiv({ cls: "lifeos-horizontal-bar-value", text: options.valueLabel?.(row.value, row) ?? formatSignedNumber(row.value) });
+      const track = item.createDiv({
+        cls: "lifeos-microbar-track",
+        attr: { "aria-label": `${row.label} ${options.valueLabel?.(row.value, row) ?? formatSignedNumber(row.value)}` }
+      });
+      const fill = track.createDiv({ cls: `lifeos-microbar-fill ${microbarClassName(row)}`.trim() });
+      fill.style.width = `${horizontalBarPercent(row.value, rows)}%`;
+      fill.setAttribute("data-value", String(row.value));
     }
-
-    const chartHost = container.createDiv({ cls: `lifeos-horizontal-bar-chart ${options.chartClassName ?? ""}`.trim() });
-    chartHost.style.height = `${options.height ?? Math.max(120, rows.length * 26 + 36)}px`;
-    chartHost.style.position = "relative";
-    chartHost.style.width = "100%";
-    const theme = ChartAdapter.theme(chartHost);
-    const chart = ChartAdapter.createChart(chartHost, {
-      type: "bar",
-      data: {
-        labels: rows.map((row) => row.label),
-        datasets: [{
+/*
           label: "分布",
-          data: rows.map((row) => row.value),
-          backgroundColor: rows.map((row) => colorWithAlpha(horizontalBarColor(row, theme), 0.72)),
-          borderColor: rows.map((row) => horizontalBarColor(row, theme)),
-          borderWidth: 1,
-          borderRadius: 5,
-          barPercentage: 0.76,
-          categoryPercentage: 0.78
         }]
       },
       options: {
@@ -477,6 +464,7 @@ export class ViewKit {
       }
     });
     if (!chart) chartHost.addClass("is-fallback");
+*/
   }
 
   static renderDebugPanel(container: HTMLElement, options: DebugPanelOptions = {}): void {
@@ -954,7 +942,34 @@ function defaultRankValue(row: RankListRow): string {
   return formatSignedNumber(rankValue(row));
 }
 
-function horizontalBarColor(row: HorizontalBarSummaryRow, theme: ReturnType<typeof ChartAdapter.theme>): string {
+/*
+function microbarClassName(row: HorizontalBarSummaryRow): string {
+  const marker = `${row.className ?? ""} ${row.label}`.toLowerCase();
+  if (marker.includes("done") || marker.includes("瀹屾垚") || marker.includes("鍦ㄥ焦")) return "is-positive";
+  if (marker.includes("paused") || marker.includes("warning") || marker.includes("鏆傚仠") || marker.includes("鎼佺疆")) return "is-warning";
+  if (marker.includes("planned") || marker.includes("muted") || marker.includes("鏈缃?) || marker.includes("鏈紑濮?)) return "is-muted";
+  if (row.value < 0) return "is-negative";
+  return "is-active";
+}
+
+*/
+
+function microbarClassName(row: HorizontalBarSummaryRow): string {
+  const marker = `${row.className ?? ""} ${row.label}`.toLowerCase();
+  if (marker.includes("done") || marker.includes("is-done") || marker.includes("positive")) return "is-positive";
+  if (marker.includes("paused") || marker.includes("warning")) return "is-warning";
+  if (marker.includes("planned") || marker.includes("muted")) return "is-muted";
+  if (row.value < 0) return "is-negative";
+  return "is-active";
+}
+
+function horizontalBarPercent(value: number, rows: HorizontalBarSummaryRow[]): number {
+  const max = Math.max(1, ...rows.map((row) => Math.abs(row.value)));
+  return Math.max(3, Math.min(100, Math.round(Math.abs(value) / max * 100)));
+}
+
+/*
+function unusedHorizontalBarColor(row: HorizontalBarSummaryRow, theme: { green: string; orange: string; muted: string; red: string; blue: string }): string {
   const marker = `${row.className ?? ""} ${row.label}`.toLowerCase();
   if (marker.includes("done") || marker.includes("完成") || marker.includes("在役")) return theme.green;
   if (marker.includes("paused") || marker.includes("warning") || marker.includes("暂停") || marker.includes("搁置")) return theme.orange;
@@ -962,6 +977,7 @@ function horizontalBarColor(row: HorizontalBarSummaryRow, theme: ReturnType<type
   if (row.value < 0) return theme.red;
   return theme.blue;
 }
+*/
 
 function defaultDebugRows(dataset?: DebugPanelOptions["dataset"], interaction?: unknown): Array<[string, unknown]> {
   const rows: Array<[string, unknown]> = [];

@@ -152,9 +152,9 @@ async function listMarkdownFiles(root) {
     for (const entry of entries) {
       const fullPath = path.join(current, entry.name);
       if (entry.isDirectory()) {
-        if (entry.name === ".obsidian" || entry.name === ".git" || entry.name === ".trash") continue;
+        if (entry.name.startsWith(".") || entry.name === ".obsidian" || entry.name === ".git" || entry.name === ".trash") continue;
         stack.push(fullPath);
-      } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".md")) {
+      } else if (entry.isFile() && !entry.name.startsWith(".") && entry.name.toLowerCase().endsWith(".md")) {
         result.push(fullPath);
       }
     }

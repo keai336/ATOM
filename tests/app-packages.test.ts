@@ -69,6 +69,9 @@ describe("app package registry", () => {
       assert.equal(existsSync(join(appDir, "index.ts")), true, `${appId} index.ts should exist`);
       assert.equal(existsSync(join(appDir, "views.ts")), true, `${appId} app view registration should exist`);
       assert.equal(existsSync(join(appDir, "contract.ts")), true, `${appId} application contract should exist`);
+      if (appId !== "finance") {
+        assert.equal(existsSync(join(appDir, "contracts", "runtime.ts")), true, `${appId} runtime contract should exist`);
+      }
       assert.equal(existsSync(join(appDir, "docs", "README.md")), true, `${appId} README should exist`);
       assert.equal(existsSync(join(appDir, "docs", "contract.md")), true, `${appId} contract doc should exist`);
       assert.equal(existsSync(join(appDir, "docs", "relation.mmd")), true, `${appId} relation graph should exist`);

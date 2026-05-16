@@ -1,5 +1,6 @@
 import type { ContractRegistryInput, LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
 import { createFinanceApplicationContract } from "./finance/contract";
+import { createFinanceSuiteApplicationContract } from "./finance-suite/contract";
 import { createLivingCostApplicationContract } from "./living-cost/contract";
 import { createPersonApplicationContract } from "./person/contract";
 import { createProjectApplicationContract } from "./project/contract";
@@ -13,6 +14,7 @@ export function createBuiltInAppApplicationContracts(input: ContractRegistryInpu
     createPersonApplicationContract(input),
     createProjectApplicationContract(input),
     createTaskApplicationContract(input),
-    createFinanceApplicationContract(input)
+    createFinanceApplicationContract(input),
+    createFinanceSuiteApplicationContract(input)
   ];
 }

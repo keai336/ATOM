@@ -1,5 +1,38 @@
 # App Package Documentation Standard
 
+## App Suites
+
+应用集是 app package 的组织层，不是把子应用契约吞进去的大契约。一个应用集可以维护入口视图、关系图、说明文档和外部包范式，同时引用多个子应用的公共资源。
+
+`finance-suite` 是当前范例：
+
+- 套件拥有：`financeSuiteIndex`、`finance-suite.view`、`finance-suite.overview`、套件说明文档、关系图。
+- 子应用仍拥有：`walletSummary`、`financeDailySummary`、`financeCategorySummary`、`livingCostSummary`。
+- 子应用仍维护：钱包、财务分析、账单热力图、生活成本的脚本、模板和契约说明。
+
+外部应用集推荐目录：
+
+```text
+finance-suite/
+  manifest.json
+  contract.ts
+  scripts/register.ts
+  docs/
+    README.md
+    contract.md
+    relation.mmd
+  views/
+    main.ts
+    README.md
+  templates/
+    index.ts
+    README.md
+  resources/
+    README.md
+```
+
+当前外部加载器会读取配置根目录下的 `manifest.json` 和一级子目录的 `manifest.json`。如果应用集下面还要带多个可插拔子应用，应让每个子应用也作为独立 app package 注册，而不是把脚本塞回 core。
+
 每个内置应用包都要维护自己的契约、资源、模板、视图和说明文档。Core 只负责注册、索引、查询、基础 UI 和扩展点；应用包负责解释自己的业务语义。
 
 ## Required Folders

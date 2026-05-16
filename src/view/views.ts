@@ -1,6 +1,7 @@
 import type { ApplicationContractRegistry, ContractExplorerInventory } from "../contracts/application-contracts";
 import type { DiagnosticsSnapshot } from "../types";
 import { registerFinanceAppViews } from "../apps/finance";
+import { registerFinanceSuiteAppViews } from "../apps/finance-suite";
 import { registerLivingCostAppViews } from "../apps/living-cost";
 import { registerPersonAppViews } from "../apps/person";
 import { registerProjectAppViews } from "../apps/project";
@@ -32,6 +33,7 @@ export function registerDefaultViews(
   registerObjectProfileView(registry);
   registerLivingCostAppViews(registry);
   registerFinanceAppViews(registry);
+  registerFinanceSuiteAppViews(registry);
   registerDiaryProfileView(registry);
   registerEventStreamView(registry);
   registerCalendarHeatmapView(registry);

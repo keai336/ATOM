@@ -59,6 +59,55 @@
   font-weight: 700;
 }
 
+.lifeos-suite-rules {
+  margin: 10px 0 0;
+  padding-left: 20px;
+}
+
+.lifeos-suite-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.lifeos-suite-entry {
+  min-width: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--background-primary);
+}
+
+.lifeos-suite-entry-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.lifeos-suite-entry-title {
+  font-weight: 700;
+  font-size: 1em;
+}
+
+.lifeos-suite-entry-meta,
+.lifeos-suite-entry-purpose {
+  color: var(--text-muted);
+  font-size: 0.88em;
+  line-height: 1.45;
+}
+
+.lifeos-suite-template {
+  margin: 10px 0 0;
+  padding: 10px;
+  overflow-x: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  font-size: 0.82em;
+}
+
 .lifeos-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

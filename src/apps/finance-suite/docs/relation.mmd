@@ -1,0 +1,24 @@
+flowchart TD
+  Bill["bill atom"]
+  WalletObj["wallet object"]
+  WalletApp["wallet app"]
+  FinanceApp["finance app"]
+  LivingCostApp["living-cost app"]
+  Suite["finance-suite app"]
+  WalletSummary["walletSummary"]
+  FinanceSummary["financeDailySummary / financeCategorySummary"]
+  LivingSummary["livingCostSummary"]
+  SuiteIndex["financeSuiteIndex"]
+
+  Bill --> WalletApp
+  WalletObj --> WalletApp
+  Bill --> FinanceApp
+  Bill --> LivingCostApp
+  WalletApp --> WalletSummary
+  FinanceApp --> FinanceSummary
+  LivingCostApp --> LivingSummary
+  WalletSummary -. referenced by .-> Suite
+  FinanceSummary -. referenced by .-> Suite
+  LivingSummary -. referenced by .-> Suite
+  Suite --> SuiteIndex
+  Suite -->|"overview / docs / relation graph"| Bill

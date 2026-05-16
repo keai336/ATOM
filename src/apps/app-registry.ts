@@ -1,6 +1,7 @@
 import type { LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
 import type { AtomTypeDefinition, ObjectTypeDefinition } from "../parser/registries";
 import { financeAppPackage } from "./finance";
+import { financeSuiteAppPackage } from "./finance-suite";
 import { livingCostAppPackage } from "./living-cost";
 import { personAppPackage } from "./person";
 import { projectAppPackage } from "./project";
@@ -324,7 +325,8 @@ function builtInAppPackages(): AppPackageManifest[] {
     projectAppPackage,
     taskAppPackage,
     financeAppPackage,
-    livingCostAppPackage
+    livingCostAppPackage,
+    financeSuiteAppPackage
   ];
 }
 

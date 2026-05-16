@@ -123,6 +123,40 @@ ViewKit.renderRecordList(list, {
 
 Built-in `bill` and `event` atoms are only built-in presets. They have the same architectural status as future custom atom types, so app contracts own their interpretation and ViewCore owns only their display surface.
 
+## App Package Organization
+
+Each app package should own its manifest, contract, scripts, templates, views, resources, docs, and relation graph. Core registers packages and provides parser/index/query/UICore infrastructure; app packages define business interpretation.
+
+Recommended package layout:
+
+```text
+my-app/
+  manifest.json
+  contract.ts
+  scripts/register.ts
+  docs/
+    README.md
+    contract.md
+    relation.mmd
+  views/
+    main.ts
+    README.md
+  templates/
+    index.ts
+    README.md
+  resources/
+    README.md
+```
+
+An app suite is also an app package. It may provide an overview view and documentation that groups multiple apps, but it should not merge their contracts. The built-in `finance-suite` is the reference pattern: it groups wallet, finance analysis, bill heatmap, and living-cost while those apps keep their own contracts, resources, templates, and scripts.
+
+Finance tag convention:
+
+- Protocol/behavior tags are interpreted first: `记账`, `转账`, `贷款`, `还款`.
+- After protocol tags, the first business tag is category level 1.
+- Later business tags are drilldown levels.
+- Finance analysis should default to level-1 aggregation and expose optional drilldown. ViewCore should not hard-code these meanings.
+
 ## Chart Boundary
 
 Use Chart.js only through macro UICore primitives:

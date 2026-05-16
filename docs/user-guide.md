@@ -92,6 +92,7 @@ Common `lifeos-view` entries:
 ```text
 wallet-collection
 wallet-profile
+finance-suite
 finance-analysis
 bill-heatmap
 living-cost
@@ -181,6 +182,20 @@ display: table
 columns: displayText, value.amount, sourcePath
 ```
 ````
+
+Finance suite entry:
+
+````markdown
+```lifeos-view
+type: finance-suite
+```
+````
+
+Finance tag convention:
+
+- `记账`、`转账`、`贷款`、`还款` are protocol/behavior tags.
+- After protocol tags, the first business tag is the level-1 category.
+- Later business tags are drilldown levels for analysis.
 
 ## Script Blocks
 

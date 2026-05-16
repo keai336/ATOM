@@ -894,7 +894,7 @@ aliases:
     assert.match(transactionHost.text(), /lifeos-transaction-row/);
     assert.match(transactionHost.text(), /lifeos-transaction-tag/);
     assert.match(transactionHost.text(), /餐饮/);
-    assert.doesNotMatch(transactionHost.text(), /转账/);
+    assert.match(transactionHost.text(), /转账/);
     assert.match(transactionHost.text(), /-¥38\.00/);
     assert.doesNotMatch(transactionHost.text(), /lifeos-table/);
 
@@ -908,6 +908,8 @@ aliases:
       const moduleHost = new FakeElement("div");
       renderTransactionModule({ app: app as never }, moduleHost as never, "交易导出", atoms as never);
       assert.match(moduleHost.text(), /导出 CSV/);
+      assert.match(moduleHost.text(), /餐饮/);
+      assert.doesNotMatch(moduleHost.text(), /转账/);
       findByClass(moduleHost, "lifeos-module-action")?.click();
       assert.equal(exportedCount, 1);
     } finally {

@@ -135,6 +135,11 @@ export interface ProgressiveListHandle {
   total: number;
 }
 
+export interface TransactionListOptions {
+  showTags?: boolean;
+  displayTags?: (atom: AtomRecord) => string[];
+}
+
 const DEFAULT_PROGRESSIVE_PAGE_SIZE = 50;
 
 export class ViewKit {
@@ -508,7 +513,13 @@ export class ViewKit {
     });
   }
 
-  static renderTransactionList(app: App, container: HTMLElement, atoms: AtomRecord[], pageSize = DEFAULT_PROGRESSIVE_PAGE_SIZE): void {
+  static renderTransactionList(
+    app: App,
+    container: HTMLElement,
+    atoms: AtomRecord[],
+    pageSize = DEFAULT_PROGRESSIVE_PAGE_SIZE,
+    options: TransactionListOptions = {}
+  ): void {
     if (!atoms.length) {
       this.renderEmptyState(container, "暂无交易", "当前对象还没有关联到账单原子。");
       return;
@@ -531,7 +542,7 @@ export class ViewKit {
           cls: "lifeos-transaction-date",
           text: atom.occurredAt ? formatDate(atom.occurredAt) : pathDate(atom.sourcePath)
         });
-        const tags = transactionDisplayTags(atom);
+        const tags = options.showTags === false ? [] : transactionDisplayTags(atom, options);
         if (tags.length) {
           const tagHost = meta.createDiv({ cls: "lifeos-transaction-tags" });
           for (const tag of tags) tagHost.createEl("span", { cls: "lifeos-transaction-tag", text: tag });
@@ -1106,10 +1117,10 @@ function atomFacetList(atom: AtomRecord, key: "tags" | "links"): string[] {
     : [];
 }
 
-function transactionDisplayTags(atom: AtomRecord): string[] {
-  const tags = atomFacetList(atom, "tags")
+function transactionDisplayTags(atom: AtomRecord, options: TransactionListOptions): string[] {
+  const tags = (options.displayTags?.(atom) ?? atomFacetList(atom, "tags"))
     .map((tag) => tag.replace(/^#/, "").trim())
-    .filter((tag) => tag && tag !== "转账");
+    .filter(Boolean);
   return [...new Set(tags)];
 }
 

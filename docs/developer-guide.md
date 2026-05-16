@@ -103,6 +103,20 @@ lifeos.registerView("weekly-digest", async (ctx) => {
 
 Use UICore for shared surfaces and macro charts. Use ViewKit for tables, rank lists, filters, source links, debug panels, and helper formatting.
 
+## ViewCore Boundary
+
+ViewCore primitives must stay business-neutral. They may render common shapes such as module shells, rosters, timelines, source links, display parts, tags, badges, and chart shells, but they must not encode app-specific meanings such as "transfer", "loan", "repayment", "wallet", or custom atom semantics.
+
+When an app needs special display behavior, pass it through a mapper or hook at the app layer:
+
+```ts
+ViewKit.renderTransactionList(ctx.app, list, atoms, 50, {
+  displayTags: (atom) => atom.tags.filter((tag) => tag !== "转账")
+});
+```
+
+Built-in `bill` and `event` atoms are only built-in presets. They have the same architectural status as future custom atom types, so app contracts own their interpretation and ViewCore owns only their display surface.
+
 ## Chart Boundary
 
 Use Chart.js only through macro UICore primitives:

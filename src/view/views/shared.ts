@@ -459,8 +459,17 @@ export function renderTransactionModule(
     pageSize: 50,
     emptyTitle: "暂无交易",
     emptyDetail: "当前对象还没有关联交易。",
-    renderItem: (list, atom) => ViewKit.renderTransactionList(context.app, list, [atom] as never)
+    renderItem: (list, atom) => ViewKit.renderTransactionList(context.app, list, [atom] as never, 50, {
+      displayTags: billDisplayTags
+    })
   });
+}
+
+function billDisplayTags(atom: AtomRecord): string[] {
+  const tags = Array.isArray((atom as AtomRecord & { tags?: string[] }).tags)
+    ? (atom as AtomRecord & { tags?: string[] }).tags ?? []
+    : [];
+  return tags.map((tag) => String(tag).replace(/^#/, "").trim()).filter((tag) => tag && tag !== "转账");
 }
 
 export function renderDistributionRows(

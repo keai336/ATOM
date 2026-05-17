@@ -104,6 +104,7 @@ export default class LifeOSPlugin extends Plugin {
 
     this.registerMarkdownCodeBlockProcessor("lifeos-view", async (source, el) => {
       if (!this.runtime.status().started) await this.runtime.start();
+      await this.runtime.ensureFresh("view");
       el.addClass("lifeos-view");
       const block = parseViewBlock(source);
       await this.runtime.views.render(block.name, el, { app: this.app, consumers: this.runtime.consumers }, block.params);
@@ -111,6 +112,7 @@ export default class LifeOSPlugin extends Plugin {
 
     this.registerMarkdownCodeBlockProcessor("lifeos-query", async (source, el) => {
       if (!this.runtime.status().started) await this.runtime.start();
+      await this.runtime.ensureFresh("query");
       try {
         const spec = parseQueryBlock(source);
         const result = await executeQuery(this.runtime.store, spec);
@@ -122,6 +124,7 @@ export default class LifeOSPlugin extends Plugin {
 
     this.registerMarkdownCodeBlockProcessor("lifeos-script", async (source, el) => {
       if (!this.runtime.status().started) await this.runtime.start();
+      await this.runtime.ensureFresh("script");
       const context = createScriptContext({
         app: this.app,
         store: this.runtime.store,
@@ -254,6 +257,8 @@ export default class LifeOSPlugin extends Plugin {
   }
 
   private async exportDiagnostics(): Promise<void> {
+    if (!this.runtime.status().started) await this.runtime.start();
+    await this.runtime.ensureFresh("diagnostics-export");
     const snapshot = await this.runtime.diagnostics();
     const [sourceFiles, objects, atoms, extensions, projections] = await Promise.all([
       this.runtime.store.listSourceFiles(),

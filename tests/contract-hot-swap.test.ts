@@ -167,7 +167,7 @@ describe("Contract hot-swap", () => {
     assert.equal(traceEvents.includes("indexer.debounce.flush"), true);
   });
 
-  it("keeps live vault sync even when background indexing is disabled", async () => {
+  it("marks vault writes dirty and refreshes them lazily when background indexing is disabled", async () => {
     const snapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- Review MOOD:good\n  - 1, 1\n");
     const source = new EventSourceAdapter([snapshot]);
     const runtime = new LifeOSRuntime({} as never, {
@@ -184,7 +184,13 @@ describe("Contract hot-swap", () => {
     assert.equal((await runtime.store.listSourceFiles()).length, 0);
 
     source.emit({ type: "modify", file: source.listMarkdownFiles()[0] });
-    await waitFor(async () => (await runtime.store.getSourceFile(snapshot.path))?.status === "indexed");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(await runtime.store.getSourceFile(snapshot.path), null);
+    assert.equal(source.readCount, 0);
+
+    await runtime.ensureFresh("test-query");
+    assert.equal((await runtime.store.getSourceFile(snapshot.path))?.status, "indexed");
+    assert.equal(source.readCount, 1);
 
     await runtime.stop();
   });
@@ -439,6 +445,7 @@ class EventSourceAdapter implements SourceAdapter {
   private readonly snapshots: Map<string, MarkdownFileSnapshot>;
   private callback: ((event: VaultEvent) => void) | null = null;
   subscriptionCount = 0;
+  readCount = 0;
 
   constructor(snapshots: MarkdownFileSnapshot[]) {
     this.snapshots = new Map(snapshots.map((snapshot) => [snapshot.path, snapshot]));
@@ -458,6 +465,7 @@ class EventSourceAdapter implements SourceAdapter {
   }
 
   async readFile(path: string): Promise<MarkdownFileSnapshot> {
+    this.readCount += 1;
     const snapshot = this.snapshots.get(path);
     if (!snapshot) throw new Error(`Missing test snapshot: ${path}`);
     return snapshot;

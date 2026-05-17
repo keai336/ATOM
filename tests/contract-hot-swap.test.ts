@@ -5,6 +5,7 @@ import { ContractRegistry, type ContractDefinition } from "../src/contracts/cont
 import { LifeOSRuntime } from "../src/core/LifeOSRuntime";
 import { createLifeOSExtensionAPI } from "../src/api";
 import { INDEX_SCHEMA_VERSION } from "../src/constants";
+import { INDEX_SNAPSHOT_MANIFEST_PATH } from "../src/index/index-snapshot";
 import { MemoryIndexStore } from "../src/index/memory-index-store";
 import { SourceIndexer } from "../src/index/source-indexer";
 import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markdown-parser";
@@ -268,6 +269,82 @@ describe("Contract hot-swap", () => {
     await secondRuntime.stop();
   });
 
+  it("exports a portable manifest snapshot after indexing", async () => {
+    const adapter = new MemorySnapshotAdapter();
+    const snapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- [[钱包A]] 测试 #记账\n  - -1\n");
+    const runtime = new LifeOSRuntime({ vault: { adapter } } as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId: `snapshot-export-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: "lifeos-apps"
+    });
+    runtime.source = new SnapshotSourceAdapter([snapshot]);
+
+    await runtime.start();
+    await runtime.rebuildAll();
+    assert.equal(await runtime.exportIndexSnapshotManifest("test"), true);
+
+    const raw = await adapter.read(INDEX_SNAPSHOT_MANIFEST_PATH);
+    const manifest = JSON.parse(raw) as { files: Array<{ path: string }>; stats: { sourceFiles: number }; pluginVersion: string };
+    assert.equal(manifest.files[0]?.path, snapshot.path);
+    assert.equal(manifest.stats.sourceFiles, 1);
+    assert.match(manifest.pluginVersion, /^1\.1\.0-alpha\./);
+
+    const diagnostics = await runtime.diagnostics();
+    assert.equal(diagnostics.indexSnapshot?.exists, true);
+    assert.equal(diagnostics.indexSnapshot?.fileCount, 1);
+
+    await runtime.stop();
+  });
+
+  it("uses a synced manifest to recover dirty files when IndexedDB is empty", async () => {
+    const adapter = new MemorySnapshotAdapter();
+    const initial = snapshotFromMarkdown("journal/2026-05-13.md", "- [[钱包A]] 测试 #记账\n  - -1\n");
+    const firstRuntime = new LifeOSRuntime({ vault: { adapter } } as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId: `snapshot-source-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: "lifeos-apps"
+    });
+    firstRuntime.source = new SnapshotSourceAdapter([initial]);
+    await firstRuntime.start();
+    await firstRuntime.rebuildAll();
+    await firstRuntime.exportIndexSnapshotManifest("test");
+    await firstRuntime.stop();
+
+    const changed = snapshotFromMarkdown("journal/2026-05-13.md", "- [[钱包A]] 测试 #记账\n  - -10\n");
+    const secondSource = new EventSourceAdapter([changed]);
+    const secondRuntime = new LifeOSRuntime({ vault: { adapter } } as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId: `snapshot-empty-db-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: "lifeos-apps"
+    });
+    secondRuntime.source = secondSource;
+
+    await secondRuntime.start();
+    assert.equal(secondRuntime.debugSnapshot().dirtyFiles, 1);
+    assert.equal(secondSource.readCount, 0);
+
+    await secondRuntime.ensureFresh("snapshot-restore-query");
+    const fresh = (await secondRuntime.store.queryAtoms({ atomType: "bill" }))[0];
+    assert.equal(fresh?.value.amount, -10);
+    assert.equal(secondSource.readCount, 1);
+
+    const diagnostics = await secondRuntime.diagnostics();
+    assert.equal(diagnostics.indexSnapshot?.exists, true);
+    assert.equal(diagnostics.indexSnapshotComparison?.compatible, false);
+    assert.equal(diagnostics.indexSnapshotComparison?.reason, "vault-id-mismatch");
+
+    await secondRuntime.stop();
+  });
+
   it("coalesces concurrent runtime starts before view registration", async () => {
     const snapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- Review MOOD:good\n  - 1, 1\n");
     const source = new EventSourceAdapter([snapshot]);
@@ -511,6 +588,41 @@ class CountingMemoryIndexStore extends MemoryIndexStore {
   async markProjectionDirty(query: Parameters<MemoryIndexStore["markProjectionDirty"]>[0]): Promise<void> {
     this.markProjectionDirtyCalls += 1;
     await super.markProjectionDirty(query);
+  }
+}
+
+class MemorySnapshotAdapter {
+  private readonly files = new Map<string, string>();
+  private readonly dirs = new Set<string>();
+
+  async exists(path: string): Promise<boolean> {
+    return this.files.has(path) || this.dirs.has(path);
+  }
+
+  async read(path: string): Promise<string> {
+    const value = this.files.get(path);
+    if (value === undefined) throw new Error(`Missing snapshot adapter file: ${path}`);
+    return value;
+  }
+
+  async write(path: string, data: string): Promise<void> {
+    this.files.set(path, data);
+  }
+
+  async mkdir(path: string): Promise<void> {
+    this.dirs.add(path);
+  }
+
+  async rename(path: string, newPath: string): Promise<void> {
+    const value = this.files.get(path);
+    if (value === undefined) throw new Error(`Missing snapshot adapter file: ${path}`);
+    this.files.delete(path);
+    this.files.set(newPath, value);
+  }
+
+  async remove(path: string): Promise<void> {
+    this.files.delete(path);
+    this.dirs.delete(path);
   }
 }
 

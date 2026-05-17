@@ -9,6 +9,7 @@ import { RuntimeTraceBuffer } from "../debug/runtime-trace";
 import { diagnosticsSnapshot } from "../diagnostics";
 import type { IndexStore } from "../index/index-store";
 import { CachedIndexStore } from "../index/cached-index-store";
+import { IndexSnapshotService, snapshotAdapterFromDataAdapter, type IndexSnapshotComparison, type IndexSnapshotDiagnostics } from "../index/index-snapshot";
 import { SourceIndexer, type IndexerQueueState, type IndexStatusListener } from "../index/source-indexer";
 import { MarkdownParserRuntime } from "../parser/markdown-parser";
 import { createDefaultAtomRegistry, createDefaultObjectRegistry, type AtomTypeDefinition, type ObjectTypeDefinition } from "../parser/registries";
@@ -68,6 +69,11 @@ export class LifeOSRuntime {
   private lazyFlushTimer: ReturnType<typeof setTimeout> | null = null;
   private lazyFlushTask: Promise<void> | null = null;
   private projectionMaintenanceTask: Promise<void> | null = null;
+  private snapshotService!: IndexSnapshotService;
+  private latestSnapshotDiagnostics: IndexSnapshotDiagnostics | null = null;
+  private latestSnapshotComparison: IndexSnapshotComparison | null = null;
+  private snapshotWriteTimer: ReturnType<typeof setTimeout> | null = null;
+  private snapshotWriteTask: Promise<void> | null = null;
 
   constructor(
     private readonly app: App,
@@ -91,6 +97,11 @@ export class LifeOSRuntime {
     this.store = created.store;
     this.storeBackend = created.backend;
     this.cachedStore = new CachedIndexStore(this.store, () => this.queryGeneration);
+    this.snapshotService = new IndexSnapshotService(
+      snapshotAdapterFromDataAdapter(this.app.vault?.adapter),
+      this.settings.vaultIndexId,
+      () => this.contractRegistry.fingerprint()
+    );
     this.consumers = new LifeOSConsumers(this.cachedStore);
     this.projectionEngine = new ProjectionEngine(this.store, this.projectionRegistry);
     this.indexer = new SourceIndexer({
@@ -125,6 +136,7 @@ export class LifeOSRuntime {
       await this.store.setMeta("parserVersion", PARSER_VERSION);
       await this.store.setMeta("contractFingerprint", this.contractRegistry.fingerprint());
       await this.store.setMeta("storeBackend", this.storeBackend);
+      await this.refreshIndexSnapshotState();
       await this.recoverDirtySourcesFromStoredStats();
     }
     registerDefaultViews(this.views, () => this.diagnostics(), {
@@ -168,7 +180,17 @@ export class LifeOSRuntime {
     this.unregisterVaultEvents = null;
     this.unregisterContractChanges?.();
     this.unregisterContractChanges = null;
+    if (this.lazyFlushTimer) {
+      clearTimeout(this.lazyFlushTimer);
+      this.lazyFlushTimer = null;
+    }
+    if (this.snapshotWriteTimer) {
+      clearTimeout(this.snapshotWriteTimer);
+      this.snapshotWriteTimer = null;
+    }
     await Promise.allSettled([...this.contractChangeTasks, ...this.registryRebuildTasks]);
+    if (this.lazyFlushTask) await this.lazyFlushTask.catch(() => undefined);
+    if (this.snapshotWriteTask) await this.snapshotWriteTask.catch(() => undefined);
     await this.store?.close();
     this.started = false;
   }
@@ -215,6 +237,7 @@ export class LifeOSRuntime {
     this.telemetry["index.rebuildCompletedAt"] = Date.now();
     this.invalidateQueryCache("rebuild-all");
     await this.store.setMeta("storeBackend", this.storeBackend);
+    this.scheduleIndexSnapshotWrite("rebuild-all");
     this.recordTrace({ scope: "runtime", event: "rebuildAll.end", durationMs: elapsedMs(startedAt) });
   }
 
@@ -232,7 +255,27 @@ export class LifeOSRuntime {
     const snapshot = await this.source.readFile(file.path);
     await this.indexer.reindexSnapshot(snapshot);
     await this.refreshDirtyProjections("reindex-current-file");
+    this.scheduleIndexSnapshotWrite("reindex-current-file");
     return true;
+  }
+
+  async exportIndexSnapshotManifest(reason = "manual"): Promise<boolean> {
+    if (!this.started) await this.start();
+    const manifest = await this.snapshotService.exportManifest(this.store, reason);
+    this.latestSnapshotDiagnostics = await this.snapshotService.diagnostics();
+    this.latestSnapshotComparison = this.snapshotService.compare(manifest, this.source.listMarkdownFiles());
+    this.telemetry["index.snapshotExists"] = !!manifest;
+    this.telemetry["index.snapshotLastWriteAt"] = Date.now();
+    this.telemetry["index.snapshotFileCount"] = manifest?.files.length ?? 0;
+    this.recordTrace({
+      scope: "snapshot",
+      event: "export",
+      details: {
+        reason,
+        files: manifest?.files.length ?? 0
+      }
+    });
+    return !!manifest;
   }
 
   async ensureFresh(reason = "query", options: EnsureFreshOptions = {}): Promise<void> {
@@ -257,6 +300,7 @@ export class LifeOSRuntime {
           this.telemetry["index.backgroundScanMs"] = elapsedMs(startedAt);
           this.telemetry["index.backgroundTotalMs"] = elapsedMs(startedAt);
           this.telemetry["index.backgroundScanCompletedAt"] = Date.now();
+          this.scheduleIndexSnapshotWrite("background-scan");
           this.recordTrace({ scope: "runtime", event: "backgroundScan.end", durationMs: elapsedMs(startedAt) });
         })
         .catch((error) => {
@@ -285,9 +329,24 @@ export class LifeOSRuntime {
       applicationContracts: this.applicationContracts.diagnostics(),
       applicationPackages: this.appPackages.diagnostics(),
       storeBackend: this.storeBackend,
+      indexSnapshot: await this.indexSnapshotDiagnostics(),
+      indexSnapshotComparison: this.latestSnapshotComparison ?? undefined,
       telemetry: { ...this.telemetry },
       debugTrace: this.trace.snapshot(80)
     });
+  }
+
+  async indexSnapshotDiagnostics(): Promise<IndexSnapshotDiagnostics> {
+    if (!this.snapshotService) {
+      return {
+        path: ".lifeos/index-snapshots/lifeos-index-manifest.json",
+        exists: false,
+        compatible: false,
+        reason: "runtime-not-started"
+      };
+    }
+    this.latestSnapshotDiagnostics = await this.snapshotService.diagnostics();
+    return this.latestSnapshotDiagnostics;
   }
 
   async compareLegacy() {
@@ -361,6 +420,7 @@ export class LifeOSRuntime {
     } else {
       await this.indexer.reindexSourcePaths(affectedSourcePaths);
     }
+    this.scheduleIndexSnapshotWrite(`contract:${change.type}`);
     this.invalidateQueryCache(`contract:${change.type}`);
   }
 
@@ -412,8 +472,23 @@ export class LifeOSRuntime {
     const storedFiles = await this.store.listSourceFiles();
     const storedByPath = new Map(storedFiles.map((file) => [file.path, file]));
     const hasIndexedFiles = storedFiles.some((file) => file.status === "indexed");
+    await this.refreshIndexSnapshotState(currentFiles);
     if (!hasIndexedFiles) {
-      this.recordTrace({ scope: "dirty", event: "startupRecover.skip", details: { reason: "no-indexed-files" } });
+      if (this.latestSnapshotDiagnostics?.exists) {
+        for (const file of currentFiles) this.markSourceDirty(file, "startup-snapshot-db-empty");
+        this.telemetry["index.startupRecoveredDirtyFiles"] = currentFiles.length;
+        this.telemetry["index.startupRecoveredDeletedFiles"] = 0;
+        this.telemetry["index.startupRecoverMs"] = elapsedMs(startedAt);
+        this.telemetry["index.startupRecoverReason"] = "db-empty-manifest-present";
+        this.recordTrace({
+          scope: "dirty",
+          event: "startupRecover.end",
+          durationMs: elapsedMs(startedAt),
+          details: { recovered: currentFiles.length, deleted: 0, currentFiles: currentFiles.length, storedFiles: 0, reason: "db-empty-manifest-present" }
+        });
+        return;
+      }
+      this.recordTrace({ scope: "dirty", event: "startupRecover.skip", details: { reason: "no-indexed-files-no-snapshot" } });
       return;
     }
 
@@ -508,6 +583,68 @@ export class LifeOSRuntime {
     }
   }
 
+  private scheduleIndexSnapshotWrite(reason: string): void {
+    if (!this.snapshotService) return;
+    if (this.snapshotWriteTimer) clearTimeout(this.snapshotWriteTimer);
+    this.snapshotWriteTimer = setTimeout(() => {
+      this.snapshotWriteTimer = null;
+      this.snapshotWriteTask = (async () => {
+        const startedAt = perfNow();
+        try {
+          const manifest = await this.snapshotService.exportManifest(this.store, reason);
+          this.latestSnapshotDiagnostics = await this.snapshotService.diagnostics();
+          this.latestSnapshotComparison = this.snapshotService.compare(manifest, this.source.listMarkdownFiles());
+          this.telemetry["index.snapshotExists"] = !!manifest;
+          this.telemetry["index.snapshotFileCount"] = manifest?.files.length ?? 0;
+          this.telemetry["index.snapshotWriteMs"] = elapsedMs(startedAt);
+          this.telemetry["index.snapshotLastWriteAt"] = Date.now();
+          this.telemetry["index.snapshotLastReason"] = reason;
+          this.recordTrace({
+            scope: "snapshot",
+            event: "write.end",
+            durationMs: elapsedMs(startedAt),
+            details: { reason, files: manifest?.files.length ?? 0 }
+          });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          this.telemetry["index.snapshotWriteError"] = message;
+          this.recordTrace({ scope: "snapshot", event: "write.error", details: { reason, message } });
+        }
+      })().finally(() => {
+        this.snapshotWriteTask = null;
+      });
+    }, 1500);
+    this.recordTrace({ scope: "snapshot", event: "write.scheduled", details: { reason, delayMs: 1500 } });
+  }
+
+  private async refreshIndexSnapshotState(currentFiles = this.source.listMarkdownFiles()): Promise<void> {
+    if (!this.snapshotService) return;
+    const manifest = await this.snapshotService.readManifest().catch((error) => {
+      this.telemetry["index.snapshotReadError"] = error instanceof Error ? error.message : String(error);
+      return null;
+    });
+    this.latestSnapshotDiagnostics = await this.snapshotService.diagnostics();
+    this.latestSnapshotComparison = this.snapshotService.compare(manifest, currentFiles);
+    this.telemetry["index.snapshotExists"] = this.latestSnapshotDiagnostics.exists;
+    this.telemetry["index.snapshotCompatible"] = this.latestSnapshotDiagnostics.compatible;
+    this.telemetry["index.snapshotChangedFiles"] = this.latestSnapshotComparison.changed;
+    this.telemetry["index.snapshotDeletedFiles"] = this.latestSnapshotComparison.deleted;
+    this.telemetry["index.snapshotAddedFiles"] = this.latestSnapshotComparison.added;
+    this.telemetry["index.snapshotChangedRatio"] = this.latestSnapshotComparison.changedRatio;
+    this.recordTrace({
+      scope: "snapshot",
+      event: "compare",
+      details: {
+        exists: this.latestSnapshotDiagnostics.exists,
+        compatible: this.latestSnapshotDiagnostics.compatible,
+        changed: this.latestSnapshotComparison.changed,
+        deleted: this.latestSnapshotComparison.deleted,
+        added: this.latestSnapshotComparison.added,
+        changedRatio: this.latestSnapshotComparison.changedRatio
+      }
+    });
+  }
+
   private clearDirtySourceFile(path: string): void {
     this.dirtySourceFiles.delete(path);
     this.telemetry["index.dirtyFiles"] = this.dirtySourceFiles.size;
@@ -550,6 +687,7 @@ export class LifeOSRuntime {
       this.telemetry["index.lazyFlushMs"] = elapsedMs(startedAt);
       this.telemetry["index.lazyFlushReason"] = reason;
       this.telemetry["index.lazyFlushCompletedAt"] = Date.now();
+      this.scheduleIndexSnapshotWrite(`dirty:${reason}`);
       this.recordTrace({ scope: "dirty", event: "flush.end", durationMs: elapsedMs(startedAt), details: { reason, files: paths.length, mode: "foreground" } });
       return;
     }
@@ -575,6 +713,7 @@ export class LifeOSRuntime {
       this.telemetry["index.lazyFlushMs"] = elapsedMs(startedAt);
       this.telemetry["index.lazyFlushReason"] = reason;
       this.telemetry["index.lazyFlushCompletedAt"] = Date.now();
+      this.scheduleIndexSnapshotWrite(`dirty:${reason}`);
       this.recordTrace({ scope: "dirty", event: "flush.end", durationMs: elapsedMs(startedAt), details: { reason, files: paths.length } });
     })().finally(() => {
       this.lazyFlushTask = null;
@@ -598,6 +737,7 @@ export class LifeOSRuntime {
       this.recordTrace({ scope: "runtime", event: "deleteFile", path });
       await this.indexer.deleteFile(path);
       await this.refreshDirtyProjections("vault-delete");
+      this.scheduleIndexSnapshotWrite("vault-delete");
       if (enqueueAfter) this.markSourceDirty(enqueueAfter, "vault.rename");
     } catch (error) {
       this.telemetry["index.vaultDeleteError"] = String(error instanceof Error ? error.message : error);

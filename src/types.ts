@@ -226,6 +226,32 @@ export interface DiagnosticsSnapshot extends IndexStats {
     warnings: string[];
   };
   storeBackend?: "indexeddb" | "memory";
+  indexSnapshot?: {
+    path: string;
+    exists: boolean;
+    compatible: boolean;
+    reason?: string;
+    snapshotVersion?: number;
+    pluginVersion?: string;
+    schemaVersion?: number;
+    parserVersion?: string;
+    contractFingerprint?: string;
+    createdAt?: number;
+    fileCount?: number;
+    stats?: IndexStats;
+    lastWriteAt?: number;
+    lastWriteReason?: string;
+    lastWriteError?: string;
+  };
+  indexSnapshotComparison?: {
+    compatible: boolean;
+    reason?: string;
+    changed: number;
+    deleted: number;
+    added: number;
+    totalMarkdown: number;
+    changedRatio: number;
+  };
   queuePending: number;
   queueCompleted: number;
   queueRunning?: boolean;

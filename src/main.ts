@@ -101,6 +101,15 @@ export default class LifeOSPlugin extends Plugin {
       name: "LifeOS: export diagnostics",
       callback: () => this.exportDiagnostics()
     });
+    this.addCommand({
+      id: "lifeos-export-index-snapshot-manifest",
+      name: "LifeOS: export index snapshot manifest",
+      callback: async () => {
+        if (!this.runtime.status().started) await this.runtime.start();
+        const ok = await this.runtime.exportIndexSnapshotManifest("manual-command");
+        new Notice(ok ? "LifeOS index snapshot manifest exported" : "LifeOS index snapshot manifest unavailable");
+      }
+    });
 
     this.registerMarkdownCodeBlockProcessor("lifeos-view", async (source, el) => {
       if (!this.runtime.status().started) await this.runtime.start();
@@ -304,6 +313,8 @@ export default class LifeOSPlugin extends Plugin {
 
     const snapshot = await run("runtime.diagnostics", () => this.runtime.diagnostics());
     if (snapshot) report.snapshot = snapshot;
+    const indexSnapshot = await run("indexSnapshot.diagnostics", () => this.runtime.indexSnapshotDiagnostics());
+    if (indexSnapshot) report.indexSnapshot = indexSnapshot;
 
     const sourceFiles = await run("store.listSourceFiles", () => this.runtime.store.listSourceFiles()) ?? [];
     const objects = await run("store.queryObjects", () => this.runtime.store.queryObjects({})) ?? [];

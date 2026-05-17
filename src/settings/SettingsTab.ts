@@ -32,6 +32,7 @@ function renderRuntimeSettings(containerEl: HTMLElement, plugin: LifeOSPlugin): 
       }));
   new Setting(panel)
     .setName("Enable background index")
+    .setDesc("Controls the initial vault scan after startup. Live vault changes still sync when this is off.")
     .addToggle((toggle) => toggle
       .setValue(plugin.settings.enableBackgroundIndex)
       .onChange(async (value) => {

@@ -167,6 +167,56 @@ describe("Contract hot-swap", () => {
     assert.equal(traceEvents.includes("indexer.debounce.flush"), true);
   });
 
+  it("keeps live vault sync even when background indexing is disabled", async () => {
+    const snapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- Review MOOD:good\n  - 1, 1\n");
+    const source = new EventSourceAdapter([snapshot]);
+    const runtime = new LifeOSRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId: `live-sync-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: "lifeos-apps"
+    });
+    runtime.source = source;
+
+    await runtime.start();
+    assert.equal((await runtime.store.listSourceFiles()).length, 0);
+
+    source.emit({ type: "modify", file: source.listMarkdownFiles()[0] });
+    await waitFor(async () => (await runtime.store.getSourceFile(snapshot.path))?.status === "indexed");
+
+    await runtime.stop();
+  });
+
+  it("coalesces many file updates into a single drain pass", async () => {
+    const store = new MemoryIndexStore();
+    await store.open();
+    const snapshots = Array.from({ length: 40 }, (_, index) => snapshotFromMarkdown(`journal/file-${index}.md`, `- item ${index}\n`));
+    const source = new SnapshotSourceAdapter(snapshots);
+    const traceEvents: string[] = [];
+    const indexer = new SourceIndexer({
+      source,
+      store,
+      parser: new MarkdownParserRuntime(),
+      contracts: new ContractRegistry(),
+      batchSize: 10,
+      trace: (event) => traceEvents.push(`${event.scope}.${event.event}`),
+      getDiagnosticsBase: diagnosticsBase
+    });
+
+    for (const file of source.listMarkdownFiles()) {
+      indexer.enqueueFile(file, 1);
+    }
+
+    await waitFor(async () => {
+      const indexed = (await store.listSourceFiles()).filter((file) => file.status === "indexed").length;
+      return indexed === snapshots.length && traceEvents.includes("indexer.drain.end");
+    });
+    assert.equal(traceEvents.filter((event) => event === "indexer.drain.start").length, 1);
+    assert.equal(traceEvents.filter((event) => event === "indexer.drain.end").length, 1);
+  });
+
   it("exposes runtime registerContract API and unregister cleanup removes derived extensions", async () => {
     const snapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- Review MOOD:good\n  - 1, 1\n");
     const runtime = new LifeOSRuntime({} as never, {
@@ -352,6 +402,49 @@ class MutableSnapshotSourceAdapter implements SourceAdapter {
 
   onVaultEvent(_callback: (event: VaultEvent) => void): () => void {
     return () => {};
+  }
+}
+
+class EventSourceAdapter implements SourceAdapter {
+  private readonly snapshots: Map<string, MarkdownFileSnapshot>;
+  private callback: ((event: VaultEvent) => void) | null = null;
+
+  constructor(snapshots: MarkdownFileSnapshot[]) {
+    this.snapshots = new Map(snapshots.map((snapshot) => [snapshot.path, snapshot]));
+  }
+
+  emit(event: VaultEvent): void {
+    this.callback?.(event);
+  }
+
+  listMarkdownFiles(): SourceFileInfo[] {
+    return [...this.snapshots.values()].map((snapshot) => ({
+      path: snapshot.path,
+      basename: snapshot.basename,
+      extension: "md",
+      stat: snapshot.stat
+    }));
+  }
+
+  async readFile(path: string): Promise<MarkdownFileSnapshot> {
+    const snapshot = this.snapshots.get(path);
+    if (!snapshot) throw new Error(`Missing test snapshot: ${path}`);
+    return snapshot;
+  }
+
+  statFile(path: string): SourceFileInfo | null {
+    return this.listMarkdownFiles().find((file) => file.path === path) ?? null;
+  }
+
+  getCurrentFile(): SourceFileInfo | null {
+    return this.listMarkdownFiles()[0] ?? null;
+  }
+
+  onVaultEvent(callback: (event: VaultEvent) => void): () => void {
+    this.callback = callback;
+    return () => {
+      if (this.callback === callback) this.callback = null;
+    };
   }
 }
 

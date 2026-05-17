@@ -58,10 +58,6 @@ export class ObsidianSourceAdapter implements SourceAdapter {
         if (info || oldPath.endsWith(".md")) {
           callback({ type: "rename", file: info ?? fallbackInfo(oldPath), oldPath });
         }
-      }),
-      this.app.metadataCache.on("resolve", (file) => {
-        const info = markdownInfo(file);
-        if (info) callback({ type: "modify", file: info });
       })
     ];
     return () => {

@@ -405,10 +405,10 @@ export class LifeOSRuntime {
       return;
     }
     if (event.type === "rename") {
-      void this.handleDeletedFile(event.oldPath, this.settings.enableBackgroundIndex ? event.file : null);
+      void this.handleDeletedFile(event.oldPath, event.file);
       return;
     }
-    if (this.settings.enableBackgroundIndex) this.indexer.enqueueFile(event.file);
+    this.indexer.enqueueFile(event.file);
   }
 
   private recordTrace(entry: Omit<DiagnosticTraceEvent, "time"> & { time?: number }): void {

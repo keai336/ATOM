@@ -34,11 +34,13 @@ export type IndexStatusListener = (state: IndexerQueueState) => void;
 
 export class SourceIndexer {
   private static readonly DEFAULT_DEBOUNCE_MS = 350;
+  private static readonly DEFAULT_DRAIN_DELAY_MS = 25;
   private readonly parser: MarkdownParserRuntime;
   private readonly contracts: ContractRegistry;
   private readonly queue: IndexQueue<SourceFileInfo | MarkdownFileSnapshot>;
   private readonly scheduled = new Map<string, ScheduledSourceFile>();
   private readonly listeners = new Set<IndexStatusListener>();
+  private drainTimer: ReturnType<typeof setTimeout> | null = null;
   private state: IndexerQueueState = {
     pending: 0,
     running: false,
@@ -141,7 +143,7 @@ export class SourceIndexer {
       this.queue.enqueue(file);
       this.syncQueueState();
       this.trace("indexer", "enqueue.immediate", { path: file.path });
-      void this.drainQueue();
+      this.scheduleDrain(0);
       return;
     }
     this.scheduleSourceFile(file, debounceMs);
@@ -203,6 +205,10 @@ export class SourceIndexer {
 
   private async drainQueue(): Promise<void> {
     const started = Date.now();
+    if (this.drainTimer) {
+      clearTimeout(this.drainTimer);
+      this.drainTimer = null;
+    }
     this.trace("indexer", "drain.start", { details: { pending: this.queue.state().pending } });
     try {
       await this.queue.drain(async (item) => {
@@ -233,6 +239,9 @@ export class SourceIndexer {
         durationMs: this.state.lastIndexDuration,
         details: { pending: this.queue.state().pending, completed: this.queue.state().completed }
       });
+      if (this.queue.state().pending > 0 || this.scheduled.size > 0) {
+        this.scheduleDrain();
+      }
     }
   }
 
@@ -313,7 +322,15 @@ export class SourceIndexer {
     this.queue.enqueue(scheduled.file);
     this.syncQueueState();
     this.trace("indexer", "debounce.flush", { path });
-    await this.drainQueue();
+    this.scheduleDrain();
+  }
+
+  private scheduleDrain(delayMs = SourceIndexer.DEFAULT_DRAIN_DELAY_MS): void {
+    if (this.drainTimer) return;
+    this.drainTimer = setTimeout(() => {
+      this.drainTimer = null;
+      void this.drainQueue();
+    }, delayMs);
   }
 
   private clearScheduledFile(path: string): void {

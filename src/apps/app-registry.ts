@@ -1,4 +1,4 @@
-import type { LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
+import type { ContractTemplateSpec, LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
 import type { AtomTypeDefinition, ObjectTypeDefinition } from "../parser/registries";
 import { financeAppPackage } from "./finance";
 import { financeSuiteAppPackage } from "./finance-suite";
@@ -54,6 +54,21 @@ export interface AppPackageScript {
   path: string;
   kind: "register" | "runtime-contract" | "application-contract" | "view" | "projection" | "template" | "utility";
   description: string;
+}
+
+export interface AppPackageTemplateRef {
+  appId: string;
+  appTitle: string;
+  contractId: string;
+  contractLabel: string;
+  id: string;
+  localId: string;
+  label: string;
+  description: string;
+  kind: ContractTemplateSpec["kind"];
+  target: ContractTemplateSpec["target"];
+  fields?: ContractTemplateSpec["fields"];
+  preview?: string;
 }
 
 export interface AppPackageManifest {
@@ -152,6 +167,32 @@ export class AppPackageRegistry {
     return [...this.packages.values()].sort((left, right) => left.id.localeCompare(right.id));
   }
 
+  templates(appId?: string): AppPackageTemplateRef[] {
+    const packages = appId ? [this.get(appId)].filter(Boolean) as AppPackageManifest[] : this.list();
+    const resolved: AppPackageTemplateRef[] = [];
+    for (const app of packages) {
+      for (const localId of app.templates) {
+        const found = this.findTemplate(app, localId);
+        if (!found) continue;
+        resolved.push({
+          appId: app.id,
+          appTitle: app.title,
+          contractId: found.contract.id,
+          contractLabel: found.contract.label,
+          id: `${found.contract.id}:${found.template.id}`,
+          localId: found.template.id,
+          label: found.template.label,
+          description: found.template.description,
+          kind: found.template.kind,
+          target: found.template.target,
+          fields: found.template.fields,
+          preview: found.template.preview
+        });
+      }
+    }
+    return resolved.sort((left, right) => left.appTitle.localeCompare(right.appTitle) || left.label.localeCompare(right.label));
+  }
+
   get(id: string): AppPackageManifest | null {
     return this.packages.get(normalizeId(id)) ?? null;
   }
@@ -205,9 +246,14 @@ export class AppPackageRegistry {
         addNode({ id: `view:${view}`, kind: "view", label: view });
         addEdge(`app:${app.id}`, `view:${view}`, "owns-view", "view");
       }
-      for (const template of app.templates) {
-        addNode({ id: `template:${template}`, kind: "template", label: template });
-        addEdge(`app:${app.id}`, `template:${template}`, "owns-template", "template");
+      for (const template of this.templates(app.id)) {
+        addNode({
+          id: `template:${template.id}`,
+          kind: "template",
+          label: template.label,
+          description: `${template.appTitle} / ${template.contractLabel}`
+        });
+        addEdge(`app:${app.id}`, `template:${template.id}`, "owns-template", template.localId);
       }
       for (const script of app.scripts ?? []) {
         addNode({ id: `script:${app.id}:${script.id}`, kind: "script", label: script.path, description: script.description });
@@ -238,6 +284,20 @@ export class AppPackageRegistry {
       warningCount: warnings.length,
       warnings
     };
+  }
+
+  private findTemplate(app: AppPackageManifest, localId: string): { contract: LifeOSApplicationContractDefinition; template: ContractTemplateSpec } | null {
+    const normalizedLocalId = normalizeId(localId);
+    for (const contractId of app.contracts) {
+      const contract = this.contractIndex.get(normalizeId(contractId));
+      if (!contract) continue;
+      for (const template of contract.templates) {
+        if (normalizeId(template.id) === normalizedLocalId || normalizeId(`${contract.id}:${template.id}`) === normalizedLocalId) {
+          return { contract, template };
+        }
+      }
+    }
+    return null;
   }
 }
 
@@ -337,6 +397,7 @@ function normalizePackage(manifest: AppPackageManifest): AppPackageManifest {
     atomRefs: manifest.atomRefs.map(normalizeId),
     objectRefs: manifest.objectRefs.map(normalizeId),
     contracts: manifest.contracts.map(normalizeId),
+    templates: manifest.templates.map(normalizeId),
     scripts: (manifest.scripts ?? []).map((script) => ({ ...script, id: normalizeId(script.id) }))
   };
 }
@@ -360,6 +421,9 @@ function validatePackage(
   for (const contractId of manifest.contracts) {
     if (!contracts.has(contractId)) warnings.push(`${manifest.id}: missing application contract ${contractId}.`);
   }
+  for (const templateId of manifest.templates) {
+    if (!findTemplateForPackage(manifest, templateId, contracts)) warnings.push(`${manifest.id}: missing template ${templateId}.`);
+  }
   for (const binding of manifest.consumes) {
     if (binding.atomRef && !atoms.has(normalizeId(binding.atomRef))) warnings.push(`${manifest.id}: consume references missing atom ${binding.atomRef}.`);
     if (binding.objectRef && !objects.has(normalizeId(binding.objectRef))) warnings.push(`${manifest.id}: consume references missing object ${binding.objectRef}.`);
@@ -371,6 +435,24 @@ function validatePackage(
     if (!script.description) warnings.push(`${manifest.id}: script ${script.id} needs description.`);
   }
   return warnings;
+}
+
+function findTemplateForPackage(
+  manifest: AppPackageManifest,
+  localId: string,
+  contracts: Map<string, LifeOSApplicationContractDefinition>
+): { contract: LifeOSApplicationContractDefinition; template: ContractTemplateSpec } | null {
+  const normalizedLocalId = normalizeId(localId);
+  for (const contractId of manifest.contracts) {
+    const contract = contracts.get(normalizeId(contractId));
+    if (!contract) continue;
+    for (const template of contract.templates) {
+      if (normalizeId(template.id) === normalizedLocalId || normalizeId(`${contract.id}:${template.id}`) === normalizedLocalId) {
+        return { contract, template };
+      }
+    }
+  }
+  return null;
 }
 
 function consumeTargetId(binding: AppConsumeBinding): string | null {

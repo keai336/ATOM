@@ -10,6 +10,7 @@ export type {
   AppPackageDiagnosticsSnapshot,
   AppPackageGraph,
   AppPackageManifest,
+  AppPackageTemplateRef,
   AppConsumeBinding,
   SharedAtomDefinitionRef,
   SharedObjectDefinitionRef

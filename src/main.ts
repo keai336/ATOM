@@ -10,6 +10,7 @@ import { parseQueryBlock } from "./query/query-parser";
 import { renderQueryError, renderQueryResult } from "./query/query-renderer";
 import { createScriptContext } from "./script/script-context";
 import { ScriptBlockRunner } from "./script/script-runner";
+import type { AppPackageTemplateRef } from "./apps/app-registry";
 import { type LifeOSViewExtension, type LifeOSViewExtensionOptions, parseViewBlock } from "./view/view-registry";
 import { createLifeOSExtensionAPI, type LifeOSExtensionAPI } from "./api";
 
@@ -19,6 +20,7 @@ const CONTRACT_EXPLORER_VIEW_TYPE = "lifeos-contract-explorer";
 export default class LifeOSPlugin extends Plugin {
   settings: LifeOSSettings = DEFAULT_SETTINGS;
   runtime!: LifeOSRuntime;
+  contractExplorerFocusAppId: string | null = null;
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -77,6 +79,11 @@ export default class LifeOSPlugin extends Plugin {
       id: "lifeos-insert-contract-template",
       name: "LifeOS: insert contract template",
       checkCallback: (checking) => this.insertContractTemplate(checking)
+    });
+    this.addCommand({
+      id: "lifeos-insert-app-template",
+      name: "LifeOS: insert app template",
+      checkCallback: (checking) => this.insertAppTemplate(checking)
     });
     this.addCommand({
       id: "lifeos-insert-contract-view",
@@ -183,19 +190,24 @@ export default class LifeOSPlugin extends Plugin {
   private insertContractTemplate(checking: boolean): boolean {
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
     if (!view) return false;
-    if (!checking) new ContractTemplateModal(this, "editor").open();
+    if (!checking) new TemplateInsertModal(this, "contract").open();
+    return true;
+  }
+
+  private insertAppTemplate(checking: boolean): boolean {
+    if (!checking) new TemplateInsertModal(this, "app").open();
     return true;
   }
 
   private insertContractView(checking: boolean): boolean {
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
     if (!view) return false;
-    if (!checking) new ContractTemplateModal(this, "editor", "view").open();
+    if (!checking) new TemplateInsertModal(this, "contract", "editor", "view").open();
     return true;
   }
 
   private createContractObjectNote(): void {
-    new ContractTemplateModal(this, "new-note", "object").open();
+    new TemplateInsertModal(this, "contract", "new-note", "object").open();
   }
 
   async openDiagnostics(): Promise<void> {
@@ -204,7 +216,8 @@ export default class LifeOSPlugin extends Plugin {
     this.app.workspace.revealLeaf(leaf);
   }
 
-  async openContractExplorer(): Promise<void> {
+  async openContractExplorer(focusAppId?: string): Promise<void> {
+    this.contractExplorerFocusAppId = focusAppId?.trim() || null;
     const leaf = this.app.workspace.getLeaf(true);
     await leaf.setViewState({ type: CONTRACT_EXPLORER_VIEW_TYPE, active: true });
     this.app.workspace.revealLeaf(leaf);
@@ -397,18 +410,30 @@ class ContractExplorerView extends ItemView {
     if (!this.plugin.runtime.status().started) await this.plugin.runtime.start();
     await this.plugin.runtime.views.render("contract-explorer", this.containerEl.children[1] as HTMLElement, {
       app: this.plugin.app,
-      consumers: this.plugin.runtime.consumers
+      consumers: this.plugin.runtime.consumers,
+      focusAppId: this.plugin.contractExplorerFocusAppId ?? undefined
     });
   }
 }
 
-class ContractTemplateModal extends Modal {
+type TemplateInsertMode = "contract" | "app";
+
+interface TemplateInsertSpec {
+  id: string;
+  label: string;
+  target: "editor" | "new-note" | "clipboard";
+  fields?: Array<{ name: string; label: string; type: string; description?: string; default?: unknown }>;
+}
+
+class TemplateInsertModal extends Modal {
+  private selectedAppId = "";
   private selectedContractId = "";
   private selectedTemplateId = "";
   private params: Record<string, unknown> = {};
 
   constructor(
     private readonly plugin: LifeOSPlugin,
+    private readonly mode: TemplateInsertMode,
     private readonly target?: "editor" | "new-note" | "clipboard",
     private readonly kind?: "atom" | "object" | "view" | "example" | "migration"
   ) {
@@ -422,7 +447,30 @@ class ContractTemplateModal extends Modal {
   private render(): void {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.createEl("h2", { text: "Insert contract template" });
+    contentEl.createEl("h2", { text: this.mode === "app" ? "Insert app template" : "Insert contract template" });
+    if (this.mode === "app") {
+      const availableTemplates = this.plugin.runtime.appPackages.templates().filter((template) => this.matchesTemplate(template));
+      if (!availableTemplates.length) {
+        contentEl.createDiv({ text: "No matching app templates." });
+        return;
+      }
+      const appIds = [...new Set(availableTemplates.map((template) => template.appId))];
+      if (!this.selectedAppId || !appIds.includes(this.selectedAppId)) {
+        this.selectedAppId = appIds[0] ?? "";
+      }
+      const appTemplates = availableTemplates.filter((template) => template.appId === this.selectedAppId);
+      if (!this.selectedTemplateId || !appTemplates.some((template) => template.id === this.selectedTemplateId)) {
+        this.selectedTemplateId = appTemplates[0]?.id ?? "";
+        this.params = {};
+      }
+      const selectedTemplate = appTemplates.find((template) => template.id === this.selectedTemplateId) ?? appTemplates[0];
+      if (!selectedTemplate) return;
+      this.renderAppSelectors(contentEl, appIds, appTemplates, selectedTemplate);
+      this.renderTemplateFields(contentEl, selectedTemplate, selectedTemplate.id);
+      this.renderPreviewAndAction(contentEl, selectedTemplate);
+      return;
+    }
+
     const contracts = this.plugin.runtime.applicationContracts.list().filter((contract) =>
       contract.templates.some((template) => this.matchesTemplate(template))
     );
@@ -440,6 +488,8 @@ class ContractTemplateModal extends Modal {
       this.params = {};
     }
     const selectedTemplate = templates.find((template) => template.id === this.selectedTemplateId) ?? templates[0];
+    if (!selectedTemplate) return;
+    const selectedResolvedTemplate = resolvedTemplate(selectedContract.id, selectedTemplate);
 
     new Setting(contentEl)
       .setName("Contract")
@@ -466,7 +516,42 @@ class ContractTemplateModal extends Modal {
         });
       });
 
-    for (const field of selectedTemplate.fields ?? []) {
+    this.renderTemplateFields(contentEl, selectedTemplate, selectedResolvedTemplate.id);
+    this.renderPreviewAndAction(contentEl, selectedResolvedTemplate);
+  }
+
+  private renderAppSelectors(contentEl: HTMLElement, appIds: string[], appTemplates: AppPackageTemplateRef[], selectedTemplate: AppPackageTemplateRef): void {
+    new Setting(contentEl)
+      .setName("App")
+      .addDropdown((dropdown) => {
+        for (const appId of appIds) {
+          const app = this.plugin.runtime.appPackages.get(appId);
+          dropdown.addOption(appId, app?.title ?? appId);
+        }
+        dropdown.setValue(this.selectedAppId);
+        dropdown.onChange((value) => {
+          this.selectedAppId = value;
+          this.selectedTemplateId = "";
+          this.params = {};
+          this.render();
+        });
+      });
+
+    new Setting(contentEl)
+      .setName("Template")
+      .addDropdown((dropdown) => {
+        for (const template of appTemplates) dropdown.addOption(template.id, `${template.label} (${template.kind})`);
+        dropdown.setValue(selectedTemplate.id);
+        dropdown.onChange((value) => {
+          this.selectedTemplateId = value;
+          this.params = {};
+          this.render();
+        });
+      });
+  }
+
+  private renderTemplateFields(contentEl: HTMLElement, template: TemplateInsertSpec, templateId: string): void {
+    for (const field of template.fields ?? []) {
       const current = this.params[field.name] ?? defaultModalFieldValue(field.default);
       this.params[field.name] = current;
       new Setting(contentEl)
@@ -476,21 +561,23 @@ class ContractTemplateModal extends Modal {
           text.setValue(String(current ?? ""));
           text.onChange((value) => {
             this.params[field.name] = field.type === "number" ? Number(value) : value;
-            this.updatePreview(selectedContract.id, selectedTemplate.id);
+            this.updatePreview(templateId);
           });
         });
     }
+  }
 
+  private renderPreviewAndAction(contentEl: HTMLElement, template: TemplateInsertSpec): void {
     const preview = contentEl.createEl("pre", { cls: "lifeos-contract-template-preview" });
     preview.setAttribute("data-preview", "1");
-    void this.updatePreview(selectedContract.id, selectedTemplate.id);
+    void this.updatePreview(template.id);
 
     new Setting(contentEl)
       .addButton((button) => button
-        .setButtonText(selectedTemplate.target === "new-note" || this.target === "new-note" ? "Create" : "Insert")
+        .setButtonText(template.target === "new-note" || this.target === "new-note" ? "Create" : "Insert")
         .setCta()
         .onClick(async () => {
-          await this.plugin.insertRenderedContractTemplate(`${selectedContract.id}:${selectedTemplate.id}`, this.params, this.target);
+          await this.plugin.insertRenderedContractTemplate(template.id, this.params, this.target);
           this.close();
         }));
   }
@@ -503,17 +590,24 @@ class ContractTemplateModal extends Modal {
     return true;
   }
 
-  private async updatePreview(contractId: string, templateId: string): Promise<void> {
+  private async updatePreview(templateId: string): Promise<void> {
     const preview = this.contentEl.querySelector("[data-preview='1']");
     if (!preview) return;
     try {
-      preview.textContent = await this.plugin.runtime.applicationContracts.renderTemplate(`${contractId}:${templateId}`, this.params, {
+      preview.textContent = await this.plugin.runtime.applicationContracts.renderTemplate(templateId, this.params, {
         currentPath: this.plugin.app.workspace.getActiveFile()?.path
       });
     } catch (error) {
       preview.textContent = error instanceof Error ? error.message : String(error);
     }
   }
+}
+
+function resolvedTemplate(contractId: string, template: { id: string; label: string; target: "editor" | "new-note" | "clipboard"; fields?: Array<{ name: string; label: string; type: string; description?: string; default?: unknown }> }): TemplateInsertSpec {
+  return {
+    ...template,
+    id: `${contractId}:${template.id}`
+  };
 }
 
 function defaultModalFieldValue(value: unknown): unknown {

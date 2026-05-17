@@ -110,6 +110,20 @@ describe("app package registry", () => {
     }
   });
 
+  it("resolves app-owned templates for command insertion", () => {
+    const registry = createDefaultAppPackageRegistry({
+      atomTypes: createDefaultAtomRegistry().list(),
+      objectTypes: createDefaultObjectRegistry().list(),
+      contracts: createDefaultApplicationContractRegistry().list()
+    });
+
+    const walletTemplates = registry.templates("wallet");
+    assert.ok(walletTemplates.length >= 3);
+    assert.ok(walletTemplates.some((template) => template.id === "wallet:wallet.bill.minimal"));
+    assert.ok(walletTemplates.some((template) => template.id === "wallet:wallet.object"));
+    assert.ok(walletTemplates.every((template) => template.appId === "wallet" && template.appTitle.length > 0));
+  });
+
   it("warns when an app package references a missing shared atom", () => {
     const registry = new AppPackageRegistry();
     const manifest: AppPackageManifest = {

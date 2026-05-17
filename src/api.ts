@@ -3,7 +3,8 @@ import type {
   AppContractQueryPlan,
   AppPackageDiagnosticsSnapshot,
   AppPackageGraph,
-  AppPackageManifest
+  AppPackageManifest,
+  AppPackageTemplateRef
 } from "./apps/app-registry";
 import type {
   ContractDiagnosticsSnapshot,
@@ -60,6 +61,7 @@ export interface LifeOSApplicationContractAPI {
 export interface LifeOSAppPackageAPI {
   list(): AppPackageManifest[];
   get(id: string): AppPackageManifest | null;
+  templates(appId?: string): AppPackageTemplateRef[];
   diagnostics(id?: string): AppPackageDiagnosticsSnapshot;
   queryPlans(appId?: string): AppContractQueryPlan[];
   graph(appId?: string): AppPackageGraph;
@@ -110,6 +112,7 @@ function createAppPackageAPI(runtime: LifeOSRuntime): LifeOSAppPackageAPI {
   return {
     list: () => runtime.appPackages.list(),
     get: (id) => runtime.appPackages.get(id),
+    templates: (appId) => runtime.appPackages.templates(appId),
     diagnostics: (id) => runtime.appPackages.diagnostics(id),
     queryPlans: (appId) => runtime.appPackages.queryPlans(appId),
     graph: (appId) => runtime.appPackages.graph(appId)

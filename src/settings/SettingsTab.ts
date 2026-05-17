@@ -1,4 +1,5 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
+import { renderAppGraphOverview } from "../apps/app-graph-renderer";
 import type { LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
 import type LifeOSPlugin from "../main";
 import { DEFAULT_SETTINGS } from "./defaults";
@@ -79,7 +80,7 @@ function renderAppPackageSurface(containerEl: HTMLElement, plugin: LifeOSPlugin)
   panel.createDiv({ cls: "lifeos-section-title", text: "Application package graph" });
   panel.createDiv({
     cls: "lifeos-settings-contract-note",
-    text: "Apps reference shared atom/object definitions. Atom definitions are not repeated inside each contract."
+    text: "Apps reference shared atom/object definitions and expose app-owned insertion templates. Atom definitions are not repeated inside each contract."
   });
 
   const metrics = panel.createDiv({ cls: "lifeos-metrics" });
@@ -87,34 +88,16 @@ function renderAppPackageSurface(containerEl: HTMLElement, plugin: LifeOSPlugin)
   renderMetric(metrics, "Atom defs", diagnostics.atomDefinitionCount);
   renderMetric(metrics, "Object defs", diagnostics.objectDefinitionCount);
   renderMetric(metrics, "Consumes", diagnostics.consumeBindingCount);
+  renderMetric(metrics, "Templates", registry.templates().length);
   renderMetric(metrics, "Plans", diagnostics.queryPlanCount);
   renderMetric(metrics, "Warnings", diagnostics.warningCount);
 
-  const atomMap = panel.createDiv({ cls: "lifeos-settings-app-map" });
-  atomMap.createDiv({ cls: "lifeos-section-title", text: "Shared atoms" });
-  for (const atom of registry.listAtoms()) {
-    const apps = registry.appsForAtom(atom.id).map((app) => app.title).join(", ") || "-";
-    atomMap.createDiv({ text: `${atom.label} (${atom.id}) -> ${apps}` });
-  }
-
-  const tableShell = panel.createDiv({ cls: "lifeos-table-scroll" });
-  const table = tableShell.createEl("table", { cls: "lifeos-table" });
-  const head = table.createEl("thead").createEl("tr");
-  for (const label of ["App", "Atom refs", "Object refs", "Consumes", "Resources", "Views", "Scripts", "Docs"]) {
-    head.createEl("th", { text: label });
-  }
-  const body = table.createEl("tbody");
-  for (const appPackage of registry.list()) {
-    const row = body.createEl("tr");
-    row.createEl("td", { text: `${appPackage.title} (${appPackage.id})` });
-    row.createEl("td", { text: appPackage.atomRefs.join(", ") || "-" });
-    row.createEl("td", { text: appPackage.objectRefs.join(", ") || "-" });
-    row.createEl("td", { text: appPackage.consumes.map((item) => consumeLabel(item)).join("; ") || "-" });
-    row.createEl("td", { text: appPackage.resources.join(", ") || "-" });
-    row.createEl("td", { text: appPackage.views.join(", ") || "-" });
-    row.createEl("td", { text: (appPackage.scripts ?? []).map((script) => `${script.kind}:${script.path}`).join(", ") || "-" });
-    row.createEl("td", { text: appPackage.docs.join(", ") || "-" });
-  }
+  renderAppGraphOverview(panel, registry, {
+    title: "App package map",
+    detail: "Each card is one app package. Open an app's graph to inspect its local surface.",
+    compact: true,
+    onOpenApp: (appId) => void plugin.openContractExplorer(appId)
+  });
 }
 
 function renderContractDeliverySurface(containerEl: HTMLElement, plugin: LifeOSPlugin): void {
@@ -164,15 +147,6 @@ function renderContractDeliverySurface(containerEl: HTMLElement, plugin: LifeOSP
     row.createEl("td", { text: contract.templates.map((template) => template.id).join(", ") || "-" });
     row.createEl("td", { text: contract.docs.summary });
   }
-}
-
-function consumeLabel(item: { atomRef?: string; objectRef?: string; extensionRef?: string; resourceRef?: string; relation: string }): string {
-  const target = item.atomRef ? `atom:${item.atomRef}`
-    : item.objectRef ? `object:${item.objectRef}`
-      : item.resourceRef ? `resource:${item.resourceRef}`
-        : item.extensionRef ? `extension:${item.extensionRef}`
-          : "unknown";
-  return `${target}/${item.relation}`;
 }
 
 function renderMetric(container: HTMLElement, label: string, value: number): void {

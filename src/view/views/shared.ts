@@ -489,7 +489,12 @@ function billDisplayTags(atom: AtomRecord): string[] {
   const tags = Array.isArray((atom as AtomRecord & { tags?: string[] }).tags)
     ? (atom as AtomRecord & { tags?: string[] }).tags ?? []
     : [];
-  return tags.map((tag) => String(tag).replace(/^#/, "").trim()).filter((tag) => tag && tag !== "转账");
+  const amount = Number(atom.value?.amount ?? (atom as AtomRecord & { amount?: unknown }).amount ?? 0);
+  const direction = amount > 0 ? "收入" : amount < 0 ? "支出" : "";
+  const wallet = String((atom as AtomRecord & { wallet?: unknown }).wallet ?? "").trim();
+  return [...new Set([direction, ...tags, wallet]
+    .map((tag) => String(tag).replace(/^#/, "").trim())
+    .filter((tag) => tag && tag !== "转账"))];
 }
 
 function sortActivityByRecent<T extends { occurredAt?: number; date?: unknown; sourcePath?: string; line?: number }>(items: T[]): T[] {

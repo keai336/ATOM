@@ -1178,9 +1178,13 @@ function atomFacetList(atom: AtomRecord, key: "tags" | "links"): string[] {
 }
 
 function transactionDisplayTags(atom: AtomRecord, options: TransactionListOptions): string[] {
-  const tags = (options.displayTags?.(atom) ?? atomFacetList(atom, "tags"))
+  const baseTags = options.displayTags?.(atom) ?? atomFacetList(atom, "tags");
+  const amount = Number(atom.value?.amount ?? (atom as AtomRecord & { amount?: unknown }).amount ?? 0);
+  const direction = amount > 0 ? "收入" : amount < 0 ? "支出" : "";
+  const wallet = String((atom as AtomRecord & { wallet?: unknown }).wallet ?? "").trim();
+  const tags = [direction, ...baseTags, wallet]
     .map((tag) => tag.replace(/^#/, "").trim())
-    .filter(Boolean);
+    .filter((tag) => tag && tag !== "转账");
   return [...new Set(tags)];
 }
 

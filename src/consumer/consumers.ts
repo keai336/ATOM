@@ -142,15 +142,17 @@ export class WalletConsumer {
     const atomsById = new Map(atoms.map((atom) => [atom.atomId, atom]));
     const repaymentBills = walletRepaymentBills(walletExtensions, atomsById, tagsByAtom, config);
     const summary = walletSummaryFromExtensions(walletExtensions, config, Date.now(), repaymentBills, atomsById, tagsByAtom);
-    const enrichedAtoms = atoms.map((atom) => ({
-      ...atom,
-      tags: (tagsByAtom.get(atom.atomId) ?? []).map((tag) => tag.tag),
-      links: (linksByAtom.get(atom.atomId) ?? []).map((link) => link.targetName || link.targetPath),
-      date: atom.occurredAt,
-      amount: Number(atom.value.amount ?? 0),
-      time: Number(atom.value.time ?? 0),
-      emotion: Number(atom.value.emotion ?? 0)
-    }));
+    const enrichedAtoms = atoms.map((atom) => {
+      const facet = atomFacetSummary(atom.atomId, tagsByAtom, linksByAtom);
+      return {
+        ...atom,
+        ...facet,
+        date: atom.occurredAt,
+        amount: Number(atom.value.amount ?? 0),
+        time: Number(atom.value.time ?? 0),
+        emotion: Number(atom.value.emotion ?? 0)
+      };
+    });
     const recentBills = enrichedAtoms
       .filter((atom) => atom.atomType === "bill")
       .sort(sortByRecent)
@@ -405,6 +407,8 @@ export class LivingCostConsumer {
         count: items.length,
         activeCount: items.filter((item) => item.isActive).length,
         totalDays: items.reduce((sum, item) => sum + Number(item.days ?? 0), 0),
+        expectedDailyCost: items.filter((item) => item.isActive).reduce((sum, item) => sum + Number(item.dailyCost ?? 0), 0),
+        actualDailyCost: items.filter((item) => item.isActive).reduce((sum, item) => sum + Number(item.todayCost ?? 0), 0),
         activeDailyCost: items.reduce((sum, item) => sum + Number(item.todayCost ?? 0), 0)
       },
       source: "query"
@@ -544,7 +548,7 @@ function configNamespaceForObjectType(objectType?: string): string | null {
   }
 }
 
-async function enrichAtomsWithFacets(store: IndexStore, atoms: AtomRecord[]): Promise<Array<AtomRecord & { tags: string[]; links: string[]; date?: number }>> {
+async function enrichAtomsWithFacets(store: IndexStore, atoms: AtomRecord[]): Promise<Array<AtomRecord & { tags: string[]; links: string[]; wallet?: string; walletPath?: string; date?: number }>> {
   if (!atoms.length) return [];
   const atomIds = atoms.map((atom) => atom.atomId);
   const [tags, links] = await Promise.all([
@@ -555,10 +559,26 @@ async function enrichAtomsWithFacets(store: IndexStore, atoms: AtomRecord[]): Pr
   const linksByAtom = groupBy(links, (link) => link.atomId);
   return atoms.map((atom) => ({
     ...atom,
-    tags: (tagsByAtom.get(atom.atomId) ?? []).map((tag) => tag.tag),
-    links: (linksByAtom.get(atom.atomId) ?? []).map((link) => link.targetName || link.targetPath),
+    ...atomFacetSummary(atom.atomId, tagsByAtom, linksByAtom),
     date: atom.occurredAt
   }));
+}
+
+function atomFacetSummary(
+  atomId: string,
+  tagsByAtom: Map<string, Array<{ tag: string }>>,
+  linksByAtom: Map<string, Array<{ targetName: string; targetPath: string; role?: string }>>
+): { tags: string[]; links: string[]; wallet?: string; walletPath?: string } {
+  const atomLinks = linksByAtom.get(atomId) ?? [];
+  const walletLink = atomLinks.find((link) => link.role === "wallet");
+  const walletPath = walletLink?.targetPath?.trim();
+  const wallet = walletLink?.targetName?.trim() || (walletPath ? basenameWithoutMd(walletPath) : "");
+  return {
+    tags: (tagsByAtom.get(atomId) ?? []).map((tag) => tag.tag),
+    links: atomLinks.map((link) => link.targetName || link.targetPath),
+    wallet: wallet || undefined,
+    walletPath: walletPath || undefined
+  };
 }
 
 async function activityDataset(store: IndexStore, kind: string, atoms: AtomRecord[]): Promise<LifeOSDataset> {

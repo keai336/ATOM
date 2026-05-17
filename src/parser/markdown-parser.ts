@@ -98,32 +98,46 @@ export class MarkdownParserRuntime {
     for (const node of flattenListTree(roots)) {
       const withoutBlock = node.text;
       if (!withoutBlock) continue;
-      if (isValueLine(withoutBlock) || isProtocolOnlyLine(withoutBlock)) continue;
-      const valueChild = node.children.find((child) => isValueLine(child.text));
-      const protocolText = node.children.filter((child) => isProtocolOnlyLine(child.text)).map((child) => child.text).join(" ");
+      const bodyText = stripTaskMarker(withoutBlock);
+      if (isValueLine(bodyText) || isProtocolOnlyLine(bodyText)) continue;
+      const valueChild = node.children.find((child) => isValueLine(stripTaskMarker(child.text)));
+      const protocolText = node.children.filter((child) => isProtocolOnlyLine(stripTaskMarker(child.text))).map((child) => child.text).join(" ");
       const inheritedLinks = nearestAncestorLinks(node);
-      const ownLinks = linkParts(withoutBlock);
-      const hasInlineMoneySignal = hasInlineCurrencyAmount(withoutBlock);
+      const ownLinks = linkParts(bodyText);
+      const hasInlineMoneySignal = hasInlineCurrencyAmount(bodyText);
       const hasInheritedJournalSignal = ancestorHasJournalTag(node);
-      const hasJournalSignal = hasJournalTag(withoutBlock) || hasInheritedJournalSignal || hasInlineMoneySignal;
+      const hasJournalSignal = hasJournalTag(bodyText) || hasInheritedJournalSignal || hasInlineMoneySignal;
       const hasEventSignal = !!valueChild && !hasJournalSignal;
-      const hasLegacyInheritedNoteSignal = inheritedLinks.length > 0 && /<--/.test(withoutBlock);
+      const hasLegacyInheritedNoteSignal = inheritedLinks.length > 0 && /<--/.test(bodyText);
       const defaultLinkedEvent = !hasJournalSignal && !hasEventSignal && (ownLinks.length > 0 || hasLegacyInheritedNoteSignal) && !hasCompleteEventChild(node) && !isSuppressedDetailEvent(node);
-      const rawForContracts = [withoutBlock, valueChild?.text, protocolText].filter(Boolean).join(" ");
+      const rawForContracts = [bodyText, valueChild?.text, protocolText].filter(Boolean).join(" ");
       const atomDefinition = this.atomRegistry.resolve(rawForContracts);
       const hasCustomAtomSignal = atomDefinition.type !== "bill" && atomDefinition.type !== "event";
-      if ((hasJournalTag(withoutBlock) || hasInheritedJournalSignal) && !valueChild && !hasInlineMoneySignal) continue;
+      if ((hasJournalTag(bodyText) || hasInheritedJournalSignal) && !valueChild && !hasInlineMoneySignal) continue;
       if (!hasJournalSignal && !hasEventSignal && !defaultLinkedEvent && !hasCustomAtomSignal) continue;
       const atomType = hasCustomAtomSignal ? atomDefinition.type : hasJournalSignal ? "bill" : "event";
       const atomId = `atom:${stableHashSync(`${snapshot.path}:${node.blockId ?? node.line}:${withoutBlock}:${PARSER_VERSION}`)}`;
+      const ownSemantic = semanticText(bodyText);
       const inheritedDescription = nearestAncestorBusinessDescription(node);
-      const displaySource = displaySourceText(withoutBlock, atomType, node, inheritedLinks);
+      const prefixDescription = atomType === "event" && !ownSemantic ? nearestPlainAncestorDescription(node) : "";
+      const objectLinkCount = objectLinkParts(bodyText).length + inheritedLinks.length;
+      const hasNonValueChildren = node.children.some((child) => !isValueLine(stripTaskMarker(child.text)));
+      const linkOnlyTerminalAtom = !ownSemantic && objectLinkCount > 0 && !hasNonValueChildren;
+      const descriptionDefaulted = atomType === "bill"
+        ? !!valueChild && !ownSemantic && !inheritedDescription && objectLinkCount > 0
+        : !prefixDescription && !ownSemantic && objectLinkCount > 0 && (!!valueChild || (!valueChild && linkOnlyTerminalAtom));
+      const sourceLabel = sourceFileLabel(snapshot);
+      const displaySource = descriptionDefaulted
+        ? sourceFileDisplayRaw(snapshot)
+        : displaySourceText(bodyText, atomType, node, inheritedLinks);
       const displayParts = toDisplayParts(atomType === "bill" && !normalizeText(displaySource) && inheritedDescription
         ? inheritedDescription
         : displaySource);
-      const displayText = atomType === "bill"
-        ? partsToText(displayParts) || inheritedDescription
-        : partsToText(displayParts);
+      const displayText = descriptionDefaulted
+        ? sourceLabel
+        : atomType === "bill"
+          ? partsToText(displayParts) || inheritedDescription
+          : partsToText(displayParts);
       const value = atomType === "bill"
         ? parseBillValue(rawForContracts, valueChild?.text)
         : atomType === "event"
@@ -131,11 +145,13 @@ export class MarkdownParserRuntime {
           : atomDefinition.parseValue(rawForContracts);
       if (atomType === "bill" && !hasNonZeroVector(value)) continue;
       if (atomType === "event" && valueChild && !hasNonZeroVector(value)) continue;
-      const cleanText = atomType === "bill"
-        ? cleanSourceText(withoutBlock, atomType, node) || inheritedDescription
-        : cleanSourceText(withoutBlock, atomType, node);
+      const cleanText = descriptionDefaulted
+        ? sourceLabel
+        : atomType === "bill"
+          ? cleanSourceText(bodyText, atomType, node) || inheritedDescription
+          : cleanSourceText(bodyText, atomType, node);
       if (atomType === "event" && !cleanText && !displayText) continue;
-      if (atomType === "event" && isLinkOnly(withoutBlock) && node.children.some((child) => /<--/.test(child.text))) continue;
+      if (atomType === "event" && isLinkOnly(bodyText) && node.children.some((child) => /<--/.test(stripTaskMarker(child.text)))) continue;
       const atom: AtomRecord = {
         atomId,
         atomType,
@@ -154,7 +170,7 @@ export class MarkdownParserRuntime {
       };
       atoms.push(atom);
       links.push(...extractLinks(atomId, rawForContracts, atomType, inheritedLinks));
-      tags.push(...extractTags(atomId, inheritedTagText(node, withoutBlock)));
+      tags.push(...extractTags(atomId, inheritedTagText(node, bodyText)));
     }
     return { atoms, links, tags };
   }
@@ -364,17 +380,17 @@ function hasInlineCurrencyAmount(text: string): boolean {
 }
 
 function inheritedTagText(node: { parent?: unknown }, text: string): string {
-  const parts = [text];
+  const parts = [stripTaskMarker(text)];
   let parent = (node as { parent?: { text: string; children?: Array<{ text: string }>; parent?: unknown } }).parent;
   while (parent) {
-    if (!hasJournalTag(parent.text) || !hasDirectValueChild(parent)) parts.push(parent.text);
+    if (!hasJournalTag(parent.text) || !hasDirectValueChild(parent)) parts.push(stripTaskMarker(parent.text));
     parent = parent.parent as typeof parent;
   }
   return parts.join(" ");
 }
 
 function cleanSourceText(text: string, atomType: string, node: { parent?: { text: string; parent?: unknown } }): string {
-  const withoutTags = stripTags(stripProtocolText(text));
+  const withoutTags = stripTags(stripProtocolText(stripTaskMarker(text)));
   const withoutLinks = atomType === "bill"
     ? removeWalletAndSourceLinks(withoutTags).replace(/\[\[[^\]]+\]\]/g, "")
     : withoutTags.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, "");
@@ -386,13 +402,27 @@ function cleanSourceText(text: string, atomType: string, node: { parent?: { text
   return normalizeText(withoutLinks);
 }
 
+function sourceFileTarget(snapshot: MarkdownFileSnapshot): string {
+  return String(snapshot.path || "").replace(/\.md$/i, "");
+}
+
+function sourceFileLabel(snapshot: MarkdownFileSnapshot): string {
+  return snapshot.basename || sourceFileTarget(snapshot).split(/[\\/]/).pop() || "";
+}
+
+function sourceFileDisplayRaw(snapshot: MarkdownFileSnapshot): string {
+  const target = sourceFileTarget(snapshot);
+  const label = sourceFileLabel(snapshot);
+  return target ? `[[${target}|${label}]]` : label;
+}
+
 function displaySourceText(
   text: string,
   atomType: string,
   node: { parent?: { text: string; parent?: unknown } },
   inheritedLinks: { target: string; alias?: string; text: string }[]
 ): string {
-  const withoutTags = stripTags(stripProtocolText(text));
+  const withoutTags = stripTags(stripProtocolText(stripTaskMarker(text)));
   if (atomType === "bill") return removeWalletAndSourceLinks(withoutTags);
   if (inheritedLinks.length && !linkParts(withoutTags).length) {
     return normalizeText(`${withoutTags} ${inheritedLinks.map((link) => `[[${link.target}|${link.text}]]`).join(" ")}`);
@@ -408,6 +438,10 @@ function stripTags(text: string): string {
   return text.replace(INLINE_TAG_REGEX, " ");
 }
 
+function stripTaskMarker(text: string): string {
+  return String(text ?? "").replace(/^\s*(?:[-*+]\s*)?\[(?:\s|x|X|\/)\]\s*/, "");
+}
+
 function normalizeText(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
@@ -421,16 +455,31 @@ function removeWalletAndSourceLinks(text: string): string {
     });
 }
 
+function objectLinkParts(text: string): { target: string; alias?: string; text: string }[] {
+  const links: { target: string; alias?: string; text: string }[] = [];
+  const regex = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const before = text.slice(Math.max(0, match.index - 16), match.index).toUpperCase();
+    if (before.includes("SOURCE:")) continue;
+    const target = match[1].trim();
+    const alias = match[2]?.trim();
+    links.push({ target, alias, text: alias ?? target.split(/[\\/]/).pop() ?? target });
+  }
+  return links;
+}
+
 function isLinkOnly(text: string): boolean {
-  return normalizeText(stripTags(text).replace(/\[\[[^\]]+\]\]/g, "")).length === 0 && linkParts(text).length > 0;
+  const normalized = stripTaskMarker(text);
+  return normalizeText(stripTags(normalized).replace(/\[\[[^\]]+\]\]/g, "")).length === 0 && linkParts(normalized).length > 0;
 }
 
 function semanticText(text: string): string {
-  return normalizeText(stripTags(stripProtocolText(text)).replace(/\[\[[^\]]+\]\]/g, ""));
+  return normalizeText(stripTags(stripProtocolText(stripTaskMarker(text))).replace(/\[\[[^\]]+\]\]/g, ""));
 }
 
 function linkLabelText(text: string): string {
-  return normalizeText(stripTags(stripProtocolText(text))
+  return normalizeText(stripTags(stripProtocolText(stripTaskMarker(text)))
     .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_match, target: string, alias: string | undefined) => alias || target.split(/[\\/]/).pop() || target)
     .replace(/[\[\]]/g, " "));
 }
@@ -451,7 +500,7 @@ function isSuppressedDetailEvent(node: { parent?: { text: string; children?: Arr
 function nearestAncestorLinks(node: { parent?: { text: string; parent?: unknown } }): { target: string; alias?: string; text: string }[] {
   let parent = node.parent;
   while (parent) {
-    const links = linkParts(parent.text);
+    const links = objectLinkParts(parent.text);
     if (links.length) return links;
     parent = parent.parent as typeof parent;
   }
@@ -462,7 +511,21 @@ function nearestAncestorBusinessDescription(node: { parent?: { text: string; chi
   let parent = node.parent;
   while (parent) {
     if (hasDirectValueChild(parent)) break;
-    const description = linkLabelText(parent.text);
+    const description = semanticText(parent.text);
+    if (description) return description;
+    parent = parent.parent as typeof parent;
+  }
+  return "";
+}
+
+function nearestPlainAncestorDescription(node: { parent?: { text: string; children?: Array<{ text: string; children?: Array<{ text: string }> }>; parent?: unknown } }): string {
+  let parent = node.parent;
+  while (parent) {
+    if (hasDirectValueChild(parent)) break;
+    if (objectLinkParts(parent.text).length > 0) return "";
+    const nonValueChildren = (parent.children ?? []).filter((child) => !isValueLine(stripTaskMarker(child.text)));
+    if (nonValueChildren.length > 0 && !nonValueChildren.some((child) => hasDirectValueChild(child))) return "";
+    const description = semanticText(parent.text);
     if (description) return description;
     parent = parent.parent as typeof parent;
   }

@@ -96,6 +96,9 @@ export function registerDiagnosticsViews(
       if (snapshot.telemetry) {
         panel.createEl("div", { text: `telemetry ${JSON.stringify(snapshot.telemetry)}` });
       }
+      if (snapshot.debugTrace?.length) {
+        renderRuntimeTrace(container, snapshot);
+      }
       if (snapshot.applicationContracts) {
         panel.createEl("div", { text: `application contracts ${snapshot.applicationContracts.contractCount}; templates ${snapshot.applicationContracts.templateCount}; views ${snapshot.applicationContracts.viewCount}; warnings ${snapshot.applicationContracts.warningCount}` });
       }
@@ -142,6 +145,27 @@ export function registerDiagnosticsViews(
     });
 }
 
+function renderRuntimeTrace(container: HTMLElement, snapshot: DiagnosticsSnapshot): void {
+  const trace = snapshot.debugTrace ?? [];
+  const body = ViewKit.renderModuleShell(container, {
+    title: "Runtime trace",
+    count: trace.length,
+    detail: "recent index, projection, cache, and vault events"
+  });
+  const table = body.createEl("table", { cls: "lifeos-table" });
+  const head = table.createEl("thead").createEl("tr");
+  for (const label of ["Time", "Scope", "Event", "Path", "Duration", "Details"]) head.createEl("th", { text: label });
+  const rows = table.createEl("tbody");
+  for (const item of trace.slice(-40).reverse()) {
+    const row = rows.createEl("tr");
+    row.createEl("td", { text: formatTimestamp(item.time) });
+    row.createEl("td", { text: item.scope });
+    row.createEl("td", { text: item.event });
+    row.createEl("td", { text: item.path ?? "-" });
+    row.createEl("td", { text: item.durationMs === undefined ? "-" : `${item.durationMs}ms` });
+    row.createEl("td", { text: item.details ? JSON.stringify(item.details) : "-" });
+  }
+}
 function renderContractExplorer(container: HTMLElement, registry: ApplicationContractRegistry, inventory?: ContractExplorerInventory): void {
   container.addClass("lifeos-contract-explorer");
   const diagnostics = registry.diagnostics();

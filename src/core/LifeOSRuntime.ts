@@ -5,6 +5,7 @@ import { INDEX_SCHEMA_VERSION, PARSER_VERSION } from "../constants";
 import { createDefaultApplicationContractRegistry, type LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
 import { createDefaultContractRegistry } from "../contracts/builtin-contracts";
 import type { ContractDefinition, ContractRegistryChange } from "../contracts/contract-registry";
+import { RuntimeTraceBuffer } from "../debug/runtime-trace";
 import { diagnosticsSnapshot } from "../diagnostics";
 import type { IndexStore } from "../index/index-store";
 import { CachedIndexStore } from "../index/cached-index-store";
@@ -16,7 +17,7 @@ import { createDefaultProjectionRegistry } from "../projection/builtin-projectio
 import { ProjectionEngine, type ProjectionDefinition, type ProjectionRegistry } from "../projection/projection-engine";
 import { ObsidianSourceAdapter } from "../source/ObsidianSourceAdapter";
 import type { SourceAdapter, SourceFileInfo, VaultEvent } from "../source/SourceAdapter";
-import type { DiagnosticsSnapshot } from "../types";
+import type { DiagnosticTraceEvent, DiagnosticsSnapshot } from "../types";
 import { LifeOSViewExtensionRegistry, type LifeOSViewExtension, type LifeOSViewExtensionOptions, ViewRegistry } from "../view/view-registry";
 import { registerDefaultViews } from "../view/views";
 import type { LifeOSSettings } from "../settings/types";
@@ -58,6 +59,7 @@ export class LifeOSRuntime {
   private readonly contractChangeTasks = new Set<Promise<void>>();
   private readonly registryRebuildTasks = new Set<Promise<void>>();
   private readonly telemetry: Record<string, number | string | boolean> = {};
+  private readonly trace = new RuntimeTraceBuffer(240);
   private queryGeneration = 0;
   private cachedStore!: CachedIndexStore;
 
@@ -86,7 +88,8 @@ export class LifeOSRuntime {
       }),
       contracts: this.contractRegistry,
       batchSize: this.settings.maxIndexBatchSize,
-      afterDrain: () => this.refreshAllProjections("indexer-drain"),
+      afterDrain: () => this.refreshDirtyProjections("indexer-drain"),
+      trace: (entry) => this.recordTrace(entry),
       getDiagnosticsBase: () => ({
         schemaVersion: INDEX_SCHEMA_VERSION,
         parserVersion: PARSER_VERSION,
@@ -138,6 +141,7 @@ export class LifeOSRuntime {
     this.started = true;
     this.telemetry["runtime.startMs"] = elapsedMs(startedAt);
     this.telemetry["runtime.startedAt"] = Date.now();
+    this.recordTrace({ scope: "runtime", event: "start", durationMs: elapsedMs(startedAt), details: { backend: this.storeBackend } });
     if (this.settings.enableBackgroundIndex && !needsRebuild) {
       this.scheduleInitialScan();
     }
@@ -167,16 +171,21 @@ export class LifeOSRuntime {
 
   async rebuildAll(): Promise<void> {
     const startedAt = perfNow();
+    this.recordTrace({ scope: "runtime", event: "rebuildAll.start" });
     this.telemetry["index.rebuildRunning"] = true;
     await this.indexer.fullRebuild();
+    await this.projectionEngine.rebuildAll();
     this.telemetry["index.rebuildScanMs"] = elapsedMs(startedAt);
     this.telemetry["index.rebuildMs"] = elapsedMs(startedAt);
     this.telemetry["index.rebuildRunning"] = false;
     this.telemetry["index.rebuildCompletedAt"] = Date.now();
+    this.invalidateQueryCache("rebuild-all");
     await this.store.setMeta("storeBackend", this.storeBackend);
+    this.recordTrace({ scope: "runtime", event: "rebuildAll.end", durationMs: elapsedMs(startedAt) });
   }
 
   async clearIndex(): Promise<void> {
+    this.recordTrace({ scope: "runtime", event: "clearIndex" });
     await this.store.reset();
     this.invalidateQueryCache("clear");
   }
@@ -184,9 +193,10 @@ export class LifeOSRuntime {
   async reindexCurrentFile(): Promise<boolean> {
     const file = this.source.getCurrentFile();
     if (!file) return false;
+    this.recordTrace({ scope: "runtime", event: "reindexCurrentFile", path: file.path });
     const snapshot = await this.source.readFile(file.path);
     await this.indexer.reindexSnapshot(snapshot);
-    await this.refreshAllProjections("reindex-current-file");
+    await this.refreshDirtyProjections("reindex-current-file");
     return true;
   }
 
@@ -196,14 +206,17 @@ export class LifeOSRuntime {
     window.setTimeout(() => {
       const startedAt = perfNow();
       this.telemetry["index.backgroundScanRunning"] = true;
+      this.recordTrace({ scope: "runtime", event: "backgroundScan.start" });
       void this.indexer.scanVault()
         .then(async () => {
           this.telemetry["index.backgroundScanMs"] = elapsedMs(startedAt);
           this.telemetry["index.backgroundTotalMs"] = elapsedMs(startedAt);
           this.telemetry["index.backgroundScanCompletedAt"] = Date.now();
+          this.recordTrace({ scope: "runtime", event: "backgroundScan.end", durationMs: elapsedMs(startedAt) });
         })
         .catch((error) => {
           this.telemetry["index.backgroundScanError"] = String(error instanceof Error ? error.message : error);
+          this.recordTrace({ scope: "runtime", event: "backgroundScan.error", details: { message: error instanceof Error ? error.message : String(error) } });
           console.error("LifeOS background index failed", error);
         })
         .finally(() => {
@@ -227,7 +240,8 @@ export class LifeOSRuntime {
       applicationContracts: this.applicationContracts.diagnostics(),
       applicationPackages: this.appPackages.diagnostics(),
       storeBackend: this.storeBackend,
-      telemetry: { ...this.telemetry }
+      telemetry: { ...this.telemetry },
+      debugTrace: this.trace.snapshot(80)
     });
   }
 
@@ -295,6 +309,7 @@ export class LifeOSRuntime {
     const affectedSourcePaths = change.type === "unregister"
       ? await this.affectedContractSourcePaths(change.namespace)
       : [];
+    this.recordTrace({ scope: "runtime", event: `contract.${change.type}`, details: { namespace: change.namespace, affectedSourcePaths: affectedSourcePaths.length } });
     await this.store.setMeta("contractFingerprint", this.contractRegistry.fingerprint());
     if (change.type === "register") {
       await this.indexer.reindexAllKnownFiles();
@@ -306,6 +321,7 @@ export class LifeOSRuntime {
 
   private scheduleRegistryRebuild(): void {
     if (!this.started) return;
+    this.recordTrace({ scope: "runtime", event: "registryRebuild.schedule" });
     const task = this.rebuildAll()
       .catch((error) => console.error("LifeOS parser registry rebuild failed", error))
       .finally(() => this.registryRebuildTasks.delete(task));
@@ -331,6 +347,7 @@ export class LifeOSRuntime {
     ));
     const needsRebuild = hasIndexedFiles && (metaMismatch || sourceRecordMismatch);
     this.telemetry["index.startupRebuildRequired"] = needsRebuild;
+    this.recordTrace({ scope: "runtime", event: "startupRebuild.check", details: { needsRebuild, hasIndexedFiles, metaMismatch, sourceRecordMismatch } });
     if (needsRebuild) {
       this.telemetry["index.startupStoredSchemaVersion"] = schemaVersion ?? "missing";
       this.telemetry["index.startupStoredParserVersion"] = parserVersion ?? "missing";
@@ -338,12 +355,17 @@ export class LifeOSRuntime {
     return needsRebuild;
   }
 
-  private async refreshAllProjections(reason: string): Promise<void> {
+  private async refreshDirtyProjections(reason: string): Promise<void> {
     const startedAt = perfNow();
-    await this.projectionEngine.rebuildAll();
+    this.recordTrace({ scope: "projection", event: "dirtyRefresh.start", details: { reason } });
+    const refreshed = await this.projectionEngine.recomputeDirty();
     this.telemetry["projection.fullRefreshMs"] = elapsedMs(startedAt);
     this.telemetry["projection.fullRefreshReason"] = reason;
-    this.invalidateQueryCache(reason);
+    this.telemetry["projection.fullRefreshCount"] = refreshed;
+    this.recordTrace({ scope: "projection", event: "dirtyRefresh.end", durationMs: elapsedMs(startedAt), details: { reason, refreshed } });
+    if (refreshed > 0) {
+      this.invalidateQueryCache(reason);
+    }
   }
 
   private invalidateQueryCache(reason: string): void {
@@ -352,12 +374,14 @@ export class LifeOSRuntime {
     this.telemetry["query.cacheGeneration"] = this.queryGeneration;
     this.telemetry["query.cacheInvalidatedAt"] = Date.now();
     this.telemetry["query.cacheInvalidationReason"] = reason;
+    this.recordTrace({ scope: "query", event: "cache.invalidate", details: { reason, generation: this.queryGeneration } });
   }
 
   private async handleDeletedFile(path: string, enqueueAfter: SourceFileInfo | null = null): Promise<void> {
     try {
+      this.recordTrace({ scope: "runtime", event: "deleteFile", path });
       await this.indexer.deleteFile(path);
-      await this.refreshAllProjections("vault-delete");
+      await this.refreshDirtyProjections("vault-delete");
       if (enqueueAfter) this.indexer.enqueueFile(enqueueAfter);
     } catch (error) {
       this.telemetry["index.vaultDeleteError"] = String(error instanceof Error ? error.message : error);
@@ -375,6 +399,7 @@ export class LifeOSRuntime {
   }
 
   private handleVaultEvent(event: VaultEvent): void {
+    this.recordTrace({ scope: "vault", event: event.type, path: event.file.path, details: event.type === "rename" ? { oldPath: event.oldPath } : undefined });
     if (event.type === "delete") {
       void this.handleDeletedFile(event.file.path);
       return;
@@ -384,6 +409,18 @@ export class LifeOSRuntime {
       return;
     }
     if (this.settings.enableBackgroundIndex) this.indexer.enqueueFile(event.file);
+  }
+
+  private recordTrace(entry: Omit<DiagnosticTraceEvent, "time"> & { time?: number }): void {
+    const recorded = this.trace.record(entry);
+    const countKey = `trace.${recorded.scope}.${recorded.event}.count`;
+    this.telemetry[countKey] = Number(this.telemetry[countKey] ?? 0) + 1;
+    if (recorded.durationMs !== undefined) {
+      this.telemetry[`trace.${recorded.scope}.${recorded.event}.lastMs`] = recorded.durationMs;
+    }
+    if (this.settings.debugMode) {
+      console.debug(`[LifeOS:${recorded.scope}] ${recorded.event}`, recorded);
+    }
   }
 }
 

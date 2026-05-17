@@ -23,6 +23,10 @@ export class IndexQueue<T extends { path: string }> {
     for (const item of items) this.enqueue(item);
   }
 
+  delete(path: string): void {
+    this.pending.delete(path);
+  }
+
   pause(): void {
     this.paused = true;
   }
@@ -68,4 +72,3 @@ export class IndexQueue<T extends { path: string }> {
     }
   }
 }
-

@@ -88,6 +88,85 @@ describe("Contract hot-swap", () => {
     assert.equal((await store.getSourceFile(snapshot.path))?.contractFingerprint, "");
   });
 
+  it("updates source file metadata without reparsing unchanged content", async () => {
+    const store = new MemoryIndexStore();
+    await store.open();
+    const snapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- Review MOOD:good\n  - 1, 1\n");
+    const source = new MutableSnapshotSourceAdapter([snapshot]);
+    const parser = new MarkdownParserRuntime();
+    const parseCalls: string[] = [];
+    const realParse = parser.parse.bind(parser);
+    parser.parse = (async (input) => {
+      parseCalls.push(input.path);
+      return realParse(input);
+    }) as MarkdownParserRuntime["parse"];
+    const traceEvents: string[] = [];
+    const indexer = new SourceIndexer({
+      source,
+      store,
+      parser,
+      contracts: new ContractRegistry(),
+      batchSize: 10,
+      trace: (event) => traceEvents.push(`${event.scope}.${event.event}`),
+      getDiagnosticsBase: diagnosticsBase
+    });
+
+    await indexer.scanVault();
+    assert.equal(parseCalls.length, 1);
+    assert.equal((await store.getSourceFile(snapshot.path))?.mtime, snapshot.stat.mtime);
+
+    const sameContent = snapshotFromMarkdown("journal/2026-05-13.md", "- Review MOOD:good\n  - 1, 1\n");
+    const nextMtime = snapshot.stat.mtime + 1000;
+    const nextSize = snapshot.stat.size + 5;
+    source.setSnapshot(sameContent, { mtime: nextMtime, size: nextSize });
+
+    await indexer.scanVault();
+    assert.equal(parseCalls.length, 1);
+    assert.equal((await store.getSourceFile(snapshot.path))?.mtime, nextMtime);
+    assert.equal((await store.getSourceFile(snapshot.path))?.size, nextSize);
+    assert.equal(traceEvents.includes("indexer.parse.indexed"), true);
+    assert.equal(traceEvents.includes("indexer.skip.hashUpdateMetadata"), true);
+  });
+
+  it("debounces rapid writes per file before queueing a reindex", async () => {
+    const store = new MemoryIndexStore();
+    await store.open();
+    const first = snapshotFromMarkdown("journal/2026-05-13.md", "- Review MOOD:good\n  - 1, 1\n");
+    const source = new MutableSnapshotSourceAdapter([first]);
+    const parser = new MarkdownParserRuntime();
+    const parseCalls: string[] = [];
+    const realParse = parser.parse.bind(parser);
+    parser.parse = (async (input) => {
+      parseCalls.push(input.content);
+      return realParse(input);
+    }) as MarkdownParserRuntime["parse"];
+    const registry = new ContractRegistry();
+    registry.register(moodContract);
+    const traceEvents: string[] = [];
+    const indexer = new SourceIndexer({
+      source,
+      store,
+      parser,
+      contracts: registry,
+      batchSize: 10,
+      trace: (event) => traceEvents.push(`${event.scope}.${event.event}`),
+      getDiagnosticsBase: diagnosticsBase
+    });
+
+    indexer.enqueueFile(source.listMarkdownFiles()[0], 30);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    const second = snapshotFromMarkdown("journal/2026-05-13.md", "- Review MOOD:great\n  - 1, 1\n");
+    source.setSnapshot(second, { mtime: first.stat.mtime + 1, size: second.stat.size });
+    indexer.enqueueFile(source.listMarkdownFiles()[0], 30);
+
+    await waitFor(async () => parseCalls.length === 1);
+    assert.match(parseCalls[0] ?? "", /MOOD:great/);
+    assert.equal((await store.queryExtensions({ namespace: "mood" })).length, 1);
+    assert.equal(traceEvents.filter((event) => event === "indexer.debounce.schedule").length, 2);
+    assert.equal(traceEvents.includes("indexer.debounce.flush"), true);
+  });
+
   it("exposes runtime registerContract API and unregister cleanup removes derived extensions", async () => {
     const snapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- Review MOOD:good\n  - 1, 1\n");
     const runtime = new LifeOSRuntime({} as never, {
@@ -201,6 +280,51 @@ class SnapshotSourceAdapter implements SourceAdapter {
 
   constructor(snapshots: MarkdownFileSnapshot[]) {
     this.snapshots = new Map(snapshots.map((snapshot) => [snapshot.path, snapshot]));
+  }
+
+  listMarkdownFiles(): SourceFileInfo[] {
+    return [...this.snapshots.values()].map((snapshot) => ({
+      path: snapshot.path,
+      basename: snapshot.basename,
+      extension: "md",
+      stat: snapshot.stat
+    }));
+  }
+
+  async readFile(path: string): Promise<MarkdownFileSnapshot> {
+    const snapshot = this.snapshots.get(path);
+    if (!snapshot) throw new Error(`Missing test snapshot: ${path}`);
+    return snapshot;
+  }
+
+  statFile(path: string): SourceFileInfo | null {
+    return this.listMarkdownFiles().find((file) => file.path === path) ?? null;
+  }
+
+  getCurrentFile(): SourceFileInfo | null {
+    return this.listMarkdownFiles()[0] ?? null;
+  }
+
+  onVaultEvent(_callback: (event: VaultEvent) => void): () => void {
+    return () => {};
+  }
+}
+
+class MutableSnapshotSourceAdapter implements SourceAdapter {
+  private readonly snapshots = new Map<string, MarkdownFileSnapshot>();
+
+  constructor(snapshots: MarkdownFileSnapshot[]) {
+    for (const snapshot of snapshots) this.snapshots.set(snapshot.path, snapshot);
+  }
+
+  setSnapshot(snapshot: MarkdownFileSnapshot, statOverride?: Partial<MarkdownFileSnapshot["stat"]>): void {
+    this.snapshots.set(snapshot.path, {
+      ...snapshot,
+      stat: {
+        mtime: statOverride?.mtime ?? snapshot.stat.mtime,
+        size: statOverride?.size ?? snapshot.stat.size
+      }
+    });
   }
 
   listMarkdownFiles(): SourceFileInfo[] {

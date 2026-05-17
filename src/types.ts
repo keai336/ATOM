@@ -187,6 +187,15 @@ export interface IndexStats {
   dirtyProjections: number;
 }
 
+export interface DiagnosticTraceEvent {
+  time: number;
+  scope: string;
+  event: string;
+  path?: string;
+  durationMs?: number;
+  details?: Record<string, number | string | boolean | null>;
+}
+
 export interface DiagnosticsSnapshot extends IndexStats {
   schemaVersion: number;
   parserVersion: string;
@@ -216,6 +225,7 @@ export interface DiagnosticsSnapshot extends IndexStats {
   queueFailed?: number;
   lastIndexDuration: number;
   telemetry?: Record<string, number | string | boolean>;
+  debugTrace?: DiagnosticTraceEvent[];
   errors: string[];
   warnings: string[];
 }

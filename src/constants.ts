@@ -17,8 +17,8 @@ export const PROJECTION_VERSIONS = {
   personSummary: "7",
   projectSummary: "6",
   taskSummary: "6",
-  financeDailySummary: "5",
-  financeCategorySummary: "1",
+  financeDailySummary: "6",
+  financeCategorySummary: "2",
   livingCostSummary: "6"
 } as const;
 

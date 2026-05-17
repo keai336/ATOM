@@ -109,13 +109,13 @@ export default class LifeOSPlugin extends Plugin {
       await this.runtime.views.render(block.name, el, {
         app: this.app,
         consumers: this.runtime.consumers,
-        refreshCurrentFile: () => this.runtime.ensureFresh("view", { scopePath: this.app.workspace.getActiveFile()?.path })
+        refreshCurrentFile: () => this.runtime.ensureFresh("view")
       }, block.params);
     });
 
     this.registerMarkdownCodeBlockProcessor("lifeos-query", async (source, el) => {
       if (!this.runtime.status().started) await this.runtime.start();
-      await this.runtime.ensureFresh("query", { scopePath: this.app.workspace.getActiveFile()?.path });
+      await this.runtime.ensureFresh("query");
       try {
         const spec = parseQueryBlock(source);
         const result = await executeQuery(this.runtime.store, spec);
@@ -127,7 +127,7 @@ export default class LifeOSPlugin extends Plugin {
 
     this.registerMarkdownCodeBlockProcessor("lifeos-script", async (source, el) => {
       if (!this.runtime.status().started) await this.runtime.start();
-      await this.runtime.ensureFresh("script", { scopePath: this.app.workspace.getActiveFile()?.path });
+      await this.runtime.ensureFresh("script");
       const context = createScriptContext({
         app: this.app,
         store: this.runtime.store,
@@ -276,26 +276,29 @@ export default class LifeOSPlugin extends Plugin {
     };
     const steps = report.steps as Array<Record<string, unknown>>;
     await runStep("runtime.start", () => this.runtime.start());
+    report.runtimeAfterStart = this.runtime.debugSnapshot(160);
     const run = async <T>(name: string, loader: () => Promise<T>): Promise<T | null> => {
+      const stepStartedAt = performance.now();
       try {
         const value = await loader();
-        steps.push({ name, ok: true });
+        steps.push({ name, ok: true, durationMs: Math.round((performance.now() - stepStartedAt) * 100) / 100 });
         return value;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        steps.push({ name, ok: false, error: message });
+        steps.push({ name, ok: false, error: message, durationMs: Math.round((performance.now() - stepStartedAt) * 100) / 100 });
         this.runtime.recordExternalError("diagnostics", name, error);
         return null;
       }
     };
 
     async function runStep(name: string, loader: () => Promise<void>): Promise<void> {
+      const stepStartedAt = performance.now();
       try {
         await loader();
-        steps.push({ name, ok: true });
+        steps.push({ name, ok: true, durationMs: Math.round((performance.now() - stepStartedAt) * 100) / 100 });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        steps.push({ name, ok: false, error: message });
+        steps.push({ name, ok: false, error: message, durationMs: Math.round((performance.now() - stepStartedAt) * 100) / 100 });
       }
     }
 
@@ -430,7 +433,7 @@ class DiagnosticsView extends ItemView {
     await this.plugin.runtime.views.render("diagnostics", this.contentEl, {
       app: this.plugin.app,
       consumers: this.plugin.runtime.consumers,
-      refreshCurrentFile: () => this.plugin.runtime.ensureFresh("diagnostics", { scopePath: this.plugin.app.workspace.getActiveFile()?.path })
+      refreshCurrentFile: () => this.plugin.runtime.ensureFresh("diagnostics")
     });
   }
 }
@@ -454,7 +457,7 @@ class ContractExplorerView extends ItemView {
       app: this.plugin.app,
       consumers: this.plugin.runtime.consumers,
       focusAppId: this.plugin.contractExplorerFocusAppId ?? undefined,
-      refreshCurrentFile: () => this.plugin.runtime.ensureFresh("contract-explorer", { scopePath: this.plugin.app.workspace.getActiveFile()?.path })
+      refreshCurrentFile: () => this.plugin.runtime.ensureFresh("contract-explorer")
     });
   }
 }

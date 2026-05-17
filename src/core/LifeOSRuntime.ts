@@ -17,7 +17,7 @@ import { createDefaultProjectionRegistry } from "../projection/builtin-projectio
 import { ProjectionEngine, type ProjectionDefinition, type ProjectionRegistry } from "../projection/projection-engine";
 import { ObsidianSourceAdapter } from "../source/ObsidianSourceAdapter";
 import type { SourceAdapter, SourceFileInfo, VaultEvent } from "../source/SourceAdapter";
-import type { DiagnosticTraceEvent, DiagnosticsSnapshot } from "../types";
+import type { DiagnosticTraceEvent, DiagnosticsSnapshot, SourceFileRecord } from "../types";
 import { LifeOSViewExtensionRegistry, type LifeOSViewExtension, type LifeOSViewExtensionOptions, ViewRegistry } from "../view/view-registry";
 import { registerDefaultViews } from "../view/views";
 import type { LifeOSSettings } from "../settings/types";
@@ -67,6 +67,7 @@ export class LifeOSRuntime {
   private readonly dirtySourceFiles = new Map<string, DirtySourceFile>();
   private lazyFlushTimer: ReturnType<typeof setTimeout> | null = null;
   private lazyFlushTask: Promise<void> | null = null;
+  private projectionMaintenanceTask: Promise<void> | null = null;
 
   constructor(
     private readonly app: App,
@@ -124,6 +125,7 @@ export class LifeOSRuntime {
       await this.store.setMeta("parserVersion", PARSER_VERSION);
       await this.store.setMeta("contractFingerprint", this.contractRegistry.fingerprint());
       await this.store.setMeta("storeBackend", this.storeBackend);
+      await this.recoverDirtySourcesFromStoredStats();
     }
     registerDefaultViews(this.views, () => this.diagnostics(), {
       rebuild: () => this.rebuildAll(),
@@ -155,6 +157,7 @@ export class LifeOSRuntime {
     this.telemetry["runtime.startMs"] = elapsedMs(startedAt);
     this.telemetry["runtime.startedAt"] = Date.now();
     this.recordTrace({ scope: "runtime", event: "start", durationMs: elapsedMs(startedAt), details: { backend: this.storeBackend } });
+    this.scheduleProjectionMaintenance();
     if (this.settings.enableBackgroundIndex && !needsRebuild) {
       this.scheduleInitialScan();
     }
@@ -397,6 +400,49 @@ export class LifeOSRuntime {
     return needsRebuild;
   }
 
+  private async recoverDirtySourcesFromStoredStats(): Promise<void> {
+    if (this.settings.enableBackgroundIndex) {
+      this.recordTrace({ scope: "dirty", event: "startupRecover.skip", details: { reason: "background-index-enabled" } });
+      return;
+    }
+    const startedAt = perfNow();
+    const currentFingerprint = this.contractRegistry.fingerprint();
+    const currentFiles = this.source.listMarkdownFiles();
+    const currentByPath = new Map(currentFiles.map((file) => [file.path, file]));
+    const storedFiles = await this.store.listSourceFiles();
+    const storedByPath = new Map(storedFiles.map((file) => [file.path, file]));
+    const hasIndexedFiles = storedFiles.some((file) => file.status === "indexed");
+    if (!hasIndexedFiles) {
+      this.recordTrace({ scope: "dirty", event: "startupRecover.skip", details: { reason: "no-indexed-files" } });
+      return;
+    }
+
+    let recovered = 0;
+    let deleted = 0;
+    for (const file of currentFiles) {
+      const previous = storedByPath.get(file.path) ?? null;
+      if (!previous || previous.status === "deleted" || sourceStatsChanged(previous, file, currentFingerprint)) {
+        this.markSourceDirty(file, "startup-recover");
+        recovered += 1;
+      }
+    }
+    for (const previous of storedFiles) {
+      if (previous.status !== "deleted" && !currentByPath.has(previous.path)) {
+        await this.indexer.deleteFile(previous.path);
+        deleted += 1;
+      }
+    }
+    this.telemetry["index.startupRecoveredDirtyFiles"] = recovered;
+    this.telemetry["index.startupRecoveredDeletedFiles"] = deleted;
+    this.telemetry["index.startupRecoverMs"] = elapsedMs(startedAt);
+    this.recordTrace({
+      scope: "dirty",
+      event: "startupRecover.end",
+      durationMs: elapsedMs(startedAt),
+      details: { recovered, deleted, currentFiles: currentFiles.length, storedFiles: storedFiles.length }
+    });
+  }
+
   private async refreshDirtyProjections(reason: string): Promise<void> {
     const startedAt = perfNow();
     this.recordTrace({ scope: "projection", event: "dirtyRefresh.start", details: { reason } });
@@ -417,6 +463,34 @@ export class LifeOSRuntime {
     this.telemetry["query.cacheInvalidatedAt"] = Date.now();
     this.telemetry["query.cacheInvalidationReason"] = reason;
     this.recordTrace({ scope: "query", event: "cache.invalidate", details: { reason, generation: this.queryGeneration } });
+  }
+
+  private scheduleProjectionMaintenance(): void {
+    setTimeout(() => {
+      if (this.projectionMaintenanceTask) return;
+      this.projectionMaintenanceTask = this.compactFinanceProjectionDependencies()
+        .catch((error) => {
+          this.telemetry["projection.maintenanceError"] = String(error instanceof Error ? error.message : error);
+          this.recordTrace({ scope: "projection", event: "maintenance.error", details: { message: error instanceof Error ? error.message : String(error) } });
+        })
+        .finally(() => {
+          this.projectionMaintenanceTask = null;
+        });
+    }, 1500);
+  }
+
+  private async compactFinanceProjectionDependencies(): Promise<void> {
+    const version = await this.store.getMeta<number>("financeProjectionDependencyVersion");
+    if (version === 1) return;
+    const startedAt = perfNow();
+    this.recordTrace({ scope: "projection", event: "maintenance.start", details: { task: "finance-dependency-compaction" } });
+    await this.projectionEngine.rebuildNamespace("financeDailySummary");
+    await this.projectionEngine.rebuildNamespace("financeCategorySummary");
+    await this.store.setMeta("financeProjectionDependencyVersion", 1);
+    this.invalidateQueryCache("projection-maintenance");
+    this.telemetry["projection.maintenanceMs"] = elapsedMs(startedAt);
+    this.telemetry["projection.maintenanceCompletedAt"] = Date.now();
+    this.recordTrace({ scope: "projection", event: "maintenance.end", durationMs: elapsedMs(startedAt), details: { task: "finance-dependency-compaction" } });
   }
 
   private markSourceDirty(file: SourceFileInfo, reason: string): void {
@@ -513,7 +587,7 @@ export class LifeOSRuntime {
 
   private selectDirtySourcePaths(options: EnsureFreshOptions): string[] {
     const scopePath = options.scopePath?.trim();
-    if (!scopePath) return [];
+    if (!scopePath) return [...this.dirtySourceFiles.values()].map((entry) => entry.file.path);
     const scoped = this.dirtySourceFiles.get(scopePath);
     return scoped ? [scoped.file.path] : [];
   }
@@ -572,6 +646,14 @@ function perfNow(): number {
 
 function elapsedMs(start: number): number {
   return Math.round((perfNow() - start) * 100) / 100;
+}
+
+function sourceStatsChanged(record: SourceFileRecord, file: SourceFileInfo, currentFingerprint: string): boolean {
+  return record.mtime !== file.stat.mtime
+    || record.size !== file.stat.size
+    || record.schemaVersion !== INDEX_SCHEMA_VERSION
+    || record.parserVersion !== PARSER_VERSION
+    || record.contractFingerprint !== currentFingerprint;
 }
 
 interface DirtySourceFile {

@@ -3,6 +3,7 @@ import { beforeEach, describe, it } from "node:test";
 import { indexedDB } from "fake-indexeddb";
 import { createDefaultContractRegistry } from "../src/contracts/builtin-contracts";
 import { MemoryIndexStore } from "../src/index/memory-index-store";
+import { IndexedDbIndexStore } from "../src/index/indexeddb-index-store";
 import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markdown-parser";
 import { createDefaultProjectionRegistry } from "../src/projection/builtin-projections";
 import { ProjectionEngine } from "../src/projection/projection-engine";
@@ -206,6 +207,41 @@ tags:
     assert.match(retiredRendered, /预期/);
     assert.match(retiredRendered, /实际/);
     assert.match(retiredRendered, /100\.00/);
+  });
+
+  it("queries dirty projections without using invalid IndexedDB keys", async () => {
+    const store = new IndexedDbIndexStore(`runtime-test-${Date.now()}`);
+    await store.open();
+    try {
+      await store.upsertProjection({
+        projectionId: "projection-a",
+        namespace: "test",
+        key: "a",
+        ownerType: "global",
+        payload: { value: 1 },
+        dependencies: [],
+        dirty: true,
+        computedAt: Date.now(),
+        version: "1"
+      });
+      await store.upsertProjection({
+        projectionId: "projection-b",
+        namespace: "test",
+        key: "b",
+        ownerType: "global",
+        payload: { value: 2 },
+        dependencies: [],
+        dirty: false,
+        computedAt: Date.now(),
+        version: "1"
+      });
+
+      const dirty = await store.queryProjections({ dirty: true });
+      assert.equal(dirty.length, 1);
+      assert.equal(dirty[0]?.projectionId, "projection-a");
+    } finally {
+      await store.close();
+    }
   });
 });
 

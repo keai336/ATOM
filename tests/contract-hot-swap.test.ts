@@ -189,13 +189,83 @@ describe("Contract hot-swap", () => {
     assert.equal(source.readCount, 0);
 
     await runtime.ensureFresh("test-query");
-    assert.equal(await runtime.store.getSourceFile(snapshot.path), null);
-
-    await runtime.ensureFresh("test-query", { scopePath: snapshot.path });
     assert.equal((await runtime.store.getSourceFile(snapshot.path))?.status, "indexed");
     assert.equal(source.readCount, 1);
 
     await runtime.stop();
+  });
+
+  it("refreshes unrelated dirty source files before app queries", async () => {
+    const billSnapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- [[钱包A]] 测试 #记账\n  - -1\n");
+    const walletSnapshot = snapshotFromMarkdown("wallets/钱包A.md", "---\nsupertags:\n  - wallet\n---\n");
+    const source = new EventSourceAdapter([billSnapshot, walletSnapshot]);
+    const runtime = new LifeOSRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId: `dirty-query-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: "lifeos-apps"
+    });
+    runtime.source = source;
+
+    await runtime.start();
+    source.emit({ type: "modify", file: source.listMarkdownFiles().find((file) => file.path === billSnapshot.path)! });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    await runtime.ensureFresh("wallet-view", { scopePath: walletSnapshot.path });
+    assert.equal(await runtime.store.getSourceFile(billSnapshot.path), null);
+
+    source.emit({ type: "modify", file: source.listMarkdownFiles().find((file) => file.path === billSnapshot.path)! });
+    await runtime.ensureFresh("wallet-view");
+    assert.equal((await runtime.store.getSourceFile(billSnapshot.path))?.status, "indexed");
+    assert.equal(source.readCount, 1);
+
+    await runtime.stop();
+  });
+
+  it("recovers unflushed file changes across runtime restarts", async () => {
+    const vaultIndexId = `restart-dirty-${Date.now()}`;
+    const initial = snapshotFromMarkdown("journal/2026-05-13.md", "- [[钱包A]] 测试 #记账\n  - -1\n");
+    const firstSource = new EventSourceAdapter([initial]);
+    const firstRuntime = new LifeOSRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: "lifeos-apps"
+    });
+    firstRuntime.source = firstSource;
+    await firstRuntime.start();
+    await firstRuntime.rebuildAll();
+    await firstRuntime.stop();
+
+    const changed = snapshotFromMarkdown("journal/2026-05-13.md", "- [[钱包A]] 测试 #记账\n  - -10\n");
+    const secondSource = new EventSourceAdapter([changed]);
+    const secondRuntime = new LifeOSRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: "lifeos-apps"
+    });
+    secondRuntime.source = secondSource;
+
+    await secondRuntime.start();
+    assert.equal(secondRuntime.debugSnapshot().dirtyFiles, 1);
+    assert.equal(secondSource.readCount, 0);
+
+    const stale = (await secondRuntime.store.queryAtoms({ atomType: "bill" }))[0];
+    assert.equal(stale?.value.amount, -1);
+
+    await secondRuntime.ensureFresh("restart-query");
+    const fresh = (await secondRuntime.store.queryAtoms({ atomType: "bill" }))[0];
+    assert.equal(fresh?.value.amount, -10);
+    assert.equal(secondSource.readCount, 1);
+
+    await secondRuntime.stop();
   });
 
   it("coalesces concurrent runtime starts before view registration", async () => {

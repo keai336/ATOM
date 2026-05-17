@@ -35,8 +35,10 @@ export function createDefaultProjectionRegistry(): ProjectionRegistry {
     compute: async (store) => {
       const rows = await financeRows(store);
       const byDay = new Map<string, number>();
+      const dependenciesByDay = new Map<string, string[]>();
       for (const row of rows.filter((item) => !item.isTransfer)) {
         byDay.set(row.day, (byDay.get(row.day) ?? 0) + row.amount);
+        dependenciesByDay.set(row.day, uniqueSourcePaths([...(dependenciesByDay.get(row.day) ?? []), row.sourcePath]));
       }
       return Array.from(byDay.entries()).map(([day, amount]) => ({
         projectionId: projectionId("financeDailySummary", day),
@@ -44,7 +46,7 @@ export function createDefaultProjectionRegistry(): ProjectionRegistry {
         key: day,
         ownerType: "global",
         payload: { day, amount },
-        dependencies: rows.map((row) => row.sourcePath).filter(Boolean),
+        dependencies: dependenciesByDay.get(day) ?? [],
         dirty: false,
         computedAt: Date.now(),
         version: projectionVersion("financeDailySummary")
@@ -57,8 +59,10 @@ export function createDefaultProjectionRegistry(): ProjectionRegistry {
     compute: async (store) => {
       const rows = await financeRows(store);
       const byCategory = new Map<string, number>();
+      const dependenciesByCategory = new Map<string, string[]>();
       for (const row of rows.filter((item) => !item.isTransfer)) {
         byCategory.set(row.category, (byCategory.get(row.category) ?? 0) + row.amount);
+        dependenciesByCategory.set(row.category, uniqueSourcePaths([...(dependenciesByCategory.get(row.category) ?? []), row.sourcePath]));
       }
       return Array.from(byCategory.entries()).map(([category, amount]) => ({
         projectionId: projectionId("financeCategorySummary", category),
@@ -66,7 +70,7 @@ export function createDefaultProjectionRegistry(): ProjectionRegistry {
         key: category,
         ownerType: "global",
         payload: { category, amount },
-        dependencies: rows.map((row) => row.sourcePath).filter(Boolean),
+        dependencies: dependenciesByCategory.get(category) ?? [],
         dirty: false,
         computedAt: Date.now(),
         version: projectionVersion("financeCategorySummary")
@@ -121,6 +125,10 @@ function dedupeLivingCostExtensions(extensions: ExtensionRecord[], atomById: Map
     seen.add(key);
     return true;
   });
+}
+
+function uniqueSourcePaths(paths: string[]): string[] {
+  return [...new Set(paths.filter(Boolean))];
 }
 
 async function financeRows(store: IndexStore): Promise<Array<{ atomId: string; amount: number; day: string; category: string; sourcePath: string; isTransfer: boolean }>> {

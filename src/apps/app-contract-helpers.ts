@@ -38,9 +38,10 @@ export function appField(
   label: string,
   type: ContractFieldType,
   required = false,
-  fallback?: string | number | boolean
+  fallback?: string | number | boolean,
+  options?: string[]
 ): ContractTemplateField {
-  return { name, label, type, required, default: fallback };
+  return { name, label, type, required, default: fallback, options };
 }
 
 export function appView(

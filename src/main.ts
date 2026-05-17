@@ -11,6 +11,7 @@ import { renderQueryError, renderQueryResult } from "./query/query-renderer";
 import { createScriptContext } from "./script/script-context";
 import { ScriptBlockRunner } from "./script/script-runner";
 import type { AppPackageTemplateRef } from "./apps/app-registry";
+import type { ContractTemplateField } from "./contracts/application-contracts";
 import { type LifeOSViewExtension, type LifeOSViewExtensionOptions, parseViewBlock } from "./view/view-registry";
 import { createLifeOSExtensionAPI, type LifeOSExtensionAPI } from "./api";
 
@@ -414,8 +415,13 @@ type TemplateInsertMode = "contract" | "app";
 interface TemplateInsertSpec {
   id: string;
   label: string;
+  description: string;
+  kind: string;
   target: "editor" | "new-note" | "clipboard";
-  fields?: Array<{ name: string; label: string; type: string; description?: string; default?: unknown }>;
+  fields?: ContractTemplateField[];
+  preview?: string;
+  appTitle?: string;
+  contractLabel?: string;
 }
 
 class TemplateInsertModal extends Modal {
@@ -459,6 +465,7 @@ class TemplateInsertModal extends Modal {
       const selectedTemplate = appTemplates.find((template) => template.id === this.selectedTemplateId) ?? appTemplates[0];
       if (!selectedTemplate) return;
       this.renderAppSelectors(contentEl, appIds, appTemplates, selectedTemplate);
+      this.renderTemplateInfo(contentEl, selectedTemplate);
       this.renderTemplateFields(contentEl, selectedTemplate, selectedTemplate.id);
       this.renderPreviewAndAction(contentEl, selectedTemplate);
       return;
@@ -483,6 +490,7 @@ class TemplateInsertModal extends Modal {
     const selectedTemplate = templates.find((template) => template.id === this.selectedTemplateId) ?? templates[0];
     if (!selectedTemplate) return;
     const selectedResolvedTemplate = resolvedTemplate(selectedContract.id, selectedTemplate);
+    selectedResolvedTemplate.contractLabel = selectedContract.label;
 
     new Setting(contentEl)
       .setName("Contract")
@@ -509,6 +517,7 @@ class TemplateInsertModal extends Modal {
         });
       });
 
+    this.renderTemplateInfo(contentEl, selectedResolvedTemplate);
     this.renderTemplateFields(contentEl, selectedTemplate, selectedResolvedTemplate.id);
     this.renderPreviewAndAction(contentEl, selectedResolvedTemplate);
   }
@@ -547,17 +556,51 @@ class TemplateInsertModal extends Modal {
     for (const field of template.fields ?? []) {
       const current = this.params[field.name] ?? defaultModalFieldValue(field.default);
       this.params[field.name] = current;
-      new Setting(contentEl)
-        .setName(field.label)
-        .setDesc(field.description ?? "")
-        .addText((text) => {
-          text.setValue(String(current ?? ""));
-          text.onChange((value) => {
-            this.params[field.name] = field.type === "number" ? Number(value) : value;
+      const setting = new Setting(contentEl).setName(field.label).setDesc(field.description ?? "");
+      if (field.type === "select" && (field.options?.length ?? 0) > 0) {
+        setting.addDropdown((dropdown) => {
+          for (const option of field.options ?? []) dropdown.addOption(option, option);
+          const initial = String(current ?? field.default ?? field.options?.[0] ?? "");
+          dropdown.setValue(initial);
+          this.params[field.name] = initial;
+          dropdown.onChange((value) => {
+            this.params[field.name] = value;
             this.updatePreview(templateId);
           });
         });
+        continue;
+      }
+      if (field.type === "boolean") {
+        setting.addToggle((toggle) => {
+          const initial = Boolean(current);
+          toggle.setValue(initial);
+          this.params[field.name] = initial;
+          toggle.onChange((value) => {
+            this.params[field.name] = value;
+            this.updatePreview(templateId);
+          });
+        });
+        continue;
+      }
+      setting.addText((text) => {
+        text.setValue(String(current ?? ""));
+        text.inputEl.type = field.type === "number" ? "number" : field.type === "date" ? "date" : "text";
+        text.onChange((value) => {
+          this.params[field.name] = field.type === "number" ? Number(value) : value;
+          this.updatePreview(templateId);
+        });
+      });
     }
+  }
+
+  private renderTemplateInfo(contentEl: HTMLElement, template: TemplateInsertSpec): void {
+    const info = contentEl.createDiv({ cls: "lifeos-template-insert-info" });
+    info.createDiv({ cls: "lifeos-template-insert-title", text: template.label });
+    const metaBits = [template.appTitle, template.contractLabel, template.kind].filter(Boolean);
+    if (metaBits.length) {
+      info.createDiv({ cls: "lifeos-template-insert-meta", text: metaBits.join(" · ") });
+    }
+    info.createDiv({ cls: "lifeos-template-insert-description", text: template.description });
   }
 
   private renderPreviewAndAction(contentEl: HTMLElement, template: TemplateInsertSpec): void {
@@ -596,10 +639,11 @@ class TemplateInsertModal extends Modal {
   }
 }
 
-function resolvedTemplate(contractId: string, template: { id: string; label: string; target: "editor" | "new-note" | "clipboard"; fields?: Array<{ name: string; label: string; type: string; description?: string; default?: unknown }> }): TemplateInsertSpec {
+function resolvedTemplate(contractId: string, template: { id: string; label: string; description: string; kind: string; target: "editor" | "new-note" | "clipboard"; fields?: ContractTemplateField[]; preview?: string }): TemplateInsertSpec {
   return {
     ...template,
-    id: `${contractId}:${template.id}`
+    id: `${contractId}:${template.id}`,
+    kind: template.kind
   };
 }
 

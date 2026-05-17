@@ -18,6 +18,12 @@ describe("application contract metadata registry", () => {
     assert.ok(registry.get("calendar-heatmap"));
     assert.ok(registry.templates("finance-analysis").some((template) => template.id === "finance-analysis:finance.bill-heatmap-tag"));
     assert.ok(registry.templates("finance-analysis").some((template) => template.id === "finance-analysis:finance.bill-heatmap-link"));
+    const heatmapTag = registry.templates("finance-analysis").find((template) => template.id === "finance-analysis:finance.bill-heatmap-tag");
+    assert.ok(heatmapTag);
+    assert.match(heatmapTag.description, /exclude/i);
+    assert.deepEqual(heatmapTag.fields?.find((field) => field.name === "kind")?.options, ["账单", "专注", "全部"]);
+    assert.deepEqual(heatmapTag.fields?.find((field) => field.name === "measure")?.options, ["auto", "amount", "time", "count"]);
+    assert.match(String(heatmapTag.fields?.find((field) => field.name === "tags")?.default ?? ""), /!转账/);
 
     const diagnostics = registry.diagnostics();
     assert.equal(diagnostics.warningCount, 0);

@@ -380,6 +380,7 @@ class DiagnosticsView extends ItemView {
   }
 
   async onOpen(): Promise<void> {
+    if (!this.plugin.runtime.status().started) await this.plugin.runtime.start();
     await this.plugin.runtime.views.render("diagnostics", this.containerEl.children[1] as HTMLElement, {
       app: this.plugin.app,
       consumers: this.plugin.runtime.consumers

@@ -62,6 +62,7 @@ export class LifeOSRuntime {
   private readonly trace = new RuntimeTraceBuffer(240);
   private queryGeneration = 0;
   private cachedStore!: CachedIndexStore;
+  private startTask: Promise<void> | null = null;
 
   constructor(
     private readonly app: App,
@@ -72,6 +73,14 @@ export class LifeOSRuntime {
 
   async start(): Promise<void> {
     if (this.started) return;
+    if (this.startTask) return this.startTask;
+    this.startTask = this.startOnce().finally(() => {
+      this.startTask = null;
+    });
+    return this.startTask;
+  }
+
+  private async startOnce(): Promise<void> {
     const startedAt = perfNow();
     const created = await createIndexStore(this.settings.vaultIndexId);
     this.store = created.store;

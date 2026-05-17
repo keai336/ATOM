@@ -189,6 +189,26 @@ describe("Contract hot-swap", () => {
     await runtime.stop();
   });
 
+  it("coalesces concurrent runtime starts before view registration", async () => {
+    const snapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- Review MOOD:good\n  - 1, 1\n");
+    const source = new EventSourceAdapter([snapshot]);
+    const runtime = new LifeOSRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId: `concurrent-start-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: "lifeos-apps"
+    });
+    runtime.source = source;
+
+    await Promise.all([runtime.start(), runtime.start()]);
+
+    assert.equal(runtime.views.has("diagnostics"), true);
+    assert.equal(source.subscriptionCount, 1);
+    await runtime.stop();
+  });
+
   it("coalesces many file updates into a single drain pass", async () => {
     const store = new CountingMemoryIndexStore();
     await store.open();
@@ -418,6 +438,7 @@ class CountingMemoryIndexStore extends MemoryIndexStore {
 class EventSourceAdapter implements SourceAdapter {
   private readonly snapshots: Map<string, MarkdownFileSnapshot>;
   private callback: ((event: VaultEvent) => void) | null = null;
+  subscriptionCount = 0;
 
   constructor(snapshots: MarkdownFileSnapshot[]) {
     this.snapshots = new Map(snapshots.map((snapshot) => [snapshot.path, snapshot]));
@@ -451,6 +472,7 @@ class EventSourceAdapter implements SourceAdapter {
   }
 
   onVaultEvent(callback: (event: VaultEvent) => void): () => void {
+    this.subscriptionCount += 1;
     this.callback = callback;
     return () => {
       if (this.callback === callback) this.callback = null;

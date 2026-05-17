@@ -5,6 +5,8 @@ import { LifeOSUICore, type ViewExtensionContext } from "./uicore";
 export interface ViewContext {
   app: App;
   consumers: LifeOSConsumers;
+  refreshCurrentFile?: () => Promise<void>;
+  focusAppId?: string;
 }
 
 export type ViewRenderer = (container: HTMLElement, context: ViewContext, params: Record<string, string>) => Promise<void> | void;
@@ -42,7 +44,15 @@ export class ViewRegistry {
       container.createDiv({ text: `Unknown LifeOS view: ${name}` });
       return;
     }
-    await renderer(container, context, params);
+    try {
+      await context.refreshCurrentFile?.();
+      await renderer(container, context, params);
+    } catch (error) {
+      console.error(`LifeOS view render failed: ${name}`, error);
+      container.createDiv({
+        text: `LifeOS view failed: ${error instanceof Error ? error.message : String(error)}`
+      });
+    }
   }
 }
 
@@ -83,6 +93,7 @@ export function registerLifeOSView(registry: ViewRegistry, name: string, rendere
     await renderer({
       app: context.app,
       consumers: context.consumers,
+      refreshCurrentFile: context.refreshCurrentFile,
       ui: LifeOSUICore,
       container,
       params,

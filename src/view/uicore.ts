@@ -283,6 +283,7 @@ export interface GradientLegendItemSpec {
 export interface ViewExtensionContext {
   app: App;
   consumers: LifeOSConsumers;
+  refreshCurrentFile?: () => Promise<void>;
   ui: typeof LifeOSUICore;
   container: HTMLElement;
   params: Record<string, string>;

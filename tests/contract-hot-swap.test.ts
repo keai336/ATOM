@@ -189,6 +189,9 @@ describe("Contract hot-swap", () => {
     assert.equal(source.readCount, 0);
 
     await runtime.ensureFresh("test-query");
+    assert.equal(await runtime.store.getSourceFile(snapshot.path), null);
+
+    await runtime.ensureFresh("test-query", { scopePath: snapshot.path });
     assert.equal((await runtime.store.getSourceFile(snapshot.path))?.status, "indexed");
     assert.equal(source.readCount, 1);
 

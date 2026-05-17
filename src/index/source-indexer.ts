@@ -42,6 +42,7 @@ export class SourceIndexer {
   private readonly pendingProjectionDirtyDependencies = new Set<string>();
   private readonly listeners = new Set<IndexStatusListener>();
   private drainTimer: ReturnType<typeof setTimeout> | null = null;
+  private drainTask: Promise<void> | null = null;
   private state: IndexerQueueState = {
     pending: 0,
     running: false,
@@ -182,8 +183,10 @@ export class SourceIndexer {
   async reindexSourcePaths(paths: string[]): Promise<void> {
     if (!this.options.source || paths.length === 0) return;
     this.trace("indexer", "reindexSourcePaths.start", { details: { paths: paths.length } });
-    this.clearScheduledFiles();
-    this.queue.clear();
+    for (const path of paths) {
+      this.queue.delete(path);
+      this.clearScheduledFile(path);
+    }
     this.syncQueueState();
     const wanted = new Set(paths);
     const files = this.options.source.listMarkdownFiles().filter((file) => wanted.has(file.path));
@@ -206,46 +209,52 @@ export class SourceIndexer {
   }
 
   private async drainQueue(): Promise<void> {
-    const started = Date.now();
-    if (this.drainTimer) {
-      clearTimeout(this.drainTimer);
-      this.drainTimer = null;
-    }
-    this.trace("indexer", "drain.start", { details: { pending: this.queue.state().pending } });
-    try {
-      await this.queue.drain(async (item) => {
-        try {
-          const currentFingerprint = this.contractFingerprint();
-          const previous = await this.options.store.getSourceFile(item.path);
-          if ("content" in item) {
-            await this.indexSnapshot(item, currentFingerprint, previous);
-            return;
-          }
-          if (shouldSkipSourceFile(previous, item, currentFingerprint)) {
-            this.trace("indexer", "skip.stat", { path: item.path });
-            return;
-          }
-          const snapshot = await this.toSnapshot(item);
-          const hash = await stableHash(markdownSnapshotIndexInput(snapshot));
-          await this.indexSnapshot(snapshot, currentFingerprint, previous, hash);
-        } catch (error) {
-          this.state.errors.push(error instanceof Error ? error.message : String(error));
-          this.trace("indexer", "item.error", { path: item.path, details: { message: error instanceof Error ? error.message : String(error) } });
-        }
-      });
-    } finally {
-      this.state.lastIndexDuration = Date.now() - started;
-      this.syncQueueState();
-      await this.flushPendingProjectionDirty();
-      await this.options.afterDrain?.();
-      this.trace("indexer", "drain.end", {
-        durationMs: this.state.lastIndexDuration,
-        details: { pending: this.queue.state().pending, completed: this.queue.state().completed }
-      });
-      if (this.queue.state().pending > 0 || this.scheduled.size > 0) {
-        this.scheduleDrain();
+    if (this.drainTask) return this.drainTask;
+    this.drainTask = (async () => {
+      const started = Date.now();
+      if (this.drainTimer) {
+        clearTimeout(this.drainTimer);
+        this.drainTimer = null;
       }
-    }
+      this.trace("indexer", "drain.start", { details: { pending: this.queue.state().pending } });
+      try {
+        await this.queue.drain(async (item) => {
+          try {
+            const currentFingerprint = this.contractFingerprint();
+            const previous = await this.options.store.getSourceFile(item.path);
+            if ("content" in item) {
+              await this.indexSnapshot(item, currentFingerprint, previous);
+              return;
+            }
+            if (shouldSkipSourceFile(previous, item, currentFingerprint)) {
+              this.trace("indexer", "skip.stat", { path: item.path });
+              return;
+            }
+            const snapshot = await this.toSnapshot(item);
+            const hash = await stableHash(markdownSnapshotIndexInput(snapshot));
+            await this.indexSnapshot(snapshot, currentFingerprint, previous, hash);
+          } catch (error) {
+            this.state.errors.push(error instanceof Error ? error.message : String(error));
+            this.trace("indexer", "item.error", { path: item.path, details: { message: error instanceof Error ? error.message : String(error) } });
+          }
+        });
+      } finally {
+        this.state.lastIndexDuration = Date.now() - started;
+        this.syncQueueState();
+        await this.flushPendingProjectionDirty();
+        await this.options.afterDrain?.();
+        this.trace("indexer", "drain.end", {
+          durationMs: this.state.lastIndexDuration,
+          details: { pending: this.queue.state().pending, completed: this.queue.state().completed }
+        });
+        if (this.queue.state().pending > 0 || this.scheduled.size > 0) {
+          this.scheduleDrain();
+        }
+      }
+    })().finally(() => {
+      this.drainTask = null;
+    });
+    return this.drainTask;
   }
 
   private async indexSnapshot(snapshot: MarkdownFileSnapshot, currentFingerprint = this.contractFingerprint(), previous: SourceFileRecord | null = null, precomputedHash?: string): Promise<void> {

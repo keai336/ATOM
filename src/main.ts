@@ -106,12 +106,16 @@ export default class LifeOSPlugin extends Plugin {
       if (!this.runtime.status().started) await this.runtime.start();
       el.addClass("lifeos-view");
       const block = parseViewBlock(source);
-      await this.runtime.views.render(block.name, el, { app: this.app, consumers: this.runtime.consumers }, block.params);
+      await this.runtime.views.render(block.name, el, {
+        app: this.app,
+        consumers: this.runtime.consumers,
+        refreshCurrentFile: () => this.runtime.ensureFresh("view", { scopePath: this.app.workspace.getActiveFile()?.path })
+      }, block.params);
     });
 
     this.registerMarkdownCodeBlockProcessor("lifeos-query", async (source, el) => {
       if (!this.runtime.status().started) await this.runtime.start();
-      await this.runtime.ensureFresh("query");
+      await this.runtime.ensureFresh("query", { scopePath: this.app.workspace.getActiveFile()?.path });
       try {
         const spec = parseQueryBlock(source);
         const result = await executeQuery(this.runtime.store, spec);
@@ -123,7 +127,7 @@ export default class LifeOSPlugin extends Plugin {
 
     this.registerMarkdownCodeBlockProcessor("lifeos-script", async (source, el) => {
       if (!this.runtime.status().started) await this.runtime.start();
-      await this.runtime.ensureFresh("script");
+      await this.runtime.ensureFresh("script", { scopePath: this.app.workspace.getActiveFile()?.path });
       const context = createScriptContext({
         app: this.app,
         store: this.runtime.store,
@@ -386,7 +390,8 @@ class DiagnosticsView extends ItemView {
     if (!this.plugin.runtime.status().started) await this.plugin.runtime.start();
     await this.plugin.runtime.views.render("diagnostics", this.containerEl.children[1] as HTMLElement, {
       app: this.plugin.app,
-      consumers: this.plugin.runtime.consumers
+      consumers: this.plugin.runtime.consumers,
+      refreshCurrentFile: () => this.plugin.runtime.ensureFresh("diagnostics", { scopePath: this.plugin.app.workspace.getActiveFile()?.path })
     });
   }
 }
@@ -409,7 +414,8 @@ class ContractExplorerView extends ItemView {
     await this.plugin.runtime.views.render("contract-explorer", this.containerEl.children[1] as HTMLElement, {
       app: this.plugin.app,
       consumers: this.plugin.runtime.consumers,
-      focusAppId: this.plugin.contractExplorerFocusAppId ?? undefined
+      focusAppId: this.plugin.contractExplorerFocusAppId ?? undefined,
+      refreshCurrentFile: () => this.plugin.runtime.ensureFresh("contract-explorer", { scopePath: this.plugin.app.workspace.getActiveFile()?.path })
     });
   }
 }

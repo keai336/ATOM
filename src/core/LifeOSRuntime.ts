@@ -214,11 +214,14 @@ export class LifeOSRuntime {
     return true;
   }
 
-  async ensureFresh(reason = "query"): Promise<void> {
+  async ensureFresh(reason = "query", options: EnsureFreshOptions = {}): Promise<void> {
     if (!this.started) await this.start();
-    while (this.dirtySourceFiles.size > 0 || this.lazyFlushTask) {
-      await this.flushDirtySourceFiles(reason);
+    const paths = this.selectDirtySourcePaths(options);
+    if (!paths.length) {
+      if (this.lazyFlushTask) await this.lazyFlushTask;
+      return;
     }
+    await this.flushDirtySourceFiles(reason, paths);
   }
 
   private scheduleInitialScan(): void {
@@ -431,7 +434,33 @@ export class LifeOSRuntime {
     });
   }
 
-  private async flushDirtySourceFiles(reason: string): Promise<void> {
+  private async flushDirtySourceFiles(reason: string, selectedPaths?: string[]): Promise<void> {
+    if (selectedPaths?.length) {
+      if (this.lazyFlushTimer) {
+        clearTimeout(this.lazyFlushTimer);
+        this.lazyFlushTimer = null;
+      }
+      const entries = selectedPaths
+        .map((path) => this.dirtySourceFiles.get(path))
+        .filter((entry): entry is DirtySourceFile => !!entry);
+      if (!entries.length) return;
+      const paths = entries.map((entry) => entry.file.path);
+      const startedAt = perfNow();
+      this.recordTrace({ scope: "dirty", event: "flush.start", details: { reason, files: paths.length, mode: "foreground" } });
+      for (const path of paths) {
+        const snapshot = await this.source.readFile(path);
+        await this.indexer.reindexSnapshot(snapshot);
+      }
+      for (const path of paths) this.dirtySourceFiles.delete(path);
+      this.telemetry["index.dirtyFiles"] = this.dirtySourceFiles.size;
+      this.invalidateQueryCache(`dirty:${reason}`);
+      this.telemetry["index.lazyFlushFiles"] = paths.length;
+      this.telemetry["index.lazyFlushMs"] = elapsedMs(startedAt);
+      this.telemetry["index.lazyFlushReason"] = reason;
+      this.telemetry["index.lazyFlushCompletedAt"] = Date.now();
+      this.recordTrace({ scope: "dirty", event: "flush.end", durationMs: elapsedMs(startedAt), details: { reason, files: paths.length, mode: "foreground" } });
+      return;
+    }
     if (this.lazyFlushTask) {
       await this.lazyFlushTask;
       return;
@@ -442,13 +471,13 @@ export class LifeOSRuntime {
     }
     const entries = [...this.dirtySourceFiles.values()];
     if (!entries.length) return;
-    for (const entry of entries) this.dirtySourceFiles.delete(entry.file.path);
-    this.telemetry["index.dirtyFiles"] = this.dirtySourceFiles.size;
     const paths = entries.map((entry) => entry.file.path);
     const startedAt = perfNow();
     this.lazyFlushTask = (async () => {
       this.recordTrace({ scope: "dirty", event: "flush.start", details: { reason, files: paths.length } });
       await this.indexer.reindexSourcePaths(paths);
+      for (const path of paths) this.dirtySourceFiles.delete(path);
+      this.telemetry["index.dirtyFiles"] = this.dirtySourceFiles.size;
       this.invalidateQueryCache(`dirty:${reason}`);
       this.telemetry["index.lazyFlushFiles"] = paths.length;
       this.telemetry["index.lazyFlushMs"] = elapsedMs(startedAt);
@@ -462,6 +491,13 @@ export class LifeOSRuntime {
       }
     });
     await this.lazyFlushTask;
+  }
+
+  private selectDirtySourcePaths(options: EnsureFreshOptions): string[] {
+    const scopePath = options.scopePath?.trim();
+    if (!scopePath) return [];
+    const scoped = this.dirtySourceFiles.get(scopePath);
+    return scoped ? [scoped.file.path] : [];
   }
 
   private async handleDeletedFile(path: string, enqueueAfter: SourceFileInfo | null = null): Promise<void> {
@@ -524,4 +560,9 @@ interface DirtySourceFile {
   file: SourceFileInfo;
   reason: string;
   dirtyAt: number;
+}
+
+interface EnsureFreshOptions {
+  scopePath?: string;
+  maxFiles?: number;
 }

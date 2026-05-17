@@ -39,6 +39,7 @@ export class SourceIndexer {
   private readonly contracts: ContractRegistry;
   private readonly queue: IndexQueue<SourceFileInfo | MarkdownFileSnapshot>;
   private readonly scheduled = new Map<string, ScheduledSourceFile>();
+  private readonly pendingProjectionDirtyDependencies = new Set<string>();
   private readonly listeners = new Set<IndexStatusListener>();
   private drainTimer: ReturnType<typeof setTimeout> | null = null;
   private state: IndexerQueueState = {
@@ -163,6 +164,7 @@ export class SourceIndexer {
     this.queue.delete(snapshot.path);
     this.clearScheduledFile(snapshot.path);
     await this.indexSnapshot(snapshot, this.contractFingerprint());
+    await this.flushPendingProjectionDirty();
   }
 
   async reindexAllKnownFiles(): Promise<void> {
@@ -234,6 +236,7 @@ export class SourceIndexer {
     } finally {
       this.state.lastIndexDuration = Date.now() - started;
       this.syncQueueState();
+      await this.flushPendingProjectionDirty();
       await this.options.afterDrain?.();
       this.trace("indexer", "drain.end", {
         durationMs: this.state.lastIndexDuration,
@@ -267,7 +270,7 @@ export class SourceIndexer {
     const warnings = extensions.flatMap((extension) => extension.warnings.map((warning) => `${extension.namespace}:${warning.message}`));
     this.state.warnings.push(...warnings);
     await this.options.store.replaceFileIndex(snapshot.path, { ...parsed, sourceFile: indexedSourceFile, extensions });
-    await this.options.store.markProjectionDirty({ dependencies: [snapshot.path] });
+    this.queueProjectionDirty(snapshot.path);
     this.trace("indexer", "parse.indexed", {
       path: snapshot.path,
       durationMs: Date.now() - started,
@@ -331,6 +334,19 @@ export class SourceIndexer {
       this.drainTimer = null;
       void this.drainQueue();
     }, delayMs);
+  }
+
+  private queueProjectionDirty(...dependencies: string[]): void {
+    for (const dependency of dependencies) {
+      if (dependency) this.pendingProjectionDirtyDependencies.add(dependency);
+    }
+  }
+
+  private async flushPendingProjectionDirty(): Promise<void> {
+    if (!this.pendingProjectionDirtyDependencies.size) return;
+    const dependencies = [...this.pendingProjectionDirtyDependencies];
+    this.pendingProjectionDirtyDependencies.clear();
+    await this.options.store.markProjectionDirty({ dependencies });
   }
 
   private clearScheduledFile(path: string): void {

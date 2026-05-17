@@ -15,6 +15,7 @@ import type {
   ProjectionDirtyQuery,
   ProjectionQuery,
   ProjectionRecord,
+  ProjectionDependencyRecord,
   SourceFileRecord,
   TagQuery
 } from "../types";
@@ -86,6 +87,12 @@ export class IndexedDbIndexStore implements IndexStore {
           "namespace",
           "version"
         ]);
+        ensureObjectStore(db, tx, "projectionDependencies", "projectionDependencyId", [
+          "dependency",
+          "projectionId",
+          "namespace",
+          "ownerId"
+        ]);
         ensureObjectStore(db, tx, "projections", "projectionId", [
           "namespace",
           "key",
@@ -95,6 +102,7 @@ export class IndexedDbIndexStore implements IndexStore {
         ensureObjectStore(db, tx, "meta", "key", []);
       };
     });
+    await this.ensureProjectionDependencyIndex();
   }
 
   async close(): Promise<void> {
@@ -238,11 +246,44 @@ export class IndexedDbIndexStore implements IndexStore {
   }
 
   async upsertProjection(record: ProjectionRecord): Promise<void> {
-    await this.put("projections", record);
+    const previous = await this.get<ProjectionRecord>("projections", record.projectionId);
+    await this.transaction(["projections", "projectionDependencies"], "readwrite", (stores) => {
+      const projectionStore = stores.get("projections");
+      const dependencyStore = stores.get("projectionDependencies");
+      if (previous) {
+        for (const dependency of previous.dependencies) {
+          dependencyStore?.delete(projectionDependencyId(previous.projectionId, dependency));
+        }
+      }
+      projectionStore?.put(record);
+      for (const dependency of record.dependencies) {
+        const id = projectionDependencyId(record.projectionId, dependency);
+        dependencyStore?.put({
+          projectionDependencyId: id,
+          dependency,
+          projectionId: record.projectionId,
+          namespace: record.namespace,
+          ownerId: record.ownerId
+        } satisfies ProjectionDependencyRecord);
+      }
+    });
   }
 
   async markProjectionDirty(query: ProjectionDirtyQuery): Promise<void> {
-    const projections = await this.queryProjections({});
+    if (query.dependencies?.length) {
+      const dependencyRows = await this.getProjectionDependencyRows(query.dependencies);
+      const ids = [...new Set(dependencyRows.filter((record) => (!query.namespace || record.namespace === query.namespace) && (!query.ownerId || record.ownerId === query.ownerId)).map((record) => record.projectionId))];
+      if (!ids.length) return;
+      const projections = await this.getMany<ProjectionRecord>("projections", ids);
+      await this.transaction(["projections"], "readwrite", (stores) => {
+        const store = stores.get("projections");
+        for (const projection of projections) {
+          if (matchProjectionDirty(projection, query)) store?.put({ ...projection, dirty: true });
+        }
+      });
+      return;
+    }
+    const projections = await this.queryProjections(query);
     await this.transaction(["projections"], "readwrite", (stores) => {
       const store = stores.get("projections");
       for (const projection of projections) {
@@ -424,6 +465,61 @@ export class IndexedDbIndexStore implements IndexStore {
       tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
     });
   }
+
+  private async getProjectionDependencyRows(dependencies: string[]): Promise<ProjectionDependencyRecord[]> {
+    if (!dependencies.length) return [];
+    const unique = [...new Set(dependencies)];
+    const db = this.requireDb();
+    if (!db.transaction("projectionDependencies", "readonly").objectStore("projectionDependencies").indexNames.contains("dependency")) {
+      return [];
+    }
+    return new Promise<ProjectionDependencyRecord[]>((resolve, reject) => {
+      const tx = db.transaction("projectionDependencies", "readonly");
+      const store = tx.objectStore("projectionDependencies");
+      const index = store.index("dependency");
+      const rows: ProjectionDependencyRecord[] = [];
+      let pending = unique.length;
+
+      tx.onerror = () => reject(tx.error ?? new Error("IndexedDB projection dependency query failed"));
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB projection dependency query aborted"));
+
+      for (const dependency of unique) {
+        const req = index.getAll(dependency);
+        req.onsuccess = () => {
+          if (Array.isArray(req.result)) rows.push(...(req.result as ProjectionDependencyRecord[]));
+          pending--;
+          if (pending === 0) resolve(rows);
+        };
+        req.onerror = () => {
+          pending--;
+          if (pending === 0) resolve(rows);
+        };
+      }
+    });
+  }
+
+  private async ensureProjectionDependencyIndex(): Promise<void> {
+    const version = await this.getMeta<number>("projectionDependencyIndexVersion");
+    if (version === 1) return;
+    const projections = await this.all<ProjectionRecord>("projections");
+    await this.transaction(["projectionDependencies"], "readwrite", (stores) => {
+      const dependencyStore = stores.get("projectionDependencies");
+      dependencyStore?.clear();
+      for (const projection of projections) {
+        for (const dependency of projection.dependencies) {
+          const id = projectionDependencyId(projection.projectionId, dependency);
+          dependencyStore?.put({
+            projectionDependencyId: id,
+            dependency,
+            projectionId: projection.projectionId,
+            namespace: projection.namespace,
+            ownerId: projection.ownerId
+          } satisfies ProjectionDependencyRecord);
+        }
+      }
+    });
+    await this.setMeta("projectionDependencyIndexVersion", 1);
+  }
 }
 
 function matchIndexedRecord<T>(record: T, indexName: string, value: IDBValidKey): boolean {
@@ -431,6 +527,10 @@ function matchIndexedRecord<T>(record: T, indexName: string, value: IDBValidKey)
   if (indexName === "atomId") return (record as { atomId?: string }).atomId === value;
   if (indexName === "ownerId") return (record as { ownerId?: string }).ownerId === value;
   return false;
+}
+
+function projectionDependencyId(projectionId: string, dependency: string): string {
+  return `${projectionId}::${dependency}`;
 }
 
 function ensureObjectStore(db: IDBDatabase, tx: IDBTransaction, name: StoreName, keyPath: string, indexes: string[]): void {

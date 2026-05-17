@@ -14,6 +14,7 @@ import type {
   ProjectionDirtyQuery,
   ProjectionQuery,
   ProjectionRecord,
+  ProjectionDependencyRecord,
   SourceFileRecord,
   TagQuery
 } from "../types";
@@ -52,6 +53,7 @@ export const STORE_NAMES = [
   "atomLinks",
   "atomTags",
   "extensions",
+  "projectionDependencies",
   "projections",
   "meta"
 ] as const;
@@ -122,5 +124,6 @@ export type IndexRow =
   | AtomLinkRecord
   | AtomTagRecord
   | ExtensionRecord
+  | ProjectionDependencyRecord
   | ProjectionRecord
   | MetaRecord;

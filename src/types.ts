@@ -109,6 +109,14 @@ export interface ProjectionRecord {
   version: string;
 }
 
+export interface ProjectionDependencyRecord {
+  projectionDependencyId: string;
+  dependency: string;
+  projectionId: string;
+  namespace: string;
+  ownerId?: string;
+}
+
 export interface MetaRecord {
   key: string;
   value: unknown;

@@ -34,6 +34,7 @@ export class MemoryIndexStore implements IndexStore {
   readonly atomLinks = new Map<string, AtomLinkRecord>();
   readonly atomTags = new Map<string, AtomTagRecord>();
   readonly extensions = new Map<string, ExtensionRecord>();
+  readonly projectionDependencies = new Map<string, Set<string>>();
   readonly projections = new Map<string, ProjectionRecord>();
   readonly meta = new Map<string, unknown>();
 
@@ -48,6 +49,7 @@ export class MemoryIndexStore implements IndexStore {
     this.atomLinks.clear();
     this.atomTags.clear();
     this.extensions.clear();
+    this.projectionDependencies.clear();
     this.projections.clear();
     this.meta.clear();
   }
@@ -142,14 +144,21 @@ export class MemoryIndexStore implements IndexStore {
   }
 
   async upsertProjection(record: ProjectionRecord): Promise<void> {
+    const previous = this.projections.get(record.projectionId);
     this.projections.set(record.projectionId, record);
+    this.replaceProjectionDependencies(record, previous);
   }
 
   async markProjectionDirty(query: ProjectionDirtyQuery): Promise<void> {
-    for (const [key, record] of this.projections) {
-      if (matchProjectionDirty(record, query)) {
-        this.projections.set(key, { ...record, dirty: true });
-      }
+    const targetIds = query.dependencies?.length
+      ? this.collectProjectionIds(query.dependencies)
+      : Array.from(this.projections.values())
+        .filter((record) => matchProjectionDirty(record, query))
+        .map((record) => record.projectionId);
+    for (const projectionId of new Set(targetIds)) {
+      const record = this.projections.get(projectionId);
+      if (!record || !matchProjectionDirty(record, query)) continue;
+      this.projections.set(projectionId, { ...record, dirty: true });
     }
   }
 
@@ -162,5 +171,27 @@ export class MemoryIndexStore implements IndexStore {
       projections: this.projections.size,
       dirtyProjections: Array.from(this.projections.values()).filter((record) => record.dirty).length
     };
+  }
+
+  private replaceProjectionDependencies(record: ProjectionRecord, previous: ProjectionRecord | undefined): void {
+    if (previous) {
+      for (const dependency of previous.dependencies) {
+        const ids = this.projectionDependencies.get(dependency);
+        ids?.delete(previous.projectionId);
+        if (ids && ids.size === 0) this.projectionDependencies.delete(dependency);
+      }
+    }
+    for (const dependency of record.dependencies) {
+      if (!this.projectionDependencies.has(dependency)) this.projectionDependencies.set(dependency, new Set());
+      this.projectionDependencies.get(dependency)!.add(record.projectionId);
+    }
+  }
+
+  private collectProjectionIds(dependencies: string[]): string[] {
+    const ids = new Set<string>();
+    for (const dependency of dependencies) {
+      for (const projectionId of this.projectionDependencies.get(dependency) ?? []) ids.add(projectionId);
+    }
+    return [...ids];
   }
 }

@@ -190,7 +190,7 @@ describe("Contract hot-swap", () => {
   });
 
   it("coalesces many file updates into a single drain pass", async () => {
-    const store = new MemoryIndexStore();
+    const store = new CountingMemoryIndexStore();
     await store.open();
     const snapshots = Array.from({ length: 40 }, (_, index) => snapshotFromMarkdown(`journal/file-${index}.md`, `- item ${index}\n`));
     const source = new SnapshotSourceAdapter(snapshots);
@@ -215,6 +215,7 @@ describe("Contract hot-swap", () => {
     });
     assert.equal(traceEvents.filter((event) => event === "indexer.drain.start").length, 1);
     assert.equal(traceEvents.filter((event) => event === "indexer.drain.end").length, 1);
+    assert.equal(store.markProjectionDirtyCalls, 1);
   });
 
   it("exposes runtime registerContract API and unregister cleanup removes derived extensions", async () => {
@@ -402,6 +403,15 @@ class MutableSnapshotSourceAdapter implements SourceAdapter {
 
   onVaultEvent(_callback: (event: VaultEvent) => void): () => void {
     return () => {};
+  }
+}
+
+class CountingMemoryIndexStore extends MemoryIndexStore {
+  markProjectionDirtyCalls = 0;
+
+  async markProjectionDirty(query: Parameters<MemoryIndexStore["markProjectionDirty"]>[0]): Promise<void> {
+    this.markProjectionDirtyCalls += 1;
+    await super.markProjectionDirty(query);
   }
 }
 

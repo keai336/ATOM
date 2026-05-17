@@ -1,5 +1,5 @@
 export const PLUGIN_ID = "lifeos-indexeddb-runtime";
-export const INDEX_SCHEMA_VERSION = 3;
+export const INDEX_SCHEMA_VERSION = 4;
 export const PARSER_VERSION = "1.0.1";
 
 export const CONTRACT_VERSIONS = {

@@ -68,17 +68,20 @@ export class IndexedDbIndexStore implements IndexStore {
         ]);
         ensureObjectStore(db, tx, "atomLinks", "id", [
           "atomId",
+          "sourcePath",
           "targetPath",
           "targetName",
           "role"
         ]);
         ensureObjectStore(db, tx, "atomTags", "id", [
           "atomId",
+          "sourcePath",
           "tag",
           "role"
         ]);
         ensureObjectStore(db, tx, "extensions", "extensionId", [
           "ownerId",
+          "sourcePath",
           "ownerType",
           "namespace",
           "version"
@@ -129,16 +132,11 @@ export class IndexedDbIndexStore implements IndexStore {
   }
 
   async replaceFileIndex(sourcePath: string, data: FileIndexResult): Promise<void> {
-    await this.deleteFromStore<ObjectRecord>("objects", (record) => record.sourcePath === sourcePath);
-    const deletedAtomIds = new Set<string>();
-    await this.deleteFromStore<AtomRecord>("atoms", (record) => {
-      if (record.sourcePath !== sourcePath) return false;
-      deletedAtomIds.add(record.atomId);
-      return true;
-    });
-    await this.deleteFromStore<AtomLinkRecord>("atomLinks", (record) => deletedAtomIds.has(record.atomId));
-    await this.deleteFromStore<AtomTagRecord>("atomTags", (record) => deletedAtomIds.has(record.atomId));
-    await this.deleteFromStore<ExtensionRecord>("extensions", (record) => deletedAtomIds.has(record.ownerId) || record.payload.sourcePath === sourcePath);
+    await this.deleteByIndexValue<ObjectRecord>("objects", "sourcePath", sourcePath);
+    await this.deleteByIndexValue<AtomRecord>("atoms", "sourcePath", sourcePath);
+    await this.deleteByIndexValue<AtomLinkRecord>("atomLinks", "sourcePath", sourcePath);
+    await this.deleteByIndexValue<AtomTagRecord>("atomTags", "sourcePath", sourcePath);
+    await this.deleteByIndexValue<ExtensionRecord>("extensions", "sourcePath", sourcePath);
 
     await this.transaction(["sourceFiles", "objects", "atoms", "atomLinks", "atomTags", "extensions"], "readwrite", (stores) => {
       stores.get("sourceFiles")?.put(data.sourceFile);
@@ -193,8 +191,10 @@ export class IndexedDbIndexStore implements IndexStore {
 
   async queryLinks(query: LinkQuery = {}): Promise<AtomLinkRecord[]> {
     if (query.atomIds?.length) return (await this.getManyByIndex<AtomLinkRecord>("atomLinks", "atomId", query.atomIds)).filter((record) => matchLink(record, query));
+    if (query.sourcePath) return (await this.allByIndex<AtomLinkRecord>("atomLinks", "sourcePath", query.sourcePath)).filter((record) => matchLink(record, query));
     const indexed = await this.firstIndexedQuery<AtomLinkRecord>("atomLinks", [
       ["atomId", query.atomId],
+      ["sourcePath", query.sourcePath],
       ["targetPath", query.targetPath],
       ["targetName", query.targetName],
       ["role", query.role]
@@ -204,8 +204,10 @@ export class IndexedDbIndexStore implements IndexStore {
 
   async queryTags(query: TagQuery = {}): Promise<AtomTagRecord[]> {
     if (query.atomIds?.length) return (await this.getManyByIndex<AtomTagRecord>("atomTags", "atomId", query.atomIds)).filter((record) => matchTag(record, query));
+    if (query.sourcePath) return (await this.allByIndex<AtomTagRecord>("atomTags", "sourcePath", query.sourcePath)).filter((record) => matchTag(record, query));
     const indexed = await this.firstIndexedQuery<AtomTagRecord>("atomTags", [
       ["atomId", query.atomId],
+      ["sourcePath", query.sourcePath],
       ["tag", query.tag],
       ["role", query.role]
     ]);
@@ -214,8 +216,10 @@ export class IndexedDbIndexStore implements IndexStore {
 
   async queryExtensions(query: ExtensionQuery = {}): Promise<ExtensionRecord[]> {
     if (query.ownerIds?.length) return (await this.getManyByIndex<ExtensionRecord>("extensions", "ownerId", query.ownerIds)).filter((record) => matchExtension(record, query));
+    if (query.sourcePath) return (await this.allByIndex<ExtensionRecord>("extensions", "sourcePath", query.sourcePath)).filter((record) => matchExtension(record, query));
     const indexed = await this.firstIndexedQuery<ExtensionRecord>("extensions", [
       ["ownerId", query.ownerId],
+      ["sourcePath", query.sourcePath],
       ["namespace", query.namespace],
       ["ownerType", query.ownerType],
       ["version", query.version]
@@ -380,6 +384,29 @@ export class IndexedDbIndexStore implements IndexStore {
     });
   }
 
+  private async deleteByIndexValue<T>(storeName: StoreName, indexName: string, value: IDBValidKey): Promise<void> {
+    const tx = this.requireDb().transaction(storeName, "readwrite");
+    const store = tx.objectStore(storeName);
+    const index = store.indexNames.contains(indexName) ? store.index(indexName) : null;
+    if (!index) {
+      await this.deleteFromStore<T>(storeName, (record) => matchIndexedRecord(record, indexName, value));
+      return;
+    }
+    const cursorRequest = index.openCursor(value);
+    cursorRequest.onsuccess = () => {
+      const cursor = cursorRequest.result;
+      if (!cursor) return;
+      cursor.delete();
+      cursor.continue();
+    };
+    await new Promise<void>((resolve, reject) => {
+      cursorRequest.onerror = () => reject(cursorRequest.error ?? new Error("IndexedDB cursor failed"));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("IndexedDB transaction failed"));
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
+    });
+  }
+
   private async deleteFromStore<T>(storeName: StoreName, predicate: (record: T) => boolean): Promise<void> {
     const tx = this.requireDb().transaction(storeName, "readwrite");
     const store = tx.objectStore(storeName);
@@ -397,6 +424,13 @@ export class IndexedDbIndexStore implements IndexStore {
       tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
     });
   }
+}
+
+function matchIndexedRecord<T>(record: T, indexName: string, value: IDBValidKey): boolean {
+  if (indexName === "sourcePath") return (record as { sourcePath?: string }).sourcePath === value;
+  if (indexName === "atomId") return (record as { atomId?: string }).atomId === value;
+  if (indexName === "ownerId") return (record as { ownerId?: string }).ownerId === value;
+  return false;
 }
 
 function ensureObjectStore(db: IDBDatabase, tx: IDBTransaction, name: StoreName, keyPath: string, indexes: string[]): void {

@@ -67,6 +67,7 @@ export interface AtomRecord {
 export interface AtomLinkRecord {
   id: string;
   atomId: string;
+  sourcePath?: string;
   targetPath: string;
   targetName: string;
   alias?: string;
@@ -77,6 +78,7 @@ export interface AtomLinkRecord {
 export interface AtomTagRecord {
   id: string;
   atomId: string;
+  sourcePath?: string;
   tag: string;
   role: "content" | "directive" | "supertag-ref";
 }
@@ -85,6 +87,7 @@ export interface ExtensionRecord {
   extensionId: string;
   ownerType: OwnerType;
   ownerId: string;
+  sourcePath?: string;
   namespace: string;
   version: string;
   payload: Record<string, unknown>;
@@ -138,6 +141,7 @@ export interface AtomQuery {
 export interface LinkQuery {
   atomId?: string;
   atomIds?: string[];
+  sourcePath?: string;
   targetPath?: string;
   targetName?: string;
   alias?: string;
@@ -147,6 +151,7 @@ export interface LinkQuery {
 export interface TagQuery {
   atomId?: string;
   atomIds?: string[];
+  sourcePath?: string;
   tag?: string;
   role?: AtomTagRecord["role"];
 }
@@ -155,6 +160,7 @@ export interface ExtensionQuery {
   ownerType?: OwnerType;
   ownerId?: string;
   ownerIds?: string[];
+  sourcePath?: string;
   namespace?: string;
   version?: string;
 }

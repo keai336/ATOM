@@ -85,6 +85,7 @@ export class ContractRegistry {
             extensionId: `${ownerId}:${definition.namespace}:${definition.version}`,
             ownerType,
             ownerId,
+            sourcePath: record.sourcePath,
             namespace: definition.namespace,
             version: definition.version,
             payload: {
@@ -100,6 +101,7 @@ export class ContractRegistry {
             extensionId: `${ownerId}:${definition.namespace}:${definition.version}:${stableHashSync(String(error))}`,
             ownerType,
             ownerId,
+            sourcePath: record.sourcePath,
             namespace: definition.namespace,
             version: definition.version,
             payload: { sourcePath: record.sourcePath },

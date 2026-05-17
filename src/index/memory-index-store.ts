@@ -100,7 +100,7 @@ export class MemoryIndexStore implements IndexStore {
       if (deletedAtomIds.has(record.atomId)) this.atomTags.delete(key);
     }
     for (const [key, record] of this.extensions) {
-      if (deletedAtomIds.has(record.ownerId) || record.payload.sourcePath === sourcePath) {
+      if (deletedAtomIds.has(record.ownerId) || record.sourcePath === sourcePath) {
         this.extensions.delete(key);
       }
     }
@@ -164,4 +164,3 @@ export class MemoryIndexStore implements IndexStore {
     };
   }
 }
-

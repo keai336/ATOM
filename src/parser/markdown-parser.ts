@@ -169,8 +169,8 @@ export class MarkdownParserRuntime {
         parserVersion: PARSER_VERSION
       };
       atoms.push(atom);
-      links.push(...extractLinks(atomId, rawForContracts, atomType, inheritedLinks));
-      tags.push(...extractTags(atomId, inheritedTagText(node, bodyText)));
+      links.push(...extractLinks(atomId, snapshot.path, rawForContracts, atomType, inheritedLinks));
+      tags.push(...extractTags(atomId, snapshot.path, inheritedTagText(node, bodyText)));
     }
     return { atoms, links, tags };
   }
@@ -228,10 +228,11 @@ export class MarkdownParserRuntime {
       sourceHash,
       parserVersion: PARSER_VERSION
     };
-    const links = extractLinks(atomId, rawText, atomType);
+    const links = extractLinks(atomId, snapshot.path, rawText, atomType);
     const tags = categoryTags.map((tag, position) => ({
       id: `${atomId}:tag:${position}`,
       atomId,
+      sourcePath: snapshot.path,
       tag,
       role: "content" as const
     }));
@@ -572,6 +573,7 @@ function partsToText(parts: DisplayPart[]): string {
 
 function extractLinks(
   atomId: string,
+  sourcePath: string,
   text: string,
   atomType: string,
   inheritedLinks: { target: string; alias?: string; text: string }[] = []
@@ -588,6 +590,7 @@ function extractLinks(
     links.push({
       id: `${atomId}:link:${position}`,
       atomId,
+      sourcePath,
       targetPath: `${targetName}.md`,
       targetName,
       alias,
@@ -602,6 +605,7 @@ function extractLinks(
     links.push({
       id: `${atomId}:link:${position}`,
       atomId,
+      sourcePath,
       targetPath: `${inherited.target}.md`,
       targetName: inherited.target,
       alias: inherited.alias,
@@ -613,13 +617,14 @@ function extractLinks(
   return links;
 }
 
-function extractTags(atomId: string, text: string): AtomTagRecord[] {
+function extractTags(atomId: string, sourcePath: string, text: string): AtomTagRecord[] {
   const tags: AtomTagRecord[] = [];
   let position = 0;
   for (const tag of inlineTagNames(text)) {
     tags.push({
       id: `${atomId}:tag:${position}`,
       atomId,
+      sourcePath,
       tag,
       role: "content"
     });

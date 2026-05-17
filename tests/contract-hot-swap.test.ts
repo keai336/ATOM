@@ -4,6 +4,7 @@ import { indexedDB } from "fake-indexeddb";
 import { ContractRegistry, type ContractDefinition } from "../src/contracts/contract-registry";
 import { LifeOSRuntime } from "../src/core/LifeOSRuntime";
 import { createLifeOSExtensionAPI } from "../src/api";
+import { INDEX_SCHEMA_VERSION } from "../src/constants";
 import { MemoryIndexStore } from "../src/index/memory-index-store";
 import { SourceIndexer } from "../src/index/source-indexer";
 import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markdown-parser";
@@ -183,7 +184,7 @@ tags: [reading-area]
 
 function diagnosticsBase(): Omit<DiagnosticsSnapshot, "queuePending" | "queueCompleted" | "lastIndexDuration" | "errors" | "warnings"> {
   return {
-    schemaVersion: 2,
+    schemaVersion: INDEX_SCHEMA_VERSION,
     parserVersion: "test",
     contractFingerprint: "test",
     sourceFiles: 0,

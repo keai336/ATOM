@@ -76,6 +76,7 @@ export function matchAtom(record: AtomRecord, query: AtomQuery = {}): boolean {
 export function matchLink(record: AtomLinkRecord, query: LinkQuery = {}): boolean {
   return (!query.atomId || record.atomId === query.atomId)
     && (!query.atomIds || query.atomIds.includes(record.atomId))
+    && (!query.sourcePath || record.sourcePath === query.sourcePath)
     && (!query.targetPath || record.targetPath === query.targetPath)
     && (!query.targetName || record.targetName === query.targetName)
     && (!query.alias || record.alias === query.alias)
@@ -85,6 +86,7 @@ export function matchLink(record: AtomLinkRecord, query: LinkQuery = {}): boolea
 export function matchTag(record: AtomTagRecord, query: TagQuery = {}): boolean {
   return (!query.atomId || record.atomId === query.atomId)
     && (!query.atomIds || query.atomIds.includes(record.atomId))
+    && (!query.sourcePath || record.sourcePath === query.sourcePath)
     && (!query.tag || record.tag === query.tag)
     && (!query.role || record.role === query.role);
 }
@@ -93,6 +95,7 @@ export function matchExtension(record: ExtensionRecord, query: ExtensionQuery = 
   return (!query.ownerType || record.ownerType === query.ownerType)
     && (!query.ownerId || record.ownerId === query.ownerId)
     && (!query.ownerIds || query.ownerIds.includes(record.ownerId))
+    && (!query.sourcePath || record.sourcePath === query.sourcePath)
     && (!query.namespace || record.namespace === query.namespace)
     && (!query.version || record.version === query.version);
 }

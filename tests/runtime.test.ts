@@ -9,6 +9,7 @@ import { ProjectionEngine } from "../src/projection/projection-engine";
 import { LifeOSConsumers } from "../src/consumer/consumers";
 import { registerDefaultViews } from "../src/view/views";
 import { ViewRegistry } from "../src/view/view-registry";
+import { INDEX_SCHEMA_VERSION } from "../src/constants";
 
 Object.defineProperty(globalThis, "indexedDB", {
   value: indexedDB,
@@ -172,7 +173,7 @@ tags:
     const consumers = new LifeOSConsumers(store);
     const registry = new ViewRegistry();
     registerDefaultViews(registry, async () => ({
-      schemaVersion: 1,
+      schemaVersion: INDEX_SCHEMA_VERSION,
       parserVersion: "test",
       contractFingerprint: "test",
       sourceFiles: snapshots.length,

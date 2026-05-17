@@ -260,16 +260,54 @@ export default class LifeOSPlugin extends Plugin {
   }
 
   private async exportDiagnostics(): Promise<void> {
-    if (!this.runtime.status().started) await this.runtime.start();
-    const snapshot = await this.runtime.diagnostics();
-    const [sourceFiles, objects, atoms, extensions, projections] = await Promise.all([
-      this.runtime.store.listSourceFiles(),
-      this.runtime.store.queryObjects({}),
-      this.runtime.store.queryAtoms({}),
-      this.runtime.store.queryExtensions({}),
-      this.runtime.store.queryProjections({})
-    ]);
-    const details = {
+    const report = await this.buildDiagnosticsReport();
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const path = `lifeos-diagnostics-${stamp}.json`;
+    await this.app.vault.adapter.write(path, JSON.stringify(report, null, 2));
+    new Notice(`LifeOS diagnostics exported: ${path}`);
+  }
+
+  private async buildDiagnosticsReport(): Promise<Record<string, unknown>> {
+    const startedAt = Date.now();
+    const report: Record<string, unknown> = {
+      generatedAt: startedAt,
+      runtime: this.runtime.debugSnapshot(160),
+      steps: [] as Array<Record<string, unknown>>
+    };
+    const steps = report.steps as Array<Record<string, unknown>>;
+    await runStep("runtime.start", () => this.runtime.start());
+    const run = async <T>(name: string, loader: () => Promise<T>): Promise<T | null> => {
+      try {
+        const value = await loader();
+        steps.push({ name, ok: true });
+        return value;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        steps.push({ name, ok: false, error: message });
+        this.runtime.recordExternalError("diagnostics", name, error);
+        return null;
+      }
+    };
+
+    async function runStep(name: string, loader: () => Promise<void>): Promise<void> {
+      try {
+        await loader();
+        steps.push({ name, ok: true });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        steps.push({ name, ok: false, error: message });
+      }
+    }
+
+    const snapshot = await run("runtime.diagnostics", () => this.runtime.diagnostics());
+    if (snapshot) report.snapshot = snapshot;
+
+    const sourceFiles = await run("store.listSourceFiles", () => this.runtime.store.listSourceFiles()) ?? [];
+    const objects = await run("store.queryObjects", () => this.runtime.store.queryObjects({})) ?? [];
+    const atoms = await run("store.queryAtoms", () => this.runtime.store.queryAtoms({})) ?? [];
+    const extensions = await run("store.queryExtensions", () => this.runtime.store.queryExtensions({})) ?? [];
+    const projections = await run("store.queryProjections", () => this.runtime.store.queryProjections({})) ?? [];
+    report.details = {
       sourceFiles: sourceFiles.map((file) => ({
         path: file.path,
         status: file.status,
@@ -307,6 +345,7 @@ export default class LifeOSPlugin extends Plugin {
         payload: projection.payload
       }))
     };
+
     const samplePaths = [
       "01 日记/2026-05-11 插件验收样例.md",
       "02 事件/年度会员.md",
@@ -315,46 +354,46 @@ export default class LifeOSPlugin extends Plugin {
       "04 项目/验收项目.md"
     ];
     const parser = new MarkdownParserRuntime();
-    const samples = [];
+    const samples: Array<Record<string, unknown>> = [];
     for (const samplePath of samplePaths) {
-      try {
-        const sample = await this.runtime.source.readFile(samplePath);
-        const parsed = await parser.parse(sample);
-        samples.push({
-          path: sample.path,
-          basename: sample.basename,
-          stat: sample.stat,
-          frontmatter: sample.frontmatter,
-          contentStart: sample.content.slice(0, 500),
-          parsedCounts: {
-            objects: parsed.objects.length,
-            atoms: parsed.atoms.length,
-            links: parsed.links.length,
-            tags: parsed.tags.length
-          },
-          parsedObjects: parsed.objects.map((object) => ({
-            type: object.objectType,
-            supertag: object.supertag,
-            name: object.name
-          })),
-          parsedAtoms: parsed.atoms.map((atom) => ({
-            type: atom.atomType,
-            line: atom.line,
-            text: atom.text,
-            value: atom.value
-          }))
-        });
-      } catch (error) {
-        samples.push({
-          path: samplePath,
-          error: error instanceof Error ? error.message : String(error)
-        });
+      const sample = await run(`sample.read:${samplePath}`, () => this.runtime.source.readFile(samplePath));
+      if (!sample) {
+        samples.push({ path: samplePath, error: "read failed" });
+        continue;
       }
+      const parsed = await run(`sample.parse:${samplePath}`, () => parser.parse(sample));
+      if (!parsed) {
+        samples.push({ path: samplePath, error: "parse failed" });
+        continue;
+      }
+      samples.push({
+        path: sample.path,
+        basename: sample.basename,
+        stat: sample.stat,
+        frontmatter: sample.frontmatter,
+        contentStart: sample.content.slice(0, 500),
+        parsedCounts: {
+          objects: parsed.objects.length,
+          atoms: parsed.atoms.length,
+          links: parsed.links.length,
+          tags: parsed.tags.length
+        },
+        parsedObjects: parsed.objects.map((object) => ({
+          type: object.objectType,
+          supertag: object.supertag,
+          name: object.name
+        })),
+        parsedAtoms: parsed.atoms.map((atom) => ({
+          type: atom.atomType,
+          line: atom.line,
+          text: atom.text,
+          value: atom.value
+        }))
+      });
     }
-    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const path = `lifeos-diagnostics-${stamp}.json`;
-    await this.app.vault.adapter.write(path, JSON.stringify({ ...snapshot, details, samples }, null, 2));
-    new Notice(`LifeOS diagnostics exported: ${path}`);
+    report.samples = samples;
+    report.elapsedMs = Date.now() - startedAt;
+    return report;
   }
 
   private makeVaultIndexId(): string {
@@ -388,7 +427,7 @@ class DiagnosticsView extends ItemView {
 
   async onOpen(): Promise<void> {
     if (!this.plugin.runtime.status().started) await this.plugin.runtime.start();
-    await this.plugin.runtime.views.render("diagnostics", this.containerEl.children[1] as HTMLElement, {
+    await this.plugin.runtime.views.render("diagnostics", this.contentEl, {
       app: this.plugin.app,
       consumers: this.plugin.runtime.consumers,
       refreshCurrentFile: () => this.plugin.runtime.ensureFresh("diagnostics", { scopePath: this.plugin.app.workspace.getActiveFile()?.path })
@@ -411,7 +450,7 @@ class ContractExplorerView extends ItemView {
 
   async onOpen(): Promise<void> {
     if (!this.plugin.runtime.status().started) await this.plugin.runtime.start();
-    await this.plugin.runtime.views.render("contract-explorer", this.containerEl.children[1] as HTMLElement, {
+    await this.plugin.runtime.views.render("contract-explorer", this.contentEl, {
       app: this.plugin.app,
       consumers: this.plugin.runtime.consumers,
       focusAppId: this.plugin.contractExplorerFocusAppId ?? undefined,

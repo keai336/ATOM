@@ -178,6 +178,24 @@ export class LifeOSRuntime {
     };
   }
 
+  debugSnapshot(limit = 120): RuntimeDebugSnapshot {
+    return {
+      started: this.started,
+      backend: this.storeBackend,
+      queue: this.indexer?.queueState() ?? null,
+      dirtyFiles: this.dirtySourceFiles.size,
+      dirtyPaths: [...this.dirtySourceFiles.keys()].slice(-50),
+      telemetry: { ...this.telemetry },
+      trace: this.trace.snapshot(limit)
+    };
+  }
+
+  recordExternalError(scope: string, event: string, error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    this.telemetry[`error.${scope}.${event}`] = message;
+    this.recordTrace({ scope, event, details: { message } });
+  }
+
   subscribe(listener: IndexStatusListener): () => void {
     return this.indexer.subscribe(listener);
   }
@@ -565,4 +583,14 @@ interface DirtySourceFile {
 interface EnsureFreshOptions {
   scopePath?: string;
   maxFiles?: number;
+}
+
+interface RuntimeDebugSnapshot {
+  started: boolean;
+  backend: "indexeddb" | "memory";
+  queue: IndexerQueueState | null;
+  dirtyFiles: number;
+  dirtyPaths: string[];
+  telemetry: Record<string, number | string | boolean>;
+  trace: DiagnosticTraceEvent[];
 }

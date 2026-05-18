@@ -15,7 +15,8 @@ export type AppRelationKind =
   | "documents"
   | "references-atom"
   | "references-object"
-  | "consumes";
+  | "consumes"
+  | "offers-action";
 
 export type AppConsumeRelation =
   | "any"
@@ -67,6 +68,7 @@ export interface AppPackageTemplateRef {
   target: ContractTemplateSpec["target"];
   fields?: ContractTemplateSpec["fields"];
   preview?: string;
+  action?: ContractTemplateSpec["action"];
 }
 
 export interface AppPackageManifest {
@@ -88,7 +90,7 @@ export interface AppPackageManifest {
 
 export interface AppPackageGraphNode {
   id: string;
-  kind: "app" | "atom" | "object" | "contract" | "resource" | "view" | "template" | "script" | "doc";
+  kind: "app" | "action" | "atom" | "object" | "contract" | "resource" | "view" | "template" | "script" | "doc";
   label: string;
   description?: string;
 }
@@ -184,7 +186,8 @@ export class AppPackageRegistry {
           kind: found.template.kind,
           target: found.template.target,
           fields: found.template.fields,
-          preview: found.template.preview
+          preview: found.template.preview,
+          action: found.template.action
         });
       }
     }

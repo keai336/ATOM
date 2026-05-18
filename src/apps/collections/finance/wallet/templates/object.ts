@@ -34,5 +34,6 @@ type: wallet-profile
 - 当前页的概览、交易和还款计划由 \`wallet-profile\` 视图提供。
 `,
   [appField("name", "Name", "string", true, "新钱包")],
-  "new-note"
+  "new-note",
+  { actionId: "wallet.create", mode: "simple", category: "object" }
 );

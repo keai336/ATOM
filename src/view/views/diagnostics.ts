@@ -1,5 +1,5 @@
 ﻿import type { App } from "obsidian";
-import { renderAppGraphExplorer } from "../../apps/app-graph-renderer";
+import { renderAppGraphExplorer, renderAppGraphOverview } from "../../apps/app-graph-renderer";
 import type { ApplicationContractRegistry, ContractExplorerInventory, LifeOSApplicationContractDefinition } from "../../contracts/application-contracts";
 import type { ViewRegistry } from "../view-registry";
 import * as Shared from "./shared";
@@ -194,6 +194,7 @@ function renderContractExplorer(container: HTMLElement, registry: ApplicationCon
         render();
       });
     } else if (state.tab === "graph") {
+      renderContractGraph(body, registry);
       renderAppPackageGraphExplorer(body, inventory?.appPackages, focusAppId);
     } else if (state.tab === "apps") {
       renderAppPackageGraph(body, inventory);
@@ -282,20 +283,23 @@ function renderAppPackageGraph(container: HTMLElement, inventory?: ContractExplo
     warnings: diagnostics.warningCount
   });
 
-  const body = ViewKit.renderModuleShell(container, {
-    title: "App packages",
-    count: packages.list().length,
-    detail: "app -> atom/object refs -> consumes -> resources -> views"
+  renderAppGraphOverview(container, packages, {
+    title: "App capability report",
+    detail: "Application cards expose user-facing actions first; advanced package internals stay below.",
+    compact: true,
+    mode: "advanced"
   });
-  const table = body.createEl("table", { cls: "lifeos-table" });
+
+  const details = container.createEl("details", { cls: "lifeos-contract-graph-details" });
+  details.createEl("summary", { text: "Package internals" });
+  const table = details.createEl("table", { cls: "lifeos-table" });
   const head = table.createEl("thead").createEl("tr");
-  for (const label of ["App", "Atom refs", "Object refs", "Consumes", "Resources", "Views", "Docs"]) head.createEl("th", { text: label });
+  for (const label of ["App", "Refs", "Consumes", "Resources", "Views", "Docs"]) head.createEl("th", { text: label });
   const rows = table.createEl("tbody");
   for (const app of packages.list()) {
     const row = rows.createEl("tr");
     row.createEl("td", { text: `${app.title} (${app.id})` });
-    row.createEl("td", { text: app.atomRefs.join(", ") || "-" });
-    row.createEl("td", { text: app.objectRefs.join(", ") || "-" });
+    row.createEl("td", { text: [...app.atomRefs, ...app.objectRefs].join(", ") || "-" });
     row.createEl("td", { text: app.consumes.map((item) => `${item.atomRef ?? item.objectRef ?? item.resourceRef ?? item.extensionRef}:${item.relation}`).join("; ") || "-" });
     row.createEl("td", { text: app.resources.join(", ") || "-" });
     row.createEl("td", { text: app.views.join(", ") || "-" });
@@ -318,23 +322,40 @@ function renderAppPackageGraphExplorer(container: HTMLElement, packages?: Contra
 
 function renderContractGraph(container: HTMLElement, registry: ApplicationContractRegistry): void {
   const body = ViewKit.renderModuleShell(container, {
-    title: "Relationship graph",
+    title: "Contract relationship map",
     count: registry.list().length,
-    detail: "atom/object -> contract -> resource -> view/template/docs"
+    detail: "bindings -> contract -> resources -> surfaces"
   });
-  const table = body.createEl("table", { cls: "lifeos-table" });
-  const head = table.createEl("thead").createEl("tr");
-  for (const label of ["Bindings", "Contract", "Resources", "Views", "Templates", "Docs"]) head.createEl("th", { text: label });
-  const rows = table.createEl("tbody");
-  for (const contract of registry.list()) {
-    const row = rows.createEl("tr");
-    row.createEl("td", { text: bindingLabels(contract).join(", ") });
-    row.createEl("td", { text: `${contract.label} (${contract.version})` });
-    row.createEl("td", { text: registry.resources(contract.id).map((item) => `${item.kind}:${item.namespace}`).join(", ") });
-    row.createEl("td", { text: contract.views.map((item) => `${item.viewType}:${item.owner ?? "contract"}`).join(", ") });
-    row.createEl("td", { text: contract.templates.map((item) => item.id).join(", ") });
-    row.createEl("td", { text: contract.docs.summary });
+  const canvas = body.createDiv({ cls: "lifeos-contract-graph-canvas" });
+  const lanes = canvas.createDiv({ cls: "lifeos-contract-graph-lanes" });
+  for (const lane of ["Bindings", "Contract", "Resources", "Surfaces"]) {
+    lanes.createDiv({ cls: "lifeos-contract-graph-lane-title", text: lane });
   }
+  for (const contract of registry.list()) {
+    const row = canvas.createEl("div", { cls: "lifeos-contract-graph-row", attr: { "data-contract-id": contract.id } });
+    renderContractGraphStack(row, "bindings", bindingLabels(contract));
+    const contractNode = row.createDiv({ cls: "lifeos-contract-graph-node is-contract" });
+    contractNode.createDiv({ cls: "lifeos-contract-graph-node-title", text: contract.label });
+    contractNode.createDiv({ cls: "lifeos-contract-graph-node-meta", text: `${contract.namespace} · ${contract.version}` });
+    renderContractGraphStack(row, "resources", registry.resources(contract.id).map((item) => `${item.kind}:${item.namespace}`));
+    renderContractGraphStack(row, "surfaces", [
+      ...contract.views.map((item) => `view:${item.viewType}`),
+      ...contract.templates.map((item) => `template:${item.id}`),
+      `docs:${contract.docs.summary}`
+    ]);
+  }
+}
+
+function renderContractGraphStack(container: HTMLElement, kind: string, items: string[]): void {
+  const stack = container.createDiv({ cls: `lifeos-contract-graph-stack is-${kind}` });
+  if (!items.length) {
+    stack.createDiv({ cls: "lifeos-contract-graph-chip is-empty", text: "-" });
+    return;
+  }
+  for (const item of items.slice(0, 5)) {
+    stack.createDiv({ cls: "lifeos-contract-graph-chip", text: item });
+  }
+  if (items.length > 5) stack.createDiv({ cls: "lifeos-contract-graph-chip is-more", text: `+${items.length - 5}` });
 }
 
 function renderContractDetail(container: HTMLElement, contract: LifeOSApplicationContractDefinition | null): void {

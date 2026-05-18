@@ -220,14 +220,17 @@ Commands:
 - **LifeOS: clear index**
 - **LifeOS: reindex current file**
 - **LifeOS: open diagnostics**
+- **LifeOS: insert app action**
 - **LifeOS: insert contract view**
 
 Settings:
 
-- `maxIndexBatchSize`: larger values index faster but can use more UI time.
-- `enableBackgroundIndex`: enables automatic background scans.
-- `debugMode`: enables extra diagnostics paths where implemented.
-- `externalAppPackagesPath`: defaults to `<plugin-dir>/apps`, which resolves to the plugin private app folder, normally `.obsidian/plugins/lifeos-indexeddb-runtime/apps`.
+- Quick actions: open the LifeOS action wizard, create a wallet, insert the current diary profile, or open the app center.
+- App center: shows app capabilities and action buttons before low-level diagnostics.
+- Status overview: shows whether the runtime is active, pending index work, and warning counts.
+- Advanced settings: contains batch size, background indexing, debug mode, external app packages, diagnostics, and contract/template tables.
+
+Use **LifeOS: insert app action** or the settings button **插入 LifeOS 动作** for common work. The default wizard shows actions such as 新建钱包, 记一笔账, 记录订阅/生活成本, 记录事件, 插入生活成本视图, and 插入日记画像. Advanced and developer tabs keep the original template insertion surface available.
 
 ## External App Packages
 

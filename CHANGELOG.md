@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0-alpha.35
+
+### M11.1 Graph UI Polish
+
+- Reworked the contract graph tab from a table into a visual lane-based relationship map.
+- Added lane labels, curved edges, typed node accents, node descriptions, and connection counts to the app graph.
+- Changed the app package report from a table-first surface to capability cards with package internals folded under details.
+
+## 1.1.0-alpha.34
+
+### M11.1 App Action Wizard
+
+- Added the `AppActionTemplate` layer and six simple actions for wallet creation, bill entry, living-cost entry, event entry, living-cost view insertion, and diary profile insertion.
+- Changed the app insertion command to open the action wizard by default while keeping the raw app template list in advanced/developer modes.
+- Reworked settings into quick actions, app center, status overview, and advanced diagnostics sections.
+- Upgraded the app graph default view into an application capability map with action buttons; developer mode still exposes the raw app graph.
+- Updated user/developer docs and tests for action rendering, LIFE syntax, wallet profile output, and graph action buttons.
+
 ## 1.1.0-alpha.1
 
 ### M6.1 Contract System

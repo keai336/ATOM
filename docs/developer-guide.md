@@ -164,6 +164,21 @@ If an event app package is added later, keep it as an owner of event documentati
 
 The loader scans package roots recursively. Once a directory contains `manifest.json`, its child folders such as `scripts/` and `templates/` are treated as package internals, not as nested app packages.
 
+## App Action Templates
+
+`src/apps/app-actions.ts` defines the user-facing action layer. `AppActionTemplate` is intentionally above app package templates: it collects simple fields, renders Markdown, and may reference an existing `templateId` for traceability. It must not duplicate parser semantics in a new storage path or write IndexedDB directly.
+
+Use actions when a user should think in verbs:
+
+- 新建钱包
+- 记一笔账
+- 记录订阅/生活成本
+- 记录事件
+- 插入生活成本视图
+- 插入日记画像
+
+Keep raw app package templates in the app-owned `templates/` folders. The action wizard defaults to simple actions, advanced mode exposes the existing template list and Markdown preview, and developer mode may show app/template/contract identifiers. When adding a new high-frequency app template, add an action wrapper only if it reduces user-facing protocol fields.
+
 Finance tag convention:
 
 - Protocol/behavior tags are interpreted first: `记账`, `转账`, `贷款`, `还款`.

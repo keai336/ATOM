@@ -10,5 +10,7 @@ export const walletBillMinimalTemplate = appTemplate(
     appField("date", "Date", "date", true, "{{today}}"),
     appField("amount", "Amount", "number", true, -10),
     appField("wallet", "Wallet", "string", true, "样例现金")
-  ]
+  ],
+  "editor",
+  { actionId: "wallet.bill", mode: "simple", category: "record" }
 );

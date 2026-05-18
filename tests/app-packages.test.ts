@@ -146,10 +146,12 @@ describe("app package registry", () => {
     assert.ok(walletTemplates.some((template) => template.id === "wallet:wallet.object"));
     assert.ok(walletTemplates.some((template) => template.id === "wallet:wallet.object.content"));
     assert.ok(walletTemplates.every((template) => template.appId === "wallet" && template.appTitle.length > 0));
+    assert.equal(walletTemplates.find((template) => template.id === "wallet:wallet.bill.minimal")?.action?.actionId, "wallet.bill");
 
     const eventTemplates = registry.templates("events");
     assert.ok(eventTemplates.some((template) => template.id === "activity:activity.diary-profile.view"));
     assert.ok(eventTemplates.some((template) => template.id === "activity:activity.event-stream.view"));
+    assert.equal(eventTemplates.find((template) => template.id === "activity:activity.diary-profile.view")?.action?.actionId, "activity.diary-profile");
   });
 
   it("warns when an app package references a missing shared atom", () => {

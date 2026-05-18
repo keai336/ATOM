@@ -4,14 +4,17 @@ import type {
   AppPackageGraphNode,
   AppPackageRegistry
 } from "./app-registry";
+import { appActionsForApp, getDefaultAppActionTemplates } from "./app-actions";
 
 export interface AppGraphRendererOptions {
   title?: string;
   detail?: string;
   compact?: boolean;
+  mode?: "simple" | "advanced" | "developer";
   selectedId?: string;
   focusAppId?: string;
   onOpenApp?: (appId: string) => void;
+  onOpenAction?: (actionId: string, appId: string) => void;
 }
 
 interface LayoutNode extends AppPackageGraphNode {
@@ -30,9 +33,9 @@ interface GraphLayout {
 }
 
 const NODE_WIDTH = 168;
-const NODE_HEIGHT = 54;
+const NODE_HEIGHT = 70;
 const COMPACT_NODE_WIDTH = 148;
-const COMPACT_NODE_HEIGHT = 48;
+const COMPACT_NODE_HEIGHT = 62;
 const COLUMN_GAP = 72;
 const ROW_GAP = 18;
 const PADDING = 18;
@@ -40,14 +43,17 @@ const PADDING = 18;
 const KIND_LAYERS: Array<AppPackageGraphNode["kind"][]> = [
   ["atom", "object"],
   ["app"],
-  ["contract", "resource"],
+  ["action", "contract", "resource"],
   ["view", "template"],
   ["script", "doc"]
 ];
 
+const LAYER_LABELS = ["Source", "Application", "Capability", "Surface", "Support"];
+
 export function renderAppGraphOverview(container: HTMLElement, registry: AppPackageRegistry, options: AppGraphRendererOptions = {}): void {
   const apps = registry.list();
   const diagnostics = registry.diagnostics();
+  const mode = options.mode ?? "simple";
   const shell = container.createDiv({ cls: `lifeos-app-overview ${options.compact ? "is-compact" : "is-full"}` });
   const header = shell.createDiv({ cls: "lifeos-app-overview-header" });
   const titleWrap = header.createDiv();
@@ -58,8 +64,12 @@ export function renderAppGraphOverview(container: HTMLElement, registry: AppPack
   });
   const metrics = header.createDiv({ cls: "lifeos-app-overview-metrics" });
   renderGraphMetric(metrics, "apps", diagnostics.appCount);
-  renderGraphMetric(metrics, "atoms", diagnostics.atomDefinitionCount);
-  renderGraphMetric(metrics, "objects", diagnostics.objectDefinitionCount);
+  if (mode === "developer") {
+    renderGraphMetric(metrics, "atoms", diagnostics.atomDefinitionCount);
+    renderGraphMetric(metrics, "objects", diagnostics.objectDefinitionCount);
+  } else {
+    renderGraphMetric(metrics, "actions", getDefaultAppActionTemplates().length);
+  }
   renderGraphMetric(metrics, "warnings", diagnostics.warningCount);
 
   const toolbar = shell.createDiv({ cls: "lifeos-app-overview-toolbar" });
@@ -90,12 +100,25 @@ export function renderAppGraphOverview(container: HTMLElement, registry: AppPack
       const main = row.createDiv({ cls: "lifeos-app-overview-main" });
       const titleLine = main.createDiv({ cls: "lifeos-app-overview-title-line" });
       titleLine.createDiv({ cls: "lifeos-app-overview-app-title", text: app.title });
-      titleLine.createDiv({ cls: "lifeos-app-overview-app-id", text: app.id });
+      if (mode === "developer") titleLine.createDiv({ cls: "lifeos-app-overview-app-id", text: app.id });
       main.createDiv({
         cls: "lifeos-app-overview-summary",
-        text: `${app.atomRefs.length} atoms · ${app.objectRefs.length} objects · ${app.contracts.length} contracts · ${app.resources.length} resources · ${app.views.length} views`
+        text: mode === "developer"
+          ? `${app.atomRefs.length} atoms · ${app.objectRefs.length} objects · ${app.contracts.length} contracts · ${app.resources.length} resources · ${app.views.length} views`
+          : app.description
       });
-      main.createDiv({ cls: "lifeos-app-overview-relation", text: app.relationGraph });
+      if (mode !== "simple") main.createDiv({ cls: "lifeos-app-overview-relation", text: app.relationGraph });
+      const actions = appActionsForApp(app.id);
+      if (actions.length) {
+        const actionBar = main.createDiv({ cls: "lifeos-app-overview-actions" });
+        for (const action of actions.slice(0, 3)) {
+          actionBar.createEl("button", {
+            cls: "lifeos-app-overview-action",
+            text: action.label,
+            attr: { type: "button", "data-action-id": action.id }
+          }).addEventListener("click", () => options.onOpenAction?.(action.id, app.id));
+        }
+      }
       if (appDiagnostics.warningCount) {
         main.createDiv({ cls: "lifeos-app-overview-warning", text: appDiagnostics.warnings[0] ?? `${appDiagnostics.warningCount} warnings` });
       }
@@ -125,6 +148,7 @@ export function renderAppGraphExplorer(container: HTMLElement, registry: AppPack
     return;
   }
   const focusAppId = options.focusAppId ?? options.selectedId?.replace(/^app:/, "") ?? apps[0].id;
+  const mode = options.mode ?? "simple";
   const shell = container.createDiv({ cls: `lifeos-app-graph ${options.compact ? "is-compact" : "is-full"}` });
   const header = shell.createDiv({ cls: "lifeos-app-graph-header" });
   const titleWrap = header.createDiv();
@@ -135,17 +159,21 @@ export function renderAppGraphExplorer(container: HTMLElement, registry: AppPack
   });
   const metrics = header.createDiv({ cls: "lifeos-app-graph-metrics" });
   renderGraphMetric(metrics, "apps", apps.length);
-  renderGraphMetric(metrics, "atoms", registry.listAtoms().length);
-  renderGraphMetric(metrics, "objects", registry.listObjects().length);
+  if (mode === "developer") {
+    renderGraphMetric(metrics, "atoms", registry.listAtoms().length);
+    renderGraphMetric(metrics, "objects", registry.listObjects().length);
+  } else {
+    renderGraphMetric(metrics, "actions", getDefaultAppActionTemplates().length);
+  }
   renderGraphMetric(metrics, "warnings", registry.diagnostics(focusAppId).warningCount);
 
   const toolbar = shell.createDiv({ cls: "lifeos-app-graph-toolbar" });
   const selectorWrap = toolbar.createDiv({ cls: "lifeos-app-graph-selector" });
-  selectorWrap.createDiv({ cls: "lifeos-app-graph-selector-label", text: "App" });
+  selectorWrap.createDiv({ cls: "lifeos-app-graph-selector-label", text: "Application" });
   const select = selectorWrap.createEl("select", { attr: { "aria-label": "Focus app" } });
   for (const app of apps) {
     select.createEl("option", {
-      text: `${app.title} (${app.id})`,
+      text: mode === "developer" ? `${app.title} (${app.id})` : app.title,
       attr: { value: app.id }
     });
   }
@@ -164,7 +192,7 @@ export function renderAppGraphExplorer(container: HTMLElement, registry: AppPack
   const render = () => {
     stage.empty();
     inspector.empty();
-    const graph = pruneAppGraph(registry.graph(state.focusAppId), state.focusAppId);
+    const graph = mode === "simple" ? buildCapabilityGraph(registry, state.focusAppId) : pruneAppGraph(registry.graph(state.focusAppId), state.focusAppId);
     const diagnostics = registry.diagnostics(state.focusAppId);
     const warningByNode = warningNodeIndex(diagnostics.warnings);
     const layout = layoutGraph(graph, warningByNode, options.compact === true);
@@ -172,7 +200,7 @@ export function renderAppGraphExplorer(container: HTMLElement, registry: AppPack
       state.selectedId = id;
       render();
     });
-    renderGraphInspector(inspector, layout, state.selectedId, diagnostics.warnings);
+    renderGraphInspector(inspector, layout, state.selectedId, diagnostics.warnings, { ...options, mode });
   };
 
   select.addEventListener("change", () => {
@@ -202,6 +230,17 @@ function renderGraphEmptyState(container: HTMLElement, title: string, detail?: s
 
 function renderGraphStage(container: HTMLElement, layout: GraphLayout, selectedId: string, onSelect: (id: string) => void): void {
   const selected = connectedNodeIds(layout.edges, selectedId);
+  const lanes = container.createDiv({ cls: "lifeos-app-graph-lanes" });
+  lanes.style.width = `${layout.width}px`;
+  lanes.style.height = `${layout.height}px`;
+  for (let index = 0; index < KIND_LAYERS.length; index += 1) {
+    if (!layout.nodes.some((node) => layerForKind(node.kind) === index)) continue;
+    const lane = lanes.createDiv({ cls: "lifeos-app-graph-lane" });
+    lane.style.left = `${PADDING + index * ((layout.nodes[0]?.width ?? NODE_WIDTH) + COLUMN_GAP)}px`;
+    lane.style.width = `${layout.nodes[0]?.width ?? NODE_WIDTH}px`;
+    lane.style.height = `${layout.height}px`;
+    lane.createDiv({ cls: "lifeos-app-graph-lane-label", text: LAYER_LABELS[index] ?? "Layer" });
+  }
   const svg = appendSvg(container, "svg");
   svg.addClass?.("lifeos-app-graph-svg");
   svg.setAttribute("viewBox", `0 0 ${layout.width} ${layout.height}`);
@@ -211,15 +250,17 @@ function renderGraphStage(container: HTMLElement, layout: GraphLayout, selectedI
     const from = layout.nodes.find((node) => node.id === edge.from);
     const to = layout.nodes.find((node) => node.id === edge.to);
     if (!from || !to) continue;
-    const line = appendSvg(svg, "line");
+    const path = appendSvg(svg, "path");
     const active = selected.has(edge.from) && selected.has(edge.to);
-    line.setAttribute("x1", String(from.x + from.width / 2));
-    line.setAttribute("y1", String(from.y + from.height / 2));
-    line.setAttribute("x2", String(to.x + to.width / 2));
-    line.setAttribute("y2", String(to.y + to.height / 2));
-    line.setAttribute("class", `lifeos-app-graph-edge ${edge.kind}${active ? " is-active" : ""}`);
-    line.setAttribute("data-from", edge.from);
-    line.setAttribute("data-to", edge.to);
+    const x1 = from.x + from.width;
+    const y1 = from.y + from.height / 2;
+    const x2 = to.x;
+    const y2 = to.y + to.height / 2;
+    const bend = Math.max(36, Math.abs(x2 - x1) * 0.42);
+    path.setAttribute("d", `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`);
+    path.setAttribute("class", `lifeos-app-graph-edge ${edge.kind}${active ? " is-active" : ""}`);
+    path.setAttribute("data-from", edge.from);
+    path.setAttribute("data-to", edge.to);
   }
 
   const nodes = container.createDiv({ cls: "lifeos-app-graph-nodes" });
@@ -240,23 +281,46 @@ function renderGraphStage(container: HTMLElement, layout: GraphLayout, selectedI
     button.style.top = `${node.y}px`;
     button.style.width = `${node.width}px`;
     button.style.height = `${node.height}px`;
-    button.createDiv({ cls: "lifeos-app-graph-node-kind", text: node.kind });
+    button.createDiv({ cls: "lifeos-app-graph-node-kind", text: nodeKindLabel(node.kind) });
     button.createDiv({ cls: "lifeos-app-graph-node-label", text: node.label });
+    if (node.description) button.createDiv({ cls: "lifeos-app-graph-node-desc", text: node.description });
     if (node.warning) button.createDiv({ cls: "lifeos-app-graph-node-warning", text: "warning" });
     button.addEventListener("click", () => onSelect(node.id));
   }
 }
 
-function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selectedId: string, warnings: string[]): void {
+function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selectedId: string, warnings: string[], options: AppGraphRendererOptions = {}): void {
   const node = layout.nodes.find((item) => item.id === selectedId) ?? layout.nodes[0];
   if (!node) {
     container.createDiv({ cls: "lifeos-empty-detail", text: "No app graph nodes." });
     return;
   }
   container.createDiv({ cls: "lifeos-app-graph-inspector-title", text: node.label });
-  container.createDiv({ cls: "lifeos-app-graph-inspector-meta", text: `${node.kind} / ${node.id}` });
+  if (options.mode === "developer") container.createDiv({ cls: "lifeos-app-graph-inspector-meta", text: `${node.kind} / ${node.id}` });
   if (node.description) container.createDiv({ cls: "lifeos-app-graph-inspector-desc", text: node.description });
+  if (node.kind === "app" || node.kind === "action") {
+    const appId = appIdFromNode(node.id, layout.edges);
+    const actions = node.kind === "action"
+      ? getDefaultAppActionTemplates().filter((action) => `action:${action.id}` === node.id)
+      : appActionsForApp(appId);
+    if (actions.length) {
+      container.createDiv({ cls: "lifeos-app-graph-inspector-section-title", text: "可用动作" });
+      const actionBar = container.createDiv({ cls: "lifeos-app-graph-action-list" });
+      for (const action of actions) {
+        actionBar.createEl("button", {
+          cls: "lifeos-app-graph-action",
+          text: action.label,
+          attr: { type: "button", "data-action-id": action.id }
+        }).addEventListener("click", () => options.onOpenAction?.(action.id, action.appId));
+      }
+    }
+  }
   const relatedEdges = layout.edges.filter((edge) => edge.from === node.id || edge.to === node.id);
+  const inbound = relatedEdges.filter((edge) => edge.to === node.id).length;
+  const outbound = relatedEdges.filter((edge) => edge.from === node.id).length;
+  const stats = container.createDiv({ cls: "lifeos-app-graph-inspector-stats" });
+  stats.createDiv({ text: `In ${inbound}` });
+  stats.createDiv({ text: `Out ${outbound}` });
   container.createDiv({ cls: "lifeos-app-graph-inspector-section-title", text: "Connections" });
   const list = container.createDiv({ cls: "lifeos-app-graph-inspector-list" });
   if (!relatedEdges.length) list.createDiv({ cls: "lifeos-empty-detail", text: "No graph edges." });
@@ -303,6 +367,39 @@ function pruneAppGraph(graph: AppPackageGraph, focusAppId: string): AppPackageGr
     nodes: graph.nodes.filter((node) => allowed.has(node.id)),
     edges: graph.edges.filter((edge) => allowed.has(edge.from) && allowed.has(edge.to))
   };
+}
+
+function buildCapabilityGraph(registry: AppPackageRegistry, focusAppId: string): AppPackageGraph {
+  const app = registry.get(focusAppId);
+  if (!app) return { nodes: [], edges: [] };
+  const nodes: AppPackageGraphNode[] = [{
+    id: `app:${app.id}`,
+    kind: "app",
+    label: app.title,
+    description: app.description
+  }];
+  const edges: AppPackageGraphEdge[] = [];
+  for (const action of appActionsForApp(app.id)) {
+    nodes.push({
+      id: `action:${action.id}`,
+      kind: "action",
+      label: action.label,
+      description: action.description
+    });
+    edges.push({
+      from: `app:${app.id}`,
+      to: `action:${action.id}`,
+      kind: "offers-action",
+      label: action.category
+    });
+  }
+  return { nodes, edges };
+}
+
+function appIdFromNode(nodeId: string, edges: AppPackageGraphEdge[]): string {
+  if (nodeId.startsWith("app:")) return nodeId.slice(4);
+  const edge = edges.find((item) => item.to === nodeId && item.from.startsWith("app:"));
+  return edge?.from.slice(4) ?? "";
 }
 
 function layoutGraph(graph: AppPackageGraph, warningByNode: Map<string, string>, compact: boolean): GraphLayout {
@@ -373,4 +470,20 @@ function layerForKind(kind: AppPackageGraphNode["kind"]): number {
 
 function compareNodes(left: AppPackageGraphNode, right: AppPackageGraphNode): number {
   return left.kind.localeCompare(right.kind) || left.label.localeCompare(right.label, "zh-CN") || left.id.localeCompare(right.id);
+}
+
+function nodeKindLabel(kind: AppPackageGraphNode["kind"]): string {
+  const labels: Record<AppPackageGraphNode["kind"], string> = {
+    app: "app",
+    action: "action",
+    atom: "atom",
+    object: "object",
+    contract: "contract",
+    resource: "resource",
+    view: "view",
+    template: "template",
+    script: "script",
+    doc: "doc"
+  };
+  return labels[kind] ?? kind;
 }

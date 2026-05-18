@@ -4,6 +4,7 @@ import type {
   ContractFieldType,
   ContractRegistryInput,
   ContractResourceScope,
+  ContractTemplateActionMetadata,
   ContractTemplateContext,
   ContractTemplateField,
   ContractTemplateKind,
@@ -19,7 +20,8 @@ export function appTemplate(
   kind: ContractTemplateKind,
   source: string,
   fields: ContractTemplateField[] = [],
-  target: ContractTemplateTarget = "editor"
+  target: ContractTemplateTarget = "editor",
+  action?: ContractTemplateActionMetadata
 ): ContractTemplateSpec {
   return {
     id,
@@ -29,6 +31,7 @@ export function appTemplate(
     target,
     fields,
     preview: source,
+    action,
     render: (params, context) => renderTemplateString(source, params, context)
   };
 }

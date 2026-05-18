@@ -1,5 +1,14 @@
 import { ItemView, MarkdownView, Modal, Notice, Plugin, Setting, WorkspaceLeaf } from "obsidian";
 import { loadExternalAppPackages } from "./apps/external-loader";
+import {
+  defaultAppActionValue,
+  findAppActionTemplate,
+  getDefaultAppActionTemplates,
+  isAppActionFieldVisible,
+  type AppActionField,
+  type AppActionMode,
+  type AppActionTemplate
+} from "./apps/app-actions";
 import { LifeOSRuntime } from "./core/LifeOSRuntime";
 import { DEFAULT_SETTINGS, LEGACY_EXTERNAL_APP_PACKAGES_PATH, PLUGIN_DIR_TOKEN } from "./settings/defaults";
 import { LifeOSSettingTab } from "./settings/SettingsTab";
@@ -83,7 +92,7 @@ export default class LifeOSPlugin extends Plugin {
     });
     this.addCommand({
       id: "lifeos-insert-app-template",
-      name: "LifeOS: insert app template",
+      name: "LifeOS: insert app action",
       checkCallback: (checking) => this.insertAppTemplate(checking)
     });
     this.addCommand({
@@ -230,6 +239,36 @@ export default class LifeOSPlugin extends Plugin {
     const leaf = this.app.workspace.getLeaf(true);
     await leaf.setViewState({ type: CONTRACT_EXPLORER_VIEW_TYPE, active: true });
     this.app.workspace.revealLeaf(leaf);
+  }
+
+  openAppActionTemplate(actionId?: string, appId?: string): void {
+    new TemplateInsertModal(this, "app", undefined, undefined, actionId, appId).open();
+  }
+
+  async insertRenderedAppAction(actionId: string, values: Record<string, unknown>): Promise<void> {
+    const action = findAppActionTemplate(actionId);
+    if (!action) throw new Error(`Unknown app action ${actionId}`);
+    const currentPath = this.app.workspace.getActiveFile()?.path;
+    const currentDate = currentDateString();
+    const markdown = action.render(values, { currentPath, currentDate });
+    const target = action.target ?? "editor";
+    if (target === "new-note") {
+      const requestedName = String(values.name ?? action.label).trim() || action.label;
+      const path = await this.nextAvailablePath(`${requestedName}.md`);
+      await this.app.vault.create(path, markdown);
+      await this.app.workspace.openLinkText(path, path, false);
+      new Notice(`LifeOS action created: ${path}`);
+      return;
+    }
+    if (target === "clipboard") {
+      await navigator.clipboard?.writeText(markdown);
+      new Notice("LifeOS action copied");
+      return;
+    }
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view) throw new Error("An active Markdown editor is required.");
+    view.editor.replaceSelection(markdown.endsWith("\n") ? markdown : `${markdown}\n`);
+    new Notice(`Inserted LifeOS action: ${action.label}`);
   }
 
   async insertRenderedContractTemplate(templateId: string, params: Record<string, unknown>, targetOverride?: "editor" | "new-note" | "clipboard"): Promise<void> {
@@ -506,15 +545,21 @@ class TemplateInsertModal extends Modal {
   private selectedAppId = "";
   private selectedContractId = "";
   private selectedTemplateId = "";
+  private selectedActionId = "";
+  private actionMode: AppActionMode = "simple";
   private params: Record<string, unknown> = {};
 
   constructor(
     private readonly plugin: LifeOSPlugin,
     private readonly mode: TemplateInsertMode,
     private readonly target?: "editor" | "new-note" | "clipboard",
-    private readonly kind?: "atom" | "object" | "view" | "example" | "migration"
+    private readonly kind?: "atom" | "object" | "view" | "example" | "migration",
+    initialActionId?: string,
+    initialAppId?: string
   ) {
     super(plugin.app);
+    this.selectedActionId = initialActionId ?? "";
+    this.selectedAppId = initialAppId ?? "";
   }
 
   onOpen(): void {
@@ -524,28 +569,14 @@ class TemplateInsertModal extends Modal {
   private render(): void {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.createEl("h2", { text: this.mode === "app" ? "Insert app template" : "Insert contract template" });
+    contentEl.createEl("h2", { text: this.mode === "app" ? "插入 LifeOS 动作" : "Insert contract template" });
     if (this.mode === "app") {
-      const availableTemplates = this.plugin.runtime.appPackages.templates().filter((template) => this.matchesTemplate(template));
-      if (!availableTemplates.length) {
-        contentEl.createDiv({ text: "No matching app templates." });
-        return;
+      this.renderAppModeTabs(contentEl);
+      if (this.actionMode === "simple") {
+        this.renderAppActionWizard(contentEl);
+      } else {
+        this.renderAppTemplateAdvanced(contentEl);
       }
-      const appIds = [...new Set(availableTemplates.map((template) => template.appId))];
-      if (!this.selectedAppId || !appIds.includes(this.selectedAppId)) {
-        this.selectedAppId = appIds[0] ?? "";
-      }
-      const appTemplates = availableTemplates.filter((template) => template.appId === this.selectedAppId);
-      if (!this.selectedTemplateId || !appTemplates.some((template) => template.id === this.selectedTemplateId)) {
-        this.selectedTemplateId = appTemplates[0]?.id ?? "";
-        this.params = {};
-      }
-      const selectedTemplate = appTemplates.find((template) => template.id === this.selectedTemplateId) ?? appTemplates[0];
-      if (!selectedTemplate) return;
-      this.renderAppSelectors(contentEl, appIds, appTemplates, selectedTemplate);
-      this.renderTemplateInfo(contentEl, selectedTemplate);
-      this.renderTemplateFields(contentEl, selectedTemplate, selectedTemplate.id);
-      this.renderPreviewAndAction(contentEl, selectedTemplate);
       return;
     }
 
@@ -600,6 +631,84 @@ class TemplateInsertModal extends Modal {
     this.renderPreviewAndAction(contentEl, selectedResolvedTemplate);
   }
 
+  private renderAppModeTabs(contentEl: HTMLElement): void {
+    const tabs = contentEl.createDiv({ cls: "lifeos-action-mode-tabs" });
+    for (const mode of ["simple", "advanced", "developer"] as AppActionMode[]) {
+      const labels: Record<AppActionMode, string> = {
+        simple: "普通",
+        advanced: "高级",
+        developer: "开发者"
+      };
+      const button = tabs.createEl("button", {
+        cls: `lifeos-action-mode-tab${this.actionMode === mode ? " is-active" : ""}`,
+        text: labels[mode],
+        attr: { type: "button", "data-action-mode": mode }
+      });
+      button.addEventListener("click", () => {
+        this.actionMode = mode;
+        this.params = {};
+        this.render();
+      });
+    }
+  }
+
+  private renderAppActionWizard(contentEl: HTMLElement): void {
+    const actions = getDefaultAppActionTemplates().filter((action) => this.matchesAction(action));
+    if (!actions.length) {
+      contentEl.createDiv({ text: "No matching app actions." });
+      return;
+    }
+    const categoryOrder = ["object", "record", "view", "developer"];
+    actions.sort((left, right) => categoryOrder.indexOf(left.category) - categoryOrder.indexOf(right.category) || left.label.localeCompare(right.label, "zh-CN"));
+    if (!this.selectedActionId || !actions.some((action) => action.id === this.selectedActionId)) {
+      const preferred = this.selectedAppId ? actions.find((action) => action.appId === this.selectedAppId) : undefined;
+      this.selectedActionId = preferred?.id ?? actions[0].id;
+      this.params = {};
+    }
+    const selectedAction = actions.find((action) => action.id === this.selectedActionId) ?? actions[0];
+    if (!selectedAction) return;
+    const grouped = contentEl.createDiv({ cls: "lifeos-action-picker" });
+    for (const action of actions) {
+      const button = grouped.createEl("button", {
+        cls: `lifeos-action-choice${action.id === selectedAction.id ? " is-selected" : ""}`,
+        attr: { type: "button", "data-action-id": action.id }
+      });
+      button.createDiv({ cls: "lifeos-action-choice-label", text: action.label });
+      button.createDiv({ cls: "lifeos-action-choice-desc", text: action.description });
+      button.addEventListener("click", () => {
+        this.selectedActionId = action.id;
+        this.params = {};
+        this.render();
+      });
+    }
+    this.renderActionInfo(contentEl, selectedAction);
+    this.renderActionFields(contentEl, selectedAction);
+    this.renderActionButton(contentEl, selectedAction);
+  }
+
+  private renderAppTemplateAdvanced(contentEl: HTMLElement): void {
+    const availableTemplates = this.plugin.runtime.appPackages.templates().filter((template) => this.matchesTemplate(template));
+    if (!availableTemplates.length) {
+      contentEl.createDiv({ text: "No matching app templates." });
+      return;
+    }
+    const appIds = [...new Set(availableTemplates.map((template) => template.appId))];
+    if (!this.selectedAppId || !appIds.includes(this.selectedAppId)) {
+      this.selectedAppId = appIds[0] ?? "";
+    }
+    const appTemplates = availableTemplates.filter((template) => template.appId === this.selectedAppId);
+    if (!this.selectedTemplateId || !appTemplates.some((template) => template.id === this.selectedTemplateId)) {
+      this.selectedTemplateId = appTemplates[0]?.id ?? "";
+      this.params = {};
+    }
+    const selectedTemplate = appTemplates.find((template) => template.id === this.selectedTemplateId) ?? appTemplates[0];
+    if (!selectedTemplate) return;
+    this.renderAppSelectors(contentEl, appIds, appTemplates, selectedTemplate);
+    this.renderTemplateInfo(contentEl, selectedTemplate, this.actionMode === "developer");
+    this.renderTemplateFields(contentEl, selectedTemplate, selectedTemplate.id);
+    this.renderPreviewAndAction(contentEl, selectedTemplate);
+  }
+
   private renderAppSelectors(contentEl: HTMLElement, appIds: string[], appTemplates: AppPackageTemplateRef[], selectedTemplate: AppPackageTemplateRef): void {
     new Setting(contentEl)
       .setName("App")
@@ -628,6 +737,70 @@ class TemplateInsertModal extends Modal {
           this.render();
         });
       });
+  }
+
+  private renderActionInfo(contentEl: HTMLElement, action: AppActionTemplate): void {
+    const info = contentEl.createDiv({ cls: "lifeos-template-insert-info lifeos-action-info" });
+    info.createDiv({ cls: "lifeos-template-insert-title", text: action.label });
+    info.createDiv({ cls: "lifeos-template-insert-description", text: action.description });
+  }
+
+  private renderActionFields(contentEl: HTMLElement, action: AppActionTemplate): void {
+    const currentDate = currentDateString();
+    for (const field of action.fields) {
+      if (this.params[field.key] === undefined) this.params[field.key] = defaultAppActionValue(field, currentDate);
+    }
+    if (this.params.preset === "yearly" && (this.params.days === "" || this.params.days === 30)) this.params.days = 365;
+    if (this.params.preset === "monthly" && (this.params.days === "" || this.params.days === 365)) this.params.days = 30;
+    for (const field of action.fields) {
+      if (!isAppActionFieldVisible(field, this.params)) continue;
+      this.renderActionField(contentEl, action, field);
+    }
+  }
+
+  private renderActionField(contentEl: HTMLElement, action: AppActionTemplate, field: AppActionField): void {
+    const current = this.params[field.key] ?? "";
+    const setting = new Setting(contentEl).setName(field.label).setDesc(field.help ?? "");
+    if (field.type === "select" && (field.options?.length ?? 0) > 0) {
+      setting.addDropdown((dropdown) => {
+        for (const option of field.options ?? []) dropdown.addOption(option.value, option.label);
+        dropdown.setValue(String(current ?? field.options?.[0]?.value ?? ""));
+        dropdown.onChange((value) => {
+          this.params[field.key] = value;
+          this.render();
+        });
+      });
+      return;
+    }
+    if (field.type === "checkbox") {
+      setting.addToggle((toggle) => {
+        toggle.setValue(Boolean(current));
+        toggle.onChange((value) => {
+          this.params[field.key] = value;
+          this.render();
+        });
+      });
+      return;
+    }
+    setting.addText((text) => {
+      text.setValue(String(current ?? ""));
+      text.inputEl.type = field.type === "number" ? "number" : field.type === "date" ? "date" : "text";
+      text.onChange((value) => {
+        this.params[field.key] = field.type === "number" ? Number(value) : value;
+        if (action.fields.some((item) => item.visibleWhen?.[field.key] !== undefined)) this.render();
+      });
+    });
+  }
+
+  private renderActionButton(contentEl: HTMLElement, action: AppActionTemplate): void {
+    new Setting(contentEl)
+      .addButton((button) => button
+        .setButtonText(action.target === "new-note" ? "创建" : "插入")
+        .setCta()
+        .onClick(async () => {
+          await this.plugin.insertRenderedAppAction(action.id, this.params);
+          this.close();
+        }));
   }
 
   private renderTemplateFields(contentEl: HTMLElement, template: TemplateInsertSpec, templateId: string): void {
@@ -671,10 +844,10 @@ class TemplateInsertModal extends Modal {
     }
   }
 
-  private renderTemplateInfo(contentEl: HTMLElement, template: TemplateInsertSpec): void {
+  private renderTemplateInfo(contentEl: HTMLElement, template: TemplateInsertSpec, showDeveloperMeta = true): void {
     const info = contentEl.createDiv({ cls: "lifeos-template-insert-info" });
     info.createDiv({ cls: "lifeos-template-insert-title", text: template.label });
-    const metaBits = [template.appTitle, template.contractLabel, template.kind].filter(Boolean);
+    const metaBits = showDeveloperMeta ? [template.appTitle, template.contractLabel, template.kind, template.id].filter(Boolean) : [template.appTitle].filter(Boolean);
     if (metaBits.length) {
       info.createDiv({ cls: "lifeos-template-insert-meta", text: metaBits.join(" · ") });
     }
@@ -704,6 +877,14 @@ class TemplateInsertModal extends Modal {
     return true;
   }
 
+  private matchesAction(action: AppActionTemplate): boolean {
+    if (this.kind === "object" && action.category !== "object") return false;
+    if (this.kind === "view" && action.category !== "view") return false;
+    if (this.kind === "atom" && action.category !== "record") return false;
+    if (this.target && action.target !== this.target) return false;
+    return true;
+  }
+
   private async updatePreview(templateId: string): Promise<void> {
     const preview = this.contentEl.querySelector("[data-preview='1']");
     if (!preview) return;
@@ -727,8 +908,12 @@ function resolvedTemplate(contractId: string, template: { id: string; label: str
 
 function defaultModalFieldValue(value: unknown): unknown {
   if (value === "{{today}}") {
-    const date = new Date();
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    return currentDateString();
   }
   return value ?? "";
+}
+
+function currentDateString(): string {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }

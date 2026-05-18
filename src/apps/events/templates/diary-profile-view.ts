@@ -15,6 +15,7 @@ export const diaryProfileViewTemplate: ContractTemplateSpec = {
     description: "Optional. Example: 01 日记/2026-05-18 周一.md. Empty means current file."
   }],
   preview: "```lifeos-view\ntype: diary-profile\n```\n",
+  action: { actionId: "activity.diary-profile", mode: "simple", category: "view" },
   render: (params: Record<string, unknown>, _context: ContractTemplateContext): string => {
     const path = String(params.path ?? "").trim();
     const lines = ["```lifeos-view", "type: diary-profile"];

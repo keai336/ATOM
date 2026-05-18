@@ -11,5 +11,7 @@ export const livingCostAtomTemplate = appTemplate(
     appField("amount", "Amount", "number", true, -30),
     appField("wallet", "Wallet", "string", true, "样例现金"),
     appField("days", "Days", "number", true, 1)
-  ]
+  ],
+  "editor",
+  { actionId: "living-cost.record", mode: "simple", category: "record" }
 );

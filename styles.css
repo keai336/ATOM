@@ -2419,6 +2419,71 @@
   gap: 8px;
 }
 
+.lifeos-settings-advanced {
+  padding: 14px;
+}
+
+.lifeos-settings-advanced > summary {
+  cursor: pointer;
+}
+
+.lifeos-action-mode-tabs,
+.lifeos-action-picker,
+.lifeos-app-overview-actions,
+.lifeos-app-graph-action-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lifeos-action-mode-tabs {
+  margin: 10px 0 14px;
+}
+
+.lifeos-action-mode-tab,
+.lifeos-action-choice,
+.lifeos-app-overview-action,
+.lifeos-app-graph-action {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.lifeos-action-mode-tab {
+  padding: 6px 10px;
+}
+
+.lifeos-action-mode-tab.is-active,
+.lifeos-action-choice.is-selected {
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-hover);
+}
+
+.lifeos-action-choice {
+  flex: 1 1 180px;
+  min-height: 70px;
+  padding: 10px;
+  text-align: left;
+}
+
+.lifeos-action-choice-label {
+  font-weight: 700;
+}
+
+.lifeos-action-choice-desc,
+.lifeos-app-overview-summary {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.lifeos-app-overview-action,
+.lifeos-app-graph-action {
+  padding: 5px 8px;
+  font-size: var(--font-ui-smaller);
+}
+
 .lifeos-contract-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -2633,7 +2698,11 @@
   overflow: auto;
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
-  background: var(--background-primary);
+  background:
+    linear-gradient(90deg, rgba(120, 120, 120, 0.06) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(120, 120, 120, 0.04) 1px, transparent 1px),
+    var(--background-primary);
+  background-size: 28px 28px;
 }
 
 .lifeos-app-graph.is-compact .lifeos-app-graph-stage {
@@ -2646,16 +2715,43 @@
   min-width: 100%;
   min-height: 100%;
   pointer-events: none;
+  z-index: 1;
 }
 
 .lifeos-app-graph-nodes {
   position: relative;
   min-width: 100%;
+  z-index: 3;
+}
+
+.lifeos-app-graph-lanes {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 0;
+}
+
+.lifeos-app-graph-lane {
+  position: absolute;
+  top: 0;
+  border-left: 1px solid rgba(120, 120, 120, 0.15);
+  border-right: 1px solid rgba(120, 120, 120, 0.08);
+}
+
+.lifeos-app-graph-lane-label {
+  position: sticky;
+  top: 0;
+  padding: 8px 6px;
+  color: var(--text-faint);
+  font-size: 0.68em;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
 }
 
 .lifeos-app-graph-edge {
   stroke: var(--background-modifier-border);
   stroke-width: 1.5;
+  fill: none;
   opacity: 0.65;
 }
 
@@ -2677,7 +2773,44 @@
   border-radius: 8px;
   background: var(--background-secondary);
   color: var(--text-normal);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.10);
   text-align: left;
+}
+
+.lifeos-app-graph-node::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--interactive-accent);
+}
+
+.lifeos-app-graph-node.kind-app::before {
+  background: #2f8f83;
+}
+
+.lifeos-app-graph-node.kind-action::before,
+.lifeos-app-graph-node.kind-template::before {
+  background: #8a6f2a;
+}
+
+.lifeos-app-graph-node.kind-atom::before,
+.lifeos-app-graph-node.kind-object::before {
+  background: #5d76c9;
+}
+
+.lifeos-app-graph-node.kind-contract::before,
+.lifeos-app-graph-node.kind-resource::before {
+  background: #9a5f8f;
+}
+
+.lifeos-app-graph-node.kind-view::before {
+  background: #2d7bbd;
+}
+
+.lifeos-app-graph-node.kind-script::before,
+.lifeos-app-graph-node.kind-doc::before {
+  background: #7b8794;
 }
 
 .lifeos-app-graph-node:hover,
@@ -2703,6 +2836,15 @@
 .lifeos-app-graph-node-label {
   overflow: hidden;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lifeos-app-graph-node-desc {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.72em;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2739,6 +2881,21 @@
   margin-top: 8px;
 }
 
+.lifeos-app-graph-inspector-stats {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.lifeos-app-graph-inspector-stats > div {
+  padding: 3px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  color: var(--text-muted);
+  font-size: 0.78em;
+}
+
 .lifeos-app-graph-inspector-edge {
   padding: 3px 8px;
   border: 1px solid var(--background-modifier-border);
@@ -2749,6 +2906,123 @@
 
 .lifeos-app-graph-warning-list {
   margin-top: 8px;
+}
+
+.lifeos-contract-graph-canvas {
+  display: grid;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, rgba(120, 120, 120, 0.06) 1px, transparent 1px),
+    var(--background-primary);
+  background-size: 32px 32px;
+}
+
+.lifeos-contract-graph-lanes,
+.lifeos-contract-graph-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.05fr) minmax(190px, 0.9fr) minmax(180px, 1fr) minmax(220px, 1.35fr);
+  gap: 18px;
+  min-width: 860px;
+  align-items: center;
+}
+
+.lifeos-contract-graph-lane-title {
+  color: var(--text-faint);
+  font-size: 0.72em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.lifeos-contract-graph-row {
+  position: relative;
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.lifeos-contract-graph-row::before,
+.lifeos-contract-graph-row::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  background: var(--background-modifier-border);
+  transform: translateY(-50%);
+}
+
+.lifeos-contract-graph-row::before {
+  left: 24%;
+  right: 53%;
+}
+
+.lifeos-contract-graph-row::after {
+  left: 48%;
+  right: 25%;
+}
+
+.lifeos-contract-graph-stack {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lifeos-contract-graph-node {
+  position: relative;
+  z-index: 1;
+  padding: 10px 12px;
+  border: 1px solid var(--interactive-accent);
+  border-radius: 8px;
+  background: var(--background-primary);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.10);
+}
+
+.lifeos-contract-graph-node-title {
+  font-weight: 700;
+}
+
+.lifeos-contract-graph-node-meta {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.lifeos-contract-graph-chip {
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: 0.78em;
+  overflow-wrap: anywhere;
+}
+
+.lifeos-contract-graph-stack.is-bindings .lifeos-contract-graph-chip {
+  border-color: rgba(93, 118, 201, 0.55);
+}
+
+.lifeos-contract-graph-stack.is-resources .lifeos-contract-graph-chip {
+  border-color: rgba(154, 95, 143, 0.55);
+}
+
+.lifeos-contract-graph-stack.is-surfaces .lifeos-contract-graph-chip {
+  border-color: rgba(45, 123, 189, 0.55);
+}
+
+.lifeos-contract-graph-chip.is-empty,
+.lifeos-contract-graph-chip.is-more {
+  color: var(--text-muted);
+}
+
+.lifeos-contract-graph-details {
+  margin-top: 12px;
 }
 
 .lifeos-contract-detail-group,

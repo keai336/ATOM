@@ -30,6 +30,7 @@ describe("app graph renderer", () => {
     assert.match(host.text(), /data-app-id/);
     assert.match(host.text(), /lifeos-app-overview-row/);
     assert.match(host.text(), /wallet/);
+    assert.match(host.text(), /新建钱包/);
 
     const walletButton = findByAttr(host, "data-open-app", "wallet");
     assert.ok(walletButton);
@@ -45,9 +46,11 @@ describe("app graph renderer", () => {
     });
     const host = new FakeElement("div");
 
-    renderAppGraphExplorer(host as never, registry, { focusAppId: "wallet", selectedId: "app:wallet" });
+    renderAppGraphExplorer(host as never, registry, { focusAppId: "wallet", selectedId: "app:wallet", mode: "developer" });
 
     assert.match(host.text(), /lifeos-app-graph-workbench/);
+    assert.match(host.text(), /lifeos-app-graph-lanes/);
+    assert.match(host.text(), /Source/);
     assert.match(host.text(), /app \/ app:wallet/);
     assert.match(host.text(), /walletSummary/);
 
@@ -57,6 +60,34 @@ describe("app graph renderer", () => {
 
     assert.match(host.text(), /atom \/ atom:bill/);
     assert.match(host.text(), /references-atom/);
+    assert.match(host.text(), /In \d/);
+    assert.match(host.text(), /Out \d/);
+  });
+
+  it("renders the default graph as an application capability map with action buttons", () => {
+    const registry = createDefaultAppPackageRegistry({
+      atomTypes: createDefaultAtomRegistry().list(),
+      objectTypes: createDefaultObjectRegistry().list(),
+      contracts: createDefaultApplicationContractRegistry().list()
+    });
+    const host = new FakeElement("div");
+    let opened = "";
+
+    renderAppGraphExplorer(host as never, registry, {
+      focusAppId: "living-cost",
+      selectedId: "app:living-cost",
+      onOpenAction: (actionId) => {
+        opened = actionId;
+      }
+    });
+
+    assert.match(host.text(), /应用|action/);
+    assert.match(host.text(), /记录订阅\/生活成本/);
+    assert.doesNotMatch(host.text(), /contract:living-cost/);
+    const actionButton = findByAttr(host, "data-action-id", "living-cost.record");
+    assert.ok(actionButton);
+    actionButton.click();
+    assert.equal(opened, "living-cost.record");
   });
 
   it("surfaces diagnostics warnings on invalid app nodes", () => {

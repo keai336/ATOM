@@ -26,6 +26,12 @@ export interface ContractTemplateContext {
   currentDate: string;
 }
 
+export interface ContractTemplateActionMetadata {
+  actionId: string;
+  mode?: "simple" | "advanced" | "developer";
+  category?: "object" | "record" | "view" | "developer";
+}
+
 export interface ContractTemplateSpec {
   id: string;
   label: string;
@@ -34,6 +40,7 @@ export interface ContractTemplateSpec {
   target: ContractTemplateTarget;
   fields?: ContractTemplateField[];
   preview?: string;
+  action?: ContractTemplateActionMetadata;
   render(params: Record<string, unknown>, context: ContractTemplateContext): string | Promise<string>;
 }
 

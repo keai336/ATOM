@@ -1,11 +1,12 @@
 import type { DataAdapter } from "obsidian";
-import { INDEX_SCHEMA_VERSION, PARSER_VERSION } from "../constants";
+import { INDEX_SCHEMA_VERSION, PARSER_VERSION, PLUGIN_ID } from "../constants";
 import { PLUGIN_VERSION } from "../core/version";
 import type { IndexStore } from "./index-store";
 import type { SourceFileRecord } from "../types";
 
 export const INDEX_SNAPSHOT_VERSION = 1;
-export const INDEX_SNAPSHOT_MANIFEST_PATH = ".lifeos/index-snapshots/lifeos-index-manifest.json";
+export const INDEX_SNAPSHOT_MANIFEST_PATH = `.obsidian/plugins/${PLUGIN_ID}/.lifeos/index-snapshots/lifeos-index-manifest.json`;
+export const LEGACY_INDEX_SNAPSHOT_MANIFEST_PATH = ".lifeos/index-snapshots/lifeos-index-manifest.json";
 
 export interface IndexSnapshotManifest {
   snapshotVersion: number;
@@ -94,13 +95,14 @@ export class IndexSnapshotService {
     }
     try {
       const manifest = await this.buildManifest(store);
-      await ensureDirectory(this.adapter, parentPath(INDEX_SNAPSHOT_MANIFEST_PATH));
-      const tmpPath = `${INDEX_SNAPSHOT_MANIFEST_PATH}.tmp`;
+      const path = INDEX_SNAPSHOT_MANIFEST_PATH;
+      await ensureDirectory(this.adapter, parentPath(path));
+      const tmpPath = `${path}.tmp`;
       await this.adapter.write(tmpPath, JSON.stringify(manifest, null, 2));
-      if (await this.adapter.exists(INDEX_SNAPSHOT_MANIFEST_PATH)) {
-        await this.adapter.remove(INDEX_SNAPSHOT_MANIFEST_PATH);
+      if (await this.adapter.exists(path)) {
+        await this.adapter.remove(path);
       }
-      await this.adapter.rename(tmpPath, INDEX_SNAPSHOT_MANIFEST_PATH);
+      await this.adapter.rename(tmpPath, path);
       this.lastDiagnostics = {
         path: INDEX_SNAPSHOT_MANIFEST_PATH,
         exists: true,
@@ -131,10 +133,11 @@ export class IndexSnapshotService {
   }
 
   async readManifest(): Promise<IndexSnapshotManifest | null> {
-    if (!this.adapter || !(await this.adapter.exists(INDEX_SNAPSHOT_MANIFEST_PATH))) {
+    const path = await this.readableManifestPath();
+    if (!this.adapter || !path) {
       return null;
     }
-    const raw = await this.adapter.read(INDEX_SNAPSHOT_MANIFEST_PATH);
+    const raw = await this.adapter.read(path);
     return parseManifest(raw);
   }
 
@@ -149,7 +152,8 @@ export class IndexSnapshotService {
       };
     }
     try {
-      const manifest = await this.readManifest();
+      const path = await this.readableManifestPath();
+      const manifest = path ? parseManifest(await this.adapter.read(path)) : null;
       if (!manifest) {
         return {
           path: INDEX_SNAPSHOT_MANIFEST_PATH,
@@ -161,7 +165,7 @@ export class IndexSnapshotService {
       }
       const compatibility = this.compatibility(manifest);
       return {
-        path: INDEX_SNAPSHOT_MANIFEST_PATH,
+        path: path ?? INDEX_SNAPSHOT_MANIFEST_PATH,
         exists: true,
         compatible: compatibility.compatible,
         reason: compatibility.reason,
@@ -254,6 +258,13 @@ export class IndexSnapshotService {
     if (manifest.contractFingerprint !== this.getContractFingerprint()) return { compatible: false, reason: "contract-fingerprint-mismatch" };
     if (manifest.vaultId !== this.vaultId) return { compatible: false, reason: "vault-id-mismatch" };
     return { compatible: true };
+  }
+
+  private async readableManifestPath(): Promise<string | null> {
+    if (!this.adapter) return null;
+    if (await this.adapter.exists(INDEX_SNAPSHOT_MANIFEST_PATH)) return INDEX_SNAPSHOT_MANIFEST_PATH;
+    if (await this.adapter.exists(LEGACY_INDEX_SNAPSHOT_MANIFEST_PATH)) return LEGACY_INDEX_SNAPSHOT_MANIFEST_PATH;
+    return null;
   }
 }
 

@@ -492,7 +492,9 @@ function billDisplayTags(atom: AtomRecord): string[] {
   const amount = Number(atom.value?.amount ?? (atom as AtomRecord & { amount?: unknown }).amount ?? 0);
   const direction = amount > 0 ? "收入" : amount < 0 ? "支出" : "";
   const wallet = String((atom as AtomRecord & { wallet?: unknown }).wallet ?? "").trim();
-  return [...new Set([direction, ...tags, wallet]
+  const walletPath = String((atom as AtomRecord & { walletPath?: unknown }).walletPath ?? "").trim();
+  const walletTag = wallet && walletPath ? `[[${walletPath}|${wallet}]]` : wallet;
+  return [...new Set([direction, ...tags, walletTag]
     .map((tag) => String(tag).replace(/^#/, "").trim())
     .filter((tag) => tag && tag !== "转账"))];
 }

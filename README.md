@@ -38,6 +38,16 @@ wallet-collection
 3. Open **LifeOS: open diagnostics** to confirm source, atom, object, extension, and projection counts.
 4. Open **LifeOS: open contract explorer** to inspect contract bindings/resources/views/templates/docs.
 
+## App Package Folder
+
+External app packages are maintained under the plugin private directory by default:
+
+```text
+.obsidian/plugins/lifeos-indexeddb-runtime/apps/
+```
+
+The setting value is stored as `<plugin-dir>/apps`, so the path follows the plugin directory instead of polluting the vault root. The old root-level `lifeos-apps/` path is treated as a legacy location and is no longer the default.
+
 ## Commands
 
 - **LifeOS: rebuild index**
@@ -55,6 +65,7 @@ wallet-collection
 - User guide: `docs/user-guide.md`
 - Developer guide: `docs/developer-guide.md`
 - Migration guide: `docs/migration-guide.md`
+- Documentation index: `docs/index.md`
 - Release checklist: `docs/release-checklist.md`
 
 ## Development

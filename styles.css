@@ -2445,6 +2445,312 @@
   margin-bottom: 10px;
 }
 
+.lifeos-app-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lifeos-app-overview-header,
+.lifeos-app-graph-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.lifeos-app-overview-title,
+.lifeos-app-graph-title {
+  font-weight: 700;
+  color: var(--text-normal);
+}
+
+.lifeos-app-overview-detail,
+.lifeos-app-graph-detail {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+.lifeos-app-overview-metrics,
+.lifeos-app-graph-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lifeos-app-overview-toolbar,
+.lifeos-app-graph-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.lifeos-app-overview-toolbar input[type="search"] {
+  min-width: 220px;
+}
+
+.lifeos-app-overview-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lifeos-app-overview-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+
+.lifeos-app-overview-row.has-warning {
+  border-color: var(--color-orange);
+}
+
+.lifeos-app-overview-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lifeos-app-overview-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: baseline;
+}
+
+.lifeos-app-overview-app-title {
+  font-weight: 700;
+}
+
+.lifeos-app-overview-app-id,
+.lifeos-app-overview-summary,
+.lifeos-app-overview-relation {
+  color: var(--text-muted);
+  font-size: 0.84em;
+}
+
+.lifeos-app-overview-relation {
+  overflow-wrap: anywhere;
+}
+
+.lifeos-app-overview-warning {
+  color: var(--color-orange);
+  font-size: 0.8em;
+  overflow-wrap: anywhere;
+}
+
+.lifeos-app-overview-open {
+  align-self: center;
+  height: auto;
+  min-height: var(--input-height);
+  white-space: nowrap;
+}
+
+.lifeos-app-graph {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lifeos-app-graph-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 240px;
+}
+
+.lifeos-app-graph-selector-label,
+.lifeos-app-graph-inspector-section-title {
+  color: var(--text-muted);
+  font-size: 0.75em;
+  text-transform: uppercase;
+}
+
+.lifeos-app-graph-selector select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+
+.lifeos-app-graph-toolbar-info {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lifeos-app-graph-toolbar-title {
+  font-weight: 700;
+}
+
+.lifeos-app-graph-toolbar-detail {
+  color: var(--text-muted);
+  font-size: 0.84em;
+  overflow-wrap: anywhere;
+}
+
+.lifeos-app-graph-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 12px;
+  align-items: start;
+}
+
+.lifeos-app-graph-metric {
+  min-width: 54px;
+  padding: 6px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.lifeos-app-graph-metric-value {
+  font-weight: 700;
+}
+
+.lifeos-app-graph-metric-label {
+  color: var(--text-muted);
+  font-size: 0.75em;
+  text-transform: uppercase;
+}
+
+.lifeos-app-graph-stage {
+  position: relative;
+  min-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+}
+
+.lifeos-app-graph.is-compact .lifeos-app-graph-stage {
+  min-height: 230px;
+}
+
+.lifeos-app-graph-svg {
+  position: absolute;
+  inset: 0;
+  min-width: 100%;
+  min-height: 100%;
+  pointer-events: none;
+}
+
+.lifeos-app-graph-nodes {
+  position: relative;
+  min-width: 100%;
+}
+
+.lifeos-app-graph-edge {
+  stroke: var(--background-modifier-border);
+  stroke-width: 1.5;
+  opacity: 0.65;
+}
+
+.lifeos-app-graph-edge.is-active {
+  stroke: var(--interactive-accent);
+  stroke-width: 2.5;
+  opacity: 1;
+}
+
+.lifeos-app-graph-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 10px;
+  overflow: hidden;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  text-align: left;
+}
+
+.lifeos-app-graph-node:hover,
+.lifeos-app-graph-node.is-selected {
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-hover);
+}
+
+.lifeos-app-graph-node.is-connected:not(.is-selected) {
+  border-color: var(--text-accent);
+}
+
+.lifeos-app-graph-node.has-warning {
+  border-color: var(--text-error);
+}
+
+.lifeos-app-graph-node-kind {
+  color: var(--text-muted);
+  font-size: 0.68em;
+  text-transform: uppercase;
+}
+
+.lifeos-app-graph-node-label {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lifeos-app-graph-node-warning {
+  color: var(--text-error);
+  font-size: 0.7em;
+}
+
+.lifeos-app-graph-inspector {
+  position: sticky;
+  top: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.lifeos-app-graph-inspector-title {
+  font-weight: 700;
+}
+
+.lifeos-app-graph-inspector-meta,
+.lifeos-app-graph-inspector-desc {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.86em;
+}
+
+.lifeos-app-graph-inspector-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.lifeos-app-graph-inspector-edge {
+  padding: 3px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  font-size: 0.82em;
+}
+
+.lifeos-app-graph-warning-list {
+  margin-top: 8px;
+}
+
 .lifeos-contract-detail-group,
 .lifeos-contract-template-group {
   margin-top: 14px;
@@ -2482,6 +2788,27 @@
 }
 
 @media (max-width: 640px) {
+  .lifeos-app-overview-header,
+  .lifeos-app-graph-header {
+    flex-direction: column;
+  }
+
+  .lifeos-app-graph-workbench {
+    grid-template-columns: 1fr;
+  }
+
+  .lifeos-app-overview-row {
+    grid-template-columns: 1fr;
+  }
+
+  .lifeos-app-overview-open {
+    justify-self: start;
+  }
+
+  .lifeos-app-graph-stage {
+    min-height: 300px;
+  }
+
   .lifeos-metrics,
   .lifeos-card-grid {
     grid-template-columns: 1fr;

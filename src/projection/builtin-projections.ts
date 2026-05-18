@@ -167,7 +167,9 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
     tagsByAtom.get(tag.atomId)!.add(tag.tag);
   }
 
-  let positiveBalance = 0;
+  const rawInitialBalance = Number(config.initialBalance ?? 0);
+  const initialBalance = Number.isFinite(rawInitialBalance) ? rawInitialBalance : 0;
+  let positiveBalance = initialBalance;
   let liabilities = 0;
   for (const extension of walletExtensions) {
     const atom = atomById.get(extension.ownerId);
@@ -205,6 +207,7 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
       averageEmotion,
       totalAmount: currentBalance,
       balance: currentBalance,
+      initialBalance,
       positiveBalance,
       debt: liabilities,
       currentBalance,

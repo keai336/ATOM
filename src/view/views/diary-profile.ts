@@ -71,14 +71,15 @@ export function registerDiaryProfileView(
         ViewKit.renderEmptyState(container, "未匹配到日记文件", "请在日记文件中使用该视图，或显式传入 path。");
         return;
       }
-      const [dataset, allActivity, livingCost] = await Promise.all([
+      const [dataset, livingCost] = await Promise.all([
         context.consumers.activity.diary(sourcePath),
-        context.consumers.activity.all(),
         context.consumers.livingCost.items()
       ]);
       const items = activityFilterAtoms(dataset.items as Array<ActivityAtom & Record<string, unknown>>);
-      const allItems = activityFilterAtoms(allActivity.items as Array<ActivityAtom & Record<string, unknown>>);
-      renderDiaryProfile(context, container, sourcePath, items, allItems, livingCost.items as Array<Record<string, unknown>>);
+      const relatedSources = Array.isArray((dataset as LifeOSDataset & { relatedSources?: unknown[] }).relatedSources)
+        ? (dataset as LifeOSDataset & { relatedSources: Array<{ sourcePath?: string; label?: string }> }).relatedSources
+        : [];
+      renderDiaryProfile(context, container, sourcePath, items, livingCost.items as Array<Record<string, unknown>>, relatedSources);
       renderDebugPanelIfRequested(container, params, dataset, "DiaryProfile Debug");
     });
 }
@@ -88,11 +89,10 @@ function renderDiaryProfile(
   container: HTMLElement,
   sourcePath: string,
   items: ActivityFilterAtom[],
-  allItems: ActivityFilterAtom[],
-  livingItems: Array<Record<string, unknown>>
+  livingItems: Array<Record<string, unknown>>,
+  relatedSources: Array<{ sourcePath?: string; label?: string }>
 ): void {
-  const diaryDay = diaryDayKey(sourcePath, items);
-  renderDiaryRelatedStrip(context, container, sourcePath, diaryDay, items, allItems);
+  renderDiaryRelatedStrip(context, container, sourcePath, items, relatedSources);
 
   const filterHost = container.createDiv();
   const dashboard = container.createDiv({ cls: "lifeos-diary-dashboard" });
@@ -102,8 +102,7 @@ function renderDiaryProfile(
   const renderVisible = (visible: ActivityFilterAtom[]) => {
     dashboard.empty();
     columns.empty();
-    renderDiaryDashboard(dashboard, visible, livingItems, diaryDay);
-    renderDiaryActivityHeatmap(context, dashboard, allItems, diaryDay);
+    renderDiaryDashboard(dashboard, visible, livingItems);
     renderDiaryColumns(context, columns, visible);
   };
 
@@ -112,7 +111,6 @@ function renderDiaryProfile(
   }, {}, {
     placeholder: "筛选日记记录",
     storageKey,
-    dateRange: true,
     emitInitial: true,
     sortFields: [
       { key: "occurredAt", label: "按日期", numeric: true, direction: "desc" },
@@ -127,20 +125,18 @@ function renderDiaryRelatedStrip(
   context: { app: App },
   container: HTMLElement,
   sourcePath: string,
-  diaryDay: string | null,
   items: ActivityFilterAtom[],
-  allItems: ActivityFilterAtom[]
+  relatedSources: Array<{ sourcePath?: string; label?: string }>
 ): void {
   const related = new Map<string, { label: string; target: string; kind: string }>();
-  if (diaryDay) {
-    for (const item of allItems) {
-      if (item.sourcePath === sourcePath || dayKey(item.occurredAt) !== diaryDay) continue;
-      related.set(`source:${item.sourcePath}`, {
-        label: pathBaseName(item.sourcePath),
-        target: item.sourcePath,
-        kind: "来源"
-      });
-    }
+  for (const source of relatedSources) {
+    const target = String(source.sourcePath ?? "").trim();
+    if (!target || target === sourcePath) continue;
+    related.set(`source:${target}`, {
+      label: String(source.label ?? pathBaseName(target)),
+      target,
+      kind: "变动"
+    });
   }
   for (const item of items) {
     for (const link of item.links ?? []) {
@@ -155,17 +151,17 @@ function renderDiaryRelatedStrip(
   }
 
   const strip = container.createDiv({ cls: "lifeos-diary-related" });
-  strip.createDiv({ cls: "lifeos-diary-related-label", text: diaryDay ? `今日关联 ${diaryDay}` : "今日关联" });
+  strip.createDiv({ cls: "lifeos-diary-related-label", text: "今日变动" });
   const list = strip.createDiv({ cls: "lifeos-diary-related-list" });
   const rows = [...related.values()].slice(0, 24);
   if (!rows.length) {
-    list.createDiv({ cls: "lifeos-diary-related-empty", text: "暂无关联文件" });
+    list.createDiv({ cls: "lifeos-diary-related-empty", text: "暂无今日变动" });
     return;
   }
   for (const row of rows) {
     const link = list.createEl("button", {
       cls: "lifeos-diary-related-item",
-      text: `${row.kind} · ${row.label}`
+      text: row.label
     });
     link.addEventListener("click", () => {
       void context.app.workspace.openLinkText(row.target, row.target, false);
@@ -176,8 +172,7 @@ function renderDiaryRelatedStrip(
 function renderDiaryDashboard(
   container: HTMLElement,
   items: ActivityFilterAtom[],
-  livingItems: Array<Record<string, unknown>>,
-  diaryDay: string | null
+  livingItems: Array<Record<string, unknown>>
 ): void {
   const events = items.filter((atom) => atom.atomType === "event");
   const bills = items.filter((atom) => atom.atomType === "bill");
@@ -185,7 +180,7 @@ function renderDiaryDashboard(
   const expenses = bills.filter((atom) => atom.amount < 0 && !transfer(atom));
   const income = bills.filter((atom) => atom.amount > 0 && !transfer(atom));
   const net = sum(income, "amount") + sum(expenses, "amount");
-  const living = diaryLivingCost(livingItems, diaryDay);
+  const living = diaryLivingCost(livingItems);
 
   renderDiaryKpi(container, "专注投入", formatSignedNumber(sum(events, "time")), `${events.length} 条事件`);
   renderDiaryKpi(container, "情绪均值", formatSignedNumber(averageNonZero(events, "emotion")), `${events.filter((atom) => atom.emotion !== 0).length} 条情绪`);
@@ -201,25 +196,6 @@ function renderDiaryKpi(container: HTMLElement, label: string, value: string, de
   card.createDiv({ cls: "lifeos-diary-kpi-detail", text: detail });
 }
 
-function renderDiaryActivityHeatmap(context: { app: App }, container: HTMLElement, allItems: ActivityFilterAtom[], diaryDay: string | null): void {
-  const end = diaryDay ? parseDayKey(diaryDay) ?? new Date() : new Date();
-  const start = addDays(end, -29);
-  const recent = allItems.filter((item) => {
-    const day = dayKey(item.occurredAt);
-    const date = day ? parseDayKey(day) : null;
-    return Boolean(date && date >= start && date <= end);
-  });
-  LifeOSUICore.renderCalendarHeatmap(container, {
-    app: context.app,
-    title: "近 30 天活动热力",
-    detail: "日记画像复用 UICore CalendarHeatmap",
-    days: groupActivityByDay(recent),
-    initialScope: "month",
-    initialGrain: "day",
-    initialMode: "all"
-  });
-}
-
 function renderDiaryColumns(context: { app: App }, container: HTMLElement, items: ActivityFilterAtom[]): void {
   const events = items.filter((atom) => atom.atomType === "event");
   const bills = items.filter((atom) => atom.atomType === "bill");
@@ -229,9 +205,8 @@ function renderDiaryColumns(context: { app: App }, container: HTMLElement, items
   renderTransactionModule(context, right, "日记账单", bills as never);
 }
 
-function diaryLivingCost(items: Array<Record<string, unknown>>, diaryDay: string | null): { daily: number; detail: string; tooltip: string } {
-  const asOf = diaryDay ? parseDayKey(diaryDay) : new Date();
-  const day = asOf ?? new Date();
+function diaryLivingCost(items: Array<Record<string, unknown>>): { daily: number; detail: string; tooltip: string } {
+  const day = new Date();
   const active = items
     .map((item) => livingCostAtDate(item, day))
     .filter((item): item is { name: string; daily: number; elapsed: number; days: number } => !!item);
@@ -250,6 +225,19 @@ function diaryLivingCost(items: Array<Record<string, unknown>>, diaryDay: string
 }
 
 function livingCostAtDate(item: Record<string, unknown>, asOf: Date): { name: string; daily: number; elapsed: number; days: number } | null {
+  const actualPlan = readLivingCostPlan(item.actualPlan);
+  if (actualPlan) {
+    const current = startOfLocalDay(asOf);
+    if (current < actualPlan.start || current > actualPlan.end) return null;
+    const startMs = Number(item.occurredAt ?? 0);
+    const start = Number.isFinite(startMs) && startMs > 0 ? startOfLocalDay(new Date(startMs)) : actualPlan.start;
+    return {
+      name: String(item.name ?? item.displayText ?? "生活成本"),
+      daily: actualPlan.daily,
+      elapsed: Math.max(0, Math.floor((current.getTime() - start.getTime()) / 86400000)),
+      days: actualPlan.days
+    };
+  }
   const startMs = Number(item.occurredAt ?? 0);
   const start = Number.isFinite(startMs) && startMs > 0 ? startOfLocalDay(new Date(startMs)) : null;
   const cost = Number(item.cost ?? Math.abs(Number(item.amount ?? 0)));
@@ -272,10 +260,13 @@ function livingCostAtDate(item: Record<string, unknown>, asOf: Date): { name: st
   };
 }
 
-function diaryDayKey(sourcePath: string, items: ActivityFilterAtom[]): string | null {
-  const pathMatch = sourcePath.match(/(\d{4})[-/](\d{2})[-/](\d{2})/);
-  if (pathMatch) return `${pathMatch[1]}-${pathMatch[2]}-${pathMatch[3]}`;
-  const firstDated = items.find((item) => item.occurredAt);
-  return firstDated ? dayKey(firstDated.occurredAt) : null;
+function readLivingCostPlan(value: unknown): { start: Date; end: Date; days: number; daily: number } | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  const start = typeof record.startDate === "string" ? parseDayKey(record.startDate) : null;
+  const end = typeof record.endDate === "string" ? parseDayKey(record.endDate) : null;
+  const days = Number(record.days ?? 0);
+  const daily = Number(record.dailyCost ?? 0);
+  if (!start || !end || !Number.isFinite(days) || days <= 0 || !Number.isFinite(daily)) return null;
+  return { start, end, days, daily };
 }
-

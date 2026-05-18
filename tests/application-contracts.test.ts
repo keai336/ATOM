@@ -15,9 +15,12 @@ describe("application contract metadata registry", () => {
     assert.ok(registry.get("wallet"));
     assert.ok(registry.get("living-cost"));
     assert.ok(registry.get("finance-analysis"));
+    assert.ok(registry.get("activity"));
     assert.ok(registry.get("calendar-heatmap"));
     assert.ok(registry.templates("finance-analysis").some((template) => template.id === "finance-analysis:finance.bill-heatmap-tag"));
     assert.ok(registry.templates("finance-analysis").some((template) => template.id === "finance-analysis:finance.bill-heatmap-link"));
+    assert.ok(registry.templates("activity").some((template) => template.id === "activity:activity.diary-profile.view"));
+    assert.ok(registry.templates("activity").some((template) => template.id === "activity:activity.event-stream.view"));
     const heatmapTag = registry.templates("finance-analysis").find((template) => template.id === "finance-analysis:finance.bill-heatmap-tag");
     assert.ok(heatmapTag);
     assert.match(heatmapTag.description, /exclude/i);
@@ -41,6 +44,26 @@ describe("application contract metadata registry", () => {
     });
 
     assert.equal(markdown, "BILL: 2026-05-15 -12.5 [[样例现金]] #记账");
+
+    const objectMarkdown = await registry.renderTemplate("wallet:wallet.object", {
+      name: "样例钱包"
+    });
+    assert.match(objectMarkdown, /type: wallet-profile/);
+    assert.match(objectMarkdown, /还款日: \[15, 14, 15\]/);
+
+    const contentMarkdown = await registry.renderTemplate("wallet:wallet.object.content", {
+      name: "样例钱包"
+    });
+    assert.match(contentMarkdown, /# 样例钱包/);
+    assert.match(contentMarkdown, /wallet-profile/);
+
+    const diaryMarkdown = await registry.renderTemplate("activity:activity.diary-profile.view", {});
+    assert.equal(diaryMarkdown, "```lifeos-view\ntype: diary-profile\n```\n");
+
+    const diaryPathMarkdown = await registry.renderTemplate("activity:activity.diary-profile.view", {
+      path: "01 日记/2026-05-18 周一.md"
+    });
+    assert.match(diaryPathMarkdown, /path: 01 日记\/2026-05-18 周一\.md/);
   });
 
   it("supports third-party contract registration and unregistration", () => {

@@ -2,7 +2,7 @@ import { App, PluginSettingTab, Setting } from "obsidian";
 import { renderAppGraphOverview } from "../apps/app-graph-renderer";
 import type { LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
 import type LifeOSPlugin from "../main";
-import { DEFAULT_SETTINGS } from "./defaults";
+import { DEFAULT_SETTINGS, PLUGIN_DIR_TOKEN } from "./defaults";
 
 export class LifeOSSettingTab extends PluginSettingTab {
   constructor(app: App, private readonly plugin: LifeOSPlugin) {
@@ -49,7 +49,7 @@ function renderRuntimeSettings(containerEl: HTMLElement, plugin: LifeOSPlugin): 
       }));
   new Setting(panel)
     .setName("Enable external app packages")
-    .setDesc("Load app package manifests from the vault instead of requiring every app to be compiled into main.js.")
+    .setDesc("Load app package manifests from the plugin-maintained app folder instead of requiring every app to be compiled into main.js.")
     .addToggle((toggle) => toggle
       .setValue(plugin.settings.enableExternalAppPackages)
       .onChange(async (value) => {
@@ -59,7 +59,7 @@ function renderRuntimeSettings(containerEl: HTMLElement, plugin: LifeOSPlugin): 
       }));
   new Setting(panel)
     .setName("External app package folder")
-    .setDesc("Folder containing app package folders with manifest.json files.")
+    .setDesc(`Folder scanned recursively for app package folders with manifest.json files. Use ${PLUGIN_DIR_TOKEN} to keep app packages inside this plugin directory.`)
     .addText((text) => text
       .setValue(plugin.settings.externalAppPackagesPath)
       .onChange(async (value) => {

@@ -9,7 +9,7 @@ import { RuntimeTraceBuffer } from "../debug/runtime-trace";
 import { diagnosticsSnapshot } from "../diagnostics";
 import type { IndexStore } from "../index/index-store";
 import { CachedIndexStore } from "../index/cached-index-store";
-import { IndexSnapshotService, snapshotAdapterFromDataAdapter, type IndexSnapshotComparison, type IndexSnapshotDiagnostics } from "../index/index-snapshot";
+import { INDEX_SNAPSHOT_MANIFEST_PATH, IndexSnapshotService, snapshotAdapterFromDataAdapter, type IndexSnapshotComparison, type IndexSnapshotDiagnostics } from "../index/index-snapshot";
 import { SourceIndexer, type IndexerQueueState, type IndexStatusListener } from "../index/source-indexer";
 import { MarkdownParserRuntime } from "../parser/markdown-parser";
 import { createDefaultAtomRegistry, createDefaultObjectRegistry, type AtomTypeDefinition, type ObjectTypeDefinition } from "../parser/registries";
@@ -339,7 +339,7 @@ export class LifeOSRuntime {
   async indexSnapshotDiagnostics(): Promise<IndexSnapshotDiagnostics> {
     if (!this.snapshotService) {
       return {
-        path: ".lifeos/index-snapshots/lifeos-index-manifest.json",
+        path: INDEX_SNAPSHOT_MANIFEST_PATH,
         exists: false,
         compatible: false,
         reason: "runtime-not-started"

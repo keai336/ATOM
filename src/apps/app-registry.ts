@@ -1,12 +1,10 @@
 import type { ContractTemplateSpec, LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
 import type { AtomTypeDefinition, ObjectTypeDefinition } from "../parser/registries";
-import { financeAppPackage } from "./finance";
-import { financeSuiteAppPackage } from "./finance-suite";
-import { livingCostAppPackage } from "./living-cost";
+import { financeAppPackage, financeSuiteAppPackage, livingCostAppPackage, walletAppPackage } from "./collections/finance";
+import { eventsAppPackage } from "./events";
 import { personAppPackage } from "./person";
 import { projectAppPackage } from "./project";
 import { taskAppPackage } from "./task";
-import { walletAppPackage } from "./wallet";
 
 export type AppRelationKind =
   | "owns-contract"
@@ -384,6 +382,7 @@ function builtInAppPackages(): AppPackageManifest[] {
     personAppPackage,
     projectAppPackage,
     taskAppPackage,
+    eventsAppPackage,
     financeAppPackage,
     livingCostAppPackage,
     financeSuiteAppPackage

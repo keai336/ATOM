@@ -119,6 +119,58 @@ tags:
     assert.ok(parsed.links.some((link) => link.atomId === events[1]?.atomId && link.role === "object" && link.targetName === "验收项目"));
   });
 
+  it("includes standalone bill pages linked to a diary in diary profile datasets", async () => {
+    const diary = snapshotFromMarkdown("01 日记/2026-05-18 周一.md", `---
+tags:
+  - 日记
+---
+`);
+    const standaloneBill = snapshotFromMarkdown("02 事件/022 事/哈哈-1024.md", `---
+tags:
+  - 记账
+心情: Happy
+创建时间: 2026-05-18 20:07
+关联:
+  - 样例工资卡
+值: 1
+类型: 钱包
+---
+`);
+    const transferBill = snapshotFromMarkdown("02 事件/022 事/转账-1024.md", `---
+tags:
+  - 记账
+  - 转账
+创建时间: 2026-05-18 21:00
+关联:
+  - 样例工资卡
+值: 99
+类型: 钱包
+---
+`);
+    for (const snapshot of [diary, standaloneBill]) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    {
+      const parsed = await parser.parse(transferBill);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(transferBill.path, { ...parsed, extensions });
+    }
+
+    const dataset = await new LifeOSConsumers(store).activity.diary(diary.path);
+    const items = dataset.items as Array<Record<string, unknown>>;
+    const bill = items.find((item) => item.sourcePath === standaloneBill.path && item.atomType === "bill");
+    const transfer = items.find((item) => item.sourcePath === transferBill.path && item.atomType === "bill");
+    const relatedSources = (dataset as typeof dataset & { relatedSources?: Array<Record<string, unknown>> }).relatedSources ?? [];
+
+    assert.ok(bill);
+    assert.equal(bill.displayText, "哈哈-1024");
+    assert.equal(Number(bill.amount), 1);
+    assert.equal(transfer, undefined);
+    assert.ok(relatedSources.some((source) => source.sourcePath === standaloneBill.path && source.label === "哈哈-1024"));
+  });
+
   it("exposes expected and actual daily totals in the consumer", async () => {
     const activeDate = dateKeyFromToday(-2);
     const retiredDate = dateKeyFromToday(-10);
@@ -144,10 +196,85 @@ tags:
     const retiredItem = (items.items as Array<Record<string, unknown>>).find((item) => Number(item.cost ?? 0) === 100);
 
     assert.equal(items.metrics?.activeCount, 1);
-    assert.equal(items.metrics?.expectedDailyCost, 10);
+    assert.equal(items.metrics?.expectedDailyCost, 15);
     assert.equal(items.metrics?.actualDailyCost, 10);
+    assert.equal(Number(retiredItem?.expectedTodayCost ?? 0), 5);
     assert.equal(Number(retiredItem?.todayCost ?? 0), 0);
     assert.equal(Number(retiredItem?.actualDailyCost ?? 0), 100);
+    assert.deepEqual(retiredItem?.expectedPlan, {
+      startDate: dateKeyFromToday(-9),
+      endDate: dateKeyFromToday(10),
+      days: 20,
+      dailyCost: 5
+    });
+    assert.deepEqual(retiredItem?.actualPlan, {
+      startDate: dateKeyFromToday(-9),
+      endDate: dateKeyFromToday(-9),
+      days: 1,
+      dailyCost: 100,
+      declared: true
+    });
+  });
+
+  it("keeps open-ended living cost actual daily cost at expected rate while still within expected days", async () => {
+    const activeDate = dateKeyFromToday(-10);
+    const snapshot = snapshotFromMarkdown(`01 日记/${activeDate}.md`, `- [[钱包A]] 老人桌面 #记账 #订阅
+  - -90
+  - LIFE:30
+`);
+
+    const parsed = await parser.parse(snapshot);
+    const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+    await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+
+    const items = await new LifeOSConsumers(store).livingCost.items();
+    const item = (items.items as Array<Record<string, unknown>>)[0];
+
+    assert.equal(item?.isActive, true);
+    assert.equal(item?.isRetired, false);
+    assert.equal(item?.elapsed, 10);
+    assert.equal(item?.dailyCost, 3);
+    assert.equal(item?.actualDailyCost, 3);
+    assert.equal(item?.todayCost, 3);
+    assert.equal(items.metrics?.expectedDailyCost, 3);
+    assert.equal(items.metrics?.actualDailyCost, 3);
+  });
+
+  it("uses elapsed days for open-ended living cost actual daily cost only after expected days are exceeded", async () => {
+    const activeDate = dateKeyFromToday(-40);
+    const snapshot = snapshotFromMarkdown(`01 日记/${activeDate}.md`, `- [[钱包A]] 逾期服役 #记账 #订阅
+  - -90
+  - LIFE:30
+`);
+
+    const parsed = await parser.parse(snapshot);
+    const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+    await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+
+    const items = await new LifeOSConsumers(store).livingCost.items();
+    const item = (items.items as Array<Record<string, unknown>>)[0];
+
+    assert.equal(item?.isActive, true);
+    assert.equal(item?.isRetired, false);
+    assert.equal(item?.elapsed, 40);
+    assert.equal(item?.dailyCost, 3);
+    assert.equal(item?.actualDailyCost, 2.25);
+    assert.equal(item?.todayCost, 2.25);
+    assert.equal(item?.progressBaseDays, 40);
+    assert.equal(item?.remaining, 0);
+    assert.deepEqual(item?.expectedPlan, {
+      startDate: dateKeyFromToday(-39),
+      endDate: dateKeyFromToday(-10),
+      days: 30,
+      dailyCost: 3
+    });
+    assert.deepEqual(item?.actualPlan, {
+      startDate: dateKeyFromToday(-39),
+      endDate: dateKeyFromToday(0),
+      days: 40,
+      dailyCost: 2.25,
+      declared: false
+    });
   });
 
   it("renders living cost as expected and actual pairs", async () => {
@@ -197,8 +324,8 @@ tags:
     } as never;
 
     await registry.render("living-cost", container as never, context, {});
-    assert.match(container.text(), /预期日均/);
-    assert.match(container.text(), /实际日均/);
+    assert.match(container.text(), /预期年化/);
+    assert.match(container.text(), /实际年化/);
     assert.match(container.text(), /预期/);
     assert.match(container.text(), /实际/);
 
@@ -207,6 +334,42 @@ tags:
     assert.match(retiredRendered, /预期/);
     assert.match(retiredRendered, /实际/);
     assert.match(retiredRendered, /100\.00/);
+  });
+
+  it("applies wallet initial balance to profile and summary projections", async () => {
+    const snapshot = snapshotFromMarkdown("03 人物/钱包/测试钱包.md", `---
+tags: [钱包]
+信用: 12000
+还款日: [15, 14, 15]
+初始余额: 1000
+---
+
+# 测试钱包
+`, {
+      tags: ["钱包"],
+      信用: 12000,
+      还款日: [15, 14, 15],
+      初始余额: 1000
+    });
+
+    const parsed = await parser.parse(snapshot);
+    const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+    await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+
+    const projections = await store.queryProjections({ namespace: "walletSummary" });
+    const walletSummary = projections.find((projection) => projection.ownerId === parsed.objects[0]?.objectId)?.payload;
+    assert.equal(walletSummary?.initialBalance, 1000);
+    assert.equal(walletSummary?.positiveBalance, 1000);
+    assert.equal(walletSummary?.currentBalance, 1000);
+    assert.equal(walletSummary?.availableCredit, 13000);
+
+    const profile = await new LifeOSConsumers(store).wallet.profile({ path: snapshot.path });
+    const summary = (profile.items[0] as Record<string, unknown>).summary as Record<string, unknown>;
+    assert.equal(summary.initialBalance, 1000);
+    assert.equal(summary.positiveBalance, 1000);
+    assert.equal(summary.currentBalance, 1000);
+    assert.equal(summary.availableCredit, 13000);
   });
 
   it("queries dirty projections without using invalid IndexedDB keys", async () => {

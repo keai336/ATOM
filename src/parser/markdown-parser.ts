@@ -236,7 +236,14 @@ export class MarkdownParserRuntime {
       tag,
       role: "content" as const
     }));
-    return { atom, links, tags };
+    const frontmatterTagsRecords = frontmatterTags(frontmatter).map((tag, index) => ({
+      id: `${atomId}:frontmatter-tag:${index}`,
+      atomId,
+      sourcePath: snapshot.path,
+      tag,
+      role: "directive" as const
+    }));
+    return { atom, links, tags: [...frontmatterTagsRecords, ...tags] };
   }
 }
 

@@ -1,0 +1,18 @@
+flowchart LR
+  Markdown["Markdown 日记 / 事件页"]
+  Event["atom: event"]
+  Bill["atom: bill"]
+  Activity["contract: activity"]
+  Stream["view: event-stream"]
+  Diary["view: diary-profile"]
+  Heatmap["view: calendar-heatmap"]
+  Emotion["view: emotion-chart"]
+
+  Markdown --> Event
+  Markdown --> Bill
+  Event --> Activity
+  Bill --> Activity
+  Activity --> Stream
+  Activity --> Diary
+  Event --> Heatmap
+  Event --> Emotion

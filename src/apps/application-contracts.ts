@@ -1,11 +1,9 @@
 import type { ContractRegistryInput, LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
-import { createFinanceApplicationContract } from "./finance/contract";
-import { createFinanceSuiteApplicationContract } from "./finance-suite/contract";
-import { createLivingCostApplicationContract } from "./living-cost/contract";
+import { createFinanceApplicationContract, createFinanceSuiteApplicationContract, createLivingCostApplicationContract, createWalletApplicationContract } from "./collections/finance";
+import { createActivityApplicationContract } from "./events";
 import { createPersonApplicationContract } from "./person/contract";
 import { createProjectApplicationContract } from "./project/contract";
 import { createTaskApplicationContract } from "./task/contract";
-import { createWalletApplicationContract } from "./wallet/contract";
 
 export function createBuiltInAppApplicationContracts(input: ContractRegistryInput = {}): LifeOSApplicationContractDefinition[] {
   return [
@@ -15,6 +13,7 @@ export function createBuiltInAppApplicationContracts(input: ContractRegistryInpu
     createProjectApplicationContract(input),
     createTaskApplicationContract(input),
     createFinanceApplicationContract(input),
-    createFinanceSuiteApplicationContract(input)
+    createFinanceSuiteApplicationContract(input),
+    createActivityApplicationContract(input)
   ];
 }

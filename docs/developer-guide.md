@@ -129,30 +129,40 @@ The current event best-practice baseline is `lifeos-indexeddb-runtime@1.1.0-alph
 
 Each app package should own its manifest, contract, scripts, templates, views, resources, docs, and relation graph. Core registers packages and provides parser/index/query/UICore infrastructure; app packages define business interpretation.
 
+External app packages are plugin-maintained assets. The default external package root is:
+
+```text
+<plugin-dir>/apps
+```
+
+In a normal vault this resolves to:
+
+```text
+.obsidian/plugins/lifeos-indexeddb-runtime/apps
+```
+
+Do not place maintained app packages in the vault root. The legacy `lifeos-apps` root is normalized to `<plugin-dir>/apps` and should only be treated as an old migration source.
+
 Recommended package layout:
 
 ```text
-my-app/
-  manifest.json
-  contract.ts
-  scripts/register.ts
-  docs/
-    README.md
-    contract.md
-    relation.mmd
-  views/
-    main.ts
-    README.md
-  templates/
-    index.ts
-    README.md
-  resources/
-    README.md
+<plugin-dir>/apps/
+  collections/
+    finance/
+      my-app/
+        manifest.json
+        scripts/register.js
+        templates/
+        docs/
+        views/
+        resources/
 ```
 
 An app suite is also an app package. It may provide an overview view and documentation that groups multiple apps, but it should not merge their contracts. The built-in `finance-suite` is the reference pattern: it groups wallet, finance analysis, bill heatmap, and living-cost while those apps keep their own contracts, resources, templates, and scripts.
 
 If an event app package is added later, keep it as an owner of event documentation, templates, resources, and suite entry points. It must not redefine the shared `event` atom, and it must not absorb person/project/task object ownership.
+
+The loader scans package roots recursively. Once a directory contains `manifest.json`, its child folders such as `scripts/` and `templates/` are treated as package internals, not as nested app packages.
 
 Finance tag convention:
 

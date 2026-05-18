@@ -227,6 +227,23 @@ Settings:
 - `maxIndexBatchSize`: larger values index faster but can use more UI time.
 - `enableBackgroundIndex`: enables automatic background scans.
 - `debugMode`: enables extra diagnostics paths where implemented.
+- `externalAppPackagesPath`: defaults to `<plugin-dir>/apps`, which resolves to the plugin private app folder, normally `.obsidian/plugins/lifeos-indexeddb-runtime/apps`.
+
+## External App Packages
+
+External app packages are maintenance assets, not user notes. Keep them under the plugin directory:
+
+```text
+.obsidian/plugins/lifeos-indexeddb-runtime/apps/
+  collections/
+    finance/
+      wallet/
+      finance/
+      living-cost/
+      finance-suite/
+```
+
+Do not create a new root-level `lifeos-apps/` folder for normal use. The old `lifeos-apps` setting value is automatically normalized to `<plugin-dir>/apps`. Markdown files inside `.obsidian/` are excluded from LifeOS business indexing, so app package README files and templates do not become bill/event atoms.
 
 ## Troubleshooting
 
@@ -235,3 +252,4 @@ Settings:
 - Slow wallet collection: open `wallet-collection` with `debug: true` and inspect projection/query/render telemetry.
 - Wrong credit numbers: check whether records are ordinary spending, `#贷款`, `MULTI`, or explicit repayment records.
 - Mobile layout issue: verify `styles.css` is deployed with `main.js` and `manifest.json`.
+- External app package does not load: check that it is under `<plugin-dir>/apps` and contains a `manifest.json` package root. Collection folders are scanned recursively.

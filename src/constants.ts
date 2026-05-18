@@ -1,6 +1,6 @@
 export const PLUGIN_ID = "lifeos-indexeddb-runtime";
 export const INDEX_SCHEMA_VERSION = 4;
-export const PARSER_VERSION = "1.0.1";
+export const PARSER_VERSION = "1.0.2";
 
 export const CONTRACT_VERSIONS = {
   wallet: "2",
@@ -13,7 +13,7 @@ export const CONTRACT_VERSIONS = {
 } as const;
 
 export const PROJECTION_VERSIONS = {
-  walletSummary: "8",
+  walletSummary: "9",
   personSummary: "7",
   projectSummary: "6",
   taskSummary: "6",

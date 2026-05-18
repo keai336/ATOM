@@ -1,4 +1,5 @@
 ﻿import type { App } from "obsidian";
+import { renderAppGraphExplorer } from "../../apps/app-graph-renderer";
 import type { ApplicationContractRegistry, ContractExplorerInventory, LifeOSApplicationContractDefinition } from "../../contracts/application-contracts";
 import type { ViewRegistry } from "../view-registry";
 import * as Shared from "./shared";
@@ -116,13 +117,13 @@ export function registerDiagnosticsViews(
       });
     });
 
-  registry.register("contract-explorer", async (container) => {
+  registry.register("contract-explorer", async (container, context) => {
       const contracts = actions.contracts?.();
       if (!contracts) {
         ViewKit.renderEmptyState(container, "Contract Explorer unavailable", "Runtime did not provide an application contract registry.");
         return;
       }
-      renderContractExplorer(container, contracts, actions.inventory?.());
+      renderContractExplorer(container, contracts, actions.inventory?.(), context.focusAppId);
     });
   
   registry.register("legacy-compare", async (container, context) => {
@@ -166,7 +167,8 @@ function renderRuntimeTrace(container: HTMLElement, snapshot: DiagnosticsSnapsho
     row.createEl("td", { text: item.details ? JSON.stringify(item.details) : "-" });
   }
 }
-function renderContractExplorer(container: HTMLElement, registry: ApplicationContractRegistry, inventory?: ContractExplorerInventory): void {
+
+function renderContractExplorer(container: HTMLElement, registry: ApplicationContractRegistry, inventory?: ContractExplorerInventory, focusAppId?: string): void {
   container.addClass("lifeos-contract-explorer");
   const diagnostics = registry.diagnostics();
   ViewKit.renderMetricCards(container, {
@@ -192,7 +194,7 @@ function renderContractExplorer(container: HTMLElement, registry: ApplicationCon
         render();
       });
     } else if (state.tab === "graph") {
-      renderContractGraph(body, registry);
+      renderAppPackageGraphExplorer(body, inventory?.appPackages, focusAppId);
     } else if (state.tab === "apps") {
       renderAppPackageGraph(body, inventory);
     } else if (state.tab === "contract") {
@@ -280,17 +282,6 @@ function renderAppPackageGraph(container: HTMLElement, inventory?: ContractExplo
     warnings: diagnostics.warningCount
   });
 
-  const shared = ViewKit.renderModuleShell(container, {
-    title: "Shared definitions",
-    detail: "atom/object definitions are referenced by apps instead of duplicated"
-  });
-  for (const atom of packages.listAtoms()) {
-    shared.createDiv({ text: `${atom.label} (${atom.id}) -> ${packages.appsForAtom(atom.id).map((app) => app.title).join(", ") || "-"}` });
-  }
-  for (const object of packages.listObjects()) {
-    shared.createDiv({ text: `${object.label} (${object.id}) -> ${packages.appsForObject(object.id).map((app) => app.title).join(", ") || "-"}` });
-  }
-
   const body = ViewKit.renderModuleShell(container, {
     title: "App packages",
     count: packages.list().length,
@@ -310,6 +301,19 @@ function renderAppPackageGraph(container: HTMLElement, inventory?: ContractExplo
     row.createEl("td", { text: app.views.join(", ") || "-" });
     row.createEl("td", { text: app.docs.join(", ") || "-" });
   }
+}
+
+function renderAppPackageGraphExplorer(container: HTMLElement, packages?: ContractExplorerInventory["appPackages"], focusAppId?: string): void {
+  if (!packages) {
+    ViewKit.renderEmptyState(container, "Application package graph unavailable");
+    return;
+  }
+  renderAppGraphExplorer(container, packages, {
+    title: "App graph explorer",
+    detail: "Pick one app. The graph only renders that app's local surface.",
+    focusAppId: focusAppId && packages.get(focusAppId) ? focusAppId : packages.list()[0]?.id,
+    compact: false
+  });
 }
 
 function renderContractGraph(container: HTMLElement, registry: ApplicationContractRegistry): void {

@@ -22,7 +22,7 @@ describe("app package registry", () => {
     assert.ok(bill);
 
     const billApps = registry.appsForAtom("bill").map((app) => app.id).sort();
-    assert.deepEqual(billApps, ["finance", "finance-suite", "living-cost", "person", "project", "task", "wallet"]);
+    assert.deepEqual(billApps, ["events", "finance", "finance-suite", "living-cost", "person", "project", "task", "wallet"]);
 
     const diagnostics = registry.diagnostics();
     assert.equal(diagnostics.warningCount, 0);
@@ -63,14 +63,35 @@ describe("app package registry", () => {
 
   it("backs built-in app packages with app-owned folders and docs", () => {
     const root = process.cwd();
-    for (const appId of ["wallet", "person", "project", "task", "finance", "finance-suite", "living-cost"]) {
-      const appDir = join(root, "src", "apps", appId);
+    const financeCollectionDir = join(root, "src", "apps", "collections", "finance");
+
+    for (const appId of ["wallet", "finance", "finance-suite", "living-cost"]) {
+      const appDir = join(financeCollectionDir, appId);
       assert.equal(existsSync(join(appDir, "manifest.ts")), true, `${appId} manifest.ts should exist`);
       assert.equal(existsSync(join(appDir, "index.ts")), true, `${appId} index.ts should exist`);
       assert.equal(existsSync(join(appDir, "views.ts")), true, `${appId} app view registration should exist`);
       assert.equal(existsSync(join(appDir, "contract.ts")), true, `${appId} application contract should exist`);
       assert.equal(existsSync(join(appDir, "scripts", "register.ts")), true, `${appId} registration script should exist`);
       if (appId !== "finance" && appId !== "finance-suite") {
+        assert.equal(existsSync(join(appDir, "contracts", "runtime.ts")), true, `${appId} runtime contract should exist`);
+      }
+      assert.equal(existsSync(join(appDir, "docs", "README.md")), true, `${appId} README should exist`);
+      assert.equal(existsSync(join(appDir, "docs", "contract.md")), true, `${appId} contract doc should exist`);
+      assert.equal(existsSync(join(appDir, "docs", "relation.mmd")), true, `${appId} relation graph should exist`);
+      assert.equal(existsSync(join(appDir, "contracts", "README.md")), true, `${appId} contracts folder should exist`);
+      assert.equal(existsSync(join(appDir, "resources", "README.md")), true, `${appId} resources folder should exist`);
+      assert.equal(existsSync(join(appDir, "views", "README.md")), true, `${appId} views folder should exist`);
+      assert.equal(existsSync(join(appDir, "templates", "README.md")), true, `${appId} templates folder should exist`);
+    }
+
+    for (const appId of ["events", "person", "project", "task"]) {
+      const appDir = join(root, "src", "apps", appId);
+      assert.equal(existsSync(join(appDir, "manifest.ts")), true, `${appId} manifest.ts should exist`);
+      assert.equal(existsSync(join(appDir, "index.ts")), true, `${appId} index.ts should exist`);
+      assert.equal(existsSync(join(appDir, "views.ts")), true, `${appId} app view registration should exist`);
+      assert.equal(existsSync(join(appDir, "contract.ts")), true, `${appId} application contract should exist`);
+      assert.equal(existsSync(join(appDir, "scripts", "register.ts")), true, `${appId} registration script should exist`);
+      if (appId !== "events") {
         assert.equal(existsSync(join(appDir, "contracts", "runtime.ts")), true, `${appId} runtime contract should exist`);
       }
       assert.equal(existsSync(join(appDir, "docs", "README.md")), true, `${appId} README should exist`);
@@ -92,7 +113,9 @@ describe("app package registry", () => {
     });
 
     for (const app of registry.list()) {
-      const appDir = join(root, "src", "apps", app.id);
+      const appDir = ["wallet", "finance", "finance-suite", "living-cost"].includes(app.id)
+        ? join(root, "src", "apps", "collections", "finance", app.id)
+        : join(root, "src", "apps", app.id);
       for (const templateId of app.templates) {
         assert.equal(
           existsSync(join(appDir, "templates", templateFileName(templateId))),
@@ -121,7 +144,12 @@ describe("app package registry", () => {
     assert.ok(walletTemplates.length >= 3);
     assert.ok(walletTemplates.some((template) => template.id === "wallet:wallet.bill.minimal"));
     assert.ok(walletTemplates.some((template) => template.id === "wallet:wallet.object"));
+    assert.ok(walletTemplates.some((template) => template.id === "wallet:wallet.object.content"));
     assert.ok(walletTemplates.every((template) => template.appId === "wallet" && template.appTitle.length > 0));
+
+    const eventTemplates = registry.templates("events");
+    assert.ok(eventTemplates.some((template) => template.id === "activity:activity.diary-profile.view"));
+    assert.ok(eventTemplates.some((template) => template.id === "activity:activity.event-stream.view"));
   });
 
   it("warns when an app package references a missing shared atom", () => {

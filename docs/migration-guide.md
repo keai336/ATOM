@@ -111,6 +111,23 @@ Do not migrate heatmaps or microbars to Chart.js.
 6. Repeat by page group.
 7. Keep the old `11 scripts` directory until acceptance is complete.
 
+## External App Package Location
+
+External app packages now live under the plugin private directory by default:
+
+```text
+.obsidian/plugins/lifeos-indexeddb-runtime/apps/
+```
+
+The settings value is `<plugin-dir>/apps`. If an old vault still has `externalAppPackagesPath: "lifeos-apps"`, the plugin normalizes it to the new default. Move any maintained packages from root-level `lifeos-apps/` into the plugin directory, for example:
+
+```text
+lifeos-apps/collections/finance/wallet
+  -> .obsidian/plugins/lifeos-indexeddb-runtime/apps/collections/finance/wallet
+```
+
+This keeps app maintenance assets out of the note repository root. Markdown under `.obsidian/` is excluded from LifeOS business indexing, so app package docs and templates do not become indexed source records.
+
 ## Rollback
 
 Disable the plugin to return to DataviewJS. No Markdown data migration is destructive, and IndexedDB can be cleared or rebuilt at any time.

@@ -589,7 +589,7 @@ export class ViewKit {
         const tags = [...new Set((options.tags?.(item) ?? []).map((tag) => String(tag).replace(/^#/, "").trim()).filter(Boolean))];
         if (tags.length) {
           const tagHost = meta.createDiv({ cls: "lifeos-record-tags lifeos-transaction-tags" });
-          for (const tag of tags) tagHost.createEl("span", { cls: "lifeos-record-tag lifeos-transaction-tag", text: tag });
+          for (const tag of tags) this.renderRecordTag(tagHost, tag, options.app);
         }
         if (options.app && source) this.renderSourceRef(options.app, meta, source);
         if (amount !== undefined) {
@@ -600,6 +600,28 @@ export class ViewKit {
         }
       }
     });
+  }
+
+  private static renderRecordTag(container: HTMLElement, tag: string, app?: App): void {
+    const parsed = parseWikiTag(tag);
+    if (parsed && app) {
+      const link = container.createEl("a", {
+        cls: "internal-link lifeos-record-tag lifeos-transaction-tag",
+        text: parsed.label,
+        attr: {
+          href: parsed.target,
+          "data-href": parsed.target,
+          title: parsed.target
+        }
+      });
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        void app.workspace.openLinkText(parsed.target, parsed.target, false);
+      });
+      return;
+    }
+    container.createEl("span", { cls: "lifeos-record-tag lifeos-transaction-tag", text: parsed?.label ?? tag });
   }
 
   static atomsToCsv(atoms: AtomRecord[]): string {
@@ -1099,6 +1121,18 @@ function sanitizeDebugValue(value: string): string {
     .replace(/\\\\[^\\/\s"]+\\[^\n\r\t"]+/g, "本地路径");
 }
 
+function parseWikiTag(tag: string): { target: string; label: string } | null {
+  const match = tag.trim().match(/^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/);
+  if (!match) return null;
+  const target = match[1]?.trim() ?? "";
+  if (!target) return null;
+  const fileLabel = target.split(/[\\/]/).pop()?.replace(/\.md$/i, "") ?? target;
+  return {
+    target,
+    label: match[2]?.trim() || fileLabel
+  };
+}
+
 function formatDate(value: number): string {
   const date = new Date(value);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -1182,7 +1216,9 @@ function transactionDisplayTags(atom: AtomRecord, options: TransactionListOption
   const amount = Number(atom.value?.amount ?? (atom as AtomRecord & { amount?: unknown }).amount ?? 0);
   const direction = amount > 0 ? "收入" : amount < 0 ? "支出" : "";
   const wallet = String((atom as AtomRecord & { wallet?: unknown }).wallet ?? "").trim();
-  const tags = [direction, ...baseTags, wallet]
+  const walletPath = String((atom as AtomRecord & { walletPath?: unknown }).walletPath ?? "").trim();
+  const walletTag = wallet && walletPath ? `[[${walletPath}|${wallet}]]` : wallet;
+  const tags = [direction, ...baseTags, walletTag]
     .map((tag) => tag.replace(/^#/, "").trim())
     .filter((tag) => tag && tag !== "转账");
   return [...new Set(tags)];

@@ -1,7 +1,7 @@
 import { ItemView, MarkdownView, Modal, Notice, Plugin, Setting, WorkspaceLeaf } from "obsidian";
 import { loadExternalAppPackages } from "./apps/external-loader";
 import { LifeOSRuntime } from "./core/LifeOSRuntime";
-import { DEFAULT_SETTINGS } from "./settings/defaults";
+import { DEFAULT_SETTINGS, LEGACY_EXTERNAL_APP_PACKAGES_PATH, PLUGIN_DIR_TOKEN } from "./settings/defaults";
 import { LifeOSSettingTab } from "./settings/SettingsTab";
 import type { LifeOSSettings } from "./settings/types";
 import { MarkdownParserRuntime } from "./parser/markdown-parser";
@@ -172,7 +172,7 @@ export default class LifeOSPlugin extends Plugin {
 
   async loadExternalAppPackages(): Promise<void> {
     if (!this.settings.enableExternalAppPackages) return;
-    const result = await loadExternalAppPackages(this.app.vault.adapter, this.settings.externalAppPackagesPath);
+    const result = await loadExternalAppPackages(this.app.vault.adapter, this.resolvePluginAssetPath(this.settings.externalAppPackagesPath));
     for (const warning of result.warnings) {
       console.warn("LifeOS external app package warning", warning);
     }
@@ -413,6 +413,14 @@ export default class LifeOSPlugin extends Plugin {
   private makeVaultIndexId(): string {
     return btoa(unescape(encodeURIComponent(this.app.vault.getName()))).replace(/[^A-Za-z0-9_-]/g, "");
   }
+
+  private pluginRootPath(): string {
+    return String(this.manifest.dir ?? `.obsidian/plugins/${this.manifest.id}`).replace(/\\/g, "/").replace(/\/+$/g, "");
+  }
+
+  private resolvePluginAssetPath(path: string): string {
+    return path.replace(PLUGIN_DIR_TOKEN, this.pluginRootPath()).replace(/\\/g, "/").replace(/^\/+|\/+$/g, "").trim();
+  }
 }
 
 function normalizeSettings(loaded: Partial<LifeOSSettings> | null | undefined): LifeOSSettings {
@@ -422,8 +430,15 @@ function normalizeSettings(loaded: Partial<LifeOSSettings> | null | undefined): 
     debugMode: typeof loaded?.debugMode === "boolean" ? loaded.debugMode : DEFAULT_SETTINGS.debugMode,
     vaultIndexId: typeof loaded?.vaultIndexId === "string" ? loaded.vaultIndexId : DEFAULT_SETTINGS.vaultIndexId,
     enableExternalAppPackages: typeof loaded?.enableExternalAppPackages === "boolean" ? loaded.enableExternalAppPackages : DEFAULT_SETTINGS.enableExternalAppPackages,
-    externalAppPackagesPath: typeof loaded?.externalAppPackagesPath === "string" ? loaded.externalAppPackagesPath : DEFAULT_SETTINGS.externalAppPackagesPath
+    externalAppPackagesPath: normalizeExternalAppPackagesPath(loaded?.externalAppPackagesPath)
   };
+}
+
+function normalizeExternalAppPackagesPath(value: unknown): string {
+  if (typeof value !== "string") return DEFAULT_SETTINGS.externalAppPackagesPath;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === LEGACY_EXTERNAL_APP_PACKAGES_PATH) return DEFAULT_SETTINGS.externalAppPackagesPath;
+  return trimmed;
 }
 
 class DiagnosticsView extends ItemView {

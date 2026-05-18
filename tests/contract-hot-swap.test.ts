@@ -5,7 +5,7 @@ import { ContractRegistry, type ContractDefinition } from "../src/contracts/cont
 import { LifeOSRuntime } from "../src/core/LifeOSRuntime";
 import { createLifeOSExtensionAPI } from "../src/api";
 import { INDEX_SCHEMA_VERSION } from "../src/constants";
-import { INDEX_SNAPSHOT_MANIFEST_PATH } from "../src/index/index-snapshot";
+import { INDEX_SNAPSHOT_MANIFEST_PATH, LEGACY_INDEX_SNAPSHOT_MANIFEST_PATH } from "../src/index/index-snapshot";
 import { MemoryIndexStore } from "../src/index/memory-index-store";
 import { SourceIndexer } from "../src/index/source-indexer";
 import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markdown-parser";
@@ -285,6 +285,8 @@ describe("Contract hot-swap", () => {
     await runtime.start();
     await runtime.rebuildAll();
     assert.equal(await runtime.exportIndexSnapshotManifest("test"), true);
+    assert.match(INDEX_SNAPSHOT_MANIFEST_PATH, /^\.obsidian\/plugins\/lifeos-indexeddb-runtime\/\.lifeos\//);
+    assert.equal(await adapter.exists(LEGACY_INDEX_SNAPSHOT_MANIFEST_PATH), false);
 
     const raw = await adapter.read(INDEX_SNAPSHOT_MANIFEST_PATH);
     const manifest = JSON.parse(raw) as { files: Array<{ path: string }>; stats: { sourceFiles: number }; pluginVersion: string };
@@ -295,6 +297,36 @@ describe("Contract hot-swap", () => {
     const diagnostics = await runtime.diagnostics();
     assert.equal(diagnostics.indexSnapshot?.exists, true);
     assert.equal(diagnostics.indexSnapshot?.fileCount, 1);
+
+    await runtime.stop();
+  });
+
+  it("reads legacy root snapshot manifests without writing new snapshots there", async () => {
+    const adapter = new MemorySnapshotAdapter();
+    const snapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- [[钱包A]] 测试 #记账\n  - -1\n");
+    const runtime = new LifeOSRuntime({ vault: { adapter } } as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId: `snapshot-legacy-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: "lifeos-apps"
+    });
+    runtime.source = new SnapshotSourceAdapter([snapshot]);
+
+    await runtime.start();
+    await runtime.rebuildAll();
+    await runtime.exportIndexSnapshotManifest("test");
+    const raw = await adapter.read(INDEX_SNAPSHOT_MANIFEST_PATH);
+    await adapter.remove(INDEX_SNAPSHOT_MANIFEST_PATH);
+    await adapter.write(LEGACY_INDEX_SNAPSHOT_MANIFEST_PATH, raw);
+
+    const diagnostics = await runtime.diagnostics();
+    assert.equal(diagnostics.indexSnapshot?.exists, true);
+    assert.equal(diagnostics.indexSnapshot?.path, LEGACY_INDEX_SNAPSHOT_MANIFEST_PATH);
+
+    await runtime.exportIndexSnapshotManifest("test-primary");
+    assert.equal(await adapter.exists(INDEX_SNAPSHOT_MANIFEST_PATH), true);
 
     await runtime.stop();
   });

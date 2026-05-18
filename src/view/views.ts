@@ -1,18 +1,12 @@
 import type { ApplicationContractRegistry, ContractExplorerInventory } from "../contracts/application-contracts";
 import type { DiagnosticsSnapshot } from "../types";
-import { registerFinanceAppViews } from "../apps/finance";
-import { registerFinanceSuiteAppViews } from "../apps/finance-suite";
-import { registerLivingCostAppViews } from "../apps/living-cost";
+import { registerFinanceAppViews, registerFinanceSuiteAppViews, registerLivingCostAppViews, registerWalletAppViews } from "../apps/collections/finance";
+import { registerEventsAppViews } from "../apps/events";
 import { registerPersonAppViews } from "../apps/person";
 import { registerProjectAppViews } from "../apps/project";
 import { registerTaskAppViews } from "../apps/task";
-import { registerWalletAppViews } from "../apps/wallet";
 import type { ViewRegistry } from "./view-registry";
-import { registerCalendarHeatmapView } from "./views/calendar-heatmap";
 import { registerDiagnosticsViews } from "./views/diagnostics";
-import { registerDiaryProfileView } from "./views/diary-profile";
-import { registerEmotionChartView } from "./views/emotion-chart";
-import { registerEventStreamView } from "./views/event-stream";
 import { registerObjectProfileView } from "./views/object-profile";
 
 export function registerDefaultViews(
@@ -34,8 +28,5 @@ export function registerDefaultViews(
   registerLivingCostAppViews(registry);
   registerFinanceAppViews(registry);
   registerFinanceSuiteAppViews(registry);
-  registerDiaryProfileView(registry);
-  registerEventStreamView(registry);
-  registerCalendarHeatmapView(registry);
-  registerEmotionChartView(registry);
+  registerEventsAppViews(registry);
 }

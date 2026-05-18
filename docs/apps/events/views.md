@@ -11,7 +11,7 @@
 | 视图 | 数据来源 | 主要用途 |
 | --- | --- | --- |
 | `event-stream` | `consumers.activity.events()` | 全局事件流、时间投入、情绪均值、来源文件统计。 |
-| `diary-profile` | `consumers.activity.diary(path)` + `activity.all()` + `livingCost.items()` | 单篇日记画像，混合展示事件、账单、日均成本、近 30 天活动热力。 |
+| `diary-profile` | `consumers.activity.diary(path)` + `livingCost.items()` | 单篇日记画像，混合展示当天事件、账单（排除转账）、日均成本。 |
 | `calendar-heatmap` | `consumers.activity.all()` | 按日期查看所有活动，包含事件时间和账单净值。 |
 | `emotion-chart` | `consumers.activity.events()` 且 `emotion != 0` | 情绪趋势和 E-I 累积评分。 |
 | `person-profile` | 对象 consumer | 人物相关事件和交易。 |
@@ -75,15 +75,13 @@ path: 01 日记/2026-05-18 周一.md
 数据：
 
 - 默认使用当前活动文件路径。
-- `consumers.activity.diary(sourcePath)` 取该文件所有 atom。
-- `consumers.activity.all()` 用于关联同日其他来源。
+- `consumers.activity.diary(sourcePath)` 取该日的事件和账单原子。
 - `consumers.livingCost.items()` 用于日均成本计算。
 
 界面结构：
 
-- 今日关联：同日来源文件和当前日记中出现的对象链接。
+- 今日变动：当天命中的外部文件与对象链接。
 - Dashboard：专注投入、情绪均值、今日支出、净收支、日均成本。
-- 近 30 天活动热力。
 - 左列日记事件。
 - 右列日记账单。
 
@@ -96,8 +94,8 @@ path: 01 日记/2026-05-18 周一.md
 注意：
 
 - 如果当前文件不是日记，必须显式传 `path`。
-- 没有日期的事件会影响热力和排序。
 - `diary-profile` 同时消费 `event` 和 `bill`，不是纯事件视图。
+- 账单会自动排除 `#转账`。
 
 ## calendar-heatmap
 

@@ -337,7 +337,6 @@ export function builtInApplicationContracts(input: ContractRegistryInput = {}): 
         docField("source", "link", true, "Evidence note link.")
       ], ["Evidence links stay Markdown-first and can be rebuilt."])
     }),
-    infrastructureContract("activity", "Activity Stream", ["event-stream", "diary-profile"], "Event and diary timeline infrastructure over indexed atoms."),
     infrastructureContract("calendar-heatmap", "Calendar Heatmap", ["calendar-heatmap"], "Calendar density visualization over indexed activity."),
     infrastructureContract("emotion-chart", "Emotion Chart", ["emotion-chart"], "Emotion trend visualization over indexed event atoms.")
   ];

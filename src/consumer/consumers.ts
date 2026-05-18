@@ -407,7 +407,7 @@ export class LivingCostConsumer {
         count: items.length,
         activeCount: items.filter((item) => item.isActive).length,
         totalDays: items.reduce((sum, item) => sum + Number(item.days ?? 0), 0),
-        expectedDailyCost: items.filter((item) => item.isActive).reduce((sum, item) => sum + Number(item.dailyCost ?? 0), 0),
+        expectedDailyCost: items.reduce((sum, item) => sum + Number(item.expectedTodayCost ?? 0), 0),
         actualDailyCost: items.filter((item) => item.isActive).reduce((sum, item) => sum + Number(item.todayCost ?? 0), 0),
         activeDailyCost: items.reduce((sum, item) => sum + Number(item.todayCost ?? 0), 0)
       },
@@ -428,7 +428,16 @@ export class ActivityConsumer {
   }
 
   async diary(sourcePath: string): Promise<LifeOSDataset> {
-    return activityDataset(this.store, "activity.diary", sourcePath ? await this.store.queryAtoms({ sourcePath }) : []);
+    if (!sourcePath) return activityDataset(this.store, "activity.diary", []);
+    const dayRange = diaryDayRange(sourcePath);
+    const atoms = dayRange
+      ? await this.store.queryAtoms({ occurredAfter: dayRange.start, occurredBefore: dayRange.end })
+      : await this.store.queryAtoms({ sourcePath });
+    const dataset = await activityDataset(this.store, "activity.diary", atoms, { excludeTransferBills: true });
+    const relatedSources = [...new Set((dataset.items as Array<AtomRecord & { sourcePath?: string }>).map((atom) => atom.sourcePath).filter((path) => path && path !== sourcePath))]
+      .sort((left, right) => left.localeCompare(right, "zh-Hans-CN"))
+      .map((path) => ({ sourcePath: path, label: basenameWithoutMd(path) }));
+    return { ...dataset, relatedSources };
   }
 }
 
@@ -581,13 +590,19 @@ function atomFacetSummary(
   };
 }
 
-async function activityDataset(store: IndexStore, kind: string, atoms: AtomRecord[]): Promise<LifeOSDataset> {
+async function activityDataset(
+  store: IndexStore,
+  kind: string,
+  atoms: AtomRecord[],
+  extra: Record<string, unknown> = {}
+): Promise<LifeOSDataset> {
+  const excludeTransferBills = extra.excludeTransferBills === true;
   const items = (await enrichAtomsWithFacets(store, atoms.sort(sortByRecent))).map((atom) => ({
     ...atom,
     amount: Number(atom.value.amount ?? 0),
     time: Number(atom.value.time ?? 0),
     emotion: Number(atom.value.emotion ?? 0)
-  }));
+  })).filter((atom) => !excludeTransferBills || atom.atomType !== "bill" || !(atom.tags ?? []).includes("转账"));
   const transactionItems = items.filter((atom) => atom.atomType === "bill" && !(atom.tags ?? []).includes("转账"));
   const emotionValues = items.map((atom) => Number(atom.emotion ?? 0)).filter((value) => value !== 0);
   return {
@@ -603,7 +618,8 @@ async function activityDataset(store: IndexStore, kind: string, atoms: AtomRecor
       emotionCount: emotionValues.length,
       averageEmotion: emotionValues.length ? emotionValues.reduce((sum, value) => sum + value, 0) / emotionValues.length : 0
     },
-    source: "query"
+    source: "query",
+    ...Object.fromEntries(Object.entries(extra).filter(([key]) => key !== "excludeTransferBills"))
   };
 }
 
@@ -735,12 +751,23 @@ function livingCostItem(payload: Record<string, unknown>, atom: AtomRecord | und
       : actualDays !== null ? elapsed >= actualDays
         : payload.retired === true || payload.lifetime === true
   );
-  const progressBaseDays = hasRetirementPlan && actualDays && actualDays > 0 ? actualDays : days;
   const dailyCost = days > 0 ? cost / days : 0;
-  const actualDailyCost = hasRetirementPlan
-    ? actualDays && actualDays > 0 ? cost / actualDays : 0
-    : elapsed > days && elapsed > 0 ? cost / elapsed : dailyCost;
-  const isActive = !isRetired && elapsed >= 1 && cost > 0 && days > 0;
+  const actualCostDays = hasRetirementPlan
+    ? actualDays && actualDays > 0 ? actualDays : 0
+    : elapsed > days ? elapsed : days;
+  const actualDailyCost = actualCostDays > 0 ? cost / actualCostDays : 0;
+  const expectedStart = start ? addDays(start, 1) : null;
+  const expectedEnd = start && days > 0 ? addDays(start, days) : null;
+  const actualStart = expectedStart;
+  const actualEnd = hasRetirementPlan
+    ? retiredDate
+    : start && elapsed >= 1 ? today : null;
+  const expectedTodayCost = expectedStart && expectedEnd && isDateInRange(today, expectedStart, expectedEnd) ? dailyCost : 0;
+  const actualTodayCost = actualStart && actualEnd && isDateInRange(today, actualStart, actualEnd) ? actualDailyCost : 0;
+  const isActive = actualTodayCost > 0 && cost > 0 && days > 0;
+  const progressBaseDays = hasRetirementPlan && actualDays && actualDays > 0
+    ? actualDays
+    : Math.max(days, elapsed);
   const progressDays = isRetired ? actualDays ?? elapsed : elapsed;
   return {
     ...payload,
@@ -762,7 +789,21 @@ function livingCostItem(payload: Record<string, unknown>, atom: AtomRecord | und
     elapsed,
     dailyCost,
     actualDailyCost,
-    todayCost: isActive ? actualDailyCost : 0,
+    expectedTodayCost,
+    todayCost: actualTodayCost,
+    expectedPlan: expectedStart && expectedEnd ? {
+      startDate: formatDateKey(expectedStart),
+      endDate: formatDateKey(expectedEnd),
+      days,
+      dailyCost
+    } : null,
+    actualPlan: actualStart && actualEnd ? {
+      startDate: formatDateKey(actualStart),
+      endDate: formatDateKey(actualEnd),
+      days: actualCostDays,
+      dailyCost: actualDailyCost,
+      declared: hasRetirementPlan
+    } : null,
     progressBaseDays,
     progressDays,
     progress: progressBaseDays > 0 ? progressDays / progressBaseDays : 0,
@@ -800,6 +841,11 @@ function addDays(date: Date, days: number): Date {
 
 function daysBetween(start: Date, end: Date): number {
   return Math.floor((end.getTime() - start.getTime()) / 86400000);
+}
+
+function isDateInRange(value: Date, start: Date, end: Date): boolean {
+  const time = startOfDay(value).getTime();
+  return time >= start.getTime() && time <= end.getTime();
 }
 
 async function atomsForSelector(store: IndexStore, selector: ObjectSelectorInput): Promise<AtomRecord[]> {
@@ -859,6 +905,14 @@ function basenameWithoutMd(value: string): string {
   return basename.replace(/\.md$/i, "");
 }
 
+function diaryDayRange(sourcePath: string): { start: number; end: number } | null {
+  const day = String(sourcePath ?? "").match(/(\d{4}-\d{2}-\d{2})/)?.[1];
+  if (!day) return null;
+  const start = Date.parse(day);
+  if (!Number.isFinite(start)) return null;
+  return { start, end: start + 86400000 - 1 };
+}
+
 function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
   const map = new Map<string, T[]>();
   for (const item of items) {
@@ -904,7 +958,9 @@ function walletSummaryFromExtensions(
   atomsById?: Map<string, AtomRecord>,
   tagsByAtom?: Map<string, Array<{ tag: string }>>
 ): Record<string, number> {
-  let positiveBalance = 0;
+  const rawInitialBalance = Number(config.initialBalance ?? 0);
+  const initialBalance = Number.isFinite(rawInitialBalance) ? rawInitialBalance : 0;
+  let positiveBalance = initialBalance;
   let debt = 0;
 
   for (const extension of extensions) {
@@ -932,6 +988,7 @@ function walletSummaryFromExtensions(
   }
   return {
     positiveBalance,
+    initialBalance,
     debt,
     currentBalance,
     netWorth: currentBalance,

@@ -312,4 +312,5 @@ export interface LifeOSDataset<T = unknown> {
   metrics?: Record<string, number | string>;
   warnings?: { code: string; message: string }[];
   errors?: { code: string; message: string }[];
+  relatedSources?: Array<{ sourcePath: string; label: string }>;
 }

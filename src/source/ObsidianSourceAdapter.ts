@@ -7,7 +7,9 @@ export class ObsidianSourceAdapter implements SourceAdapter {
   constructor(private readonly app: App) {}
 
   listMarkdownFiles(): SourceFileInfo[] {
-    return this.app.vault.getMarkdownFiles().map(fileInfoFromTFile);
+    return this.app.vault.getMarkdownFiles()
+      .map(fileInfoFromTFile)
+      .filter((file) => !this.isPluginPrivatePath(file.path));
   }
 
   async readFile(path: string): Promise<MarkdownFileSnapshot> {
@@ -43,18 +45,20 @@ export class ObsidianSourceAdapter implements SourceAdapter {
     const refs: EventRef[] = [
       this.app.vault.on("create", (file) => {
         const info = markdownInfo(file);
-        if (info) callback({ type: "create", file: info });
+        if (info && !this.isPluginPrivatePath(info.path)) callback({ type: "create", file: info });
       }),
       this.app.vault.on("modify", (file) => {
         const info = markdownInfo(file);
-        if (info) callback({ type: "modify", file: info });
+        if (info && !this.isPluginPrivatePath(info.path)) callback({ type: "modify", file: info });
       }),
       this.app.vault.on("delete", (file) => {
         const info = markdownInfo(file);
-        if (info) callback({ type: "delete", file: info });
+        if (info && !this.isPluginPrivatePath(info.path)) callback({ type: "delete", file: info });
       }),
       this.app.vault.on("rename", (file, oldPath) => {
         const info = markdownInfo(file);
+        if (info && this.isPluginPrivatePath(info.path)) return;
+        if (this.isPluginPrivatePath(oldPath)) return;
         if (info || oldPath.endsWith(".md")) {
           callback({ type: "rename", file: info ?? fallbackInfo(oldPath), oldPath });
         }
@@ -66,8 +70,15 @@ export class ObsidianSourceAdapter implements SourceAdapter {
   }
 
   private findMarkdownFile(path: string): TFile | null {
+    if (this.isPluginPrivatePath(path)) return null;
     const file = this.app.vault.getAbstractFileByPath(path);
     return isMarkdownFile(file) ? file : null;
+  }
+
+  private isPluginPrivatePath(path: string): boolean {
+    const normalized = path.replace(/\\/g, "/").replace(/^\/+/, "");
+    const configDir = String((this.app.vault as { configDir?: string }).configDir ?? ".obsidian").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+    return !!configDir && (normalized === configDir || normalized.startsWith(`${configDir}/`));
   }
 }
 

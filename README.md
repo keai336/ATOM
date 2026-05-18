@@ -48,7 +48,7 @@ wallet-collection
 - **LifeOS: insert contract template**
 - **LifeOS: insert contract view**
 - **LifeOS: create contract object note**
-- **LifeOS: insert view block**
+- **LifeOS: export index snapshot manifest**
 
 ## Documentation
 

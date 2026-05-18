@@ -19,7 +19,7 @@ Commands:
 - `LifeOS: reindex current file`
 - `LifeOS: open diagnostics`
 - `LifeOS: export diagnostics`
-- `LifeOS: insert view block`
+- `LifeOS: insert contract view`
 
 ## Multi-device
 
@@ -28,4 +28,3 @@ Each device builds its own IndexedDB cache. Sync Markdown and plugin files only;
 ## Rollback
 
 Existing `11 scripts` files and DataviewJS entries are not moved or deleted. Disable this plugin to return to the old runtime, then keep using the current Markdown pages.
-

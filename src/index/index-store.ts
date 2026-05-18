@@ -42,6 +42,7 @@ export interface IndexStore {
   queryProjections(query?: ProjectionQuery): Promise<ProjectionRecord[]>;
 
   upsertProjection(record: ProjectionRecord): Promise<void>;
+  replaceProjections(namespace: string, records: ProjectionRecord[]): Promise<void>;
   markProjectionDirty(query: ProjectionDirtyQuery): Promise<void>;
   stats(): Promise<IndexStats>;
 }

@@ -13,17 +13,13 @@ export interface ExternalAppLoadResult {
 export async function loadExternalAppPackages(adapter: ExternalAppAdapter, rootPath: string): Promise<ExternalAppLoadResult> {
   const normalizedRoot = normalizePath(rootPath);
   if (!normalizedRoot) return { loaded: [], warnings: ["External app package path is empty."] };
-  let listing: { files: string[]; folders: string[] };
+  let manifestPaths: string[];
   try {
-    listing = await adapter.list(normalizedRoot);
+    manifestPaths = await collectManifestPaths(adapter, normalizedRoot);
   } catch (error) {
     return { loaded: [], warnings: [`External app package folder not found: ${normalizedRoot} (${messageOf(error)})`] };
   }
 
-  const manifestPaths = [
-    ...listing.files.filter((path) => path.endsWith("/manifest.json")),
-    ...listing.folders.map((folder) => `${normalizePath(folder)}/manifest.json`)
-  ];
   const loaded: AppPackageManifest[] = [];
   const warnings: string[] = [];
   for (const manifestPath of unique(manifestPaths)) {
@@ -40,6 +36,28 @@ export async function loadExternalAppPackages(adapter: ExternalAppAdapter, rootP
     }
   }
   return { loaded, warnings };
+}
+
+async function collectManifestPaths(adapter: ExternalAppAdapter, rootPath: string): Promise<string[]> {
+  const queue = [normalizePath(rootPath)];
+  const visited = new Set<string>();
+  const manifestPaths: string[] = [];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (visited.has(current)) continue;
+    visited.add(current);
+    const listing = await adapter.list(current);
+    const directManifest = listing.files.find((file) => normalizePath(file).endsWith("/manifest.json"));
+    if (directManifest) {
+      manifestPaths.push(normalizePath(directManifest));
+      continue;
+    }
+    for (const folder of listing.folders) {
+      const normalizedFolder = normalizePath(folder);
+      queue.push(normalizedFolder);
+    }
+  }
+  return manifestPaths;
 }
 
 function isAppPackageManifest(value: unknown): value is AppPackageManifest {
@@ -66,11 +84,27 @@ async function validatePackageFiles(adapter: ExternalAppAdapter, manifestPath: s
   const packageRoot = manifestPath.replace(/\/manifest\.json$/, "");
   for (const script of manifest.scripts ?? []) {
     if (!script?.path) continue;
-    const scriptPath = `${packageRoot}/${normalizePath(script.path)}`;
+    const scriptPath = resolvePackagePath(packageRoot, script.path);
+    if (!scriptPath) {
+      warnings.push(`${manifestPath}: invalid script path ${script.path}.`);
+      continue;
+    }
     try {
       await adapter.read(scriptPath);
     } catch (error) {
       warnings.push(`${manifestPath}: missing script ${script.path} (${messageOf(error)})`);
+    }
+  }
+  for (const doc of manifest.docs ?? []) {
+    const docPath = resolvePackagePath(packageRoot, doc);
+    if (!docPath) {
+      warnings.push(`${manifestPath}: invalid doc path ${doc}.`);
+      continue;
+    }
+    try {
+      await adapter.read(docPath);
+    } catch (error) {
+      warnings.push(`${manifestPath}: missing doc ${doc} (${messageOf(error)})`);
     }
   }
   return warnings;
@@ -78,6 +112,14 @@ async function validatePackageFiles(adapter: ExternalAppAdapter, manifestPath: s
 
 function normalizePath(path: string): string {
   return path.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "").trim();
+}
+
+function resolvePackagePath(packageRoot: string, relativePath: string): string | null {
+  const normalizedRelative = normalizePath(relativePath);
+  if (!normalizedRelative) return null;
+  const segments = normalizedRelative.split("/");
+  if (segments.some((segment) => segment === "." || segment === ".." || !segment)) return null;
+  return `${normalizePath(packageRoot)}/${normalizedRelative}`;
 }
 
 function unique(values: string[]): string[] {

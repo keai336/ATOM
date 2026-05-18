@@ -148,6 +148,20 @@ container.createDiv({ cls: "money", text: formatMoney(-12345.6) });
 
     assert.deepEqual(opened, [{ path: "Daily.md", source: "Daily.md" }]);
   });
+
+  it("does not expose a raw app object to scripts", async () => {
+    const store = await seededStore();
+    const container = new FakeElement();
+    const context = testContext(store, container);
+
+    assert.equal("app" in context, false);
+
+    await new ScriptBlockRunner().execute(`
+container.createDiv({ cls: "script-app-state", text: typeof app });
+`, context);
+
+    assert.match(container.textContent, /undefined/);
+  });
 });
 
 async function seededStore(): Promise<MemoryIndexStore> {
@@ -171,7 +185,15 @@ async function seededStore(): Promise<MemoryIndexStore> {
   return store;
 }
 
-function testContext(store: MemoryIndexStore, container: FakeElement, overrides: Partial<ScriptContext> = {}): ScriptContext {
+type ScriptContextOverrides = Partial<ScriptContext> & {
+  app?: {
+    workspace: {
+      openLinkText(path: string, source: string, newLeaf: boolean, openState?: { eState?: { line?: number } }): Promise<unknown>;
+    };
+  };
+};
+
+function testContext(store: MemoryIndexStore, container: FakeElement, overrides: ScriptContextOverrides = {}): ScriptContext {
   const app = overrides.app ?? {
     workspace: {
       openLinkText: async () => ({ view: {} })

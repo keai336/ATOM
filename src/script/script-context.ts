@@ -1,4 +1,3 @@
-import type { App } from "obsidian";
 import { LifeOSConsumers } from "../consumer/consumers";
 import type { IndexStore } from "../index/index-store";
 import type { AtomRecord, ExtensionRecord, ObjectRecord, ProjectionRecord } from "../types";
@@ -41,7 +40,6 @@ export interface ScriptContext {
   viewKit: typeof ViewKit;
   chart: typeof ChartAdapter;
   container: HTMLElement;
-  app: App;
   formatMoney: (n: number) => string;
   formatDate: (d: Date | string | number) => string;
   formatSignedNumber: (n: number) => string;
@@ -49,7 +47,7 @@ export interface ScriptContext {
 }
 
 export interface CreateScriptContextOptions {
-  app: App;
+  app: { workspace: { openLinkText(path: string, sourcePath: string, newLeaf: boolean, openState?: { eState?: { line?: number } } | undefined): Promise<unknown> } };
   store: IndexStore;
   consumers: LifeOSConsumers;
   container: HTMLElement;
@@ -63,7 +61,6 @@ export function createScriptContext(options: CreateScriptContextOptions): Script
     viewKit: ViewKit,
     chart: ChartAdapter,
     container: options.container,
-    app: options.app,
     formatMoney: formatScriptMoney,
     formatDate: formatScriptDate,
     formatSignedNumber: (value: number) => formatSignedNumber(value),
@@ -158,7 +155,7 @@ function formatScriptDate(value: Date | string | number): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-function openSource(app: App, path: string, line?: number): void {
+function openSource(app: CreateScriptContextOptions["app"], path: string, line?: number): void {
   void app.workspace.openLinkText(path, path, false).then(() => {
     const workspace = app.workspace as unknown as { activeEditor?: { editor?: { setCursor?: (position: { line: number; ch: number }) => void } } };
     const view = workspace.activeEditor;

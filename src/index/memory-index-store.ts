@@ -149,6 +149,20 @@ export class MemoryIndexStore implements IndexStore {
     this.replaceProjectionDependencies(record, previous);
   }
 
+  async replaceProjections(namespace: string, records: ProjectionRecord[]): Promise<void> {
+    const normalizedNamespace = namespace.trim();
+    const current = Array.from(this.projections.values()).filter((record) => record.namespace === normalizedNamespace);
+    for (const record of current) {
+      this.projections.delete(record.projectionId);
+      this.removeProjectionDependencies(record);
+    }
+    for (const record of records) {
+      const next = { ...record, namespace: normalizedNamespace };
+      this.projections.set(next.projectionId, next);
+      this.replaceProjectionDependencies(next, undefined);
+    }
+  }
+
   async markProjectionDirty(query: ProjectionDirtyQuery): Promise<void> {
     const targetIds = query.dependencies?.length
       ? this.collectProjectionIds(query.dependencies)
@@ -175,15 +189,19 @@ export class MemoryIndexStore implements IndexStore {
 
   private replaceProjectionDependencies(record: ProjectionRecord, previous: ProjectionRecord | undefined): void {
     if (previous) {
-      for (const dependency of previous.dependencies) {
-        const ids = this.projectionDependencies.get(dependency);
-        ids?.delete(previous.projectionId);
-        if (ids && ids.size === 0) this.projectionDependencies.delete(dependency);
-      }
+      this.removeProjectionDependencies(previous);
     }
     for (const dependency of record.dependencies) {
       if (!this.projectionDependencies.has(dependency)) this.projectionDependencies.set(dependency, new Set());
       this.projectionDependencies.get(dependency)!.add(record.projectionId);
+    }
+  }
+
+  private removeProjectionDependencies(record: ProjectionRecord): void {
+    for (const dependency of record.dependencies) {
+      const ids = this.projectionDependencies.get(dependency);
+      ids?.delete(record.projectionId);
+      if (ids && ids.size === 0) this.projectionDependencies.delete(dependency);
     }
   }
 

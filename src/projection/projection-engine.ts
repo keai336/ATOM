@@ -71,18 +71,16 @@ export class ProjectionEngine {
   }
 
   private async rebuildDefinition(definition: ProjectionDefinition): Promise<void> {
+    const nextRecords: ProjectionRecord[] = [];
     if (definition.objectType) {
       const objects = await this.store.queryObjects({ objectType: definition.objectType });
       for (const object of objects) {
-        for (const projection of await definition.compute(this.store, object)) {
-          await this.store.upsertProjection({ ...projection, dirty: false });
-        }
+        nextRecords.push(...(await definition.compute(this.store, object)).map((projection) => ({ ...projection, dirty: false })));
       }
-      return;
+    } else {
+      nextRecords.push(...(await definition.compute(this.store)).map((projection) => ({ ...projection, dirty: false })));
     }
-    for (const projection of await definition.compute(this.store)) {
-      await this.store.upsertProjection({ ...projection, dirty: false });
-    }
+    await this.store.replaceProjections(definition.namespace, nextRecords);
   }
 }
 

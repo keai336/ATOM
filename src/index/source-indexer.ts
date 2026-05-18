@@ -43,6 +43,7 @@ export class SourceIndexer {
   private readonly listeners = new Set<IndexStatusListener>();
   private drainTimer: ReturnType<typeof setTimeout> | null = null;
   private drainTask: Promise<void> | null = null;
+  private failedItemCount = 0;
   private state: IndexerQueueState = {
     pending: 0,
     running: false,
@@ -235,6 +236,7 @@ export class SourceIndexer {
             await this.indexSnapshot(snapshot, currentFingerprint, previous, hash);
           } catch (error) {
             this.state.errors.push(error instanceof Error ? error.message : String(error));
+            this.failedItemCount += 1;
             this.trace("indexer", "item.error", { path: item.path, details: { message: error instanceof Error ? error.message : String(error) } });
           }
         });
@@ -305,7 +307,7 @@ export class SourceIndexer {
       running: queueState.running,
       paused: queueState.paused,
       completed: queueState.completed,
-      failed: queueState.failed
+      failed: queueState.failed + this.failedItemCount
     };
     for (const listener of this.listeners) listener(this.queueState());
   }

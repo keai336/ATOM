@@ -199,7 +199,7 @@ Finance tag convention:
 
 ## Script Blocks
 
-`lifeos-script` exposes a restricted read-only runtime for custom rendering. Prefer built-in views and `lifeos-query` for normal use. Use scripts only when a view is not expressive enough.
+`lifeos-script` exposes a restricted read-only runtime for custom rendering. It gets `query`, `consumers`, `ui`, `viewKit`, `chart`, `container`, formatting helpers, and `openSource`, but not a raw `app` object. Prefer built-in views and `lifeos-query` for normal use. Use scripts only when a view is not expressive enough.
 
 ## Settings and Commands
 
@@ -209,7 +209,7 @@ Commands:
 - **LifeOS: clear index**
 - **LifeOS: reindex current file**
 - **LifeOS: open diagnostics**
-- **LifeOS: insert view block**
+- **LifeOS: insert contract view**
 
 Settings:
 

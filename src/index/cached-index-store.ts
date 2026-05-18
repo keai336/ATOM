@@ -110,6 +110,11 @@ export class CachedIndexStore implements IndexStore {
     this.clear();
   }
 
+  async replaceProjections(namespace: string, records: ProjectionRecord[]): Promise<void> {
+    await this.store.replaceProjections(namespace, records);
+    this.clear();
+  }
+
   async markProjectionDirty(query: ProjectionDirtyQuery): Promise<void> {
     await this.store.markProjectionDirty(query);
     this.clear();

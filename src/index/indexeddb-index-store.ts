@@ -138,19 +138,13 @@ export class IndexedDbIndexStore implements IndexStore {
   }
 
   async replaceFileIndex(sourcePath: string, data: FileIndexResult): Promise<void> {
-    await this.deleteByIndexValue<ObjectRecord>("objects", "sourcePath", sourcePath);
-    await this.deleteByIndexValue<AtomRecord>("atoms", "sourcePath", sourcePath);
-    await this.deleteByIndexValue<AtomLinkRecord>("atomLinks", "sourcePath", sourcePath);
-    await this.deleteByIndexValue<AtomTagRecord>("atomTags", "sourcePath", sourcePath);
-    await this.deleteByIndexValue<ExtensionRecord>("extensions", "sourcePath", sourcePath);
-
     await this.transaction(["sourceFiles", "objects", "atoms", "atomLinks", "atomTags", "extensions"], "readwrite", (stores) => {
       stores.get("sourceFiles")?.put(data.sourceFile);
-      for (const object of data.objects) stores.get("objects")?.put(object);
-      for (const atom of data.atoms) stores.get("atoms")?.put(atom);
-      for (const link of data.links) stores.get("atomLinks")?.put(link);
-      for (const tag of data.tags) stores.get("atomTags")?.put(tag);
-      for (const extension of data.extensions) stores.get("extensions")?.put(extension);
+      queueReplaceBySourcePath(stores.get("objects"), sourcePath, data.objects);
+      queueReplaceBySourcePath(stores.get("atoms"), sourcePath, data.atoms);
+      queueReplaceBySourcePath(stores.get("atomLinks"), sourcePath, data.links);
+      queueReplaceBySourcePath(stores.get("atomTags"), sourcePath, data.tags);
+      queueReplaceBySourcePath(stores.get("extensions"), sourcePath, data.extensions);
     });
   }
 
@@ -245,6 +239,25 @@ export class IndexedDbIndexStore implements IndexStore {
   async upsertProjection(record: ProjectionRecord): Promise<void> {
     await this.transaction(["projections"], "readwrite", (stores) => {
       stores.get("projections")?.put(record);
+    });
+  }
+
+  async replaceProjections(namespace: string, records: ProjectionRecord[]): Promise<void> {
+    const normalizedNamespace = namespace.trim();
+    await new Promise<void>((resolve, reject) => {
+      const tx = this.requireDb().transaction(["projections"], "readwrite");
+      const store = tx.objectStore("projections");
+      const index = store.index("namespace");
+      const request = index.getAllKeys(normalizedNamespace);
+      request.onsuccess = () => {
+        const keys = normalizeIndexedDbKeys(request.result ?? []);
+        for (const key of keys) store.delete(key);
+        for (const record of records) store.put({ ...record, namespace: normalizedNamespace });
+      };
+      request.onerror = () => reject(request.error ?? new Error("IndexedDB projection replace key lookup failed"));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("IndexedDB transaction failed"));
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
     });
   }
 
@@ -476,4 +489,18 @@ function ensureObjectStore(db: IDBDatabase, tx: IDBTransaction, name: StoreName,
   for (const indexName of indexes) {
     if (!store.indexNames.contains(indexName)) store.createIndex(indexName, indexName, { unique: false });
   }
+}
+
+function queueReplaceBySourcePath<T extends { sourcePath?: string }>(store: IDBObjectStore | undefined, sourcePath: string, records: T[]): void {
+  if (!store) return;
+  if (!store.indexNames.contains("sourcePath")) {
+    for (const record of records) store.put(record);
+    return;
+  }
+  const request = store.index("sourcePath").getAllKeys(sourcePath);
+  request.onsuccess = () => {
+    const keys = normalizeIndexedDbKeys(request.result ?? []);
+    for (const key of keys) store.delete(key);
+    for (const record of records) store.put(record);
+  };
 }

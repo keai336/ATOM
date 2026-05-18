@@ -21,6 +21,7 @@ describe("external app package loader", () => {
         docs: ["README.md"],
         relationGraph: "event -> sample"
       }),
+      "lifeos-apps/sample/README.md": "# Sample App",
       "lifeos-apps/sample/scripts/register.js": "export function register(api, manifest) { return api.registerAppPackage(manifest); }"
     });
 
@@ -31,7 +32,63 @@ describe("external app package loader", () => {
     assert.equal(result.loaded[0].id, "sample");
   });
 
-  it("reports missing script files declared by an external app manifest", async () => {
+  it("loads nested app package manifests from collection folders", async () => {
+    const adapter = memoryAdapter({
+      "lifeos-apps/collections/finance/wallet/manifest.json": JSON.stringify({
+        id: "wallet",
+        title: "Wallet",
+        version: "1",
+        description: "Nested external app manifest.",
+        atomRefs: ["bill"],
+        objectRefs: ["wallet"],
+        contracts: ["wallet"],
+        consumes: [],
+        resources: [],
+        views: [],
+        templates: [],
+        scripts: [],
+        docs: ["README.md"],
+        relationGraph: "bill -> wallet"
+      }),
+      "lifeos-apps/collections/finance/wallet/README.md": "# Wallet"
+    });
+
+    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+
+    assert.deepEqual(result.warnings, []);
+    assert.equal(result.loaded.length, 1);
+    assert.equal(result.loaded[0].id, "wallet");
+  });
+
+  it("loads app packages from a plugin-private app folder", async () => {
+    const adapter = memoryAdapter({
+      ".obsidian/plugins/lifeos-indexeddb-runtime/apps/collections/finance/wallet/manifest.json": JSON.stringify({
+        id: "wallet",
+        title: "Wallet",
+        version: "1",
+        description: "Plugin-private external app manifest.",
+        atomRefs: ["bill"],
+        objectRefs: ["wallet"],
+        contracts: ["wallet"],
+        consumes: [],
+        resources: [],
+        views: [],
+        templates: [],
+        scripts: [],
+        docs: ["README.md"],
+        relationGraph: "bill -> wallet"
+      }),
+      ".obsidian/plugins/lifeos-indexeddb-runtime/apps/collections/finance/wallet/README.md": "# Wallet"
+    });
+
+    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/lifeos-indexeddb-runtime/apps");
+
+    assert.deepEqual(result.warnings, []);
+    assert.equal(result.loaded.length, 1);
+    assert.equal(result.loaded[0].id, "wallet");
+  });
+
+  it("reports missing declared files in an external app manifest", async () => {
     const adapter = memoryAdapter({
       "lifeos-apps/sample/manifest.json": JSON.stringify({
         id: "sample",
@@ -46,15 +103,44 @@ describe("external app package loader", () => {
         views: [],
         templates: [],
         scripts: [{ id: "register", path: "scripts/register.js", kind: "register", description: "Register sample app." }],
-        docs: ["README.md"],
+        docs: ["README.md", "docs/guide.md"],
         relationGraph: "event -> sample"
-      })
+      }),
+      "lifeos-apps/sample/README.md": "# Sample App",
+      "lifeos-apps/sample/scripts/register.js": "export function register(api, manifest) { return api.registerAppPackage(manifest); }"
     });
 
     const result = await loadExternalAppPackages(adapter, "lifeos-apps");
 
     assert.equal(result.loaded.length, 1);
-    assert.match(result.warnings.join("\n"), /missing script scripts\/register\.js/i);
+    assert.match(result.warnings.join("\n"), /missing doc docs\/guide\.md/i);
+  });
+
+  it("rejects unsafe manifest-relative file paths", async () => {
+    const adapter = memoryAdapter({
+      "lifeos-apps/sample/manifest.json": JSON.stringify({
+        id: "sample",
+        title: "Sample App",
+        version: "1",
+        description: "External app manifest.",
+        atomRefs: ["event"],
+        objectRefs: [],
+        contracts: [],
+        consumes: [],
+        resources: [],
+        views: [],
+        templates: [],
+        scripts: [{ id: "register", path: "../scripts/register.js", kind: "register", description: "Register sample app." }],
+        docs: ["../README.md"],
+        relationGraph: "event -> sample"
+      }),
+      "lifeos-apps/sample/README.md": "# Sample App"
+    });
+
+    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+
+    assert.equal(result.loaded.length, 1);
+    assert.match(result.warnings.join("\n"), /invalid script path|invalid doc path/i);
   });
 
   it("reports invalid external manifests as warnings", async () => {

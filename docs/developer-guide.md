@@ -123,6 +123,8 @@ ViewKit.renderRecordList(list, {
 
 Built-in `bill` and `event` atoms are only built-in presets. They have the same architectural status as future custom atom types, so app contracts own their interpretation and ViewCore owns only their display surface.
 
+The current event best-practice baseline is `lifeos-indexeddb-runtime@1.1.0-alpha.22` with `PARSER_VERSION = 1.0.1`. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
+
 ## App Package Organization
 
 Each app package should own its manifest, contract, scripts, templates, views, resources, docs, and relation graph. Core registers packages and provides parser/index/query/UICore infrastructure; app packages define business interpretation.
@@ -149,6 +151,8 @@ my-app/
 ```
 
 An app suite is also an app package. It may provide an overview view and documentation that groups multiple apps, but it should not merge their contracts. The built-in `finance-suite` is the reference pattern: it groups wallet, finance analysis, bill heatmap, and living-cost while those apps keep their own contracts, resources, templates, and scripts.
+
+If an event app package is added later, keep it as an owner of event documentation, templates, resources, and suite entry points. It must not redefine the shared `event` atom, and it must not absorb person/project/task object ownership.
 
 Finance tag convention:
 

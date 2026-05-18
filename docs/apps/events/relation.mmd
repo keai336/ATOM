@@ -1,0 +1,38 @@
+flowchart TD
+  Markdown["Markdown 日记 / 事件页"]
+  Frontmatter["结构化 frontmatter"]
+  BodyList["正文列表项"]
+  Event["event atom"]
+  Bill["bill atom"]
+  Links["object links"]
+  Tags["content tags"]
+  Activity["activity infrastructure"]
+  Diary["diary-profile"]
+  Stream["event-stream"]
+  Emotion["emotion-chart"]
+  Heatmap["calendar-heatmap"]
+  Person["person app"]
+  Project["project app"]
+  Task["task app"]
+  Finance["finance / wallet apps"]
+
+  Markdown --> Frontmatter
+  Markdown --> BodyList
+  Frontmatter --> Event
+  Frontmatter --> Bill
+  BodyList --> Event
+  BodyList --> Bill
+  Event --> Links
+  Event --> Tags
+  Bill --> Links
+  Bill --> Tags
+  Event --> Activity
+  Bill --> Activity
+  Activity --> Diary
+  Activity --> Stream
+  Activity --> Emotion
+  Activity --> Heatmap
+  Links --> Person
+  Links --> Project
+  Links --> Task
+  Bill --> Finance

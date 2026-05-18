@@ -1,6 +1,6 @@
 # LifeOS IndexedDB Runtime User Guide
 
-This guide describes the v1.0 runtime as implemented in the alpha.86 line.
+This guide describes the runtime as implemented in the `1.1.0-alpha.22` line.
 
 ## Quick Start
 
@@ -42,6 +42,8 @@ Only two built-in atom primitives exist:
 - `event`: time, emotion, activity, or narrative event.
 
 Business meaning lives in contracts and extensions, not new parser primitives.
+
+For the current event writing contract and examples, see [事件文档集](./apps/events/README.md).
 
 ## Object Pages
 
@@ -109,6 +111,15 @@ calendar-heatmap
 emotion-chart
 diagnostics
 ```
+
+Event-oriented entries:
+
+- `event-stream`: all indexed `event` atoms.
+- `diary-profile`: one diary file's events, bills, related files, and activity dashboard.
+- `calendar-heatmap`: all activity by day, including event time and bill net value.
+- `emotion-chart`: non-zero event emotion values over time.
+
+Recommended event writing examples are documented in [事件最佳写法](./apps/events/writing-guide.md).
 
 Use parameters with `key: value` lines:
 

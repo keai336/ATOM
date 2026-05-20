@@ -43,7 +43,7 @@ describe("application contract metadata registry", () => {
       wallet: "样例现金"
     });
 
-    assert.equal(markdown, "BILL: 2026-05-15 -12.5 [[样例现金]] #记账");
+    assert.equal(markdown, "- [[样例现金]] 日常支出 #记账\n  - -12.5\n  - BILL:2026-05-15");
 
     const objectMarkdown = await registry.renderTemplate("wallet:wallet.object", {
       name: "样例钱包"

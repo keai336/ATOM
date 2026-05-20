@@ -111,15 +111,16 @@ export function getDefaultAppActionTemplates(): AppActionTemplate[] {
         field("isTransfer", "转账", "checkbox", false, false)
       ],
       render: (values, context) => {
+        const wallet = linkValue(values.wallet, "样例现金");
+        const description = textValue(values.description, "日常支出");
+        const amount = formatNumber(numberValue(values.amount, -10));
+        const date = dateValue(values.date, context.currentDate);
         const tags = tagText(values.tags, ["记账", booleanValue(values.isTransfer, false) ? "转账" : ""].filter(Boolean));
         return [
-          "BILL:",
-          dateValue(values.date, context.currentDate),
-          formatNumber(numberValue(values.amount, -10)),
-          linkValue(values.wallet, "样例现金"),
-          textValue(values.description, "日常支出"),
-          tags
-        ].filter(Boolean).join(" ");
+          `- ${wallet} ${description} ${tags}`.trim(),
+          `  - ${amount}`,
+          `  - BILL:${date}`
+        ].join("\n");
       }
     },
     {
@@ -147,18 +148,17 @@ export function getDefaultAppActionTemplates(): AppActionTemplate[] {
         field("tags", "标签", "tags", false, "生活成本,订阅")
       ],
       render: (values, context) => {
+        const wallet = linkValue(values.wallet, "样例现金");
+        const description = textValue(values.description, "订阅服务");
         const days = numberValue(values.days, defaultDaysForPreset(values.preset));
         const actual = textValue(values.actualDays, "");
         const life = actual ? `LIFE:${days}@${actual}` : `LIFE:${days}`;
+        const tags = tagText(values.tags, ["生活成本"]);
         return [
-          "BILL:",
-          dateValue(values.date, context.currentDate),
-          formatNumber(numberValue(values.amount, -30)),
-          linkValue(values.wallet, "样例现金"),
-          textValue(values.description, "订阅服务"),
-          life,
-          tagText(values.tags, ["生活成本"])
-        ].filter(Boolean).join(" ");
+          `- ${wallet} ${description} ${tags}`.trim(),
+          `  - ${formatNumber(numberValue(values.amount, -30))}`,
+          `  - BILL:${dateValue(values.date, context.currentDate)}; ${life}`
+        ].join("\n");
       }
     },
     {
@@ -178,10 +178,16 @@ export function getDefaultAppActionTemplates(): AppActionTemplate[] {
         field("mood", "心情值", "number", false, 0)
       ],
       render: (values, context) => {
-        const valueLines = [
-          numberValue(values.focusMinutes, 0) ? `  - ${formatNumber(numberValue(values.focusMinutes, 0))}` : "",
-          numberValue(values.mood, 0) ? `  - 心情:${formatNumber(numberValue(values.mood, 0))}` : ""
-        ].filter(Boolean);
+        const focus = numberValue(values.focusMinutes, 0);
+        const mood = numberValue(values.mood, 0);
+        const valueLines: string[] = [];
+        if (focus > 0 || mood > 0) {
+          if (mood > 0) {
+            valueLines.push(`  - ${focus}, ${mood}`);
+          } else {
+            valueLines.push(`  - ${focus}`);
+          }
+        }
         return [
           `- ${dateValue(values.date, context.currentDate)} ${textValue(values.description, "完成一项事务")} ${linkValue(values.related, "")} ${tagText(values.tags)}`.trim(),
           ...valueLines

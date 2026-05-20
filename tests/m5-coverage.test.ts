@@ -87,6 +87,18 @@ aliases: [Wellness]
     assert.equal((await linkedAtomsForTargets(store, ["Alias"])).length, 1);
     assert.equal((await linkedAtomsForTargets(store, ["Evidence"])).length, 0);
   });
+
+  it("parses single-line bill atoms containing amount, date, wallet link and tag directly", async () => {
+    const parser = new MarkdownParserRuntime();
+    const parsed = await parser.parse(snapshotFromMarkdown("Journal.md", `
+- BILL: 2026-05-15 -10 [[样例现金]] #记账
+`));
+
+    assert.equal(parsed.atoms.length, 1);
+    const atom = parsed.atoms[0];
+    assert.equal(atom.atomType, "bill");
+    assert.deepEqual(atom.value, { amount: -10, billDate: "2026-05-15" });
+  });
 });
 
 function fakeAtom(overrides: Partial<AtomRecord> = {}): AtomRecord {

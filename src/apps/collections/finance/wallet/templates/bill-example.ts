@@ -5,7 +5,7 @@ export const walletBillExampleTemplate = appTemplate(
   "Bill with source",
   "Insert a richer bill with source evidence.",
   "example",
-  "BILL: {{date}} {{amount}} [[{{wallet}}]] SOURCE:[[{{source}}]] #记账\n",
+  "- [[{{wallet}}]] 日常支出 #记账\n  - {{amount}}\n  - BILL:{{date}}; SOURCE:[[{{source}}]]\n",
   [
     appField("date", "Date", "date", true, "{{today}}"),
     appField("amount", "Amount", "number", true, -36),

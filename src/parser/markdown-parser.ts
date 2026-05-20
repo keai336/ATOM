@@ -113,7 +113,7 @@ export class MarkdownParserRuntime {
       const rawForContracts = [bodyText, valueChild?.text, protocolText].filter(Boolean).join(" ");
       const atomDefinition = this.atomRegistry.resolve(rawForContracts);
       const hasCustomAtomSignal = atomDefinition.type !== "bill" && atomDefinition.type !== "event";
-      if ((hasJournalTag(bodyText) || hasInheritedJournalSignal) && !valueChild && !hasInlineMoneySignal) continue;
+      if ((hasJournalTag(bodyText) || hasInheritedJournalSignal) && !valueChild && !hasInlineMoneySignal && !/\bBILL\s*:/i.test(bodyText)) continue;
       if (!hasJournalSignal && !hasEventSignal && !defaultLinkedEvent && !hasCustomAtomSignal) continue;
       const atomType = hasCustomAtomSignal ? atomDefinition.type : hasJournalSignal ? "bill" : "event";
       const atomId = `atom:${stableHashSync(`${snapshot.path}:${node.blockId ?? node.line}:${withoutBlock}:${PARSER_VERSION}`)}`;
@@ -345,6 +345,9 @@ function parseEventValue(valueText?: string): Record<string, number | string | b
 }
 
 function isValueLine(text: string): boolean {
+  if (/\b(?:BILL|LIFE|MULTI|SOURCE)\s*:/i.test(text)) return false;
+  if (text.includes("[[") || text.includes("#")) return false;
+
   const clean = stripTags(stripProtocolText(text))
     .replace(/\[\[.*?\]\]/g, "")
     .replace(/[\[\]]/g, "")

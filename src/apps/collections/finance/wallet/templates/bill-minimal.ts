@@ -5,7 +5,7 @@ export const walletBillMinimalTemplate = appTemplate(
   "Minimal bill",
   "Insert a minimal wallet bill atom.",
   "atom",
-  "BILL: {{date}} {{amount}} [[{{wallet}}]] #记账",
+  "- [[{{wallet}}]] 日常支出 #记账\n  - {{amount}}\n  - BILL:{{date}}",
   [
     appField("date", "Date", "date", true, "{{today}}"),
     appField("amount", "Amount", "number", true, -10),

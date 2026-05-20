@@ -5,7 +5,7 @@ export const livingCostAtomTemplate = appTemplate(
   "Living-cost bill",
   "Insert a bill with LIFE allocation.",
   "atom",
-  "BILL: {{date}} {{amount}} [[{{wallet}}]] LIFE:{{days}} #生活成本\n",
+  "- [[{{wallet}}]] 订阅服务 #生活成本\n  - {{amount}}\n  - BILL:{{date}}; LIFE:{{days}}\n",
   [
     appField("date", "Date", "date", true, "{{today}}"),
     appField("amount", "Amount", "number", true, -30),

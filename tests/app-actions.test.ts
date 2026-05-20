@@ -29,7 +29,7 @@ describe("app action templates", () => {
       actualDays: 14,
       tags: "订阅,贷款"
     }, { currentDate: "2026-05-18" });
-    assert.equal(markdown, "BILL: 2026-05-18 -139 [[支付宝0991]] Gemini ultra 月订阅 LIFE:30@14 #订阅 #贷款 #生活成本");
+    assert.equal(markdown, "- [[支付宝0991]] Gemini ultra 月订阅 #订阅 #贷款 #生活成本\n  - -139\n  - BILL:2026-05-18; LIFE:30@14");
   });
 
   it("renders wallet creation with recognized frontmatter and optional profile view", () => {
@@ -50,5 +50,43 @@ describe("app action templates", () => {
     assert.match(markdown, /还款日: \[15, 14, 15\]/);
     assert.match(markdown, /初始余额: 1000/);
     assert.match(markdown, /type: wallet-profile/);
+  });
+
+  it("renders event insertion with single or combined focus and mood values", () => {
+    const action = findAppActionTemplate("activity.event");
+    assert.ok(action);
+
+    // 1. 同时有专注时间和心情
+    const both = action.render({
+      date: "2026-05-18",
+      description: "完成测试",
+      related: "项目A",
+      tags: "日常",
+      focusMinutes: 30,
+      mood: 5
+    }, { currentDate: "2026-05-18" });
+    assert.equal(both, "- 2026-05-18 完成测试 [[项目A]] #日常\n  - 30, 5");
+
+    // 2. 只有专注时间
+    const onlyFocus = action.render({
+      date: "2026-05-18",
+      description: "完成测试",
+      related: "",
+      tags: "",
+      focusMinutes: 45,
+      mood: 0
+    }, { currentDate: "2026-05-18" });
+    assert.equal(onlyFocus, "- 2026-05-18 完成测试\n  - 45");
+
+    // 3. 只有心情（使用 0 进行对齐补位）
+    const onlyMood = action.render({
+      date: "2026-05-18",
+      description: "完成测试",
+      related: "",
+      tags: "",
+      focusMinutes: 0,
+      mood: 4
+    }, { currentDate: "2026-05-18" });
+    assert.equal(onlyMood, "- 2026-05-18 完成测试\n  - 0, 4");
   });
 });

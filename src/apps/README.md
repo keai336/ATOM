@@ -35,20 +35,20 @@ flowchart TD
 
 ## 🛠 2. 如何自定义原子事实 (Atom) 及其解析器
 
-**原子事实 (Atom)** 是系统的最小事实单位，具有时序性和不可变性。它拥有高度自定义的 **解析逻辑能力**。
-在底层的 `src/parser/registries.ts` 中，`AtomTypeDefinition` 拥有两个极其核心的 **自定义解析与匹配方法**：
+**原子事实 (Atom)** 是系统的最小事实单位，具有时序性和不可变性。很多开发者常误以为原子只是纯文本匹配，但实际上它拥有**极高的自定义解析与提取能力**。
+在底层的 `src/parser/registries.ts` 中，`AtomTypeDefinition` 提供了两个极其核心的 **自定义解析与匹配方法**：
 
 ```typescript
 export interface AtomTypeDefinition {
   type: string; // 原子的唯一标识 (如 "bill" 或 "book_reading")
   
   /**
-   * 1. 🔍 自定义匹配方法：决定 Markdown 中的某一行文本是否能被解析为该原子
+   * 1. 🔍 自定义匹配方法：动态决定 Markdown 中的某一行文本是否能被解析为该原子
    */
   matches(text: string): boolean;
   
   /**
-   * 2. ⚡ 自定义解析方法：从匹配到的这行纯文本中，动态抽取出结构化的 key-value 字段
+   * 2. ⚡ 自定义解析方法：传入该行纯文本，动态抽取出任意结构化的 key-value 属性，供 IndexedDB 索引及后续 Projection 消费
    */
   parseValue(text: string): Record<string, number | string | boolean | null>;
 }
@@ -73,6 +73,51 @@ registry.register({
   }
 });
 ```
+
+### 🚀 实战：如何自定义您的第三方原子与解析逻辑
+如果您希望增加一个 **“图书阅读打卡事实 (book_reading)”** 原子，用户在日记里写下：
+`📖 读完《三体》第 142 页`
+您可以像这样注册原子的匹配与结构化解析方法：
+```typescript
+lifeos.registerAtomType({
+  type: "book_reading",
+  matches: (text) => text.trim().startsWith("📖") && text.includes("页"),
+  parseValue: (text) => {
+    const bookName = text.match(/《([^》]+)》/)?.[1] ?? "未知图书";
+    const readPage = Number(text.match(/第\s*(\d+)\s*页/)?.[1] ?? 0);
+    return { bookName, readPage };
+  }
+});
+```
+后续在数据层，您只需使用 `query.atoms("book_reading")` 即可直接拉取该结构化数据集。
+
+---
+
+## 📐 2.5 核心物理契约模板与向导合并规范 (v9 终极规范)
+
+为防范上层应用与底层解析器行为失配，向导渲染与物理模板的格式必须严格遵守以下系统边界，坚决避免编写无前缀单行、或多数值子行等导致数据丢失的非法格式：
+
+### 1. 财务账单向导格式 (`wallet.bill` / `living-cost.record`)
+* **树形多行标准**：必须为带 `- ` 前缀的父子嵌套结构，单行不带 `- ` 将导致整个原子被过滤丢弃。
+* **第二子项分号聚合**：原子的关联协议（如 `BILL:`、`LIFE:`、`SOURCE:`）**必须全部写在原子的第二个子行（配置子项）中**，并使用分号 `;` 合并。
+  * **合规示例**：
+    ```markdown
+    - [[我的钱包]] 购买咖啡 #记账
+      - -20
+      - BILL:2026-05-20; SOURCE:[[交易凭证]]
+    ```
+
+### 2. 事件录入向导格式 (`activity.event`)
+* **唯一数值子行**：底层事件解析器 `parseEventValue` 只会读取唯一的一个数值子项（如将专注时间和心情拆分到两个子项，第二个子项心情值将被彻底丢弃！）。
+* **内联合并语法**：专注时间与心情值必须在一行内输出，其开发规范为：
+  * 同时有专注与心情：`  - 专注, 心情` (例如 `  - 30, 5`)。
+  * 仅有专注时间：`  - 专注` (例如 `  - 30`)。
+  * 仅有心情值：采用 0 占位：`  - 0, 心情` (例如 `  - 0, 5`)。
+  * **合规示例**：
+    ```markdown
+    - 21:00 会议复盘 [[项目A]] #工作
+      - 45, 5
+    ```
 
 ---
 

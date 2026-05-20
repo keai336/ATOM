@@ -48,84 +48,84 @@ const KIND_LAYERS: Array<AppPackageGraphNode["kind"][]> = [
   ["script", "doc"]
 ];
 
-const LAYER_LABELS = ["Source", "Application", "Capability", "Surface", "Support"];
+const LAYER_LABELS = ["来源", "应用", "能力", "展示", "支撑"];
 
 export function renderAppGraphOverview(container: HTMLElement, registry: AppPackageRegistry, options: AppGraphRendererOptions = {}): void {
   const apps = registry.list();
   const diagnostics = registry.diagnostics();
   const mode = options.mode ?? "simple";
-  const shell = container.createDiv({ cls: `lifeos-app-overview ${options.compact ? "is-compact" : "is-full"}` });
-  const header = shell.createDiv({ cls: "lifeos-app-overview-header" });
+  const shell = container.createDiv({ cls: `atom-app-overview ${options.compact ? "is-compact" : "is-full"}` });
+  const header = shell.createDiv({ cls: "atom-app-overview-header" });
   const titleWrap = header.createDiv();
-  titleWrap.createDiv({ cls: "lifeos-app-overview-title", text: options.title ?? "Application package overview" });
+  titleWrap.createDiv({ cls: "atom-app-overview-title", text: options.title ?? "atom 应用地图" });
   titleWrap.createDiv({
-    cls: "lifeos-app-overview-detail",
-    text: options.detail ?? "One card per app package. Click a card to open the focused graph."
+    cls: "atom-app-overview-detail",
+    text: options.detail ?? "每个应用一张卡片，先看能做什么，再进入图谱细节。"
   });
-  const metrics = header.createDiv({ cls: "lifeos-app-overview-metrics" });
-  renderGraphMetric(metrics, "apps", diagnostics.appCount);
+  const metrics = header.createDiv({ cls: "atom-app-overview-metrics" });
+  renderGraphMetric(metrics, "应用", diagnostics.appCount);
   if (mode === "developer") {
-    renderGraphMetric(metrics, "atoms", diagnostics.atomDefinitionCount);
-    renderGraphMetric(metrics, "objects", diagnostics.objectDefinitionCount);
+    renderGraphMetric(metrics, "原子", diagnostics.atomDefinitionCount);
+    renderGraphMetric(metrics, "对象", diagnostics.objectDefinitionCount);
   } else {
-    renderGraphMetric(metrics, "actions", getDefaultAppActionTemplates().length);
+    renderGraphMetric(metrics, "动作", getDefaultAppActionTemplates().length);
   }
-  renderGraphMetric(metrics, "warnings", diagnostics.warningCount);
+  renderGraphMetric(metrics, "警告", diagnostics.warningCount);
 
-  const toolbar = shell.createDiv({ cls: "lifeos-app-overview-toolbar" });
+  const toolbar = shell.createDiv({ cls: "atom-app-overview-toolbar" });
   const filter = toolbar.createEl("input", {
     attr: {
       type: "search",
-      placeholder: "Filter apps"
+      placeholder: "筛选应用"
     }
   });
-  const list = shell.createDiv({ cls: "lifeos-app-overview-grid" });
+  const list = shell.createDiv({ cls: "atom-app-overview-grid" });
   const state = { query: "" };
   const render = () => {
     list.empty();
     const query = state.query.trim().toLowerCase();
     const visible = apps.filter((app) => appSearchText(app).includes(query));
     if (!visible.length) {
-      renderGraphEmptyState(list, "No matching app packages", "Try another app name, id, or surface keyword.");
+      renderGraphEmptyState(list, "未找到匹配的应用", "换一个应用名、标识或能力关键词再试。");
       return;
     }
     for (const app of visible) {
       const appDiagnostics = registry.diagnostics(app.id);
       const row = list.createEl("div", {
-        cls: `lifeos-app-overview-row${appDiagnostics.warningCount ? " has-warning" : ""}`,
+        cls: `atom-app-overview-row${appDiagnostics.warningCount ? " has-warning" : ""}`,
         attr: {
           "data-app-id": app.id
         }
       });
-      const main = row.createDiv({ cls: "lifeos-app-overview-main" });
-      const titleLine = main.createDiv({ cls: "lifeos-app-overview-title-line" });
-      titleLine.createDiv({ cls: "lifeos-app-overview-app-title", text: app.title });
-      if (mode === "developer") titleLine.createDiv({ cls: "lifeos-app-overview-app-id", text: app.id });
+      const main = row.createDiv({ cls: "atom-app-overview-main" });
+      const titleLine = main.createDiv({ cls: "atom-app-overview-title-line" });
+      titleLine.createDiv({ cls: "atom-app-overview-app-title", text: app.title });
+      if (mode === "developer") titleLine.createDiv({ cls: "atom-app-overview-app-id", text: app.id });
       main.createDiv({
-        cls: "lifeos-app-overview-summary",
+        cls: "atom-app-overview-summary",
         text: mode === "developer"
           ? `${app.atomRefs.length} atoms · ${app.objectRefs.length} objects · ${app.contracts.length} contracts · ${app.resources.length} resources · ${app.views.length} views`
           : app.description
       });
-      if (mode !== "simple") main.createDiv({ cls: "lifeos-app-overview-relation", text: app.relationGraph });
+      if (mode !== "simple") main.createDiv({ cls: "atom-app-overview-relation", text: app.relationGraph });
       const actions = appActionsForApp(app.id);
       if (actions.length) {
-        const actionBar = main.createDiv({ cls: "lifeos-app-overview-actions" });
+        const actionBar = main.createDiv({ cls: "atom-app-overview-actions" });
         for (const action of actions.slice(0, 3)) {
           actionBar.createEl("button", {
-            cls: "lifeos-app-overview-action",
+            cls: "atom-app-overview-action",
             text: action.label,
             attr: { type: "button", "data-action-id": action.id }
           }).addEventListener("click", () => options.onOpenAction?.(action.id, app.id));
         }
       }
       if (appDiagnostics.warningCount) {
-        main.createDiv({ cls: "lifeos-app-overview-warning", text: appDiagnostics.warnings[0] ?? `${appDiagnostics.warningCount} warnings` });
+        main.createDiv({ cls: "atom-app-overview-warning", text: appDiagnostics.warnings[0] ?? `${appDiagnostics.warningCount} warnings` });
       }
       if (options.onOpenApp) {
         row.createEl("button", {
-          cls: "lifeos-app-overview-open",
-          text: "Open graph",
+          cls: "atom-app-overview-open",
+          text: "打开图谱",
           attr: {
             type: "button",
             "data-open-app": app.id
@@ -144,33 +144,33 @@ export function renderAppGraphOverview(container: HTMLElement, registry: AppPack
 export function renderAppGraphExplorer(container: HTMLElement, registry: AppPackageRegistry, options: AppGraphRendererOptions = {}): void {
   const apps = registry.list();
   if (!apps.length) {
-    renderGraphEmptyState(container, "No app packages registered");
+    renderGraphEmptyState(container, "没有已注册的应用包");
     return;
   }
   const focusAppId = options.focusAppId ?? options.selectedId?.replace(/^app:/, "") ?? apps[0].id;
   const mode = options.mode ?? "simple";
-  const shell = container.createDiv({ cls: `lifeos-app-graph ${options.compact ? "is-compact" : "is-full"}` });
-  const header = shell.createDiv({ cls: "lifeos-app-graph-header" });
+  const shell = container.createDiv({ cls: `atom-app-graph ${options.compact ? "is-compact" : "is-full"}` });
+  const header = shell.createDiv({ cls: "atom-app-graph-header" });
   const titleWrap = header.createDiv();
-  titleWrap.createDiv({ cls: "lifeos-app-graph-title", text: options.title ?? "App graph explorer" });
+  titleWrap.createDiv({ cls: "atom-app-graph-title", text: options.title ?? "atom 应用图谱" });
   titleWrap.createDiv({
-    cls: "lifeos-app-graph-detail",
-    text: options.detail ?? "Pick one app. The graph stays inside that app's local contract surface."
+    cls: "atom-app-graph-detail",
+    text: options.detail ?? "选择一个应用，图谱只展开该应用自己的局部能力面。"
   });
-  const metrics = header.createDiv({ cls: "lifeos-app-graph-metrics" });
-  renderGraphMetric(metrics, "apps", apps.length);
+  const metrics = header.createDiv({ cls: "atom-app-graph-metrics" });
+  renderGraphMetric(metrics, "应用", apps.length);
   if (mode === "developer") {
-    renderGraphMetric(metrics, "atoms", registry.listAtoms().length);
-    renderGraphMetric(metrics, "objects", registry.listObjects().length);
+    renderGraphMetric(metrics, "原子", registry.listAtoms().length);
+    renderGraphMetric(metrics, "对象", registry.listObjects().length);
   } else {
-    renderGraphMetric(metrics, "actions", getDefaultAppActionTemplates().length);
+    renderGraphMetric(metrics, "动作", getDefaultAppActionTemplates().length);
   }
-  renderGraphMetric(metrics, "warnings", registry.diagnostics(focusAppId).warningCount);
+  renderGraphMetric(metrics, "警告", registry.diagnostics(focusAppId).warningCount);
 
-  const toolbar = shell.createDiv({ cls: "lifeos-app-graph-toolbar" });
-  const selectorWrap = toolbar.createDiv({ cls: "lifeos-app-graph-selector" });
-  selectorWrap.createDiv({ cls: "lifeos-app-graph-selector-label", text: "Application" });
-  const select = selectorWrap.createEl("select", { attr: { "aria-label": "Focus app" } });
+  const toolbar = shell.createDiv({ cls: "atom-app-graph-toolbar" });
+  const selectorWrap = toolbar.createDiv({ cls: "atom-app-graph-selector" });
+  selectorWrap.createDiv({ cls: "atom-app-graph-selector-label", text: "应用" });
+  const select = selectorWrap.createEl("select", { attr: { "aria-label": "聚焦应用" } });
   for (const app of apps) {
     select.createEl("option", {
       text: mode === "developer" ? `${app.title} (${app.id})` : app.title,
@@ -179,14 +179,14 @@ export function renderAppGraphExplorer(container: HTMLElement, registry: AppPack
   }
   select.value = focusAppId;
 
-  const info = toolbar.createDiv({ cls: "lifeos-app-graph-toolbar-info" });
+  const info = toolbar.createDiv({ cls: "atom-app-graph-toolbar-info" });
   const selectedApp = apps.find((app) => app.id === focusAppId) ?? apps[0];
-  info.createDiv({ cls: "lifeos-app-graph-toolbar-title", text: selectedApp.title });
-  info.createDiv({ cls: "lifeos-app-graph-toolbar-detail", text: selectedApp.relationGraph });
+  info.createDiv({ cls: "atom-app-graph-toolbar-title", text: selectedApp.title });
+  info.createDiv({ cls: "atom-app-graph-toolbar-detail", text: selectedApp.relationGraph });
 
-  const workbench = shell.createDiv({ cls: "lifeos-app-graph-workbench" });
-  const stage = workbench.createDiv({ cls: "lifeos-app-graph-stage" });
-  const inspector = workbench.createDiv({ cls: "lifeos-app-graph-inspector" });
+  const workbench = shell.createDiv({ cls: "atom-app-graph-workbench" });
+  const stage = workbench.createDiv({ cls: "atom-app-graph-stage" });
+  const inspector = workbench.createDiv({ cls: "atom-app-graph-inspector" });
   const state = { focusAppId, selectedId: options.selectedId ?? `app:${focusAppId}` };
 
   const render = () => {
@@ -208,8 +208,8 @@ export function renderAppGraphExplorer(container: HTMLElement, registry: AppPack
     state.selectedId = `app:${state.focusAppId}`;
     const currentApp = apps.find((app) => app.id === state.focusAppId) ?? apps[0];
     info.empty();
-    info.createDiv({ cls: "lifeos-app-graph-toolbar-title", text: currentApp.title });
-    info.createDiv({ cls: "lifeos-app-graph-toolbar-detail", text: currentApp.relationGraph });
+    info.createDiv({ cls: "atom-app-graph-toolbar-title", text: currentApp.title });
+    info.createDiv({ cls: "atom-app-graph-toolbar-detail", text: currentApp.relationGraph });
     render();
   });
 
@@ -217,35 +217,35 @@ export function renderAppGraphExplorer(container: HTMLElement, registry: AppPack
 }
 
 function renderGraphMetric(container: HTMLElement, label: string, value: number): void {
-  const item = container.createDiv({ cls: "lifeos-app-graph-metric" });
-  item.createDiv({ cls: "lifeos-app-graph-metric-value", text: String(value) });
-  item.createDiv({ cls: "lifeos-app-graph-metric-label", text: label });
+  const item = container.createDiv({ cls: "atom-app-graph-metric" });
+  item.createDiv({ cls: "atom-app-graph-metric-value", text: String(value) });
+  item.createDiv({ cls: "atom-app-graph-metric-label", text: label });
 }
 
 function renderGraphEmptyState(container: HTMLElement, title: string, detail?: string): void {
-  const empty = container.createDiv({ cls: "lifeos-empty-state" });
-  empty.createDiv({ cls: "lifeos-empty-title", text: title });
-  if (detail) empty.createDiv({ cls: "lifeos-empty-detail", text: detail });
+  const empty = container.createDiv({ cls: "atom-empty-state" });
+  empty.createDiv({ cls: "atom-empty-title", text: title });
+  if (detail) empty.createDiv({ cls: "atom-empty-detail", text: detail });
 }
 
 function renderGraphStage(container: HTMLElement, layout: GraphLayout, selectedId: string, onSelect: (id: string) => void): void {
   const selected = connectedNodeIds(layout.edges, selectedId);
-  const lanes = container.createDiv({ cls: "lifeos-app-graph-lanes" });
+  const lanes = container.createDiv({ cls: "atom-app-graph-lanes" });
   lanes.style.width = `${layout.width}px`;
   lanes.style.height = `${layout.height}px`;
   for (let index = 0; index < KIND_LAYERS.length; index += 1) {
     if (!layout.nodes.some((node) => layerForKind(node.kind) === index)) continue;
-    const lane = lanes.createDiv({ cls: "lifeos-app-graph-lane" });
+    const lane = lanes.createDiv({ cls: "atom-app-graph-lane" });
     lane.style.left = `${PADDING + index * ((layout.nodes[0]?.width ?? NODE_WIDTH) + COLUMN_GAP)}px`;
     lane.style.width = `${layout.nodes[0]?.width ?? NODE_WIDTH}px`;
     lane.style.height = `${layout.height}px`;
-    lane.createDiv({ cls: "lifeos-app-graph-lane-label", text: LAYER_LABELS[index] ?? "Layer" });
+    lane.createDiv({ cls: "atom-app-graph-lane-label", text: LAYER_LABELS[index] ?? "Layer" });
   }
   const svg = appendSvg(container, "svg");
-  svg.addClass?.("lifeos-app-graph-svg");
+  svg.addClass?.("atom-app-graph-svg");
   svg.setAttribute("viewBox", `0 0 ${layout.width} ${layout.height}`);
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", "LifeOS application package graph");
+  svg.setAttribute("aria-label", "atom 应用图谱");
   for (const edge of layout.edges) {
     const from = layout.nodes.find((node) => node.id === edge.from);
     const to = layout.nodes.find((node) => node.id === edge.to);
@@ -258,18 +258,18 @@ function renderGraphStage(container: HTMLElement, layout: GraphLayout, selectedI
     const y2 = to.y + to.height / 2;
     const bend = Math.max(36, Math.abs(x2 - x1) * 0.42);
     path.setAttribute("d", `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`);
-    path.setAttribute("class", `lifeos-app-graph-edge ${edge.kind}${active ? " is-active" : ""}`);
+    path.setAttribute("class", `atom-app-graph-edge ${edge.kind}${active ? " is-active" : ""}`);
     path.setAttribute("data-from", edge.from);
     path.setAttribute("data-to", edge.to);
   }
 
-  const nodes = container.createDiv({ cls: "lifeos-app-graph-nodes" });
+  const nodes = container.createDiv({ cls: "atom-app-graph-nodes" });
   nodes.style.width = `${layout.width}px`;
   nodes.style.height = `${layout.height}px`;
   for (const node of layout.nodes) {
     const active = selected.has(node.id);
     const button = nodes.createEl("button", {
-      cls: `lifeos-app-graph-node kind-${node.kind}${node.id === selectedId ? " is-selected" : ""}${active ? " is-connected" : ""}${node.warning ? " has-warning" : ""}`,
+      cls: `atom-app-graph-node kind-${node.kind}${node.id === selectedId ? " is-selected" : ""}${active ? " is-connected" : ""}${node.warning ? " has-warning" : ""}`,
       attr: {
         type: "button",
         "data-node-id": node.id,
@@ -281,10 +281,10 @@ function renderGraphStage(container: HTMLElement, layout: GraphLayout, selectedI
     button.style.top = `${node.y}px`;
     button.style.width = `${node.width}px`;
     button.style.height = `${node.height}px`;
-    button.createDiv({ cls: "lifeos-app-graph-node-kind", text: nodeKindLabel(node.kind) });
-    button.createDiv({ cls: "lifeos-app-graph-node-label", text: node.label });
-    if (node.description) button.createDiv({ cls: "lifeos-app-graph-node-desc", text: node.description });
-    if (node.warning) button.createDiv({ cls: "lifeos-app-graph-node-warning", text: "warning" });
+    button.createDiv({ cls: "atom-app-graph-node-kind", text: nodeKindLabel(node.kind) });
+    button.createDiv({ cls: "atom-app-graph-node-label", text: node.label });
+    if (node.description) button.createDiv({ cls: "atom-app-graph-node-desc", text: node.description });
+    if (node.warning) button.createDiv({ cls: "atom-app-graph-node-warning", text: "warning" });
     button.addEventListener("click", () => onSelect(node.id));
   }
 }
@@ -292,23 +292,23 @@ function renderGraphStage(container: HTMLElement, layout: GraphLayout, selectedI
 function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selectedId: string, warnings: string[], options: AppGraphRendererOptions = {}): void {
   const node = layout.nodes.find((item) => item.id === selectedId) ?? layout.nodes[0];
   if (!node) {
-    container.createDiv({ cls: "lifeos-empty-detail", text: "No app graph nodes." });
+    container.createDiv({ cls: "atom-empty-detail", text: "No app graph nodes." });
     return;
   }
-  container.createDiv({ cls: "lifeos-app-graph-inspector-title", text: node.label });
-  if (options.mode === "developer") container.createDiv({ cls: "lifeos-app-graph-inspector-meta", text: `${node.kind} / ${node.id}` });
-  if (node.description) container.createDiv({ cls: "lifeos-app-graph-inspector-desc", text: node.description });
+  container.createDiv({ cls: "atom-app-graph-inspector-title", text: node.label });
+  if (options.mode === "developer") container.createDiv({ cls: "atom-app-graph-inspector-meta", text: `${node.kind} / ${node.id}` });
+  if (node.description) container.createDiv({ cls: "atom-app-graph-inspector-desc", text: node.description });
   if (node.kind === "app" || node.kind === "action") {
     const appId = appIdFromNode(node.id, layout.edges);
     const actions = node.kind === "action"
       ? getDefaultAppActionTemplates().filter((action) => `action:${action.id}` === node.id)
       : appActionsForApp(appId);
     if (actions.length) {
-      container.createDiv({ cls: "lifeos-app-graph-inspector-section-title", text: "可用动作" });
-      const actionBar = container.createDiv({ cls: "lifeos-app-graph-action-list" });
+      container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "可用动作" });
+      const actionBar = container.createDiv({ cls: "atom-app-graph-action-list" });
       for (const action of actions) {
         actionBar.createEl("button", {
-          cls: "lifeos-app-graph-action",
+          cls: "atom-app-graph-action",
           text: action.label,
           attr: { type: "button", "data-action-id": action.id }
         }).addEventListener("click", () => options.onOpenAction?.(action.id, action.appId));
@@ -318,25 +318,25 @@ function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selec
   const relatedEdges = layout.edges.filter((edge) => edge.from === node.id || edge.to === node.id);
   const inbound = relatedEdges.filter((edge) => edge.to === node.id).length;
   const outbound = relatedEdges.filter((edge) => edge.from === node.id).length;
-  const stats = container.createDiv({ cls: "lifeos-app-graph-inspector-stats" });
+  const stats = container.createDiv({ cls: "atom-app-graph-inspector-stats" });
   stats.createDiv({ text: `In ${inbound}` });
   stats.createDiv({ text: `Out ${outbound}` });
-  container.createDiv({ cls: "lifeos-app-graph-inspector-section-title", text: "Connections" });
-  const list = container.createDiv({ cls: "lifeos-app-graph-inspector-list" });
-  if (!relatedEdges.length) list.createDiv({ cls: "lifeos-empty-detail", text: "No graph edges." });
+  container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "Connections" });
+  const list = container.createDiv({ cls: "atom-app-graph-inspector-list" });
+  if (!relatedEdges.length) list.createDiv({ cls: "atom-empty-detail", text: "No graph edges." });
   for (const edge of relatedEdges) {
     const otherId = edge.from === node.id ? edge.to : edge.from;
     const other = layout.nodes.find((item) => item.id === otherId);
     list.createDiv({
-      cls: "lifeos-app-graph-inspector-edge",
+      cls: "atom-app-graph-inspector-edge",
       text: `${edge.kind}: ${other?.label ?? otherId}`
     });
   }
   const warningMatches = warnings.filter((warning) => warning.toLowerCase().includes(node.id.replace(/^[^:]+:/, "").toLowerCase()));
   if (warningMatches.length) {
-    container.createDiv({ cls: "lifeos-app-graph-inspector-section-title", text: "Warnings" });
-    const warningBox = container.createDiv({ cls: "lifeos-app-graph-warning-list" });
-    for (const warning of warningMatches) warningBox.createDiv({ cls: "lifeos-warning", text: warning });
+    container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "Warnings" });
+    const warningBox = container.createDiv({ cls: "atom-app-graph-warning-list" });
+    for (const warning of warningMatches) warningBox.createDiv({ cls: "atom-warning", text: warning });
   }
 }
 

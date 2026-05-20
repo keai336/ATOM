@@ -313,13 +313,13 @@ export class LifeOSUICore {
   }
 
   static async renderPageStack(container: HTMLElement, spec: PageStackSpec): Promise<void> {
-    const stack = container.createDiv({ cls: `lifeos-uicore-page-stack ${spec.className ?? ""}`.trim() });
+    const stack = container.createDiv({ cls: `atom-uicore-page-stack ${spec.className ?? ""}`.trim() });
     for (const module of spec.modules) {
       const priority = module.priority ?? "secondary";
-      const classes = ["lifeos-uicore-layout-module", `is-${priority}`, module.className].filter(Boolean).join(" ");
+      const classes = ["atom-uicore-layout-module", `is-${priority}`, module.className].filter(Boolean).join(" ");
       const host = stack.createDiv({ cls: classes });
       if (module.key) host.dataset.lifeosModule = module.key;
-      if (module.title) host.createDiv({ cls: "lifeos-uicore-layout-title", text: module.title });
+      if (module.title) host.createDiv({ cls: "atom-uicore-layout-title", text: module.title });
       await module.render(host);
     }
   }
@@ -332,8 +332,8 @@ export class LifeOSUICore {
       actionLabel: spec.actionLabel,
       onAction: spec.onAction
     });
-    addClasses(body, "lifeos-uicore-timeline", "lifeos-uicore-bounded-list", spec.className);
-    const timeline = body.createDiv({ cls: spec.listClass ?? "lifeos-timeline" });
+    addClasses(body, "atom-uicore-timeline", "atom-uicore-bounded-list", spec.className);
+    const timeline = body.createDiv({ cls: spec.listClass ?? "atom-timeline" });
     ViewKit.renderProgressiveList(body, {
       items: spec.items,
       pageSize: spec.pageSize ?? 50,
@@ -366,7 +366,7 @@ export class LifeOSUICore {
       actionLabel: spec.actionLabel,
       onAction: spec.onAction
     });
-    addClasses(body, "lifeos-uicore-bounded-list", spec.className);
+    addClasses(body, "atom-uicore-bounded-list", spec.className);
     if (!spec.items.length) {
       ViewKit.renderEmptyState(body, spec.emptyTitle ?? "暂无数据", spec.emptyDetail ?? "当前没有可显示的记录。");
       return;
@@ -375,7 +375,7 @@ export class LifeOSUICore {
       items: spec.items,
       pageSize: spec.pageSize ?? 20,
       label: spec.title,
-      listClass: spec.listClass ?? "lifeos-uicore-list",
+      listClass: spec.listClass ?? "atom-uicore-list",
       renderItem: spec.renderItem
     });
   }
@@ -386,7 +386,7 @@ export class LifeOSUICore {
       count: spec.count,
       detail: spec.detail
     });
-    addClasses(body, "lifeos-uicore-chart-shell", spec.priority ? `is-${spec.priority}` : undefined, spec.className);
+    addClasses(body, "atom-uicore-chart-shell", spec.priority ? `is-${spec.priority}` : undefined, spec.className);
     return body;
   }
 
@@ -407,7 +407,7 @@ export class LifeOSUICore {
       ViewKit.renderEmptyState(body, spec.emptyTitle ?? "暂无图表数据", spec.emptyDetail ?? "当前窗口内没有可绘制的记录。");
       return;
     }
-    const chartHost = body.createDiv({ cls: "lifeos-chart-host" });
+    const chartHost = body.createDiv({ cls: "atom-chart-host" });
     chartHost.style.position = "relative";
     chartHost.style.height = `${spec.height ?? 260}px`;
     chartHost.style.width = "100%";
@@ -478,7 +478,7 @@ export class LifeOSUICore {
       ViewKit.renderEmptyState(body, spec.emptyTitle ?? "暂无饼图数据", spec.emptyDetail ?? "当前窗口内没有可切分的记录。");
       return;
     }
-    const chartHost = body.createDiv({ cls: "lifeos-chart-host" });
+    const chartHost = body.createDiv({ cls: "atom-chart-host" });
     chartHost.style.position = "relative";
     chartHost.style.height = `${spec.height ?? 280}px`;
     chartHost.style.width = "100%";
@@ -518,7 +518,7 @@ export class LifeOSUICore {
       }
     });
     if (!chart) {
-      const fallback = body.createDiv({ cls: "lifeos-doughnut-fallback" });
+      const fallback = body.createDiv({ cls: "atom-doughnut-fallback" });
       for (const row of rows) {
         fallback.createDiv({ text: `${row.label} ${spec.valueLabel(row.value)}${row.meta ? ` · ${row.meta}` : ""}` });
       }
@@ -540,7 +540,7 @@ export class LifeOSUICore {
       ViewKit.renderEmptyState(body, spec.emptyTitle ?? "暂无趋势数据", spec.emptyDetail ?? "当前窗口内没有可绘制的趋势记录。");
       return;
     }
-    const chartHost = body.createDiv({ cls: "lifeos-chart-host" });
+    const chartHost = body.createDiv({ cls: "atom-chart-host" });
     chartHost.style.position = "relative";
     chartHost.style.height = `${spec.height ?? 290}px`;
     chartHost.style.width = "100%";
@@ -620,7 +620,7 @@ export class LifeOSUICore {
       ViewKit.renderEmptyState(body, spec.emptyTitle ?? "暂无趋势数据", spec.emptyDetail ?? "当前窗口内没有可绘制的趋势记录。");
       return body;
     }
-    const chartHost = body.createDiv({ cls: "lifeos-chart-host" });
+    const chartHost = body.createDiv({ cls: "atom-chart-host" });
     chartHost.style.position = "relative";
     chartHost.style.height = `${spec.height ?? 290}px`;
     chartHost.style.width = "100%";
@@ -707,8 +707,8 @@ export class LifeOSUICore {
     const value = Number(spec.value ?? 0);
     const hasData = spec.hasData ?? value !== 0;
     const classes = [
-      "lifeos-uicore-heatmap-cell",
-      spec.className ?? "lifeos-heatmap-cell",
+      "atom-uicore-heatmap-cell",
+      spec.className ?? "atom-heatmap-cell",
       hasData ? "has-data" : "",
       value < 0 ? "is-negative" : "",
       spec.empty ? "is-empty" : "",
@@ -719,10 +719,10 @@ export class LifeOSUICore {
     if (spec.title) cell.title = spec.title;
     const labels = Array.isArray(spec.label) ? spec.label : [spec.label];
     for (const label of labels) {
-      cell.createDiv({ cls: spec.labelClassName ?? "lifeos-uicore-heatmap-cell-label", text: label });
+      cell.createDiv({ cls: spec.labelClassName ?? "atom-uicore-heatmap-cell-label", text: label });
     }
     if (hasData && spec.valueLabel) {
-      cell.createDiv({ cls: spec.valueClassName ?? "lifeos-uicore-heatmap-cell-value", text: spec.valueLabel });
+      cell.createDiv({ cls: spec.valueClassName ?? "atom-uicore-heatmap-cell-value", text: spec.valueLabel });
     }
     if (hasData && spec.onClick) cell.addEventListener("click", spec.onClick);
     return cell;
@@ -748,8 +748,8 @@ export class LifeOSUICore {
       mode: spec.initialMode ?? "all",
       cursor: new Date(latest || Date.now())
     };
-    const controls = body.createDiv({ cls: "lifeos-calendar-controls" });
-    const stage = body.createDiv({ cls: "lifeos-calendar-stage" });
+    const controls = body.createDiv({ cls: "atom-calendar-controls" });
+    const stage = body.createDiv({ cls: "atom-calendar-stage" });
     const render = () => {
       normalizeUICoreCalendarState(state);
       controls.empty();
@@ -772,11 +772,11 @@ export class LifeOSUICore {
   }
 
   static renderGradientLegend(container: HTMLElement, items: GradientLegendItemSpec[], className?: string): HTMLElement {
-    const legend = container.createDiv({ cls: `lifeos-uicore-gradient-legend ${className ?? ""}`.trim() });
+    const legend = container.createDiv({ cls: `atom-uicore-gradient-legend ${className ?? ""}`.trim() });
     for (const itemSpec of items) {
-      const item = legend.createDiv({ cls: `lifeos-uicore-gradient-legend-item ${itemSpec.className ?? ""}`.trim() });
+      const item = legend.createDiv({ cls: `atom-uicore-gradient-legend-item ${itemSpec.className ?? ""}`.trim() });
       item.createDiv({ text: itemSpec.minValue ?? "0" });
-      item.createDiv({ cls: `lifeos-uicore-gradient-legend-bar ${itemSpec.gradientClassName}` });
+      item.createDiv({ cls: `atom-uicore-gradient-legend-bar ${itemSpec.gradientClassName}` });
       item.createDiv({ text: `${itemSpec.label} ${itemSpec.maxValue}` });
     }
     return legend;
@@ -788,9 +788,9 @@ export class LifeOSUICore {
       count: spec.items.length,
       detail: "roster"
     });
-    body.addClass("lifeos-uicore-roster");
-    const filterHost = body.createDiv({ cls: "lifeos-roster-filter" });
-    const listHost = body.createDiv({ cls: "lifeos-roster-list" });
+    body.addClass("atom-uicore-roster");
+    const filterHost = body.createDiv({ cls: "atom-roster-filter" });
+    const listHost = body.createDiv({ cls: "atom-roster-list" });
     const renderRows = (visible: T[]) => renderRosterRows(listHost, visible, spec);
     ViewKit.renderFilterBar(filterHost, spec.items, (visible) => renderRows(visible as T[]), {
       matchMode: spec.filters?.matchMode === "or" ? "or" : "and"
@@ -816,12 +816,12 @@ export class LifeOSUICore {
 
 function renderRosterRows<T extends FilterableItem & Record<string, unknown>>(container: HTMLElement, rows: T[], spec: RosterSpec<T>): void {
   container.empty();
-  const tableHost = container.createDiv({ cls: "lifeos-roster-table" });
+  const tableHost = container.createDiv({ cls: "atom-roster-table" });
   ViewKit.renderDataTable(tableHost, { kind: "uicore.roster", generatedAt: Date.now(), source: "query", items: rows }, spec.columns, {
     app: spec.app,
     source: (item) => rosterSource(item, spec)
   });
-  const cards = container.createDiv({ cls: "lifeos-roster-cards" });
+  const cards = container.createDiv({ cls: "atom-roster-cards" });
   if (!rows.length) {
     ViewKit.renderEmptyState(cards, "暂无数据", "当前筛选条件下没有可显示的记录。");
     return;
@@ -830,7 +830,7 @@ function renderRosterRows<T extends FilterableItem & Record<string, unknown>>(co
     items: rows,
     pageSize: spec.pageSize ?? 20,
     label: spec.title,
-    listClass: "lifeos-roster-card-list",
+    listClass: "atom-roster-card-list",
     renderItem: (list, item) => renderMobileCard(list, item, spec.mobileCard, spec.app, rosterSource(item, spec))
   });
 }
@@ -842,26 +842,26 @@ function renderMobileCard<T extends Record<string, unknown>>(
   app?: App,
   source?: { sourcePath?: string; line?: number }
 ): void {
-  const card = container.createDiv({ cls: "lifeos-roster-card" });
+  const card = container.createDiv({ cls: "atom-roster-card" });
   if (app && source?.sourcePath) {
     ViewKit.bindSourceOpen(app, card, { sourcePath: source.sourcePath, line: source.line });
   }
-  const title = card.createDiv({ cls: "lifeos-roster-card-title" });
+  const title = card.createDiv({ cls: "atom-roster-card-title" });
   LifeOSUICore.renderOpenableText(title, {
     app,
     text: spec.title(item),
     sourcePath: source?.sourcePath,
     line: source?.line,
-    className: source?.sourcePath ? "lifeos-openable-title" : undefined
+    className: source?.sourcePath ? "atom-openable-title" : undefined
   });
   const subtitle = spec.subtitle?.(item);
-  if (subtitle) card.createDiv({ cls: "lifeos-roster-card-subtitle", text: subtitle });
+  if (subtitle) card.createDiv({ cls: "atom-roster-card-subtitle", text: subtitle });
   if (spec.stats?.length) {
-    const stats = card.createDiv({ cls: "lifeos-roster-card-stats" });
+    const stats = card.createDiv({ cls: "atom-roster-card-stats" });
     for (const stat of spec.stats) {
-      const row = stats.createDiv({ cls: "lifeos-roster-card-stat" });
-      row.createDiv({ cls: "lifeos-roster-card-stat-label", text: stat.label });
-      row.createDiv({ cls: "lifeos-roster-card-stat-value", text: stat.value(item) });
+      const row = stats.createDiv({ cls: "atom-roster-card-stat" });
+      row.createDiv({ cls: "atom-roster-card-stat-label", text: stat.label });
+      row.createDiv({ cls: "atom-roster-card-stat-value", text: stat.value(item) });
     }
   }
 }
@@ -911,11 +911,11 @@ function addClasses(element: HTMLElement, ...values: Array<string | null | undef
 }
 
 function renderTimelineItem(container: HTMLElement, app: App, item: TimelineItemView): void {
-  const row = container.createDiv({ cls: "lifeos-timeline-item" });
+  const row = container.createDiv({ cls: "atom-timeline-item" });
   if (item.sourcePath) ViewKit.bindSourceOpen(app, row, { sourcePath: item.sourcePath, line: item.line });
-  row.createDiv({ cls: "lifeos-timeline-date", text: timelineDate(item) });
-  const main = row.createDiv({ cls: "lifeos-timeline-main" });
-  const text = main.createDiv({ cls: "lifeos-timeline-text" });
+  row.createDiv({ cls: "atom-timeline-date", text: timelineDate(item) });
+  const main = row.createDiv({ cls: "atom-timeline-main" });
+  const text = main.createDiv({ cls: "atom-timeline-text" });
   LifeOSUICore.renderDisplay(text, {
     app,
     parts: item.displayParts,
@@ -923,7 +923,7 @@ function renderTimelineItem(container: HTMLElement, app: App, item: TimelineItem
     sourcePath: item.sourcePath,
     line: item.line
   });
-  const sourceRow = main.createDiv({ cls: "lifeos-timeline-source-row" });
+  const sourceRow = main.createDiv({ cls: "atom-timeline-source-row" });
   const evidenceItems = item.evidence?.length
     ? item.evidence
     : item.sourcePath
@@ -933,7 +933,7 @@ function renderTimelineItem(container: HTMLElement, app: App, item: TimelineItem
     ViewKit.renderSourceRef(app, sourceRow, typeof evidenceItem === "string" ? { sourcePath: evidenceItem } : evidenceItem);
   }
   if (item.meta && !evidenceItems.length) sourceRow.createEl("span", { text: item.meta });
-  const meta = row.createDiv({ cls: "lifeos-timeline-meta" });
+  const meta = row.createDiv({ cls: "atom-timeline-meta" });
   renderTimelineBadges(meta, item);
 }
 
@@ -941,10 +941,10 @@ function renderTimelineBadges(container: HTMLElement, item: TimelineItemView): v
   const time = Number(item.time ?? 0);
   const emotion = Number(item.emotion ?? 0);
   const amount = Number(item.amount ?? 0);
-  if (time !== 0) container.createEl("span", { cls: "lifeos-timeline-badge is-time", text: `T ${formatCompactNumber(time)}` });
-  if (emotion !== 0) container.createEl("span", { cls: "lifeos-timeline-badge is-emotion", text: `♥${formatCompactNumber(emotion)}` });
+  if (time !== 0) container.createEl("span", { cls: "atom-timeline-badge is-time", text: `T ${formatCompactNumber(time)}` });
+  if (emotion !== 0) container.createEl("span", { cls: "atom-timeline-badge is-emotion", text: `♥${formatCompactNumber(emotion)}` });
   if (amount !== 0) container.createEl("span", {
-    cls: `lifeos-timeline-badge ${amount > 0 ? "is-income" : "is-expense"}`,
+    cls: `atom-timeline-badge ${amount > 0 ? "is-income" : "is-expense"}`,
     text: formatTimelineMoney(amount)
   });
 }
@@ -1016,12 +1016,12 @@ function renderUICoreCalendarControls(container: HTMLElement, state: UICoreCalen
 }
 
 function renderUICoreCalendarNavigator(container: HTMLElement, state: UICoreCalendarState, render: () => void): void {
-  const nav = container.createDiv({ cls: "lifeos-calendar-nav" });
+  const nav = container.createDiv({ cls: "atom-calendar-nav" });
   nav.createEl("button", { text: "上一" }).addEventListener("click", () => {
     state.cursor = shiftUICoreCalendarCursor(state.cursor, state.scope, -1);
     render();
   });
-  nav.createDiv({ cls: "lifeos-calendar-nav-label", text: uicoreCalendarPeriodLabel(state) });
+  nav.createDiv({ cls: "atom-calendar-nav-label", text: uicoreCalendarPeriodLabel(state) });
   nav.createEl("button", { text: "下一" }).addEventListener("click", () => {
     state.cursor = shiftUICoreCalendarCursor(state.cursor, state.scope, 1);
     render();
@@ -1029,7 +1029,7 @@ function renderUICoreCalendarNavigator(container: HTMLElement, state: UICoreCale
 }
 
 function renderUICoreCalendarStats(container: HTMLElement, days: CalendarHeatmapDay[], period: UICoreCalendarPeriod): void {
-  const stats = container.createDiv({ cls: "lifeos-calendar-stats" });
+  const stats = container.createDiv({ cls: "atom-calendar-stats" });
   stats.createDiv({ text: `${formatDateKey(period.start)} 至 ${formatDateKey(period.end)}` });
   stats.createDiv({ text: `${days.length} 天有记录` });
   stats.createDiv({ text: `净值 ${formatUICoreCalendarValue(days.reduce((total, day) => total + day.net, 0), "net")}` });
@@ -1067,11 +1067,11 @@ function renderUICoreCalendarMonthGrid(
 ): void {
   const dayMap = new Map(days.map((day) => [day.day, day]));
   const maxAbs = maxUICoreCalendarAbs(days, series);
-  const grid = container.createDiv({ cls: "lifeos-calendar-month-grid" });
-  for (const label of ["一", "二", "三", "四", "五", "六", "日"]) grid.createDiv({ cls: "lifeos-calendar-dow", text: label });
+  const grid = container.createDiv({ cls: "atom-calendar-month-grid" });
+  for (const label of ["一", "二", "三", "四", "五", "六", "日"]) grid.createDiv({ cls: "atom-calendar-dow", text: label });
   const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
   const startOffset = (first.getDay() + 6) % 7;
-  for (let i = 0; i < startOffset; i += 1) grid.createDiv({ cls: "lifeos-calendar-cell is-empty" });
+  for (let i = 0; i < startOffset; i += 1) grid.createDiv({ cls: "atom-calendar-cell is-empty" });
   const daysInMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
   for (let date = 1; date <= daysInMonth; date += 1) {
     const key = formatDateKey(new Date(cursor.getFullYear(), cursor.getMonth(), date));
@@ -1088,7 +1088,7 @@ function renderUICoreCalendarWeekGrid(
 ): void {
   const dayMap = new Map(days.map((day) => [day.day, day]));
   const maxAbs = maxUICoreCalendarAbs(days, series);
-  const grid = container.createDiv({ cls: "lifeos-calendar-week-grid" });
+  const grid = container.createDiv({ cls: "atom-calendar-week-grid" });
   const start = startOfIsoWeek(cursor);
   for (let offset = 0; offset < 7; offset += 1) {
     const date = addDays(start, offset);
@@ -1107,22 +1107,22 @@ function renderUICoreCalendarYearGrid(
 ): void {
   const dayMap = new Map(days.map((day) => [day.day, day]));
   const maxAbs = maxUICoreCalendarAbs(days, series);
-  const wrap = container.createDiv({ cls: "lifeos-calendar-year-wrap" });
-  const monthLabels = wrap.createDiv({ cls: "lifeos-calendar-year-months" });
+  const wrap = container.createDiv({ cls: "atom-calendar-year-wrap" });
+  const monthLabels = wrap.createDiv({ cls: "atom-calendar-year-months" });
   for (let month = 0; month < 12; month += 1) monthLabels.createDiv({ text: `${month + 1}月` });
-  const grid = wrap.createDiv({ cls: "lifeos-calendar-year-grid" });
+  const grid = wrap.createDiv({ cls: "atom-calendar-year-grid" });
   const start = startOfIsoWeek(new Date(year, 0, 1));
   const end = new Date(year, 11, 31);
   for (let week = 0; week < 54; week += 1) {
-    const column = grid.createDiv({ cls: "lifeos-calendar-year-column" });
+    const column = grid.createDiv({ cls: "atom-calendar-year-column" });
     for (let offset = 0; offset < 7; offset += 1) {
       const date = addDays(start, week * 7 + offset);
       const key = formatDateKey(date);
       if (date.getFullYear() !== year || date > end) {
-        column.createDiv({ cls: "lifeos-calendar-year-cell is-outside" });
+        column.createDiv({ cls: "atom-calendar-year-cell is-outside" });
         continue;
       }
-      renderUICoreCalendarDayCell(column, spec, key, dayMap.get(key), series, maxAbs, String(date.getDate()), "lifeos-calendar-year-cell");
+      renderUICoreCalendarDayCell(column, spec, key, dayMap.get(key), series, maxAbs, String(date.getDate()), "atom-calendar-year-cell");
     }
   }
 }
@@ -1131,15 +1131,15 @@ function renderUICoreCalendarBars(container: HTMLElement, days: CalendarHeatmapD
   const grain = effectiveUICoreCalendarGrain(state);
   const rows = aggregateUICoreCalendarDays(days, grain, series);
   const maxAbs = Math.max(1, ...rows.map((row) => Math.abs(row.value)));
-  const chart = container.createDiv({ cls: `lifeos-calendar-bars is-${series}` });
+  const chart = container.createDiv({ cls: `atom-calendar-bars is-${series}` });
   for (const row of rows) {
-    const column = chart.createDiv({ cls: "lifeos-calendar-bar-column" });
-    const track = column.createDiv({ cls: "lifeos-calendar-bar-track" });
-    const fill = track.createDiv({ cls: `lifeos-calendar-bar-fill ${row.value < 0 ? "is-negative" : "is-positive"}` });
+    const column = chart.createDiv({ cls: "atom-calendar-bar-column" });
+    const track = column.createDiv({ cls: "atom-calendar-bar-track" });
+    const fill = track.createDiv({ cls: `atom-calendar-bar-fill ${row.value < 0 ? "is-negative" : "is-positive"}` });
     fill.style.height = `${Math.max(4, Math.min(100, Math.abs(row.value) / maxAbs * 100)).toFixed(1)}%`;
     fill.style.background = uicoreCalendarHeatColor(series, row.value, maxAbs);
-    column.createDiv({ cls: "lifeos-calendar-bar-value", text: formatUICoreCalendarValue(row.value, series) });
-    column.createDiv({ cls: "lifeos-calendar-bar-label", text: row.label });
+    column.createDiv({ cls: "atom-calendar-bar-value", text: formatUICoreCalendarValue(row.value, series) });
+    column.createDiv({ cls: "atom-calendar-bar-label", text: row.label });
   }
 }
 
@@ -1151,7 +1151,7 @@ function renderUICoreCalendarDayCell(
   series: UICoreCalendarSeries,
   maxAbs: number,
   label: string,
-  cellClass = "lifeos-calendar-cell"
+  cellClass = "atom-calendar-cell"
 ): void {
   const value = bucket ? uicoreCalendarSeriesValue(bucket, series) : 0;
   const source = bucket ? spec.sourceForDay?.(bucket, series) ?? defaultUICoreCalendarSource(bucket, series) : undefined;
@@ -1162,8 +1162,8 @@ function renderUICoreCalendarDayCell(
     background: uicoreCalendarHeatColor(series, value, maxAbs),
     title: bucket ? uicoreCalendarTooltip(bucket, series) : `${dayKey}: 无记录`,
     className: cellClass,
-    labelClassName: "lifeos-uicore-heatmap-cell-label lifeos-calendar-cell-label",
-    valueClassName: "lifeos-uicore-heatmap-cell-value lifeos-calendar-cell-value",
+    labelClassName: "atom-uicore-heatmap-cell-label atom-calendar-cell-label",
+    valueClassName: "atom-uicore-heatmap-cell-value atom-calendar-cell-value",
     hasData: Boolean(bucket && value !== 0),
     onClick: bucket && value !== 0 && source?.sourcePath ? () => {
       void spec.app.workspace.openLinkText(source.sourcePath!, source.sourcePath!, false, { eState: { line: source.line } });
@@ -1176,14 +1176,14 @@ function renderUICoreCalendarLegend(container: HTMLElement, days: CalendarHeatma
     const maxIncome = Math.max(0, ...days.map((day) => day.net));
     const maxExpense = Math.max(0, ...days.map((day) => Math.abs(Math.min(0, day.net))));
     LifeOSUICore.renderGradientLegend(container, [
-      { label: "支出", maxValue: formatUICoreCalendarValue(-maxExpense, "net"), gradientClassName: "lifeos-calendar-gradient-expense lifeos-uicore-gradient-expense", className: "lifeos-calendar-legend-item" },
-      { label: "收入", maxValue: formatUICoreCalendarValue(maxIncome, "net"), gradientClassName: "lifeos-calendar-gradient-income lifeos-uicore-gradient-income", className: "lifeos-calendar-legend-item" }
-    ], "lifeos-calendar-legend");
+      { label: "支出", maxValue: formatUICoreCalendarValue(-maxExpense, "net"), gradientClassName: "atom-calendar-gradient-expense atom-uicore-gradient-expense", className: "atom-calendar-legend-item" },
+      { label: "收入", maxValue: formatUICoreCalendarValue(maxIncome, "net"), gradientClassName: "atom-calendar-gradient-income atom-uicore-gradient-income", className: "atom-calendar-legend-item" }
+    ], "atom-calendar-legend");
     return;
   }
   LifeOSUICore.renderGradientLegend(container, [
-    { label: "专注", maxValue: formatUICoreCalendarValue(Math.max(0, ...days.map((day) => day.totalTime)), "time"), gradientClassName: "lifeos-calendar-gradient-time lifeos-uicore-gradient-time", className: "lifeos-calendar-legend-item" }
-  ], "lifeos-calendar-legend");
+    { label: "专注", maxValue: formatUICoreCalendarValue(Math.max(0, ...days.map((day) => day.totalTime)), "time"), gradientClassName: "atom-calendar-gradient-time atom-uicore-gradient-time", className: "atom-calendar-legend-item" }
+  ], "atom-calendar-legend");
 }
 
 function uicoreCalendarGrainOptions(scope: UICoreCalendarScope): Array<{ key: string; label: string }> {
@@ -1362,12 +1362,12 @@ function formatShortDateKey(date: Date): string {
 }
 
 function renderDivergingBarFallback(container: HTMLElement, rows: DivergingBarDatum[], valueLabel: (value: number) => string): void {
-  const list = container.createDiv({ cls: "lifeos-cost-trend-fallback lifeos-uicore-chart-fallback" });
+  const list = container.createDiv({ cls: "atom-cost-trend-fallback atom-uicore-chart-fallback" });
   for (const row of rows) list.createDiv({ text: `${row.label} ${valueLabel(row.value)}${row.meta ? ` · ${row.meta}` : ""}` });
 }
 
 function renderLineChartFallback(container: HTMLElement, points: LineChartPoint[], spec: LineChartSpec): void {
-  const list = container.createDiv({ cls: "lifeos-cost-trend-fallback lifeos-uicore-chart-fallback" });
+  const list = container.createDiv({ cls: "atom-cost-trend-fallback atom-uicore-chart-fallback" });
   for (const point of points) {
     const values = spec.series
       .map((series) => `${series.label} ${spec.valueLabel(Number(point.values[series.key] ?? 0))}`)
@@ -1381,16 +1381,16 @@ function renderLineChartFallback(container: HTMLElement, points: LineChartPoint[
 }
 
 function renderLineChartLegend(container: HTMLElement, series: LineChartSeries[]): void {
-  const legend = container.createDiv({ cls: "lifeos-finance-legend" });
+  const legend = container.createDiv({ cls: "atom-finance-legend" });
   for (const itemSpec of series) {
-    const item = legend.createDiv({ cls: `lifeos-finance-legend-item is-${itemSpec.key}` });
-    item.createDiv({ cls: "lifeos-finance-legend-line" });
+    const item = legend.createDiv({ cls: `atom-finance-legend-item is-${itemSpec.key}` });
+    item.createDiv({ cls: "atom-finance-legend-line" });
     item.createDiv({ text: itemSpec.label });
   }
 }
 
 function renderDualAxisLineChartFallback(container: HTMLElement, points: DualAxisLineChartPoint[], spec: DualAxisLineChartSpec): void {
-  const list = container.createDiv({ cls: "lifeos-cost-trend-fallback lifeos-uicore-chart-fallback" });
+  const list = container.createDiv({ cls: "atom-cost-trend-fallback atom-uicore-chart-fallback" });
   for (const point of points.slice(-60)) {
     list.createDiv({
       text: `${point.label ?? point.key} ${spec.leftAxis.label} ${spec.leftAxis.valueLabel(point.leftValue)} · ${spec.rightAxis.label} ${spec.rightAxis.valueLabel(point.rightValue)}`
@@ -1400,12 +1400,12 @@ function renderDualAxisLineChartFallback(container: HTMLElement, points: DualAxi
 }
 
 function renderDualAxisLegend(container: HTMLElement, spec: DualAxisLineChartSpec): void {
-  const legend = container.createDiv({ cls: "lifeos-finance-legend lifeos-dual-axis-legend" });
-  const left = legend.createDiv({ cls: "lifeos-finance-legend-item is-left" });
-  left.createDiv({ cls: "lifeos-finance-legend-line" });
+  const legend = container.createDiv({ cls: "atom-finance-legend atom-dual-axis-legend" });
+  const left = legend.createDiv({ cls: "atom-finance-legend-item is-left" });
+  left.createDiv({ cls: "atom-finance-legend-line" });
   left.createDiv({ text: spec.leftAxis.label });
-  const right = legend.createDiv({ cls: "lifeos-finance-legend-item is-right" });
-  right.createDiv({ cls: "lifeos-finance-legend-line" });
+  const right = legend.createDiv({ cls: "atom-finance-legend-item is-right" });
+  right.createDiv({ cls: "atom-finance-legend-line" });
   right.createDiv({ text: spec.rightAxis.label });
 }
 

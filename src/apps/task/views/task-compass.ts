@@ -102,7 +102,7 @@ export function registerTaskCompassView(
 }
 
 function renderTaskRankLists(container: HTMLElement, context: { app: App }, items: Array<Record<string, unknown>>): void {
-  const grid = container.createDiv({ cls: "lifeos-rank-grid" });
+  const grid = container.createDiv({ cls: "atom-rank-grid" });
   renderRankModule(grid, context, "任务活动排行", rankRows(items, "atomCount", {
     meta: (item) => `最近 ${formatTimestamp(item.lastActivityAt)}`
   }));

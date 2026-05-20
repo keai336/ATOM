@@ -87,7 +87,7 @@ export class ChartAdapter {
     config: ChartConfiguration<TType>
   ): Chart<TType> | null {
     ChartAdapter.destroyChart(container);
-    const canvas = container.createEl("canvas", { cls: "lifeos-chartjs-canvas" }) as HTMLCanvasElement;
+    const canvas = container.createEl("canvas", { cls: "atom-chartjs-canvas" }) as HTMLCanvasElement;
     const context = typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
     if (!context) {
       if (typeof canvas.remove === "function") canvas.remove();

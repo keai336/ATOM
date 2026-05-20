@@ -1,68 +1,70 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import { renderAppGraphOverview } from "../apps/app-graph-renderer";
 import type { LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
-import type LifeOSPlugin from "../main";
+import type AtomPlugin from "../main";
 import { DEFAULT_SETTINGS, PLUGIN_DIR_TOKEN } from "./defaults";
 
-export class LifeOSSettingTab extends PluginSettingTab {
-  constructor(app: App, private readonly plugin: LifeOSPlugin) {
+export class AtomSettingTab extends PluginSettingTab {
+  private activeTab: "ordinary" | "advanced" | "developer" = "ordinary";
+
+  constructor(app: App, private readonly plugin: AtomPlugin) {
     super(app, plugin);
   }
 
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("h2", { text: "LifeOS IndexedDB Runtime" });
-    renderQuickActions(containerEl, this.plugin);
-    renderAppPackageSurface(containerEl, this.plugin);
-    renderStatusOverview(containerEl, this.plugin);
-    renderAdvancedSettings(containerEl, this.plugin);
+    containerEl.createEl("h2", { text: "atom 控制中心" });
+
+    // 渲染模式切换 Tab
+    const tabsContainer = containerEl.createDiv({ cls: "atom-settings-tabs-container" });
+    
+    const tabOrdinary = tabsContainer.createEl("button", {
+      cls: `atom-settings-tab-btn ${this.activeTab === "ordinary" ? "is-active" : ""}`,
+      text: "🎨 普通模式"
+    });
+    tabOrdinary.addEventListener("click", () => {
+      this.activeTab = "ordinary";
+      this.display();
+    });
+
+    const tabAdvanced = tabsContainer.createEl("button", {
+      cls: `atom-settings-tab-btn ${this.activeTab === "advanced" ? "is-active" : ""}`,
+      text: "⚙️ 高级模式"
+    });
+    tabAdvanced.addEventListener("click", () => {
+      this.activeTab = "advanced";
+      this.display();
+    });
+
+    const tabDeveloper = tabsContainer.createEl("button", {
+      cls: `atom-settings-tab-btn ${this.activeTab === "developer" ? "is-active" : ""}`,
+      text: "🛠️ 开发者"
+    });
+    tabDeveloper.addEventListener("click", () => {
+      this.activeTab = "developer";
+      this.display();
+    });
+
+    if (this.activeTab === "ordinary") {
+      renderAppPackageSurface(containerEl, this.plugin);
+    } else if (this.activeTab === "advanced") {
+      renderStatusOverview(containerEl, this.plugin);
+      renderRuntimeSettings(containerEl, this.plugin);
+    } else {
+      renderStatusOverview(containerEl, this.plugin);
+      renderRuntimeSettings(containerEl, this.plugin);
+      renderContractDeliverySurface(containerEl, this.plugin);
+    }
   }
 }
 
-function renderQuickActions(containerEl: HTMLElement, plugin: LifeOSPlugin): void {
-  const panel = containerEl.createDiv({ cls: "lifeos-panel lifeos-settings-quick-actions" });
-  panel.createDiv({ cls: "lifeos-section-title", text: "快速操作" });
-  const actions = panel.createDiv({ cls: "lifeos-settings-contract-actions" });
-  new Setting(actions)
-    .setName("插入 LifeOS 动作")
-    .setDesc("记录事项、新建对象或插入常用视图。")
-    .addButton((button) => button
-      .setButtonText("打开")
-      .setCta()
-      .onClick(() => plugin.openAppActionTemplate()));
-  new Setting(actions)
-    .setName("新建钱包")
-    .setDesc("创建钱包对象页并可插入钱包画像。")
-    .addButton((button) => button
-      .setButtonText("创建")
-      .onClick(() => plugin.openAppActionTemplate("wallet.create")));
-  new Setting(actions)
-    .setName("插入当前文件画像")
-    .setDesc("插入日记画像视图。")
-    .addButton((button) => button
-      .setButtonText("插入")
-      .onClick(() => plugin.openAppActionTemplate("activity.diary-profile")));
-  new Setting(actions)
-    .setName("打开应用中心")
-    .setDesc("查看已安装应用和可用能力。")
-    .addButton((button) => button
-      .setButtonText("打开")
-      .onClick(() => void plugin.openContractExplorer()));
-}
-
-function renderAdvancedSettings(containerEl: HTMLElement, plugin: LifeOSPlugin): void {
-  const details = containerEl.createEl("details", { cls: "lifeos-panel lifeos-settings-advanced" });
-  details.createEl("summary", { cls: "lifeos-section-title", text: "高级设置与诊断" });
-  renderRuntimeSettings(details, plugin);
-  renderContractDeliverySurface(details, plugin);
-}
-
-function renderRuntimeSettings(containerEl: HTMLElement, plugin: LifeOSPlugin): void {
-  const panel = containerEl.createDiv({ cls: "lifeos-panel" });
-  panel.createDiv({ cls: "lifeos-section-title", text: "运行设置" });
+function renderRuntimeSettings(containerEl: HTMLElement, plugin: AtomPlugin): void {
+  const panel = containerEl.createDiv({ cls: "atom-panel" });
+  panel.createDiv({ cls: "atom-section-title", text: "运行设置" });
   new Setting(panel)
-    .setName("Max index batch size")
+    .setName("单次最大索引批大小")
+    .setDesc("每次索引更新时的最大文件处理批大小。")
     .addText((text) => text
       .setValue(String(plugin.settings.maxIndexBatchSize))
       .onChange(async (value) => {
@@ -70,8 +72,8 @@ function renderRuntimeSettings(containerEl: HTMLElement, plugin: LifeOSPlugin): 
         await plugin.saveSettings();
       }));
   new Setting(panel)
-    .setName("Enable background index")
-    .setDesc("Controls the initial vault scan after startup. Live vault changes still sync when this is off.")
+    .setName("启用后台索引")
+    .setDesc("控制启动后的首次全局索引扫描。关闭时依然支持实时变更同步。")
     .addToggle((toggle) => toggle
       .setValue(plugin.settings.enableBackgroundIndex)
       .onChange(async (value) => {
@@ -79,7 +81,8 @@ function renderRuntimeSettings(containerEl: HTMLElement, plugin: LifeOSPlugin): 
         await plugin.saveSettings();
       }));
   new Setting(panel)
-    .setName("Debug mode")
+    .setName("调试模式")
+    .setDesc("控制控制台中的调试日志输出。")
     .addToggle((toggle) => toggle
       .setValue(plugin.settings.debugMode)
       .onChange(async (value) => {
@@ -87,8 +90,8 @@ function renderRuntimeSettings(containerEl: HTMLElement, plugin: LifeOSPlugin): 
         await plugin.saveSettings();
       }));
   new Setting(panel)
-    .setName("Enable external app packages")
-    .setDesc("Load app package manifests from the plugin-maintained app folder instead of requiring every app to be compiled into main.js.")
+    .setName("启用外部应用包")
+    .setDesc("从外部应用包文件夹中动态加载应用配置，无需将其硬编码至 main.js 中。")
     .addToggle((toggle) => toggle
       .setValue(plugin.settings.enableExternalAppPackages)
       .onChange(async (value) => {
@@ -97,8 +100,8 @@ function renderRuntimeSettings(containerEl: HTMLElement, plugin: LifeOSPlugin): 
         await plugin.loadExternalAppPackages();
       }));
   new Setting(panel)
-    .setName("External app package folder")
-    .setDesc(`Folder scanned recursively for app package folders with manifest.json files. Use ${PLUGIN_DIR_TOKEN} to keep app packages inside this plugin directory.`)
+    .setName("外部应用包目录")
+    .setDesc(`指定扫描含有 manifest.json 应用配置的目录。可使用 ${PLUGIN_DIR_TOKEN} 来定位到插件文件夹内。`)
     .addText((text) => text
       .setValue(plugin.settings.externalAppPackagesPath)
       .onChange(async (value) => {
@@ -106,27 +109,27 @@ function renderRuntimeSettings(containerEl: HTMLElement, plugin: LifeOSPlugin): 
         await plugin.saveSettings();
       }));
   new Setting(panel)
-    .setName("Reload external app packages")
-    .setDesc("Read manifest.json files from the external app package folder and register them in the app package graph.")
+    .setName("重新加载外部应用")
+    .setDesc("重新读取所有 manifest.json 配置并重建应用图谱。")
     .addButton((button) => button
-      .setButtonText("Reload")
+      .setButtonText("重新加载")
       .onClick(() => void plugin.loadExternalAppPackages()));
 }
 
-function renderAppPackageSurface(containerEl: HTMLElement, plugin: LifeOSPlugin): void {
+function renderAppPackageSurface(containerEl: HTMLElement, plugin: AtomPlugin): void {
   const registry = plugin.runtime.appPackages;
   const diagnostics = registry.diagnostics();
-  const panel = containerEl.createDiv({ cls: "lifeos-panel lifeos-settings-app-surface" });
-  panel.createDiv({ cls: "lifeos-section-title", text: "应用中心" });
+  const panel = containerEl.createDiv({ cls: "atom-panel atom-settings-app-surface" });
+  panel.createDiv({ cls: "atom-section-title", text: "应用中心" });
   panel.createDiv({
-    cls: "lifeos-settings-contract-note",
+    cls: "atom-settings-contract-note",
     text: "这里展示应用能做什么，并提供直接入口。底层诊断保留在高级设置里。"
   });
 
-  const metrics = panel.createDiv({ cls: "lifeos-metrics" });
-  renderMetric(metrics, "应用", diagnostics.appCount);
-  renderMetric(metrics, "动作", registry.templates().length);
-  renderMetric(metrics, "提醒", diagnostics.warningCount);
+  const metrics = panel.createDiv({ cls: "atom-metrics" });
+  renderMetric(metrics, "已安装应用", diagnostics.appCount);
+  renderMetric(metrics, "可用动作", registry.templates().length);
+  renderMetric(metrics, "诊断警告", diagnostics.warningCount);
 
   renderAppGraphOverview(panel, registry, {
     title: "应用能力地图",
@@ -138,53 +141,53 @@ function renderAppPackageSurface(containerEl: HTMLElement, plugin: LifeOSPlugin)
   });
 }
 
-function renderStatusOverview(containerEl: HTMLElement, plugin: LifeOSPlugin): void {
-  const panel = containerEl.createDiv({ cls: "lifeos-panel lifeos-settings-status" });
-  panel.createDiv({ cls: "lifeos-section-title", text: "状态概览" });
+function renderStatusOverview(containerEl: HTMLElement, plugin: AtomPlugin): void {
+  const panel = containerEl.createDiv({ cls: "atom-panel atom-settings-status" });
+  panel.createDiv({ cls: "atom-section-title", text: "系统运行状态" });
   const runtimeStatus = plugin.runtime.status();
   const appDiagnostics = plugin.runtime.appPackages.diagnostics();
   const contractDiagnostics = plugin.runtime.applicationContracts.diagnostics();
-  const metrics = panel.createDiv({ cls: "lifeos-metrics" });
-  renderMetric(metrics, "索引", runtimeStatus.started ? "运行中" : "未启动");
-  renderMetric(metrics, "待处理", runtimeStatus.queue?.pending ?? 0);
-  renderMetric(metrics, "错误", appDiagnostics.warningCount + contractDiagnostics.warningCount);
+  const metrics = panel.createDiv({ cls: "atom-metrics" });
+  renderMetric(metrics, "索引服务", runtimeStatus.started ? "已就绪" : "未启动");
+  renderMetric(metrics, "待处理任务", runtimeStatus.queue?.pending ?? 0);
+  renderMetric(metrics, "警告/错误", appDiagnostics.warningCount + contractDiagnostics.warningCount);
 }
 
-function renderContractDeliverySurface(containerEl: HTMLElement, plugin: LifeOSPlugin): void {
+function renderContractDeliverySurface(containerEl: HTMLElement, plugin: AtomPlugin): void {
   const registry = plugin.runtime.applicationContracts;
   const diagnostics = registry.diagnostics();
   const contracts = registry.list();
-  const panel = containerEl.createDiv({ cls: "lifeos-panel lifeos-settings-contract-surface" });
-  panel.createDiv({ cls: "lifeos-section-title", text: "契约交付面" });
+  const panel = containerEl.createDiv({ cls: "atom-panel atom-settings-contract-surface" });
+  panel.createDiv({ cls: "atom-section-title", text: "系统架构交付（契约面板）" });
   panel.createDiv({
-    cls: "lifeos-settings-contract-note",
-    text: "This section exposes atom/object/contract relationships, not just runtime toggles."
+    cls: "atom-settings-contract-note",
+    text: "这里展示原子、对象与契约的绑定关系，并非简单的运行时开关。"
   });
 
-  const metrics = panel.createDiv({ cls: "lifeos-metrics" });
-  renderMetric(metrics, "Contracts", diagnostics.contractCount);
-  renderMetric(metrics, "Bindings", contracts.reduce((sum, contract) => sum + bindingLabels(contract).length, 0));
-  renderMetric(metrics, "Templates", diagnostics.templateCount);
-  renderMetric(metrics, "Warnings", diagnostics.warningCount);
+  const metrics = panel.createDiv({ cls: "atom-metrics" });
+  renderMetric(metrics, "激活契约", diagnostics.contractCount);
+  renderMetric(metrics, "绑定关系", contracts.reduce((sum, contract) => sum + bindingLabels(contract).length, 0));
+  renderMetric(metrics, "预设模板", diagnostics.templateCount);
+  renderMetric(metrics, "校验警告", diagnostics.warningCount);
 
-  const actions = panel.createDiv({ cls: "lifeos-settings-contract-actions" });
+  const actions = panel.createDiv({ cls: "atom-settings-contract-actions" });
   new Setting(actions)
-    .setName("Contract Explorer")
-    .setDesc("Inspect atom/object bindings, resources, views, templates, and docs.")
+    .setName("契约与应用图谱")
+    .setDesc("查看系统完整的原子/对象绑定、资源映射、视图、模板及参考文档。")
     .addButton((button) => button
-      .setButtonText("Open")
+      .setButtonText("打开图谱")
       .onClick(() => void plugin.openContractExplorer()));
   new Setting(actions)
-    .setName("Diagnostics")
-    .setDesc("Open the runtime diagnostics view and contract warnings.")
+    .setName("运行时诊断")
+    .setDesc("打开硬核的控制台诊断工具，查看详细契约报错与日志。")
     .addButton((button) => button
-      .setButtonText("Open")
+      .setButtonText("打开诊断")
       .onClick(() => void plugin.openDiagnostics()));
 
-  const tableShell = panel.createDiv({ cls: "lifeos-table-scroll" });
-  const table = tableShell.createEl("table", { cls: "lifeos-table" });
+  const tableShell = panel.createDiv({ cls: "atom-table-scroll" });
+  const table = tableShell.createEl("table", { cls: "atom-table" });
   const head = table.createEl("thead").createEl("tr");
-  for (const label of ["Contract", "Bindings", "Resources", "Views", "Templates", "Docs"]) {
+  for (const label of ["契约", "绑定元素", "依赖资源", "系统视图", "预设模板", "参考文档"]) {
     head.createEl("th", { text: label });
   }
   const body = table.createEl("tbody");
@@ -200,9 +203,9 @@ function renderContractDeliverySurface(containerEl: HTMLElement, plugin: LifeOSP
 }
 
 function renderMetric(container: HTMLElement, label: string, value: number | string): void {
-  const card = container.createDiv({ cls: "lifeos-metric-card" });
-  card.createDiv({ cls: "lifeos-metric-label", text: label });
-  card.createDiv({ cls: "lifeos-metric-value", text: String(value) });
+  const card = container.createDiv({ cls: "atom-metric-card" });
+  card.createDiv({ cls: "atom-metric-label", text: label });
+  card.createDiv({ cls: "atom-metric-value", text: String(value) });
 }
 
 function contractBindingSummary(contract: LifeOSApplicationContractDefinition): string {
@@ -211,10 +214,10 @@ function contractBindingSummary(contract: LifeOSApplicationContractDefinition): 
 
 function contractResourceSummary(contract: LifeOSApplicationContractDefinition): string {
   return [
-    ...(contract.resources.projections ?? []).map((item) => `projection:${item.namespace}`),
-    ...(contract.resources.caches ?? []).map((item) => `cache:${item.namespace}`),
-    ...(contract.resources.indexes ?? []).map((item) => `index:${item.namespace}`),
-    ...(contract.resources.metrics ?? []).map((item) => `metric:${item.key}`)
+    ...(contract.resources.projections ?? []).map((item) => `数据投影:${item.namespace}`),
+    ...(contract.resources.caches ?? []).map((item) => `物理缓存:${item.namespace}`),
+    ...(contract.resources.indexes ?? []).map((item) => `增量索引:${item.namespace}`),
+    ...(contract.resources.metrics ?? []).map((item) => `度量组件:${item.key}`)
   ].join(", ") || "-";
 }
 
@@ -224,10 +227,10 @@ function contractViewSummary(contract: LifeOSApplicationContractDefinition): str
 
 function bindingLabels(contract: LifeOSApplicationContractDefinition): string[] {
   return [
-    ...(contract.bindings.atoms ?? []).map((item) => `atom:${item.atomRef ?? item.type}`),
-    ...(contract.bindings.objects ?? []).map((item) => `object:${item.objectRef ?? item.objectType}`),
-    ...(contract.bindings.extensions ?? []).map((item) => `extension:${item.namespace}`),
-    ...(contract.bindings.tags ?? []).map((item) => `tag:${item.tag}`),
-    ...(contract.bindings.links ?? []).map((item) => `link:${item.role ?? item.targetObjectType ?? "any"}`)
+    ...(contract.bindings.atoms ?? []).map((item) => `原子元素:${item.atomRef ?? item.type}`),
+    ...(contract.bindings.objects ?? []).map((item) => `实体对象:${item.objectRef ?? item.objectType}`),
+    ...(contract.bindings.extensions ?? []).map((item) => `外部扩展:${item.namespace}`),
+    ...(contract.bindings.tags ?? []).map((item) => `标签:${item.tag}`),
+    ...(contract.bindings.links ?? []).map((item) => `链接:${item.role ?? item.targetObjectType ?? "any"}`)
   ];
 }

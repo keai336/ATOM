@@ -1,8 +1,8 @@
 {
-  "name": "lifeos-indexeddb-runtime",
-  "version": "1.1.0-alpha.35",
+  "name": "atom",
+  "version": "1.1.0-alpha.37",
   "private": true,
-  "description": "LifeOS Obsidian plugin runtime backed by rebuildable IndexedDB indexes.",
+  "description": "atom is a local rebuildable IndexedDB runtime for Markdown-based systems.",
   "main": "main.js",
   "scripts": {
     "build": "tsc --noEmit && node esbuild.config.mjs",
@@ -21,7 +21,7 @@
   },
   "keywords": [
     "obsidian",
-    "lifeos",
+    "atom",
     "indexeddb"
   ],
   "author": "LifeOS",

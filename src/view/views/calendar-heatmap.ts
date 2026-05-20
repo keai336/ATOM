@@ -160,12 +160,12 @@ function renderCalendarControls(container: HTMLElement, state: CalendarHeatmapSt
 }
 
 function renderCalendarNavigator(container: HTMLElement, state: CalendarHeatmapState, render: () => void): void {
-  const nav = container.createDiv({ cls: "lifeos-calendar-nav" });
+  const nav = container.createDiv({ cls: "atom-calendar-nav" });
   nav.createEl("button", { text: "上一" }).addEventListener("click", () => {
     state.cursor = shiftCalendarCursor(state.cursor, state.scope, -1);
     render();
   });
-  nav.createDiv({ cls: "lifeos-calendar-nav-label", text: calendarPeriodLabel(state) });
+  nav.createDiv({ cls: "atom-calendar-nav-label", text: calendarPeriodLabel(state) });
   nav.createEl("button", { text: "下一" }).addEventListener("click", () => {
     state.cursor = shiftCalendarCursor(state.cursor, state.scope, 1);
     render();
@@ -173,7 +173,7 @@ function renderCalendarNavigator(container: HTMLElement, state: CalendarHeatmapS
 }
 
 function renderCalendarStats(container: HTMLElement, days: ActivityDayBucket[], period: CalendarPeriod): void {
-  const stats = container.createDiv({ cls: "lifeos-calendar-stats" });
+  const stats = container.createDiv({ cls: "atom-calendar-stats" });
   stats.createDiv({ text: `${formatDayKey(period.start)} 至 ${formatDayKey(period.end)}` });
   stats.createDiv({ text: `${days.length} 天有记录` });
   stats.createDiv({ text: `净值 ${formatMoney(days.reduce((total, day) => total + day.net, 0))}` });
@@ -216,13 +216,13 @@ function renderCalendarMonthGrid(
 ): void {
   const dayMap = new Map(days.map((day) => [day.day, day]));
   const maxAbs = maxCalendarAbs(days, series);
-  const grid = container.createDiv({ cls: "lifeos-calendar-month-grid" });
+  const grid = container.createDiv({ cls: "atom-calendar-month-grid" });
   for (const label of ["一", "二", "三", "四", "五", "六", "日"]) {
-    grid.createDiv({ cls: "lifeos-calendar-dow", text: label });
+    grid.createDiv({ cls: "atom-calendar-dow", text: label });
   }
   const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
   const startOffset = (first.getDay() + 6) % 7;
-  for (let i = 0; i < startOffset; i++) grid.createDiv({ cls: "lifeos-calendar-cell is-empty" });
+  for (let i = 0; i < startOffset; i++) grid.createDiv({ cls: "atom-calendar-cell is-empty" });
   const daysInMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
   for (let date = 1; date <= daysInMonth; date++) {
     const key = formatDayKey(new Date(cursor.getFullYear(), cursor.getMonth(), date));
@@ -239,7 +239,7 @@ function renderCalendarWeekGrid(
 ): void {
   const dayMap = new Map(days.map((day) => [day.day, day]));
   const maxAbs = maxCalendarAbs(days, series);
-  const grid = container.createDiv({ cls: "lifeos-calendar-week-grid" });
+  const grid = container.createDiv({ cls: "atom-calendar-week-grid" });
   const start = startOfIsoWeek(cursor);
   for (let offset = 0; offset < 7; offset++) {
     const date = addDays(start, offset);
@@ -258,22 +258,22 @@ function renderCalendarYearGrid(
 ): void {
   const dayMap = new Map(days.map((day) => [day.day, day]));
   const maxAbs = maxCalendarAbs(days, series);
-  const wrap = container.createDiv({ cls: "lifeos-calendar-year-wrap" });
-  const monthLabels = wrap.createDiv({ cls: "lifeos-calendar-year-months" });
+  const wrap = container.createDiv({ cls: "atom-calendar-year-wrap" });
+  const monthLabels = wrap.createDiv({ cls: "atom-calendar-year-months" });
   for (let month = 0; month < 12; month++) monthLabels.createDiv({ text: `${month + 1}月` });
-  const grid = wrap.createDiv({ cls: "lifeos-calendar-year-grid" });
+  const grid = wrap.createDiv({ cls: "atom-calendar-year-grid" });
   const start = startOfIsoWeek(new Date(year, 0, 1));
   const end = new Date(year, 11, 31);
   for (let week = 0; week < 54; week++) {
-    const column = grid.createDiv({ cls: "lifeos-calendar-year-column" });
+    const column = grid.createDiv({ cls: "atom-calendar-year-column" });
     for (let offset = 0; offset < 7; offset++) {
       const date = addDays(start, week * 7 + offset);
       const key = formatDayKey(date);
       if (date.getFullYear() !== year || date > end) {
-        column.createDiv({ cls: "lifeos-calendar-year-cell is-outside" });
+        column.createDiv({ cls: "atom-calendar-year-cell is-outside" });
         continue;
       }
-      renderCalendarDayCell(column, context, key, dayMap.get(key), series, maxAbs, String(date.getDate()), "lifeos-calendar-year-cell");
+      renderCalendarDayCell(column, context, key, dayMap.get(key), series, maxAbs, String(date.getDate()), "atom-calendar-year-cell");
     }
   }
 }
@@ -282,15 +282,15 @@ function renderCalendarBars(container: HTMLElement, days: ActivityDayBucket[], s
   const grain = effectiveCalendarGrain(state);
   const rows = aggregateCalendarDays(days, grain, series);
   const maxAbs = Math.max(1, ...rows.map((row) => Math.abs(row.value)));
-  const chart = container.createDiv({ cls: `lifeos-calendar-bars is-${series}` });
+  const chart = container.createDiv({ cls: `atom-calendar-bars is-${series}` });
   for (const row of rows) {
-    const column = chart.createDiv({ cls: "lifeos-calendar-bar-column" });
-    const track = column.createDiv({ cls: "lifeos-calendar-bar-track" });
-    const fill = track.createDiv({ cls: `lifeos-calendar-bar-fill ${row.value < 0 ? "is-negative" : "is-positive"}` });
+    const column = chart.createDiv({ cls: "atom-calendar-bar-column" });
+    const track = column.createDiv({ cls: "atom-calendar-bar-track" });
+    const fill = track.createDiv({ cls: `atom-calendar-bar-fill ${row.value < 0 ? "is-negative" : "is-positive"}` });
     fill.style.height = `${Math.max(4, Math.min(100, Math.abs(row.value) / maxAbs * 100)).toFixed(1)}%`;
     fill.style.background = calendarHeatColor(series, row.value, maxAbs);
-    column.createDiv({ cls: "lifeos-calendar-bar-value", text: formatCalendarSeriesValue(row.value, series) });
-    column.createDiv({ cls: "lifeos-calendar-bar-label", text: row.label });
+    column.createDiv({ cls: "atom-calendar-bar-value", text: formatCalendarSeriesValue(row.value, series) });
+    column.createDiv({ cls: "atom-calendar-bar-label", text: row.label });
   }
 }
 
@@ -302,7 +302,7 @@ function renderCalendarDayCell(
   series: CalendarSeries,
   maxAbs: number,
   label: string,
-  cellClass = "lifeos-calendar-cell"
+  cellClass = "atom-calendar-cell"
 ): void {
   const value = bucket ? calendarSeriesValue(bucket, series) : 0;
   LifeOSUICore.renderHeatmapCell(container, {
@@ -312,8 +312,8 @@ function renderCalendarDayCell(
     background: calendarHeatColor(series, value, maxAbs),
     title: bucket ? calendarTooltip(bucket, series) : `${dayKey}: 无记录`,
     className: cellClass,
-    labelClassName: "lifeos-uicore-heatmap-cell-label lifeos-calendar-cell-label",
-    valueClassName: "lifeos-uicore-heatmap-cell-value lifeos-calendar-cell-value",
+    labelClassName: "atom-uicore-heatmap-cell-label atom-calendar-cell-label",
+    valueClassName: "atom-uicore-heatmap-cell-value atom-calendar-cell-value",
     hasData: Boolean(bucket && value !== 0),
     onClick: bucket && value !== 0 ? () => openCalendarBucketSource(context.app, bucket, series) : undefined
   });
@@ -327,26 +327,26 @@ function renderCalendarLegend(container: HTMLElement, days: ActivityDayBucket[],
       {
         label: "支出",
         maxValue: formatMoney(-maxExpense),
-        gradientClassName: "lifeos-calendar-gradient-expense lifeos-uicore-gradient-expense",
-        className: "lifeos-calendar-legend-item"
+        gradientClassName: "atom-calendar-gradient-expense atom-uicore-gradient-expense",
+        className: "atom-calendar-legend-item"
       },
       {
         label: "收入",
         maxValue: formatMoney(maxIncome),
-        gradientClassName: "lifeos-calendar-gradient-income lifeos-uicore-gradient-income",
-        className: "lifeos-calendar-legend-item"
+        gradientClassName: "atom-calendar-gradient-income atom-uicore-gradient-income",
+        className: "atom-calendar-legend-item"
       }
-    ], "lifeos-calendar-legend");
+    ], "atom-calendar-legend");
     return;
   }
   LifeOSUICore.renderGradientLegend(container, [
     {
       label: "专注",
       maxValue: formatSignedNumber(Math.max(0, ...days.map((day) => day.totalTime))),
-      gradientClassName: "lifeos-calendar-gradient-time lifeos-uicore-gradient-time",
-      className: "lifeos-calendar-legend-item"
+      gradientClassName: "atom-calendar-gradient-time atom-uicore-gradient-time",
+      className: "atom-calendar-legend-item"
     }
-  ], "lifeos-calendar-legend");
+  ], "atom-calendar-legend");
 }
 
 function calendarGrainOptions(scope: CalendarScope): Array<{ key: string; label: string }> {

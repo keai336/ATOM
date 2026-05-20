@@ -158,7 +158,9 @@ export class MarkdownParserRuntime {
         sourcePath: snapshot.path,
         blockId: node.blockId,
         line: node.line,
-        occurredAt: extractDate(rawForContracts, snapshot.path) ?? timestampFrom(readFrontmatter(snapshot.frontmatter, ["创建时间", "created", "createdAt"])),
+        occurredAt: (atomType === "bill" && value.billDate ? timestampFrom(value.billDate) : undefined)
+          ?? extractDate(rawForContracts, snapshot.path)
+          ?? timestampFrom(readFrontmatter(snapshot.frontmatter, ["创建时间", "created", "createdAt"])),
         text: withoutBlock,
         cleanText,
         displayText,
@@ -182,6 +184,7 @@ export class MarkdownParserRuntime {
   } | null {
     const frontmatter = snapshot.frontmatter;
     const rawValue = readFrontmatter(frontmatter, ["值", "value"]);
+    if (rawValue === undefined) return null;
     const related = arrayFromUnknown(readFrontmatter(frontmatter, ["关联", "related"]));
     const projects = arrayFromUnknown(readFrontmatter(frontmatter, ["项目", "projects", "project"]));
     const rawCategoryTags = readFrontmatter(frontmatter, ["标签", "category", "categories"]);

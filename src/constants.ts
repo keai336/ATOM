@@ -1,4 +1,4 @@
-export const PLUGIN_ID = "lifeos-indexeddb-runtime";
+export const PLUGIN_ID = "atom";
 export const INDEX_SCHEMA_VERSION = 4;
 export const PARSER_VERSION = "1.0.2";
 

@@ -16,7 +16,7 @@ describe("lifeos-script runner", () => {
     const context = testContext(store, container, {
       ui: {
         renderRoster(host: HTMLElement, spec: { items: unknown[] }) {
-          host.createDiv({ cls: "lifeos-uicore-roster", text: String(spec.items.length) });
+          host.createDiv({ cls: "atom-uicore-roster", text: String(spec.items.length) });
         }
       } as typeof LifeOSUICore
     });
@@ -30,7 +30,7 @@ const bills = await query.atoms({
 ui.renderRoster(container, { title: "大额支出追踪", items: bills, columns: [] });
 `, context);
 
-    assert.ok(container.findByClass("lifeos-uicore-roster"));
+    assert.ok(container.findByClass("atom-uicore-roster"));
     assert.equal(container.textContent.includes("1"), true);
   });
 
@@ -54,7 +54,7 @@ container.createDiv({ cls: "wallet-count", text: String(dataset.items.length) })
     const context = testContext(store, container, {
       chart: {
         createChart(host: HTMLElement) {
-          return host.createEl("canvas", { cls: "lifeos-chartjs-canvas" });
+          return host.createEl("canvas", { cls: "atom-chartjs-canvas" });
         }
       } as unknown as typeof ChartAdapter
     });
@@ -84,7 +84,7 @@ container.createDiv({ cls: "money", text: formatMoney(-12345.6) });
 
     await new ScriptBlockRunner().execute(`import x from "x";`, testContext(store, container));
 
-    assert.ok(container.findByClass("lifeos-script-error-panel"));
+    assert.ok(container.findByClass("atom-script-error-panel"));
     assert.match(container.textContent, /SecurityViolation/);
     assert.match(container.textContent, /import/);
   });
@@ -95,7 +95,7 @@ container.createDiv({ cls: "money", text: formatMoney(-12345.6) });
 
     await new ScriptBlockRunner().execute(`const = ;`, testContext(store, container));
 
-    assert.ok(container.findByClass("lifeos-script-error-panel"));
+    assert.ok(container.findByClass("atom-script-error-panel"));
     assert.match(container.textContent, /SyntaxError/);
   });
 
@@ -105,7 +105,7 @@ container.createDiv({ cls: "money", text: formatMoney(-12345.6) });
 
     await new ScriptBlockRunner().execute(`while (true) {}`, testContext(store, container));
 
-    assert.ok(container.findByClass("lifeos-script-error-panel"));
+    assert.ok(container.findByClass("atom-script-error-panel"));
     assert.match(container.textContent, /Timeout/);
   });
 
@@ -115,7 +115,7 @@ container.createDiv({ cls: "money", text: formatMoney(-12345.6) });
 
     await new ScriptBlockRunner().execute(" ".repeat(10 * 1024 + 1) + "x", testContext(store, container));
 
-    assert.ok(container.findByClass("lifeos-script-error-panel"));
+    assert.ok(container.findByClass("atom-script-error-panel"));
     assert.match(container.textContent, /10KB/);
   });
 
@@ -125,7 +125,7 @@ container.createDiv({ cls: "money", text: formatMoney(-12345.6) });
 
     await new ScriptBlockRunner().execute("   \n", testContext(store, container));
 
-    assert.ok(container.findByClass("lifeos-script-empty"));
+    assert.ok(container.findByClass("atom-script-empty"));
     assert.match(container.textContent, /空脚本/);
   });
 

@@ -65,12 +65,12 @@ export function renderObjectIdentityModule(container: HTMLElement, context: { ap
     count: profile.timeline?.length ?? 0,
     detail: object ? `${objectTypeLabel(object.objectType)} · ${object.supertag || "未标记"}` : "按选择器匹配"
   });
-  const head = body.createDiv({ cls: "lifeos-object-profile-head" });
-  const main = head.createDiv({ cls: "lifeos-object-profile-main" });
-  main.createDiv({ cls: "lifeos-object-profile-title", text: object?.name ?? "未命名对象" });
-  main.createDiv({ cls: "lifeos-object-profile-meta", text: object?.sourcePath ?? "无对象源文件" });
+  const head = body.createDiv({ cls: "atom-object-profile-head" });
+  const main = head.createDiv({ cls: "atom-object-profile-main" });
+  main.createDiv({ cls: "atom-object-profile-title", text: object?.name ?? "未命名对象" });
+  main.createDiv({ cls: "atom-object-profile-meta", text: object?.sourcePath ?? "无对象源文件" });
   if (object?.sourcePath) {
-    const source = head.createDiv({ cls: "lifeos-object-profile-source" });
+    const source = head.createDiv({ cls: "atom-object-profile-source" });
     ViewKit.renderSourceRef(context.app, source, {
       sourcePath: object.sourcePath,
       occurredAt: profile.timeline?.[0]?.occurredAt
@@ -89,11 +89,11 @@ export function renderConfigModule(container: HTMLElement, profile: ProfileActiv
     ViewKit.renderEmptyState(body, "暂无对象属性", "当前对象没有可展示的契约字段。");
     return;
   }
-  const grid = body.createDiv({ cls: "lifeos-property-grid" });
+  const grid = body.createDiv({ cls: "atom-property-grid" });
   for (const [key, value] of entries) {
-    const row = grid.createDiv({ cls: "lifeos-property-row" });
-    row.createDiv({ cls: "lifeos-property-key", text: key });
-    row.createDiv({ cls: "lifeos-property-value", text: value });
+    const row = grid.createDiv({ cls: "atom-property-row" });
+    row.createDiv({ cls: "atom-property-key", text: key });
+    row.createDiv({ cls: "atom-property-value", text: value });
   }
 }
 
@@ -108,8 +108,8 @@ export function renderProfileActivitySections(
     objectType: profile.object?.objectType,
     supertag: profile.object?.supertag
   });
-  const host = container.createDiv({ cls: "lifeos-profile-activity" });
-  host.createDiv({ cls: "lifeos-section-title", text: options.title });
+  const host = container.createDiv({ cls: "atom-profile-activity" });
+  host.createDiv({ cls: "atom-section-title", text: options.title });
   const identity = profile.object?.sourcePath ?? profile.object?.name ?? "unknown";
   const events = activity.filter((atom) => atom.atomType === "event");
   const transactions = activity.filter((atom) => atom.atomType === "bill");
@@ -181,7 +181,7 @@ export function renderFilterableAggregate(
   render: (body: HTMLElement, visible: ActivityFilterAtom[]) => void
 ): void {
   const filterHost = container.createDiv();
-  const body = container.createDiv({ cls: "lifeos-aggregate-body" });
+  const body = container.createDiv({ cls: "atom-aggregate-body" });
   ViewKit.renderFilterBar(filterHost, items, (visible) => {
     body.empty();
     render(body, visible);
@@ -254,7 +254,7 @@ export function renderBarChartModule(
 }
 
 export function renderProjectRankLists(container: HTMLElement, context: { app: App }, items: Array<Record<string, unknown>>): void {
-  const grid = container.createDiv({ cls: "lifeos-rank-grid" });
+  const grid = container.createDiv({ cls: "atom-rank-grid" });
   renderRankModule(grid, context, "投入排行", rankRows(items, "totalTime", {
     valueAsTime: true,
     meta: (item) => `${Number(item.eventCount ?? 0)} 个事件`
@@ -307,9 +307,9 @@ export function renderFilterableTimelineSection(
   context: { app: App },
   options: { title: string; emptyTitle: string; items: ActivityFilterAtom[]; storageKey: string; placeholder: string }
 ): void {
-  const shell = container.createDiv({ cls: "lifeos-filtered-module" });
+  const shell = container.createDiv({ cls: "atom-filtered-module" });
   const filterHost = shell.createDiv();
-  const body = shell.createDiv({ cls: "lifeos-activity-body" });
+  const body = shell.createDiv({ cls: "atom-activity-body" });
   const sourceItems = sortActivityByRecent(options.items);
   let visible = sourceItems;
 
@@ -320,7 +320,7 @@ export function renderFilterableTimelineSection(
       title: options.title,
       items: visible,
       detail: "独立筛选状态",
-      listClass: "lifeos-profile-timeline-list",
+      listClass: "atom-profile-timeline-list",
       pageSize: 50,
       emptyTitle: options.emptyTitle,
       emptyDetail: "当前事件筛选条件下没有匹配记录。",
@@ -349,10 +349,10 @@ export function renderFilterableTransactionSection(
   context: { app: App },
   options: { title: string; items: ActivityFilterAtom[]; storageKey: string; placeholder: string }
 ): void {
-  const shell = container.createDiv({ cls: "lifeos-filtered-module" });
+  const shell = container.createDiv({ cls: "atom-filtered-module" });
   const segmentHost = shell.createDiv();
   const filterHost = shell.createDiv();
-  const body = shell.createDiv({ cls: "lifeos-activity-body" });
+  const body = shell.createDiv({ cls: "atom-activity-body" });
   let segment = "all";
   const sourceItems = sortActivityByRecent(options.items);
   let visible = sourceItems;
@@ -416,7 +416,7 @@ export function renderTimelineModule(
     detail: "按最近活动排序",
     actionLabel: "导出 CSV",
     onAction: () => ViewKit.exportAtomsToCsv(ordered as AtomRecord[], exportFileName(title)),
-    listClass: "lifeos-profile-timeline-list",
+    listClass: "atom-profile-timeline-list",
     pageSize: 50,
     emptyTitle: "暂无事件",
     emptyDetail: "当前对象还没有关联事件。",
@@ -460,7 +460,7 @@ export function renderTransactionModule(
     detail: `合计 ${formatMoney(total)}`,
     actionLabel: "导出 CSV",
     onAction: () => ViewKit.exportAtomsToCsv(ordered as AtomRecord[], exportFileName(title)),
-    listClass: "lifeos-profile-transaction-list",
+    listClass: "atom-profile-transaction-list",
     pageSize: 50,
     emptyTitle: "暂无交易",
     emptyDetail: "当前对象还没有关联交易。",
@@ -532,10 +532,10 @@ export function renderDistributionRows(
       label,
       value: count,
       meta: `${total > 0 ? (count / total * 100).toFixed(0) : "0"}%`,
-      className: `lifeos-distribution-row ${className(label)}`
+      className: `atom-distribution-row ${className(label)}`
     })),
-    className: "lifeos-distribution-list",
-    chartClassName: "lifeos-distribution-chart",
+    className: "atom-distribution-list",
+    chartClassName: "atom-distribution-chart",
     height: Math.max(120, Math.min(240, entries.length * 28 + 36)),
     valueLabel: (value, row) => `${value} · ${row.meta ?? "0%"}`
   });

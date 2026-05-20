@@ -87,7 +87,7 @@ export function getDefaultAppActionTemplates(): AppActionTemplate[] {
           ""
         ];
         if (includeProfile) {
-          lines.push("```lifeos-view", "type: wallet-profile", "```", "");
+          lines.push("```atom-view", "type: wallet-profile", "```", "");
         }
         lines.push("## 说明", "", "- 这里记录这个钱包的用途、还款规则和别名。", "- 账单请使用“记一笔账”动作插入。", "");
         return lines.join("\n");
@@ -198,7 +198,7 @@ export function getDefaultAppActionTemplates(): AppActionTemplate[] {
       target: "editor",
       templateId: "living-cost:living-cost.view",
       fields: [field("showAdvanced", "显示高级参数", "checkbox", false, false)],
-      render: () => "```lifeos-view\ntype: living-cost\n```\n"
+      render: () => "```atom-view\ntype: living-cost\n```\n"
     },
     {
       id: "activity.diary-profile",
@@ -218,7 +218,7 @@ export function getDefaultAppActionTemplates(): AppActionTemplate[] {
       ],
       render: (values) => {
         const path = textValue(values.path, "");
-        const lines = ["```lifeos-view", "type: diary-profile"];
+        const lines = ["```atom-view", "type: diary-profile"];
         if (textValue(values.scope, "current") === "path" && path) lines.push(`path: ${path}`);
         lines.push("```", "");
         return lines.join("\n");

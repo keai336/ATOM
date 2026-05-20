@@ -47,7 +47,7 @@ export function registerWalletCollectionView(registry: ViewRegistry): void {
     const metrics = dataset.metrics ?? {};
     const prediction = predictionOptions(params);
 
-    renderAppCollectionBar(container, context, "lifeos-wallet-collection-bar", "lifeos-wallet-collection-chip");
+    renderAppCollectionBar(container, context, "atom-wallet-collection-bar", "atom-wallet-collection-chip");
     ViewKit.renderMetricCards(container, {
       钱包数: Number(metrics.wallets ?? dataset.items.length),
       当前余额: formatMoney(metrics.totalBalance ?? 0),
@@ -58,9 +58,9 @@ export function registerWalletCollectionView(registry: ViewRegistry): void {
     });
     renderPredictionHeader(container, metrics, futureBills, prediction);
 
-    const grid = container.createDiv({ cls: "lifeos-wallet-js-layout" });
-    const left = grid.createDiv({ cls: "lifeos-wallet-js-column is-bills" });
-    const right = grid.createDiv({ cls: "lifeos-wallet-js-column is-wallets" });
+    const grid = container.createDiv({ cls: "atom-wallet-js-layout" });
+    const left = grid.createDiv({ cls: "atom-wallet-js-column is-bills" });
+    const right = grid.createDiv({ cls: "atom-wallet-js-column is-wallets" });
     renderWalletUpcomingBills(left, context, futureBills, metrics);
     renderWalletOverview(right, context, items);
 
@@ -75,13 +75,13 @@ function renderPredictionHeader(
   bills: WalletBill[],
   options: PredictionOptions
 ): void {
-  const host = container.createDiv({ cls: "lifeos-wallet-prediction" });
-  const controls = host.createDiv({ cls: "lifeos-wallet-prediction-controls" });
+  const host = container.createDiv({ cls: "atom-wallet-prediction" });
+  const controls = host.createDiv({ cls: "atom-wallet-prediction-controls" });
   const dailyInput = renderNumberInput(controls, "日消费", options.dailyConsumption, 0, 1);
   const daysInput = renderNumberInput(controls, "预测天数", options.predictionDays, 1, 1);
   const safetyInput = renderNumberInput(controls, "安全水位", options.safetyLevel, 0, 100);
-  const result = host.createDiv({ cls: "lifeos-wallet-prediction-result" });
-  const chartHost = container.createDiv({ cls: "lifeos-wallet-prediction-chart" });
+  const result = host.createDiv({ cls: "atom-wallet-prediction-result" });
+  const chartHost = container.createDiv({ cls: "atom-wallet-prediction-chart" });
 
   const update = () => {
     const dailyConsumption = numberFromInput(dailyInput, options.dailyConsumption);
@@ -89,10 +89,10 @@ function renderPredictionHeader(
     const safetyLevel = numberFromInput(safetyInput, options.safetyLevel);
     const projected = projectWalletCollection(metrics, bills, { dailyConsumption, predictionDays, safetyLevel });
     result.empty();
-    result.createDiv({ cls: "lifeos-wallet-prediction-item", text: `预测期末余额 ${formatMoney(projected.projectedBalance)}` });
-    result.createDiv({ cls: "lifeos-wallet-prediction-item", text: `预测可用额度 ${formatMoney(projected.projectedAvailableCredit)}` });
-    result.createDiv({ cls: "lifeos-wallet-prediction-item", text: `可支撑 ${projected.sustainableDays} 天` });
-    result.createDiv({ cls: `lifeos-wallet-prediction-item ${projected.isBelowSafety ? "is-warning" : ""}`, text: projected.depletionText });
+    result.createDiv({ cls: "atom-wallet-prediction-item", text: `预测期末余额 ${formatMoney(projected.projectedBalance)}` });
+    result.createDiv({ cls: "atom-wallet-prediction-item", text: `预测可用额度 ${formatMoney(projected.projectedAvailableCredit)}` });
+    result.createDiv({ cls: "atom-wallet-prediction-item", text: `可支撑 ${projected.sustainableDays} 天` });
+    result.createDiv({ cls: `atom-wallet-prediction-item ${projected.isBelowSafety ? "is-warning" : ""}`, text: projected.depletionText });
     chartHost.empty();
     renderPredictionChart(chartHost, metrics, bills, { dailyConsumption, predictionDays, safetyLevel });
   };
@@ -101,10 +101,10 @@ function renderPredictionHeader(
 }
 
 function renderNumberInput(container: HTMLElement, label: string, value: number, min: number, step: number): HTMLInputElement {
-  const wrap = container.createDiv({ cls: "lifeos-wallet-prediction-field" });
-  wrap.createEl("span", { cls: "lifeos-wallet-prediction-label", text: label });
+  const wrap = container.createDiv({ cls: "atom-wallet-prediction-field" });
+  wrap.createEl("span", { cls: "atom-wallet-prediction-label", text: label });
   const input = wrap.createEl("input", {
-    cls: "lifeos-wallet-prediction-input",
+    cls: "atom-wallet-prediction-input",
     attr: { type: "number", min: String(min), step: String(step), value: String(value) }
   }) as HTMLInputElement;
   input.value = String(value);
@@ -123,7 +123,7 @@ function renderPredictionChart(
     count: points.length,
     detail: `日消费 ${formatMoney(options.dailyConsumption)} · 预测 ${options.predictionDays} 天`,
     height: 230,
-    className: "lifeos-wallet-forecast-chart",
+    className: "atom-wallet-forecast-chart",
     points,
     series: [
       { key: "balance", label: "预测余额", radius: 2, hitRadius: 12, fill: true, tension: 0.28 }
@@ -243,29 +243,29 @@ function renderWalletUpcomingBills(
     ViewKit.renderEmptyState(body, "近期无待办账单", "当前钱包集合没有未来还款或入账提醒。");
     return;
   }
-  const list = body.createDiv({ cls: "lifeos-bill-list lifeos-wallet-bill-list" });
+  const list = body.createDiv({ cls: "atom-bill-list atom-wallet-bill-list" });
   for (const group of groups.slice(0, 50)) {
     const amount = Number(group.value ?? 0);
-    const row = list.createDiv({ cls: "lifeos-bill-row lifeos-wallet-bill-row" });
+    const row = list.createDiv({ cls: "atom-bill-row atom-wallet-bill-row" });
     row.setAttribute("title", billGroupTooltip(group));
     if (group.sourcePath) ViewKit.bindSourceOpen(context.app, row, { sourcePath: group.sourcePath, line: group.line });
-    row.createDiv({ cls: "lifeos-bill-date", text: formatShortDate(group.date) });
-    const main = row.createDiv({ cls: "lifeos-bill-main" });
+    row.createDiv({ cls: "atom-bill-date", text: formatShortDate(group.date) });
+    const main = row.createDiv({ cls: "atom-bill-main" });
     renderBillGroupTitle(main, context, group);
     renderWalletLink(main, context, group);
     row.createDiv({
-      cls: `lifeos-bill-amount ${amount >= 0 ? "is-income" : "is-expense"}`,
+      cls: `atom-bill-amount ${amount >= 0 ? "is-income" : "is-expense"}`,
       text: formatMoney(amount)
     });
     if (group.sourcePath) {
-      const source = row.createDiv({ cls: "lifeos-bill-source" });
+      const source = row.createDiv({ cls: "atom-bill-source" });
       ViewKit.renderSourceRef(context.app, source, { sourcePath: group.sourcePath, line: group.line });
     }
   }
 }
 
 function renderBillGroupTitle(container: HTMLElement, context: { app: App }, group: WalletBillGroup): void {
-  const title = container.createDiv({ cls: "lifeos-bill-title" });
+  const title = container.createDiv({ cls: "atom-bill-title" });
   const bill = group.bills[0];
   if (!bill || group.bills.length > 1) {
     title.textContent = `${group.bills.length}笔账单`;
@@ -275,12 +275,12 @@ function renderBillGroupTitle(container: HTMLElement, context: { app: App }, gro
 }
 
 function renderWalletLink(container: HTMLElement, context: { app: App }, group: WalletBillGroup): void {
-  const meta = container.createDiv({ cls: "lifeos-bill-meta" });
+  const meta = container.createDiv({ cls: "atom-bill-meta" });
   LifeOSUICore.renderOpenableText(meta, {
     app: context.app,
     text: group.wallet,
     sourcePath: openableWalletPath(group),
-    className: "lifeos-bill-wallet-link"
+    className: "atom-bill-wallet-link"
   });
 }
 

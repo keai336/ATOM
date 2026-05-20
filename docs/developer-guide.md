@@ -1,4 +1,4 @@
-# LifeOS IndexedDB Runtime Developer Guide
+# atom Developer Guide
 
 This guide documents the v1.0 extension surface and internal architecture.
 
@@ -123,7 +123,7 @@ ViewKit.renderRecordList(list, {
 
 Built-in `bill` and `event` atoms are only built-in presets. They have the same architectural status as future custom atom types, so app contracts own their interpretation and ViewCore owns only their display surface.
 
-The current event best-practice baseline is `lifeos-indexeddb-runtime@1.1.0-alpha.22` with `PARSER_VERSION = 1.0.1`. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
+The current event best-practice baseline is `atom@1.1.0-alpha.22` with `PARSER_VERSION = 1.0.1`. The legacy plugin id remains `lifeos-indexeddb-runtime` for compatibility. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
 
 ## App Package Organization
 

@@ -1,6 +1,6 @@
-# LifeOS IndexedDB Runtime
+# atom
 
-LifeOS IndexedDB Runtime is an Obsidian plugin that indexes LifeOS Markdown into a local rebuildable IndexedDB cache and renders finance, wallet, people, project, task, activity, calendar, and diagnostics views through `lifeos-view` blocks.
+atom is an Obsidian plugin that indexes Markdown into a local rebuildable IndexedDB cache and renders finance, wallet, people, project, task, activity, calendar, and diagnostics views through `atom-view` blocks. The legacy `lifeos-view` block still works for compatibility.
 
 ## Architecture
 
@@ -22,21 +22,21 @@ Copy these files into `.obsidian/plugins/lifeos-indexeddb-runtime/`:
 - `main.js`
 - `styles.css`
 
-Enable the plugin in Obsidian. The plugin is mobile-capable and has `isDesktopOnly: false`.
+Enable the plugin in Obsidian. The visible brand is atom; the legacy plugin folder stays `lifeos-indexeddb-runtime` for compatibility. The plugin is mobile-capable and has `isDesktopOnly: false`.
 
 ## Quick Start
 
-1. Run **LifeOS: rebuild index**.
+1. Run **atom: rebuild index**.
 2. Insert a view block:
 
 ````
-```lifeos-view
+```atom-view
 wallet-collection
 ```
 ````
 
-3. Open **LifeOS: open diagnostics** to confirm source, atom, object, extension, and projection counts.
-4. Open **LifeOS: open contract explorer** to inspect contract bindings/resources/views/templates/docs.
+3. Open **atom: open diagnostics** to confirm source, atom, object, extension, and projection counts.
+4. Open **atom: open app map** to inspect contract bindings/resources/views/templates/docs.
 
 ## App Package Folder
 
@@ -50,15 +50,16 @@ The setting value is stored as `<plugin-dir>/apps`, so the path follows the plug
 
 ## Commands
 
-- **LifeOS: rebuild index**
-- **LifeOS: clear index**
-- **LifeOS: reindex current file**
-- **LifeOS: open diagnostics**
-- **LifeOS: open contract explorer**
-- **LifeOS: insert contract template**
-- **LifeOS: insert contract view**
-- **LifeOS: create contract object note**
-- **LifeOS: export index snapshot manifest**
+- **atom: rebuild index**
+- **atom: clear index**
+- **atom: reindex current file**
+- **atom: open diagnostics**
+- **atom: open app map**
+- **atom: insert contract template**
+- **atom: insert contract view**
+- **atom: insert action**
+- **atom: create contract object note**
+- **atom: export index snapshot manifest**
 
 ## Documentation
 
@@ -77,4 +78,4 @@ npm test
 npm run release:prepare
 ```
 
-Release output is written to `dist/lifeos-indexeddb-runtime/`.
+Release output is written to `dist/atom/`.

@@ -101,8 +101,8 @@ function renderEmotionTrend(container: HTMLElement, context: { app: App }, items
     title: "情绪趋势",
     count: byDay.length,
     detail: "当日情绪与 E-I 累积",
-    className: "lifeos-emotion-chart",
-    svgClassName: "lifeos-emotion-svg",
+    className: "atom-emotion-chart",
+    svgClassName: "atom-emotion-svg",
     points: series.map((point) => ({
       key: point.day,
       label: point.day,
@@ -115,20 +115,20 @@ function renderEmotionTrend(container: HTMLElement, context: { app: App }, items
       valueLabel: formatSignedNumber,
       domain: { min: -3, max: 3 },
       ticks: [-3, -2, -1, 0, 1, 2, 3],
-      lineClassName: "lifeos-emotion-line is-daily",
-      pointClassName: "lifeos-emotion-point is-daily",
-      axisLabelClassName: "lifeos-emotion-axis is-daily",
+      lineClassName: "atom-emotion-line is-daily",
+      pointClassName: "atom-emotion-point is-daily",
+      axisLabelClassName: "atom-emotion-axis is-daily",
       radius: 5
     },
     rightAxis: {
       label: "E-I 累积评分",
       valueLabel: formatSignedNumber,
-      lineClassName: "lifeos-emotion-line is-ei",
-      pointClassName: "lifeos-emotion-point is-ei",
-      axisLabelClassName: "lifeos-emotion-axis is-ei",
+      lineClassName: "atom-emotion-line is-ei",
+      pointClassName: "atom-emotion-point is-ei",
+      axisLabelClassName: "atom-emotion-axis is-ei",
       radius: 4
     },
-    gridLineClassName: (value) => value === 0 ? "lifeos-emotion-gridline is-zero" : "lifeos-emotion-gridline",
+    gridLineClassName: (value) => value === 0 ? "atom-emotion-gridline is-zero" : "atom-emotion-gridline",
     pointLabel: (point, axis) => axis === "left"
       ? `${point.label ?? point.key} 当日情绪 ${formatSignedNumber(point.leftValue)} (${Number(point.meta?.count ?? 0)} 条)`
       : `${point.label ?? point.key} E-I 累积评分 ${formatSignedNumber(point.rightValue)}`
@@ -164,7 +164,7 @@ function buildEmotionSeries(days: ActivityDayBucket[]): EmotionPoint[] {
 function renderEmotionSummary(container: HTMLElement, points: EmotionPoint[]): void {
   const averages = points.map((point) => point.average);
   const current = points.at(-1)?.cumulative ?? 0;
-  const summary = container.createDiv({ cls: "lifeos-emotion-summary" });
+  const summary = container.createDiv({ cls: "atom-emotion-summary" });
   renderEmotionStat(summary, "情绪记录数", String(points.reduce((total, point) => total + point.count, 0)), "");
   renderEmotionStat(summary, "当前 E-I", formatSignedNumber(current), current >= 0 ? "is-positive" : "is-negative");
   renderEmotionStat(summary, "最高情绪", formatSignedNumber(Math.max(...averages)), "is-positive");
@@ -172,8 +172,8 @@ function renderEmotionSummary(container: HTMLElement, points: EmotionPoint[]): v
 }
 
 function renderEmotionStat(container: HTMLElement, label: string, value: string, cls: string): void {
-  const stat = container.createDiv({ cls: `lifeos-emotion-stat ${cls}`.trim() });
-  stat.createDiv({ cls: "lifeos-emotion-stat-value", text: value });
-  stat.createDiv({ cls: "lifeos-emotion-stat-label", text: label });
+  const stat = container.createDiv({ cls: `atom-emotion-stat ${cls}`.trim() });
+  stat.createDiv({ cls: "atom-emotion-stat-value", text: value });
+  stat.createDiv({ cls: "atom-emotion-stat-label", text: label });
 }
 

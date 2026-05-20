@@ -115,26 +115,26 @@ function renderUpcomingBillsModule(container: HTMLElement, context: { app: App }
     ViewKit.renderEmptyState(body, "近期无待办账单", "当前钱包没有未来账单或还款提醒。");
     return;
   }
-  const list = body.createDiv({ cls: "lifeos-bill-list" });
+  const list = body.createDiv({ cls: "atom-bill-list" });
   for (const bill of sortWalletBillsByDate(bills)) {
     const amount = Number(bill.value ?? 0);
-    const row = list.createDiv({ cls: "lifeos-bill-row" });
+    const row = list.createDiv({ cls: "atom-bill-row" });
     if (bill.sourcePath) {
       ViewKit.bindSourceOpen(context.app, row, {
         sourcePath: bill.sourcePath,
         line: bill.line
       });
     }
-    row.createDiv({ cls: "lifeos-bill-date", text: formatShortDate(bill.date) });
-    const main = row.createDiv({ cls: "lifeos-bill-main" });
+    row.createDiv({ cls: "atom-bill-date", text: formatShortDate(bill.date) });
+    const main = row.createDiv({ cls: "atom-bill-main" });
     renderBillTitle(main, context, bill);
-    main.createDiv({ cls: "lifeos-bill-meta", text: [bill.type, bill.date].filter(Boolean).join(" · ") });
+    main.createDiv({ cls: "atom-bill-meta", text: [bill.type, bill.date].filter(Boolean).join(" · ") });
     row.createDiv({
-      cls: `lifeos-bill-amount ${amount >= 0 ? "is-income" : "is-expense"}`,
+      cls: `atom-bill-amount ${amount >= 0 ? "is-income" : "is-expense"}`,
       text: formatMoney(amount)
     });
     if (bill.sourcePath) {
-      const source = row.createDiv({ cls: "lifeos-bill-source" });
+      const source = row.createDiv({ cls: "atom-bill-source" });
       ViewKit.renderSourceRef(context.app, source, {
         sourcePath: bill.sourcePath,
         line: bill.line,
@@ -145,7 +145,7 @@ function renderUpcomingBillsModule(container: HTMLElement, context: { app: App }
 }
 
 function renderBillTitle(container: HTMLElement, context: { app: App }, bill: WalletBill): void {
-  const title = container.createDiv({ cls: "lifeos-bill-title" });
+  const title = container.createDiv({ cls: "atom-bill-title" });
   ViewKit.renderDisplayParts(context.app, title, bill.displayParts ?? [], String(bill.displayText ?? bill.description ?? "未命名账单"));
 }
 
@@ -162,8 +162,8 @@ function renderWalletTransactionSection(container: HTMLElement, context: { app: 
   const transactions = atomsToViewItems(profile.transactions ?? [], {
     hideSelfLinks: [profile.object?.sourcePath, profile.object?.name]
   });
-  const host = container.createDiv({ cls: "lifeos-wallet-transactions" });
-  host.createDiv({ cls: "lifeos-section-title", text: "交易明细" });
+  const host = container.createDiv({ cls: "atom-wallet-transactions" });
+  host.createDiv({ cls: "atom-section-title", text: "交易明细" });
   const identity = profile.object?.sourcePath ?? profile.object?.name ?? "unknown";
   renderFilterableTransactionSection(host, context, {
     title: "全部交易",

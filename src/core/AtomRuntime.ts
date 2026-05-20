@@ -30,7 +30,7 @@ export interface RuntimeStatus {
   queue: IndexerQueueState | null;
 }
 
-export class LifeOSRuntime {
+export class AtomRuntime {
   private static readonly LAZY_BACKGROUND_FLUSH_MS = 5000;
   store!: IndexStore;
   storeBackend: "indexeddb" | "memory" = "memory";
@@ -655,11 +655,11 @@ export class LifeOSRuntime {
     this.lazyFlushTimer = setTimeout(() => {
       this.lazyFlushTimer = null;
       void this.flushDirtySourceFiles("lazy-background");
-    }, LifeOSRuntime.LAZY_BACKGROUND_FLUSH_MS);
+    }, AtomRuntime.LAZY_BACKGROUND_FLUSH_MS);
     this.recordTrace({
       scope: "dirty",
       event: "flush.scheduled",
-      details: { pending: this.dirtySourceFiles.size, delayMs: LifeOSRuntime.LAZY_BACKGROUND_FLUSH_MS }
+      details: { pending: this.dirtySourceFiles.size, delayMs: AtomRuntime.LAZY_BACKGROUND_FLUSH_MS }
     });
   }
 

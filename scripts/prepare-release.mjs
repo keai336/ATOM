@@ -5,8 +5,9 @@ import path from "node:path";
 import process from "node:process";
 
 const root = process.cwd();
-const distDir = path.join(root, "dist", "lifeos-indexeddb-runtime");
-const zipPath = path.join(root, "dist", `lifeos-indexeddb-runtime-${readPackageVersion()}.zip`);
+const packageName = readPackageName();
+const distDir = path.join(root, "dist", packageName);
+const zipPath = path.join(root, "dist", `${packageName}-${readPackageVersion()}.zip`);
 const requiredFiles = ["manifest.json", "main.js", "styles.css"];
 const optionalFiles = ["package.json"];
 const appsSourceDir = path.join(root, "src", "apps");
@@ -67,6 +68,11 @@ function shouldSkipAppFile(candidate) {
 function readPackageVersion() {
   const packageJson = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
   return String(packageJson.version ?? "0.0.0").trim();
+}
+
+function readPackageName() {
+  const packageJson = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+  return String(packageJson.name ?? "package").trim() || "package";
 }
 
 async function createZip(sourceDir, destinationPath) {

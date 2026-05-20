@@ -95,8 +95,8 @@ function renderDiaryProfile(
   renderDiaryRelatedStrip(context, container, sourcePath, items, relatedSources);
 
   const filterHost = container.createDiv();
-  const dashboard = container.createDiv({ cls: "lifeos-diary-dashboard" });
-  const columns = container.createDiv({ cls: "lifeos-diary-columns" });
+  const dashboard = container.createDiv({ cls: "atom-diary-dashboard" });
+  const columns = container.createDiv({ cls: "atom-diary-columns" });
   const storageKey = `diary-profile:${sourcePath}`;
 
   const renderVisible = (visible: ActivityFilterAtom[]) => {
@@ -150,17 +150,17 @@ function renderDiaryRelatedStrip(
     }
   }
 
-  const strip = container.createDiv({ cls: "lifeos-diary-related" });
-  strip.createDiv({ cls: "lifeos-diary-related-label", text: "今日变动" });
-  const list = strip.createDiv({ cls: "lifeos-diary-related-list" });
+  const strip = container.createDiv({ cls: "atom-diary-related" });
+  strip.createDiv({ cls: "atom-diary-related-label", text: "今日变动" });
+  const list = strip.createDiv({ cls: "atom-diary-related-list" });
   const rows = [...related.values()].slice(0, 24);
   if (!rows.length) {
-    list.createDiv({ cls: "lifeos-diary-related-empty", text: "暂无今日变动" });
+    list.createDiv({ cls: "atom-diary-related-empty", text: "暂无今日变动" });
     return;
   }
   for (const row of rows) {
     const link = list.createEl("button", {
-      cls: "lifeos-diary-related-item",
+      cls: "atom-diary-related-item",
       text: row.label
     });
     link.addEventListener("click", () => {
@@ -190,17 +190,17 @@ function renderDiaryDashboard(
 }
 
 function renderDiaryKpi(container: HTMLElement, label: string, value: string, detail: string, tooltip = ""): void {
-  const card = container.createDiv({ cls: "lifeos-diary-kpi", attr: tooltip ? { title: tooltip } : undefined });
-  card.createDiv({ cls: "lifeos-diary-kpi-value", text: value });
-  card.createDiv({ cls: "lifeos-diary-kpi-label", text: label });
-  card.createDiv({ cls: "lifeos-diary-kpi-detail", text: detail });
+  const card = container.createDiv({ cls: "atom-diary-kpi", attr: tooltip ? { title: tooltip } : undefined });
+  card.createDiv({ cls: "atom-diary-kpi-value", text: value });
+  card.createDiv({ cls: "atom-diary-kpi-label", text: label });
+  card.createDiv({ cls: "atom-diary-kpi-detail", text: detail });
 }
 
 function renderDiaryColumns(context: { app: App }, container: HTMLElement, items: ActivityFilterAtom[]): void {
   const events = items.filter((atom) => atom.atomType === "event");
   const bills = items.filter((atom) => atom.atomType === "bill");
-  const left = container.createDiv({ cls: "lifeos-diary-column" });
-  const right = container.createDiv({ cls: "lifeos-diary-column" });
+  const left = container.createDiv({ cls: "atom-diary-column" });
+  const right = container.createDiv({ cls: "atom-diary-column" });
   renderTimelineModule(context, left, "日记事件", events as never);
   renderTransactionModule(context, right, "日记账单", bills as never);
 }

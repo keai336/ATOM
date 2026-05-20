@@ -14,7 +14,7 @@ export class ScriptBlockRunner {
 
   async execute(code: string, context: ScriptContext): Promise<void> {
     context.container.empty();
-    context.container.addClass("lifeos-script");
+    context.container.addClass("lifeos-script"); context.container.addClass("atom-script");
     if (!code.trim()) {
       renderScriptEmptyState(context.container);
       return;

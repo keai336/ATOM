@@ -102,7 +102,7 @@ export function registerProjectCompassView(
 }
 
 function renderProjectDistributions(container: HTMLElement, items: Array<Record<string, unknown>>): void {
-  const grid = container.createDiv({ cls: "lifeos-distribution-grid" });
+  const grid = container.createDiv({ cls: "atom-distribution-grid" });
   renderStatusDistribution(grid, items);
   renderProgressDistribution(grid, items);
 }
@@ -162,10 +162,10 @@ function renderDistributionRows(
       label,
       value: count,
       meta: `${total > 0 ? (count / total * 100).toFixed(0) : "0"}%`,
-      className: `lifeos-distribution-row ${className(label)}`
+      className: `atom-distribution-row ${className(label)}`
     })),
-    className: "lifeos-distribution-list",
-    chartClassName: "lifeos-distribution-chart",
+    className: "atom-distribution-list",
+    chartClassName: "atom-distribution-chart",
     height: Math.max(120, Math.min(240, entries.length * 28 + 36)),
     valueLabel: (value, row) => `${value} · ${row.meta ?? "0%"}`
   });

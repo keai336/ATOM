@@ -13,7 +13,7 @@ import type {
   LifeOSApplicationContractDefinition
 } from "./contracts/application-contracts";
 import type { ContractDefinition } from "./contracts/contract-registry";
-import type { LifeOSRuntime } from "./core/LifeOSRuntime";
+import type { AtomRuntime } from "./core/AtomRuntime";
 import type { IndexStore } from "./index/index-store";
 import type { ProjectionDefinition } from "./projection/projection-engine";
 import type { AtomTypeDefinition, ObjectTypeDefinition } from "./parser/registries";
@@ -33,11 +33,11 @@ export type ReadonlyIndexStore = Pick<IndexStore,
   | "stats"
 >;
 
-export interface LifeOSExtensionAPI {
+export interface AtomExtensionAPI {
   readonly consumers: LifeOSConsumers;
   readonly store: ReadonlyIndexStore;
-  readonly contracts: LifeOSApplicationContractAPI;
-  readonly appPackages: LifeOSAppPackageAPI;
+  readonly contracts: AtomApplicationContractAPI;
+  readonly appPackages: AtomAppPackageAPI;
   registerAtomType(definition: AtomTypeDefinition): () => void;
   registerObjectType(definition: ObjectTypeDefinition): () => void;
   registerContract(definition: ContractDefinition): () => void;
@@ -49,7 +49,7 @@ export interface LifeOSExtensionAPI {
   diagnostics(): Promise<DiagnosticsSnapshot>;
 }
 
-export interface LifeOSApplicationContractAPI {
+export interface AtomApplicationContractAPI {
   list(): LifeOSApplicationContractDefinition[];
   get(id: string): LifeOSApplicationContractDefinition | null;
   resources(id?: string): ContractResourceStatus[];
@@ -58,7 +58,7 @@ export interface LifeOSApplicationContractAPI {
   renderTemplate(templateId: string, params?: Record<string, unknown>): Promise<string>;
 }
 
-export interface LifeOSAppPackageAPI {
+export interface AtomAppPackageAPI {
   list(): AppPackageManifest[];
   get(id: string): AppPackageManifest | null;
   templates(appId?: string): AppPackageTemplateRef[];
@@ -67,13 +67,13 @@ export interface LifeOSAppPackageAPI {
   graph(appId?: string): AppPackageGraph;
 }
 
-export function createLifeOSExtensionAPI(runtime: LifeOSRuntime): LifeOSExtensionAPI {
+export function createAtomExtensionAPI(runtime: AtomRuntime): AtomExtensionAPI {
   const ensureStarted = async () => {
     if (!runtime.status().started) await runtime.start();
   };
   const startedRuntime = () => {
     if (!runtime.status().started) {
-      throw new Error("LifeOS runtime is not started yet. Call rebuildIndex() or wait for Obsidian layout ready.");
+      throw new Error("Atom runtime is not started yet. Call rebuildIndex() or wait for Obsidian layout ready.");
     }
     return runtime;
   };
@@ -108,7 +108,7 @@ export function createLifeOSExtensionAPI(runtime: LifeOSRuntime): LifeOSExtensio
   };
 }
 
-function createAppPackageAPI(runtime: LifeOSRuntime): LifeOSAppPackageAPI {
+function createAppPackageAPI(runtime: AtomRuntime): AtomAppPackageAPI {
   return {
     list: () => runtime.appPackages.list(),
     get: (id) => runtime.appPackages.get(id),
@@ -119,7 +119,7 @@ function createAppPackageAPI(runtime: LifeOSRuntime): LifeOSAppPackageAPI {
   };
 }
 
-function createContractAPI(runtime: LifeOSRuntime): LifeOSApplicationContractAPI {
+function createContractAPI(runtime: AtomRuntime): AtomApplicationContractAPI {
   return {
     list: () => runtime.applicationContracts.list(),
     get: (id) => runtime.applicationContracts.get(id),
@@ -144,3 +144,12 @@ function createReadonlyStore(store: IndexStore): ReadonlyIndexStore {
     stats: () => store.stats()
   };
 }
+
+// ==========================================
+// 向下兼容别名 (Backward-Compatibility Aliases)
+// ==========================================
+export type LifeOSExtensionAPI = AtomExtensionAPI;
+export type LifeOSApplicationContractAPI = AtomApplicationContractAPI;
+export type LifeOSAppPackageAPI = AtomAppPackageAPI;
+export const createLifeOSExtensionAPI = createAtomExtensionAPI;
+

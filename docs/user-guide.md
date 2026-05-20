@@ -1,16 +1,16 @@
-# LifeOS IndexedDB Runtime User Guide
+# atom User Guide
 
-This guide describes the runtime as implemented in the `1.1.0-alpha.22` line.
+This guide describes the atom runtime as implemented in the `1.1.0-alpha.36` line.
 
 ## Quick Start
 
 1. Copy `main.js`, `manifest.json`, and `styles.css` into `.obsidian/plugins/lifeos-indexeddb-runtime/`.
-2. Enable **LifeOS IndexedDB Runtime** in Obsidian community plugins.
-3. Run **LifeOS: rebuild index** once.
+2. Enable **atom** in Obsidian community plugins. The plugin folder still uses the legacy id for compatibility.
+3. Run **atom: rebuild index** once.
 4. Insert a view block:
 
 ````
-```lifeos-view
+```atom-view
 wallet-collection
 ```
 ````
@@ -33,7 +33,7 @@ ExtensionRecord: business attributes attached to atoms or objects
 ProjectionRecord: aggregate cache
   -> Consumers
 ViewRegistry + UICore + ViewKit
-DOM rendered in lifeos-view blocks
+DOM rendered in atom-view blocks
 ```
 
 Only two built-in atom primitives exist:
@@ -89,7 +89,7 @@ Wallet behavior follows the M3.2 contract:
 
 ## Views
 
-Common `lifeos-view` entries:
+Common `atom-view` entries:
 
 ```text
 wallet-collection
@@ -124,7 +124,7 @@ Recommended event writing examples are documented in [事件最佳写法](./apps
 Use parameters with `key: value` lines:
 
 ````
-```lifeos-view
+```atom-view
 wallet-profile
 path: 03 人物/钱包/Main Card.md
 debug: true
@@ -157,21 +157,21 @@ Those micro components render with lightweight DOM/CSS so large collection pages
 Use `bill-heatmap` before writing custom JavaScript. Change only `kind`, `tags`, `link`, and optionally `measure`.
 
 ````markdown
-```lifeos-view
+```atom-view
 type: bill-heatmap
 kind: 账单
 tags: 零食
 measure: amount
 ```
 
-```lifeos-view
+```atom-view
 type: bill-heatmap
 kind: 专注
 tags: 零食,!记账
 measure: time
 ```
 
-```lifeos-view
+```atom-view
 type: bill-heatmap
 kind: 全部
 link: 04 项目/FSWB.md
@@ -197,7 +197,7 @@ columns: displayText, value.amount, sourcePath
 Finance suite entry:
 
 ````markdown
-```lifeos-view
+```atom-view
 type: finance-suite
 ```
 ````
@@ -216,21 +216,21 @@ Finance tag convention:
 
 Commands:
 
-- **LifeOS: rebuild index**
-- **LifeOS: clear index**
-- **LifeOS: reindex current file**
-- **LifeOS: open diagnostics**
-- **LifeOS: insert app action**
-- **LifeOS: insert contract view**
+- **atom: rebuild index**
+- **atom: clear index**
+- **atom: reindex current file**
+- **atom: open diagnostics**
+- **atom: insert action**
+- **atom: insert contract view**
 
 Settings:
 
-- Quick actions: open the LifeOS action wizard, create a wallet, insert the current diary profile, or open the app center.
+- Quick actions: open the atom action wizard, create a wallet, insert the current diary profile, or open the app center.
 - App center: shows app capabilities and action buttons before low-level diagnostics.
 - Status overview: shows whether the runtime is active, pending index work, and warning counts.
 - Advanced settings: contains batch size, background indexing, debug mode, external app packages, diagnostics, and contract/template tables.
 
-Use **LifeOS: insert app action** or the settings button **插入 LifeOS 动作** for common work. The default wizard shows actions such as 新建钱包, 记一笔账, 记录订阅/生活成本, 记录事件, 插入生活成本视图, and 插入日记画像. Advanced and developer tabs keep the original template insertion surface available.
+Use **atom: insert action** or the settings button **插入 atom 动作** for common work. The default wizard shows actions such as 新建钱包, 记一笔账, 记录订阅/生活成本, 记录事件, 插入生活成本视图, and 插入日记画像. Advanced and developer tabs keep the original template insertion surface available.
 
 ## External App Packages
 
@@ -246,12 +246,12 @@ External app packages are maintenance assets, not user notes. Keep them under th
       finance-suite/
 ```
 
-Do not create a new root-level `lifeos-apps/` folder for normal use. The old `lifeos-apps` setting value is automatically normalized to `<plugin-dir>/apps`. Markdown files inside `.obsidian/` are excluded from LifeOS business indexing, so app package README files and templates do not become bill/event atoms.
+Do not create a new root-level `lifeos-apps/` folder for normal use. The old `lifeos-apps` setting value is automatically normalized to `<plugin-dir>/apps`. Markdown files inside `.obsidian/` are excluded from atom business indexing, so app package README files and templates do not become bill/event atoms.
 
 ## Troubleshooting
 
 - Empty view: check the view name and required object/frontmatter supertags.
-- Old data: run **LifeOS: rebuild index**.
+- Old data: run **atom: rebuild index**.
 - Slow wallet collection: open `wallet-collection` with `debug: true` and inspect projection/query/render telemetry.
 - Wrong credit numbers: check whether records are ordinary spending, `#贷款`, `MULTI`, or explicit repayment records.
 - Mobile layout issue: verify `styles.css` is deployed with `main.js` and `manifest.json`.

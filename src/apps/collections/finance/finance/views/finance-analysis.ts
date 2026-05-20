@@ -97,7 +97,7 @@ export function registerFinanceAnalysisView(
       await LifeOSUICore.renderPageStack(container, {
         modules: [
           {
-            className: "lifeos-finance-analysis-shell",
+            className: "atom-finance-analysis-shell",
             render: async (host) => {
               renderFinanceAnalysisPage(host, context, analysis, state, rerender);
             }
@@ -120,7 +120,7 @@ function renderFinanceAnalysisPage(
   const overview = analysis.overview;
   const window = { startDate: state.startDate, endDate: state.endDate };
 
-  renderAppCollectionBar(container, context, "lifeos-finance-collection-bar", "lifeos-finance-collection-chip");
+  renderAppCollectionBar(container, context, "atom-finance-collection-bar", "atom-finance-collection-chip");
 
   ViewKit.renderMetricCards(container, {
     收入: formatMoney(overview.metrics?.income ?? 0),
@@ -136,10 +136,10 @@ function renderFinanceAnalysisPage(
   });
   renderDateRangeControls(controls, state, rerender);
 
-  const drillRegion = container.createDiv({ cls: "lifeos-finance-drill-region" });
+  const drillRegion = container.createDiv({ cls: "atom-finance-drill-region" });
   const renderDrillRegion = () => {
     drillRegion.empty();
-    const chartGrid = drillRegion.createDiv({ cls: "lifeos-finance-pie-grid" });
+    const chartGrid = drillRegion.createDiv({ cls: "atom-finance-pie-grid" });
     renderFinanceDrillPanel(chartGrid, context, "expense", "支出分析", state, rows, renderDrillRegion);
     renderFinanceDrillPanel(chartGrid, context, "income", "收入分析", state, rows, renderDrillRegion);
     renderFinanceSelectedDetail(drillRegion, context, state, rows);
@@ -150,12 +150,12 @@ function renderFinanceAnalysisPage(
 }
 
 function renderDateRangeControls(container: HTMLElement, state: FinanceAnalysisState, rerender: () => Promise<void>): void {
-  const controls = container.createDiv({ cls: "lifeos-finance-range-controls" });
+  const controls = container.createDiv({ cls: "atom-finance-range-controls" });
   const startField = renderDateField(controls, "开始", state.startDate);
   const endField = renderDateField(controls, "结束", state.endDate);
-  const quickBar = controls.createDiv({ cls: "lifeos-finance-quick-ranges" });
+  const quickBar = controls.createDiv({ cls: "atom-finance-quick-ranges" });
   for (const [label, days] of [["7天", 7], ["30天", 30], ["90天", 90], ["全部", 0]] as const) {
-    const button = quickBar.createEl("button", { cls: "lifeos-finance-range-chip", text: label, attr: { type: "button" } });
+    const button = quickBar.createEl("button", { cls: "atom-finance-range-chip", text: label, attr: { type: "button" } });
     button.addEventListener("click", () => {
       if (days === 0) {
         state.startDate = "";
@@ -181,10 +181,10 @@ function renderDateRangeControls(container: HTMLElement, state: FinanceAnalysisS
 }
 
 function renderDateField(container: HTMLElement, label: string, value: string): HTMLInputElement {
-  const field = container.createDiv({ cls: "lifeos-finance-range-field" });
-  field.createDiv({ cls: "lifeos-finance-range-label", text: label });
+  const field = container.createDiv({ cls: "atom-finance-range-field" });
+  field.createDiv({ cls: "atom-finance-range-label", text: label });
   const input = field.createEl("input", {
-    cls: "lifeos-finance-range-input",
+    cls: "atom-finance-range-input",
     attr: { type: "date", value }
   }) as HTMLInputElement;
   input.value = value;
@@ -208,7 +208,7 @@ function renderFinanceDrillPanel(
     detail: `${financePathLabel(path)} · ${sign === "income" ? "收入" : "支出"}`
   });
   renderFinanceDrillHeader(module, sign, path, state, refreshDrillRegion);
-  const chartHost = module.createDiv({ cls: "lifeos-finance-drill-chart" });
+  const chartHost = module.createDiv({ cls: "atom-finance-drill-chart" });
   LifeOSUICore.renderDoughnutChart(chartHost, {
     title,
     count: buckets.length,
@@ -240,12 +240,12 @@ function renderFinanceDrillHeader(
   state: FinanceAnalysisState,
   refreshDrillRegion: () => void
 ): void {
-  const bar = container.createDiv({ cls: "lifeos-finance-drill-bar" });
-  const crumbs = bar.createDiv({ cls: "lifeos-finance-crumbs" });
-  crumbs.createDiv({ cls: "lifeos-finance-crumb-label", text: financePathLabel(path) });
-  const actions = bar.createDiv({ cls: "lifeos-finance-drill-actions" });
-  const back = actions.createEl("button", { cls: "lifeos-finance-drill-chip", text: "上一级", attr: { type: "button" } }) as HTMLButtonElement;
-  const reset = actions.createEl("button", { cls: "lifeos-finance-drill-chip", text: "重置", attr: { type: "button" } }) as HTMLButtonElement;
+  const bar = container.createDiv({ cls: "atom-finance-drill-bar" });
+  const crumbs = bar.createDiv({ cls: "atom-finance-crumbs" });
+  crumbs.createDiv({ cls: "atom-finance-crumb-label", text: financePathLabel(path) });
+  const actions = bar.createDiv({ cls: "atom-finance-drill-actions" });
+  const back = actions.createEl("button", { cls: "atom-finance-drill-chip", text: "上一级", attr: { type: "button" } }) as HTMLButtonElement;
+  const reset = actions.createEl("button", { cls: "atom-finance-drill-chip", text: "重置", attr: { type: "button" } }) as HTMLButtonElement;
   back.disabled = path.length === 0;
   back.addEventListener("click", () => {
     if (!path.length) return;
@@ -280,7 +280,7 @@ function renderFinanceSelectedDetail(
 }
 
 function renderFinanceDetailTable(container: HTMLElement, context: { app: App }, rows: FinanceRow[]): void {
-  const host = container.createDiv({ cls: "lifeos-table-scroll" });
+  const host = container.createDiv({ cls: "atom-table-scroll" });
   ViewKit.renderDataTable(host, {
     kind: "finance-analysis.detail",
     generatedAt: Date.now(),
@@ -375,9 +375,9 @@ function renderFinanceDashboard(
   state: FinanceAnalysisState,
   window: FinanceWindow
 ): void {
-  const host = container.createDiv({ cls: "lifeos-finance-dashboard-tabs" });
-  const tabHost = host.createDiv({ cls: "lifeos-finance-dashboard-tabbar" });
-  const body = host.createDiv({ cls: "lifeos-finance-dashboard-body" });
+  const host = container.createDiv({ cls: "atom-finance-dashboard-tabs" });
+  const tabHost = host.createDiv({ cls: "atom-finance-dashboard-tabbar" });
+  const body = host.createDiv({ cls: "atom-finance-dashboard-body" });
   const categoryRows = analysis.category.items as Array<Record<string, unknown>>;
   const accountRows = analysis.account.items as Array<Record<string, unknown>>;
   const transactionRows = analysis.transactions.items as Array<Record<string, unknown>>;
@@ -417,7 +417,7 @@ function renderFinanceCategoryChart(container: HTMLElement, context: { app: App 
       meta: Number(item.amount ?? 0) >= 0 ? "收入分类" : "支出分类"
     })),
     valueLabel: formatMoney,
-    className: "lifeos-finance-chart is-category"
+    className: "atom-finance-chart is-category"
   });
 }
 
@@ -432,7 +432,7 @@ function renderFinanceAccountChart(container: HTMLElement, context: { app: App }
       target: String(item.walletPath ?? "")
     })),
     valueLabel: formatMoney,
-    className: "lifeos-finance-chart is-account"
+    className: "atom-finance-chart is-account"
   });
 }
 
@@ -452,7 +452,7 @@ function renderFinanceTopTransactions(container: HTMLElement, context: { app: Ap
     detail: "点击打开来源记录",
     rows: topRows,
     valueLabel: formatMoney,
-    className: "lifeos-finance-chart is-top"
+    className: "atom-finance-chart is-top"
   });
 }
 
@@ -491,8 +491,8 @@ function renderFinanceTrendChart(container: HTMLElement, rows: Array<Record<stri
     count: points.length,
     detail: "收入/支出/净流量 · hover 查看每日值",
     height: 290,
-    className: "lifeos-finance-trend",
-    svgClassName: "lifeos-finance-trend-svg",
+    className: "atom-finance-trend",
+    svgClassName: "atom-finance-trend-svg",
     points,
     series: [
       { key: "income", label: "收入" },
@@ -531,9 +531,9 @@ function dateInputValue(date: Date): string {
 
 function renderFinanceDailySummary(container: HTMLElement, dataset: LifeOSDataset, window?: FinanceWindow): void {
   const rows = (dataset.items as Array<Record<string, unknown>>).map((item) => financeDailyToViewItem(item, formatMoney));
-  const shell = container.createDiv({ cls: "lifeos-filtered-module" });
+  const shell = container.createDiv({ cls: "atom-filtered-module" });
   const filterHost = shell.createDiv();
-  const body = shell.createDiv({ cls: "lifeos-activity-body" });
+  const body = shell.createDiv({ cls: "atom-activity-body" });
   const renderRows = (visible: Array<Record<string, unknown>>) => {
     body.empty();
     const total = visible.reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
@@ -542,7 +542,7 @@ function renderFinanceDailySummary(container: HTMLElement, dataset: LifeOSDatase
       count: visible.length,
       detail: `${window ? `${window.startDate} ~ ${window.endDate} · ` : ""}筛选合计 ${formatMoney(total)}`
     });
-    const tableHost = moduleBody.createDiv({ cls: "lifeos-table-scroll" });
+    const tableHost = moduleBody.createDiv({ cls: "atom-table-scroll" });
     ViewKit.renderDataTable(tableHost, { ...dataset, items: visible }, [
       { key: "day", label: "日期" },
       { key: "amount", label: "金额", format: formatMoney, numeric: true }

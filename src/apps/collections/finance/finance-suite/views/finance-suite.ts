@@ -58,22 +58,22 @@ export function registerFinanceSuiteView(registry: ViewRegistry): void {
       text: "这个视图用于检查财务域应用的组织方式：套件只提供入口、说明和关系图；具体解析、聚合、模板和展示脚本仍由各应用目录自己维护。"
     });
 
-    const ruleList = summary.createEl("ul", { cls: "lifeos-suite-rules" });
+    const ruleList = summary.createEl("ul", { cls: "atom-suite-rules" });
     ruleList.createEl("li", { text: "行为标签先解释：记账、转账、贷款、还款属于协议/行为约定。" });
     ruleList.createEl("li", { text: "行为标签之后的第一个业务标签作为一级分类，后续标签作为下钻层级。" });
     ruleList.createEl("li", { text: "外部应用包应自带 manifest、contract、views、templates、docs、relation.mmd 和注册脚本。" });
 
-    const grid = container.createDiv({ cls: "lifeos-suite-grid" });
+    const grid = container.createDiv({ cls: "atom-suite-grid" });
     for (const entry of entries) renderEntry(grid, entry);
   });
 }
 
 function renderEntry(container: HTMLElement, entry: SuiteEntry): void {
-  const card = container.createDiv({ cls: "lifeos-suite-entry" });
-  const head = card.createDiv({ cls: "lifeos-suite-entry-head" });
-  head.createDiv({ cls: "lifeos-suite-entry-title", text: entry.title });
-  head.createDiv({ cls: "lifeos-suite-entry-meta", text: `${entry.viewType} · ${entry.contract}` });
-  card.createDiv({ cls: "lifeos-suite-entry-purpose", text: entry.purpose });
-  const pre = card.createEl("pre", { cls: "lifeos-suite-template" });
+  const card = container.createDiv({ cls: "atom-suite-entry" });
+  const head = card.createDiv({ cls: "atom-suite-entry-head" });
+  head.createDiv({ cls: "atom-suite-entry-title", text: entry.title });
+  head.createDiv({ cls: "atom-suite-entry-meta", text: `${entry.viewType} · ${entry.contract}` });
+  card.createDiv({ cls: "atom-suite-entry-purpose", text: entry.purpose });
+  const pre = card.createEl("pre", { cls: "atom-suite-template" });
   pre.createEl("code", { text: entry.template });
 }

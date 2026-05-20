@@ -42,7 +42,7 @@ export class IndexedDbIndexStore implements IndexStore {
     if (!indexedDb) throw new Error("IndexedDB is not available");
 
     this.db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDb.open(`lifeos-index-${this.vaultIndexId}`, INDEX_SCHEMA_VERSION);
+      const request = indexedDb.open(`atom-index-${this.vaultIndexId}`, INDEX_SCHEMA_VERSION);
       request.onerror = () => reject(request.error ?? new Error("Failed to open IndexedDB"));
       request.onsuccess = () => resolve(request.result);
       request.onupgradeneeded = () => {

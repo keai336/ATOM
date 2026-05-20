@@ -6,20 +6,20 @@ Markdown, frontmatter, wikilinks, and list items remain the only source of truth
 
 ## Install
 
-Copy `manifest.json`, `main.js`, and `styles.css` into an Obsidian plugin folder named `lifeos-indexeddb-runtime`, then enable the plugin. The plugin is mobile-capable because `manifest.json` sets `isDesktopOnly` to `false`.
+Copy `manifest.json`, `main.js`, and `styles.css` into the existing Obsidian plugin folder `lifeos-indexeddb-runtime`, then enable the plugin. The visible product name is atom; the legacy plugin id stays in place for compatibility. The plugin is mobile-capable because `manifest.json` sets `isDesktopOnly` to `false`.
 
 ## Index lifecycle
 
-`onload()` registers commands, settings, views, file listeners, and the `lifeos-view` code block. Indexing starts after `workspace.onLayoutReady()`.
+`onload()` registers commands, settings, views, file listeners, and the `lifeos-view` / `atom-view` code blocks. Indexing starts after `workspace.onLayoutReady()`.
 
 Commands:
 
-- `LifeOS: rebuild index`
-- `LifeOS: clear index`
-- `LifeOS: reindex current file`
-- `LifeOS: open diagnostics`
-- `LifeOS: export diagnostics`
-- `LifeOS: insert contract view`
+- `atom: rebuild index`
+- `atom: clear index`
+- `atom: reindex current file`
+- `atom: open diagnostics`
+- `atom: export diagnostics`
+- `atom: insert contract view`
 
 ## Multi-device
 

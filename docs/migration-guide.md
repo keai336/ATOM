@@ -1,4 +1,4 @@
-# LifeOS Migration Guide
+# atom Migration Guide
 
 This guide covers migration from DataviewJS / `11 scripts` to the IndexedDB runtime.
 
@@ -22,7 +22,7 @@ New runtime:
 
 ## View Mapping
 
-| Old area | New `lifeos-view` |
+| Old area | New `atom-view` |
 |---|---|
 | wallet list / dashboard | `wallet-collection` |
 | wallet detail | `wallet-profile` |
@@ -43,7 +43,7 @@ New runtime:
 Example replacement:
 
 ````
-```lifeos-view
+```atom-view
 finance-analysis
 ```
 ````
@@ -103,10 +103,10 @@ Do not migrate heatmaps or microbars to Chart.js.
 
 ## Step-by-Step Rollout
 
-1. Install and enable `lifeos-indexeddb-runtime`.
-2. Run **LifeOS: rebuild index**.
-3. Open **LifeOS: open diagnostics** and confirm source/object/atom/projection counts.
-4. Replace one DataviewJS block with a `lifeos-view` block.
+1. Install and enable atom. The legacy plugin id remains `lifeos-indexeddb-runtime` for compatibility.
+2. Run **atom: rebuild index**.
+3. Open **atom: open diagnostics** and confirm source/object/atom/projection counts.
+4. Replace one DataviewJS block with an `atom-view` block.
 5. Compare the old and new output.
 6. Repeat by page group.
 7. Keep the old `11 scripts` directory until acceptance is complete.
@@ -126,7 +126,7 @@ lifeos-apps/collections/finance/wallet
   -> .obsidian/plugins/lifeos-indexeddb-runtime/apps/collections/finance/wallet
 ```
 
-This keeps app maintenance assets out of the note repository root. Markdown under `.obsidian/` is excluded from LifeOS business indexing, so app package docs and templates do not become indexed source records.
+This keeps app maintenance assets out of the note repository root. Markdown under `.obsidian/` is excluded from atom business indexing, so app package docs and templates do not become indexed source records.
 
 ## Rollback
 

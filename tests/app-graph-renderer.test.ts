@@ -26,9 +26,9 @@ describe("app graph renderer", () => {
       }
     });
 
-    assert.match(host.text(), /lifeos-app-overview/);
+    assert.match(host.text(), /atom-app-overview/);
     assert.match(host.text(), /data-app-id/);
-    assert.match(host.text(), /lifeos-app-overview-row/);
+    assert.match(host.text(), /atom-app-overview-row/);
     assert.match(host.text(), /wallet/);
     assert.match(host.text(), /新建钱包/);
 
@@ -48,9 +48,9 @@ describe("app graph renderer", () => {
 
     renderAppGraphExplorer(host as never, registry, { focusAppId: "wallet", selectedId: "app:wallet", mode: "developer" });
 
-    assert.match(host.text(), /lifeos-app-graph-workbench/);
-    assert.match(host.text(), /lifeos-app-graph-lanes/);
-    assert.match(host.text(), /Source/);
+    assert.match(host.text(), /atom-app-graph-workbench/);
+    assert.match(host.text(), /atom-app-graph-lanes/);
+    assert.match(host.text(), /来源/);
     assert.match(host.text(), /app \/ app:wallet/);
     assert.match(host.text(), /walletSummary/);
 

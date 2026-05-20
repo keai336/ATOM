@@ -2,8 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { indexedDB } from "fake-indexeddb";
 import { ContractRegistry, type ContractDefinition } from "../src/contracts/contract-registry";
-import { LifeOSRuntime } from "../src/core/LifeOSRuntime";
-import { createLifeOSExtensionAPI } from "../src/api";
+import { AtomRuntime } from "../src/core/AtomRuntime";
+import { createAtomExtensionAPI } from "../src/api";
 import { INDEX_SCHEMA_VERSION } from "../src/constants";
 import { INDEX_SNAPSHOT_MANIFEST_PATH, LEGACY_INDEX_SNAPSHOT_MANIFEST_PATH } from "../src/index/index-snapshot";
 import { MemoryIndexStore } from "../src/index/memory-index-store";
@@ -171,7 +171,7 @@ describe("Contract hot-swap", () => {
   it("marks vault writes dirty and refreshes them lazily when background indexing is disabled", async () => {
     const snapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- Review MOOD:good\n  - 1, 1\n");
     const source = new EventSourceAdapter([snapshot]);
-    const runtime = new LifeOSRuntime({} as never, {
+    const runtime = new AtomRuntime({} as never, {
       maxIndexBatchSize: 10,
       enableBackgroundIndex: false,
       debugMode: false,
@@ -200,7 +200,7 @@ describe("Contract hot-swap", () => {
     const billSnapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- [[钱包A]] 测试 #记账\n  - -1\n");
     const walletSnapshot = snapshotFromMarkdown("wallets/钱包A.md", "---\nsupertags:\n  - wallet\n---\n");
     const source = new EventSourceAdapter([billSnapshot, walletSnapshot]);
-    const runtime = new LifeOSRuntime({} as never, {
+    const runtime = new AtomRuntime({} as never, {
       maxIndexBatchSize: 10,
       enableBackgroundIndex: false,
       debugMode: false,
@@ -229,7 +229,7 @@ describe("Contract hot-swap", () => {
     const vaultIndexId = `restart-dirty-${Date.now()}`;
     const initial = snapshotFromMarkdown("journal/2026-05-13.md", "- [[钱包A]] 测试 #记账\n  - -1\n");
     const firstSource = new EventSourceAdapter([initial]);
-    const firstRuntime = new LifeOSRuntime({} as never, {
+    const firstRuntime = new AtomRuntime({} as never, {
       maxIndexBatchSize: 10,
       enableBackgroundIndex: false,
       debugMode: false,
@@ -244,7 +244,7 @@ describe("Contract hot-swap", () => {
 
     const changed = snapshotFromMarkdown("journal/2026-05-13.md", "- [[钱包A]] 测试 #记账\n  - -10\n");
     const secondSource = new EventSourceAdapter([changed]);
-    const secondRuntime = new LifeOSRuntime({} as never, {
+    const secondRuntime = new AtomRuntime({} as never, {
       maxIndexBatchSize: 10,
       enableBackgroundIndex: false,
       debugMode: false,
@@ -272,7 +272,7 @@ describe("Contract hot-swap", () => {
   it("exports a portable manifest snapshot after indexing", async () => {
     const adapter = new MemorySnapshotAdapter();
     const snapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- [[钱包A]] 测试 #记账\n  - -1\n");
-    const runtime = new LifeOSRuntime({ vault: { adapter } } as never, {
+    const runtime = new AtomRuntime({ vault: { adapter } } as never, {
       maxIndexBatchSize: 10,
       enableBackgroundIndex: false,
       debugMode: false,
@@ -285,7 +285,7 @@ describe("Contract hot-swap", () => {
     await runtime.start();
     await runtime.rebuildAll();
     assert.equal(await runtime.exportIndexSnapshotManifest("test"), true);
-    assert.match(INDEX_SNAPSHOT_MANIFEST_PATH, /^\.obsidian\/plugins\/lifeos-indexeddb-runtime\/\.lifeos\//);
+    assert.match(INDEX_SNAPSHOT_MANIFEST_PATH, /^\.obsidian\/plugins\/atom\/\.atom\//);
     assert.equal(await adapter.exists(LEGACY_INDEX_SNAPSHOT_MANIFEST_PATH), false);
 
     const raw = await adapter.read(INDEX_SNAPSHOT_MANIFEST_PATH);
@@ -304,7 +304,7 @@ describe("Contract hot-swap", () => {
   it("reads legacy root snapshot manifests without writing new snapshots there", async () => {
     const adapter = new MemorySnapshotAdapter();
     const snapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- [[钱包A]] 测试 #记账\n  - -1\n");
-    const runtime = new LifeOSRuntime({ vault: { adapter } } as never, {
+    const runtime = new AtomRuntime({ vault: { adapter } } as never, {
       maxIndexBatchSize: 10,
       enableBackgroundIndex: false,
       debugMode: false,
@@ -334,7 +334,7 @@ describe("Contract hot-swap", () => {
   it("uses a synced manifest to recover dirty files when IndexedDB is empty", async () => {
     const adapter = new MemorySnapshotAdapter();
     const initial = snapshotFromMarkdown("journal/2026-05-13.md", "- [[钱包A]] 测试 #记账\n  - -1\n");
-    const firstRuntime = new LifeOSRuntime({ vault: { adapter } } as never, {
+    const firstRuntime = new AtomRuntime({ vault: { adapter } } as never, {
       maxIndexBatchSize: 10,
       enableBackgroundIndex: false,
       debugMode: false,
@@ -350,7 +350,7 @@ describe("Contract hot-swap", () => {
 
     const changed = snapshotFromMarkdown("journal/2026-05-13.md", "- [[钱包A]] 测试 #记账\n  - -10\n");
     const secondSource = new EventSourceAdapter([changed]);
-    const secondRuntime = new LifeOSRuntime({ vault: { adapter } } as never, {
+    const secondRuntime = new AtomRuntime({ vault: { adapter } } as never, {
       maxIndexBatchSize: 10,
       enableBackgroundIndex: false,
       debugMode: false,
@@ -380,7 +380,7 @@ describe("Contract hot-swap", () => {
   it("coalesces concurrent runtime starts before view registration", async () => {
     const snapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- Review MOOD:good\n  - 1, 1\n");
     const source = new EventSourceAdapter([snapshot]);
-    const runtime = new LifeOSRuntime({} as never, {
+    const runtime = new AtomRuntime({} as never, {
       maxIndexBatchSize: 10,
       enableBackgroundIndex: false,
       debugMode: false,
@@ -428,7 +428,7 @@ describe("Contract hot-swap", () => {
 
   it("exposes runtime registerContract API and unregister cleanup removes derived extensions", async () => {
     const snapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- Review MOOD:good\n  - 1, 1\n");
-    const runtime = new LifeOSRuntime({} as never, {
+    const runtime = new AtomRuntime({} as never, {
       maxIndexBatchSize: 10,
       enableBackgroundIndex: false,
       debugMode: false,
@@ -458,7 +458,7 @@ tags: [reading-area]
 ---
 - Finished chapter READ:42
 `);
-    const runtime = new LifeOSRuntime({} as never, {
+    const runtime = new AtomRuntime({} as never, {
       maxIndexBatchSize: 10,
       enableBackgroundIndex: false,
       debugMode: false,
@@ -467,7 +467,7 @@ tags: [reading-area]
       externalAppPackagesPath: "lifeos-apps"
     });
     runtime.source = new SnapshotSourceAdapter([snapshot]);
-    const api = createLifeOSExtensionAPI(runtime);
+    const api = createAtomExtensionAPI(runtime);
 
     const unregisterAtom = api.registerAtomType({
       type: "reading",

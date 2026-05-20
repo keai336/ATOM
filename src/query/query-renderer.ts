@@ -11,7 +11,7 @@ export interface QueryRenderOptions {
 }
 
 export function renderQueryResult(container: HTMLElement, result: QueryResult, options: QueryRenderOptions): void {
-  container.addClass("lifeos-query");
+  container.addClass("atom-query");
   const rows = queryRows(result);
   if (options.display === "cards") {
     ViewKit.renderObjectCards(container, rows, { titleKey: result.columns[0] });
@@ -33,14 +33,14 @@ export function renderQueryResult(container: HTMLElement, result: QueryResult, o
 }
 
 export function renderQueryError(container: HTMLElement, error: unknown): void {
-  container.addClass("lifeos-query");
+  container.addClass("atom-query");
   container.addClass("is-error");
-  ViewKit.renderEmptyState(container, "LifeOS query error", error instanceof Error ? error.message : String(error));
+  ViewKit.renderEmptyState(container, "查询错误", error instanceof Error ? error.message : String(error));
 }
 
 function renderQueryListItem(container: HTMLElement, row: Record<string, unknown>, columns: string[]): void {
-  const item = container.createDiv({ cls: "lifeos-query-row" });
-  item.createDiv({ cls: "lifeos-query-row-title", text: String(row[columns[0]] ?? "Untitled") });
+  const item = container.createDiv({ cls: "atom-query-row" });
+  item.createDiv({ cls: "atom-query-row-title", text: String(row[columns[0]] ?? "Untitled") });
   const meta = columns.slice(1).map((column) => `${column}: ${String(row[column] ?? "")}`).join(" · ");
-  if (meta) item.createDiv({ cls: "lifeos-query-row-meta", text: meta });
+  if (meta) item.createDiv({ cls: "atom-query-row-meta", text: meta });
 }

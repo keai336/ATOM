@@ -103,7 +103,7 @@ export function registerPersonCompassView(
 }
 
 function renderPersonRankLists(container: HTMLElement, context: { app: App }, items: Array<Record<string, unknown>>): void {
-  const grid = container.createDiv({ cls: "lifeos-rank-grid" });
+  const grid = container.createDiv({ cls: "atom-rank-grid" });
   renderRankModule(grid, context, "互动时长排行", rankRows(items, "totalTime", {
     valueAsTime: true,
     meta: (item) => `${Number(item.atomCount ?? 0)} 条互动`
@@ -155,7 +155,7 @@ function renderBirthdayRadar(container: HTMLElement, context: { app: App }, item
     return;
   }
 
-  const list = body.createDiv({ cls: "lifeos-birthday-list" });
+  const list = body.createDiv({ cls: "atom-birthday-list" });
   for (const entry of top) {
     const { item, birthday, days } = entry;
     const urgency = birthdayUrgency(days);
@@ -163,27 +163,27 @@ function renderBirthdayRadar(container: HTMLElement, context: { app: App }, item
     const original = String(birthday.original ?? "");
     const targetLabel = targetDate.match(/\d{4}-\d{2}-\d{2}/) ? targetDate.slice(5) : targetDate;
     const progress = Math.max(0, Math.min(100, ((90 - days) / 90) * 100));
-    const card = list.createDiv({ cls: `lifeos-birthday-card is-${urgency}` });
-    card.createDiv({ cls: "lifeos-birthday-countdown", text: days <= 0 ? "今天" : `D-${days}` });
-    const main = card.createDiv({ cls: "lifeos-birthday-main" });
-    const title = main.createDiv({ cls: "lifeos-birthday-title" });
+    const card = list.createDiv({ cls: `atom-birthday-card is-${urgency}` });
+    card.createDiv({ cls: "atom-birthday-countdown", text: days <= 0 ? "今天" : `D-${days}` });
+    const main = card.createDiv({ cls: "atom-birthday-main" });
+    const title = main.createDiv({ cls: "atom-birthday-title" });
     const sourcePath = String(item.sourcePath ?? "");
     const link = title.createEl("a", {
-      cls: "internal-link lifeos-birthday-name",
+      cls: "internal-link atom-birthday-name",
       text: String(item.name ?? (sourcePath || "未命名人物")),
       attr: { "data-href": sourcePath, href: sourcePath }
     });
     link.addEventListener("click", () => {
       if (sourcePath) void context.app.workspace.openLinkText(sourcePath, sourcePath, false);
     });
-    if (birthday.isLunar) title.createDiv({ cls: "lifeos-birthday-badge", text: "农" });
+    if (birthday.isLunar) title.createDiv({ cls: "atom-birthday-badge", text: "农" });
     main.createDiv({
-      cls: "lifeos-birthday-meta",
+      cls: "atom-birthday-meta",
       text: birthday.isLunar ? `农历 ${original} -> ${targetLabel} · 还有 ${days} 天` : `${original || targetLabel} · 还有 ${days} 天`
     });
-    const progressTrack = main.createDiv({ cls: "lifeos-birthday-progress" });
+    const progressTrack = main.createDiv({ cls: "atom-birthday-progress" });
     progressTrack.createDiv({
-      cls: "lifeos-birthday-progress-bar",
+      cls: "atom-birthday-progress-bar",
       attr: { style: `width:${progress.toFixed(1)}%` }
     });
   }

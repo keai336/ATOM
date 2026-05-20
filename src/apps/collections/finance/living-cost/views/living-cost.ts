@@ -65,7 +65,7 @@ export function registerLivingCostView(
   registry: ViewRegistry
 ): void {
   registry.register("living-cost", async (container, context) => {
-    renderAppCollectionBar(container, context, "lifeos-living-cost-collection-bar", "lifeos-living-cost-collection-chip");
+    renderAppCollectionBar(container, context, "atom-living-cost-collection-bar", "atom-living-cost-collection-chip");
     const dataset = await context.consumers.livingCost.summary();
     const item = (dataset.items[0] ?? {}) as Record<string, unknown>;
     const items = await context.consumers.livingCost.items();
@@ -113,7 +113,7 @@ function renderLivingCostTrendOnly(container: HTMLElement, items: Array<Record<s
 }
 
 function renderLivingCostLifecycleDistribution(container: HTMLElement, items: Array<Record<string, unknown>>): void {
-  const grid = container.createDiv({ cls: "lifeos-distribution-grid" });
+  const grid = container.createDiv({ cls: "atom-distribution-grid" });
   const lifecycleBody = ViewKit.renderModuleShell(grid, {
     title: "生命周期状态",
     count: items.length,
@@ -164,10 +164,10 @@ function renderLivingCostTrendModule(container: HTMLElement, items: Array<Record
       count: items.length,
       detail: "预期/实际日均 · 月度默认，可切换周/月/年",
       height: 310,
-      className: "lifeos-living-cost-trend",
-      svgClassName: "lifeos-cost-trend-svg",
-      gridLineClassName: () => "lifeos-cost-trend-gridline",
-      axisLabelClassName: "lifeos-cost-trend-axis",
+      className: "atom-living-cost-trend",
+      svgClassName: "atom-cost-trend-svg",
+      gridLineClassName: () => "atom-cost-trend-gridline",
+      axisLabelClassName: "atom-cost-trend-axis",
       scale: "positive",
       legend: false,
       points: hasValue ? trend.map((point) => ({
@@ -176,8 +176,8 @@ function renderLivingCostTrendModule(container: HTMLElement, items: Array<Record
         values: { expected: point.expected, actual: point.actual }
       })) : [],
       series: [
-        { key: "expected", label: "预期", className: "lifeos-cost-trend-line is-expected", pointClassName: "lifeos-cost-trend-point is-expected", radius: 4 },
-        { key: "actual", label: "实际", className: "lifeos-cost-trend-line is-actual", pointClassName: "lifeos-cost-trend-point is-actual", radius: 4 }
+        { key: "expected", label: "预期", className: "atom-cost-trend-line is-expected", pointClassName: "atom-cost-trend-point is-expected", radius: 4 },
+        { key: "actual", label: "实际", className: "atom-cost-trend-line is-actual", pointClassName: "atom-cost-trend-point is-actual", radius: 4 }
       ],
       valueLabel: formatMoney,
       emptyTitle: "暂无趋势数据",
@@ -197,9 +197,9 @@ function renderLivingCostTrendModule(container: HTMLElement, items: Array<Record
             render();
           }
         });
-        const legend = body.createDiv({ cls: "lifeos-cost-trend-legend" });
-        legend.createDiv({ cls: "lifeos-cost-trend-legend-item is-expected", text: "预期" });
-        legend.createDiv({ cls: "lifeos-cost-trend-legend-item is-actual", text: "实际" });
+        const legend = body.createDiv({ cls: "atom-cost-trend-legend" });
+        legend.createDiv({ cls: "atom-cost-trend-legend-item is-expected", text: "预期" });
+        legend.createDiv({ cls: "atom-cost-trend-legend-item is-actual", text: "实际" });
       }
     });
   };
@@ -302,11 +302,11 @@ function renderLivingCostDetailSection(container: HTMLElement, context: { app: A
     .filter(Boolean)
     .sort((left, right) => left.localeCompare(right, "zh-CN"))
     .slice(0, 8);
-  const shell = container.createDiv({ cls: "lifeos-filtered-module" });
-  const statusHost = shell.createDiv({ cls: "lifeos-living-status-switch" });
+  const shell = container.createDiv({ cls: "atom-filtered-module" });
+  const statusHost = shell.createDiv({ cls: "atom-living-status-switch" });
   const segmentHost = shell.createDiv();
   const filterHost = shell.createDiv();
-  const body = shell.createDiv({ cls: "lifeos-activity-body" });
+  const body = shell.createDiv({ cls: "atom-activity-body" });
   let status = "active";
   let tag = "all";
   let filterVisible = normalized;
@@ -367,7 +367,7 @@ function renderLivingCostDetailSection(container: HTMLElement, context: { app: A
       title: "成本项目明细",
       items: visible,
       detail: `${active} 项在役 · ${retired} 项退役 · 预期 ${formatMoney(expectedTodayCost)}/天 · 实际 ${formatMoney(actualTodayCost)}/天`,
-      listClass: "lifeos-cost-list",
+      listClass: "atom-cost-list",
       pageSize: 20,
       emptyTitle: "暂无生活成本",
       emptyDetail: "当前筛选条件下没有匹配的 LIFE 成本条目。",
@@ -399,7 +399,7 @@ function renderLivingCostDetailSection(container: HTMLElement, context: { app: A
 }
 
 function renderLivingCostRow(context: { app: App }, container: HTMLElement, item: Record<string, unknown>): void {
-  const row = container.createDiv({ cls: "lifeos-cost-row" });
+  const row = container.createDiv({ cls: "atom-cost-row" });
   const sourcePath = String(item.sourcePath ?? "");
   if (sourcePath) {
     ViewKit.bindSourceOpen(context.app, row, {
@@ -407,23 +407,23 @@ function renderLivingCostRow(context: { app: App }, container: HTMLElement, item
       line: typeof item.line === "number" ? item.line : undefined
     });
   }
-  const main = row.createDiv({ cls: "lifeos-cost-main" });
-  main.createDiv({ cls: "lifeos-cost-title", text: String(item.name ?? "未命名生活成本") });
+  const main = row.createDiv({ cls: "atom-cost-main" });
+  main.createDiv({ cls: "atom-cost-title", text: String(item.name ?? "未命名生活成本") });
   const elapsed = Number(item.elapsed ?? 0);
   const baseDays = Number(item.progressBaseDays ?? item.days ?? 0);
   const remaining = Number(item.remaining ?? 0);
   main.createDiv({
-    cls: "lifeos-cost-meta",
+    cls: "atom-cost-meta",
     text: `${elapsed}/${baseDays} 天 · 剩余 ${Math.max(0, Math.ceil(remaining))} 天`
   });
-  const progressTrack = main.createDiv({ cls: "lifeos-cost-progress" });
+  const progressTrack = main.createDiv({ cls: "atom-cost-progress" });
   progressTrack.createDiv({
-    cls: "lifeos-cost-progress-bar",
+    cls: "atom-cost-progress-bar",
     attr: { style: `width:${Math.max(4, Math.min(100, Number(item.progress ?? 0) * 100)).toFixed(1)}%` }
   });
-  const side = row.createDiv({ cls: "lifeos-cost-side" });
-  side.createDiv({ cls: "lifeos-cost-daily is-expected", text: `预期 ${formatMoney(livingCostExpectedDailyCost(item))}/天` });
-  side.createDiv({ cls: "lifeos-cost-daily is-actual", text: `实际 ${formatMoney(livingCostActualDailyCost(item))}/天` });
+  const side = row.createDiv({ cls: "atom-cost-side" });
+  side.createDiv({ cls: "atom-cost-daily is-expected", text: `预期 ${formatMoney(livingCostExpectedDailyCost(item))}/天` });
+  side.createDiv({ cls: "atom-cost-daily is-actual", text: `实际 ${formatMoney(livingCostActualDailyCost(item))}/天` });
   if (sourcePath) {
     ViewKit.renderSourceRef(context.app, side, {
       sourcePath,

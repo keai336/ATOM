@@ -5,8 +5,8 @@ import type { IndexStore } from "./index-store";
 import type { SourceFileRecord } from "../types";
 
 export const INDEX_SNAPSHOT_VERSION = 1;
-export const INDEX_SNAPSHOT_MANIFEST_PATH = `.obsidian/plugins/${PLUGIN_ID}/.lifeos/index-snapshots/lifeos-index-manifest.json`;
-export const LEGACY_INDEX_SNAPSHOT_MANIFEST_PATH = ".lifeos/index-snapshots/lifeos-index-manifest.json";
+export const INDEX_SNAPSHOT_MANIFEST_PATH = `.obsidian/plugins/${PLUGIN_ID}/.atom/index-snapshots/atom-index-manifest.json`;
+export const LEGACY_INDEX_SNAPSHOT_MANIFEST_PATH = ".lifeos/index-snapshots/atom-index-manifest.json";
 
 export interface IndexSnapshotManifest {
   snapshotVersion: number;

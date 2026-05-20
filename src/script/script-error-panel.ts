@@ -22,20 +22,20 @@ export interface ScriptErrorPanelOptions {
 
 export function renderScriptErrorPanel(container: HTMLElement, options: ScriptErrorPanelOptions): void {
   container.empty();
-  addClasses(container, "lifeos-script", "is-error");
+  addClasses(container, "lifeos-script", "atom-script", "is-error");
   const normalized = normalizeScriptError(options.error, options.code, options.elapsedMs);
-  const panel = container.createDiv({ cls: "lifeos-script-error-panel" });
-  panel.createDiv({ cls: "lifeos-script-error-title", text: normalized.title });
-  panel.createDiv({ cls: "lifeos-script-error-message", text: normalized.message });
-  if (normalized.detail) panel.createDiv({ cls: "lifeos-script-error-detail", text: normalized.detail });
+  const panel = container.createDiv({ cls: "atom-script-error-panel" });
+  panel.createDiv({ cls: "atom-script-error-title", text: normalized.title });
+  panel.createDiv({ cls: "atom-script-error-message", text: normalized.message });
+  if (normalized.detail) panel.createDiv({ cls: "atom-script-error-detail", text: normalized.detail });
   renderCodeFrame(panel, options.code, normalized.line);
   if (normalized.stack) {
-    const details = panel.createEl("details", { cls: "lifeos-script-error-stack" });
+    const details = panel.createEl("details", { cls: "atom-script-error-stack" });
     details.createEl("summary", { text: "完整堆栈" });
     details.createEl("pre", { text: normalized.stack });
   }
   const copy = panel.createEl("button", {
-    cls: "lifeos-script-error-copy",
+    cls: "atom-script-error-copy",
     text: "复制错误信息",
     attr: { type: "button" }
   });
@@ -47,10 +47,10 @@ export function renderScriptErrorPanel(container: HTMLElement, options: ScriptEr
 
 export function renderScriptEmptyState(container: HTMLElement): void {
   container.empty();
-  addClasses(container, "lifeos-script", "is-empty");
-  const panel = container.createDiv({ cls: "lifeos-script-empty" });
-  panel.createDiv({ cls: "lifeos-script-empty-title", text: "空脚本" });
-  panel.createDiv({ cls: "lifeos-script-empty-detail", text: "请在 lifeos-script 代码块中编写要执行的 JavaScript。" });
+  addClasses(container, "lifeos-script", "atom-script", "is-empty");
+  const panel = container.createDiv({ cls: "atom-script-empty" });
+  panel.createDiv({ cls: "atom-script-empty-title", text: "空脚本" });
+  panel.createDiv({ cls: "atom-script-empty-detail", text: "请在 lifeos-script 代码块中编写要执行的 JavaScript。" });
 }
 
 function normalizeScriptError(error: unknown, code: string, elapsedMs?: number): {
@@ -100,10 +100,10 @@ function renderCodeFrame(container: HTMLElement, code: string, line?: number): v
   const target = Math.max(1, Math.min(line ?? 1, lines.length || 1));
   const start = Math.max(1, target - 3);
   const end = Math.min(lines.length || 1, target + 3);
-  const frame = container.createEl("pre", { cls: "lifeos-script-code-frame" });
+  const frame = container.createEl("pre", { cls: "atom-script-code-frame" });
   for (let index = start; index <= end; index += 1) {
     const row = frame.createEl("div", { cls: index === target ? "is-error-line" : "" });
-    row.createEl("span", { cls: "lifeos-script-code-line-no", text: String(index).padStart(3, " ") });
+    row.createEl("span", { cls: "atom-script-code-line-no", text: String(index).padStart(3, " ") });
     row.createEl("code", { text: lines[index - 1] ?? "" });
   }
 }

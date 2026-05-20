@@ -50,6 +50,13 @@ The store exposed to extensions is read-only. Extension code should not mutate I
 
 Register atom types only for truly new low-level records. Built-in business data should usually remain `bill` or `event` plus contract extensions.
 
+### Custom Parser Methods
+When defining a new atom type, you can implement custom parsing logic directly within the `AtomTypeDefinition` by providing two crucial functions:
+*   `matches(text: string): boolean`: Evaluates whether a given Markdown line belongs to this atom type.
+*   `parseValue(text: string): Record<string, number | string | boolean | null>`: Extracts structured key-value pairs from the raw Markdown line and returns them to be indexed in IndexedDB.
+
+For example:
+
 ```ts
 const unregister = lifeos.registerAtomType({
   type: "reading",

@@ -3,17 +3,36 @@ import { describe, it } from "node:test";
 import { findAppActionTemplate, getDefaultAppActionTemplates } from "../src/apps/app-actions";
 
 describe("app action templates", () => {
-  it("registers the first six user-facing actions", () => {
+  it("registers grouped user-facing actions for create, record, and view workflows", () => {
     const actions = getDefaultAppActionTemplates();
-    assert.deepEqual(actions.map((action) => action.id), [
+    const ids = actions.map((action) => action.id);
+    for (const id of [
       "wallet.create",
       "wallet.bill",
       "living-cost.record",
       "activity.event",
+      "person.create",
+      "project.create",
+      "task.create",
       "living-cost.view",
-      "activity.diary-profile"
-    ]);
+      "wallet.view",
+      "finance.view",
+      "activity.diary-profile",
+      "activity.event-stream",
+      "activity.calendar-heatmap",
+      "activity.emotion-chart",
+      "person.profile",
+      "person.collection",
+      "project.profile",
+      "project.collection",
+      "task.profile",
+      "task.collection"
+    ]) {
+      assert.ok(ids.includes(id), `${id} should be registered`);
+    }
     assert.ok(actions.every((action) => action.mode === "simple"));
+    assert.ok(actions.every((action) => action.appId && action.category && action.target && action.label && action.description));
+    assert.ok(actions.some((action) => action.impactPath?.length));
   });
 
   it("renders living-cost LIFE retirement syntax without requiring raw protocol input", () => {
@@ -50,6 +69,26 @@ describe("app action templates", () => {
     assert.match(markdown, /还款日: \[15, 14, 15\]/);
     assert.match(markdown, /初始余额: 1000/);
     assert.match(markdown, /type: wallet-profile/);
+  });
+
+  it("renders object creation actions for person, project, and task", () => {
+    const person = findAppActionTemplate("person.create");
+    const project = findAppActionTemplate("project.create");
+    const task = findAppActionTemplate("task.create");
+    assert.ok(person);
+    assert.ok(project);
+    assert.ok(task);
+
+    assert.match(person.render({ name: "小明", birthday: "2026-05-18", relation: "朋友" }, { currentDate: "2026-05-18" }), /tags: \[人物\]/);
+    assert.match(project.render({ name: "M13", status: "active", budget: 1000, progress: 20 }, { currentDate: "2026-05-18" }), /tags: \[项目\]/);
+    assert.match(task.render({ name: "整理图谱", status: "active" }, { currentDate: "2026-05-18" }), /tags: \[任务\]/);
+  });
+
+  it("renders common view insertion actions", () => {
+    assert.equal(findAppActionTemplate("wallet.view")?.render({}, { currentDate: "2026-05-18" }), "```atom-view\ntype: wallet-collection\n```\n");
+    assert.equal(findAppActionTemplate("finance.view")?.render({}, { currentDate: "2026-05-18" }), "```atom-view\ntype: finance-analysis\n```\n");
+    assert.match(findAppActionTemplate("activity.calendar-heatmap")?.render({ kind: "全部", measure: "count", tags: "工作" }, { currentDate: "2026-05-18" }) ?? "", /type: calendar-heatmap/);
+    assert.match(findAppActionTemplate("activity.emotion-chart")?.render({ days: 14 }, { currentDate: "2026-05-18" }) ?? "", /days: 14/);
   });
 
   it("renders event insertion with single or combined focus and mood values", () => {

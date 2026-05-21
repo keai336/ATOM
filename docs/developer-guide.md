@@ -180,11 +180,15 @@ The loader scans package roots recursively. Once a directory contains `manifest.
 Use actions when a user should think in verbs:
 
 - 新建钱包
+- 新建人物 / 项目 / 任务
 - 记一笔账
 - 记录订阅/生活成本
 - 记录事件
+- 插入钱包总览 / 财务大盘 / 对象画像 / 对象集合
 - 插入生活成本视图
-- 插入日记画像
+- 插入日记画像 / 事件流 / 活动热力图 / 情绪趋势
+
+Actions can declare an `impactPath`. The application workbench uses that path to explain how an action flows from Markdown creation to projection resources and rendered views.
 
 Keep raw app package templates in the app-owned `templates/` folders. The action wizard defaults to simple actions, advanced mode exposes the existing template list and Markdown preview, and developer mode may show app/template/contract identifiers. When adding a new high-frequency app template, add an action wrapper only if it reduces user-facing protocol fields.
 

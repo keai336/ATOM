@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0-alpha.40
+
+### M13 Application Workbench
+
+- Expanded the app action catalog with person/project/task object creation, wallet/finance/object view insertion, event stream, activity heatmap, and emotion chart actions.
+- Changed the default app graph into a workflow map that connects source atoms/objects, app capabilities, executable actions, and output views/resources while preserving the developer graph mode.
+- Added action impact paths and Markdown previews to the insert/create flow so graph actions and modal actions share one execution model.
+- Added the M13 application workbench goal and updated tests for action coverage and workflow graph rendering.
+
 ## 1.1.0-alpha.39
 
 ### M12 Atom Contract Closure

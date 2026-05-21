@@ -2,15 +2,16 @@ import type {
   AppPackageGraph,
   AppPackageGraphEdge,
   AppPackageGraphNode,
+  AppPackageManifest,
   AppPackageRegistry
 } from "./app-registry";
-import { appActionsForApp, getDefaultAppActionTemplates } from "./app-actions";
+import { appActionsForApp, getDefaultAppActionTemplates, type AppActionTemplate } from "./app-actions";
 
 export interface AppGraphRendererOptions {
   title?: string;
   detail?: string;
   compact?: boolean;
-  mode?: "simple" | "advanced" | "developer";
+  mode?: "workflow" | "simple" | "advanced" | "developer";
   selectedId?: string;
   focusAppId?: string;
   onOpenApp?: (appId: string) => void;
@@ -53,7 +54,7 @@ const LAYER_LABELS = ["来源", "应用", "能力", "展示", "支撑"];
 export function renderAppGraphOverview(container: HTMLElement, registry: AppPackageRegistry, options: AppGraphRendererOptions = {}): void {
   const apps = registry.list();
   const diagnostics = registry.diagnostics();
-  const mode = options.mode ?? "simple";
+  const mode = options.mode ?? "workflow";
   const shell = container.createDiv({ cls: `atom-app-overview ${options.compact ? "is-compact" : "is-full"}` });
   const header = shell.createDiv({ cls: "atom-app-overview-header" });
   const titleWrap = header.createDiv();
@@ -89,48 +90,56 @@ export function renderAppGraphOverview(container: HTMLElement, registry: AppPack
       renderGraphEmptyState(list, "未找到匹配的应用", "换一个应用名、标识或能力关键词再试。");
       return;
     }
-    for (const app of visible) {
-      const appDiagnostics = registry.diagnostics(app.id);
-      const row = list.createEl("div", {
-        cls: `atom-app-overview-row${appDiagnostics.warningCount ? " has-warning" : ""}`,
-        attr: {
-          "data-app-id": app.id
-        }
-      });
-      const main = row.createDiv({ cls: "atom-app-overview-main" });
-      const titleLine = main.createDiv({ cls: "atom-app-overview-title-line" });
-      titleLine.createDiv({ cls: "atom-app-overview-app-title", text: app.title });
-      if (mode === "developer") titleLine.createDiv({ cls: "atom-app-overview-app-id", text: app.id });
-      main.createDiv({
-        cls: "atom-app-overview-summary",
-        text: mode === "developer"
-          ? `${app.atomRefs.length} atoms · ${app.objectRefs.length} objects · ${app.contracts.length} contracts · ${app.resources.length} resources · ${app.views.length} views`
-          : app.description
-      });
-      if (mode !== "simple") main.createDiv({ cls: "atom-app-overview-relation", text: app.relationGraph });
-      const actions = appActionsForApp(app.id);
-      if (actions.length) {
-        const actionBar = main.createDiv({ cls: "atom-app-overview-actions" });
-        for (const action of actions.slice(0, 3)) {
-          actionBar.createEl("button", {
-            cls: "atom-app-overview-action",
-            text: action.label,
-            attr: { type: "button", "data-action-id": action.id }
-          }).addEventListener("click", () => options.onOpenAction?.(action.id, app.id));
-        }
-      }
-      if (appDiagnostics.warningCount) {
-        main.createDiv({ cls: "atom-app-overview-warning", text: appDiagnostics.warnings[0] ?? `${appDiagnostics.warningCount} warnings` });
-      }
-      if (options.onOpenApp) {
-        row.createEl("button", {
-          cls: "atom-app-overview-open",
-          text: "打开图谱",
+    const groups = groupedApps(visible);
+    for (const group of groups) {
+      const groupEl = list.createDiv({ cls: "atom-app-overview-group" });
+      const groupHead = groupEl.createDiv({ cls: "atom-app-overview-group-head" });
+      groupHead.createDiv({ cls: "atom-app-overview-group-title", text: group.label });
+      groupHead.createDiv({ cls: "atom-app-overview-group-detail", text: group.detail });
+      const groupGrid = groupEl.createDiv({ cls: "atom-app-overview-group-grid" });
+      for (const app of group.apps) {
+        const appDiagnostics = registry.diagnostics(app.id);
+        const row = groupGrid.createEl("div", {
+          cls: `atom-app-overview-row${appDiagnostics.warningCount ? " has-warning" : ""}`,
           attr: {
-            type: "button",
-            "data-open-app": app.id
+            "data-app-id": app.id
           }
-        }).addEventListener("click", () => options.onOpenApp?.(app.id));
+        });
+        const main = row.createDiv({ cls: "atom-app-overview-main" });
+        const titleLine = main.createDiv({ cls: "atom-app-overview-title-line" });
+        titleLine.createDiv({ cls: "atom-app-overview-app-title", text: app.title });
+        if (mode === "developer") titleLine.createDiv({ cls: "atom-app-overview-app-id", text: app.id });
+        main.createDiv({
+          cls: "atom-app-overview-summary",
+          text: mode === "developer"
+            ? `${app.atomRefs.length} atoms · ${app.objectRefs.length} objects · ${app.contracts.length} contracts · ${app.resources.length} resources · ${app.views.length} views`
+            : app.description
+        });
+        if (mode !== "simple") main.createDiv({ cls: "atom-app-overview-relation", text: app.relationGraph });
+        const actions = appActionsForApp(app.id);
+        if (actions.length) {
+          const actionBar = main.createDiv({ cls: "atom-app-overview-actions" });
+          for (const action of actions.slice(0, 3)) {
+            actionBar.createEl("button", {
+              cls: "atom-app-overview-action",
+              text: action.label,
+              attr: { type: "button", "data-action-id": action.id }
+            }).addEventListener("click", () => options.onOpenAction?.(action.id, app.id));
+          }
+        }
+        if (appDiagnostics.warningCount) {
+          main.createDiv({ cls: "atom-app-overview-warning", text: appDiagnostics.warnings[0] ?? `${appDiagnostics.warningCount} warnings` });
+        }
+        if (options.onOpenApp) {
+          row.createEl("button", {
+            cls: "atom-app-overview-open",
+            text: "打开图谱",
+            attr: {
+              type: "button",
+              "data-open-app": app.id
+            }
+          }).addEventListener("click", () => options.onOpenApp?.(app.id));
+        }
       }
     }
   };
@@ -148,7 +157,7 @@ export function renderAppGraphExplorer(container: HTMLElement, registry: AppPack
     return;
   }
   const focusAppId = options.focusAppId ?? options.selectedId?.replace(/^app:/, "") ?? apps[0].id;
-  const mode = options.mode ?? "simple";
+  const mode = options.mode ?? "workflow";
   const shell = container.createDiv({ cls: `atom-app-graph ${options.compact ? "is-compact" : "is-full"}` });
   const header = shell.createDiv({ cls: "atom-app-graph-header" });
   const titleWrap = header.createDiv();
@@ -192,7 +201,9 @@ export function renderAppGraphExplorer(container: HTMLElement, registry: AppPack
   const render = () => {
     stage.empty();
     inspector.empty();
-    const graph = mode === "simple" ? buildCapabilityGraph(registry, state.focusAppId) : pruneAppGraph(registry.graph(state.focusAppId), state.focusAppId);
+    const graph = mode === "developer" || mode === "advanced"
+      ? pruneAppGraph(registry.graph(state.focusAppId), state.focusAppId)
+      : buildWorkflowGraph(registry, state.focusAppId);
     const diagnostics = registry.diagnostics(state.focusAppId);
     const warningByNode = warningNodeIndex(diagnostics.warnings);
     const layout = layoutGraph(graph, warningByNode, options.compact === true);
@@ -200,7 +211,7 @@ export function renderAppGraphExplorer(container: HTMLElement, registry: AppPack
       state.selectedId = id;
       render();
     });
-    renderGraphInspector(inspector, layout, state.selectedId, diagnostics.warnings, { ...options, mode });
+    renderGraphInspector(inspector, layout, state.selectedId, diagnostics.warnings, { ...options, mode }, registry);
   };
 
   select.addEventListener("change", () => {
@@ -289,7 +300,7 @@ function renderGraphStage(container: HTMLElement, layout: GraphLayout, selectedI
   }
 }
 
-function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selectedId: string, warnings: string[], options: AppGraphRendererOptions = {}): void {
+function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selectedId: string, warnings: string[], options: AppGraphRendererOptions = {}, registry?: AppPackageRegistry): void {
   const node = layout.nodes.find((item) => item.id === selectedId) ?? layout.nodes[0];
   if (!node) {
     container.createDiv({ cls: "atom-empty-detail", text: "No app graph nodes." });
@@ -298,8 +309,9 @@ function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selec
   container.createDiv({ cls: "atom-app-graph-inspector-title", text: node.label });
   if (options.mode === "developer") container.createDiv({ cls: "atom-app-graph-inspector-meta", text: `${node.kind} / ${node.id}` });
   if (node.description) container.createDiv({ cls: "atom-app-graph-inspector-desc", text: node.description });
+  const appId = appIdFromNode(node.id, layout.edges);
+  const app = registry?.get(appId);
   if (node.kind === "app" || node.kind === "action") {
-    const appId = appIdFromNode(node.id, layout.edges);
     const actions = node.kind === "action"
       ? getDefaultAppActionTemplates().filter((action) => `action:${action.id}` === node.id)
       : appActionsForApp(appId);
@@ -313,8 +325,15 @@ function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selec
           attr: { type: "button", "data-action-id": action.id }
         }).addEventListener("click", () => options.onOpenAction?.(action.id, action.appId));
       }
+      const selectedAction = actions.find((action) => `action:${action.id}` === node.id);
+      if (selectedAction?.impactPath?.length) {
+        container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "影响路径" });
+        const path = container.createDiv({ cls: "atom-app-graph-impact-path" });
+        for (const item of selectedAction.impactPath) path.createDiv({ cls: "atom-app-graph-impact-step", text: item });
+      }
     }
   }
+  renderInspectorPackageContext(container, app, node);
   const relatedEdges = layout.edges.filter((edge) => edge.from === node.id || edge.to === node.id);
   const inbound = relatedEdges.filter((edge) => edge.to === node.id).length;
   const outbound = relatedEdges.filter((edge) => edge.from === node.id).length;
@@ -340,7 +359,33 @@ function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selec
   }
 }
 
+function renderInspectorPackageContext(container: HTMLElement, app: AppPackageManifest | null | undefined, node: LayoutNode): void {
+  if (!app) return;
+  const selectedAction = node.kind === "action"
+    ? getDefaultAppActionTemplates().find((action) => `action:${action.id}` === node.id)
+    : undefined;
+  const templateRefs = selectedAction?.templateId
+    ? [selectedAction.templateId, ...app.templates.filter((item) => item !== selectedAction.templateId)]
+    : app.templates;
+  if (templateRefs.length) {
+    container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "相关模板" });
+    const list = container.createDiv({ cls: "atom-app-graph-ref-list" });
+    for (const template of templateRefs.slice(0, 4)) {
+      list.createDiv({
+        cls: `atom-app-graph-ref${selectedAction?.templateId === template ? " is-primary" : ""}`,
+        text: template
+      });
+    }
+  }
+  if (app.docs.length) {
+    container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "文档入口" });
+    const list = container.createDiv({ cls: "atom-app-graph-ref-list" });
+    for (const doc of app.docs.slice(0, 4)) list.createDiv({ cls: "atom-app-graph-ref", text: doc });
+  }
+}
+
 function appSearchText(app: { id: string; title: string; description: string; relationGraph: string; atomRefs: string[]; objectRefs: string[]; contracts: string[]; resources: string[]; views: string[]; templates: string[]; docs: string[] }): string {
+  const actions = appActionsForApp(app.id);
   return [
     app.id,
     app.title,
@@ -352,8 +397,60 @@ function appSearchText(app: { id: string; title: string; description: string; re
     ...app.resources,
     ...app.views,
     ...app.templates,
-    ...app.docs
+    ...app.docs,
+    ...actions.flatMap((action) => [
+      action.id,
+      action.label,
+      action.description,
+      action.category,
+      action.templateId ?? "",
+      ...(action.impactPath ?? [])
+    ])
   ].join(" ").toLowerCase();
+}
+
+interface AppOverviewGroup {
+  id: string;
+  label: string;
+  detail: string;
+  apps: AppPackageManifest[];
+}
+
+function groupedApps(apps: AppPackageManifest[]): AppOverviewGroup[] {
+  const order = ["object", "finance", "activity", "system"];
+  const groups = new Map<string, AppOverviewGroup>();
+  for (const app of apps) {
+    const meta = appGroupFor(app);
+    const group = groups.get(meta.id) ?? { ...meta, apps: [] };
+    group.apps.push(app);
+    groups.set(meta.id, group);
+  }
+  return [...groups.values()]
+    .sort((left, right) => {
+      const leftIndex = order.indexOf(left.id);
+      const rightIndex = order.indexOf(right.id);
+      const normalizedLeft = leftIndex >= 0 ? leftIndex : order.length;
+      const normalizedRight = rightIndex >= 0 ? rightIndex : order.length;
+      return normalizedLeft - normalizedRight || left.label.localeCompare(right.label, "zh-CN");
+    })
+    .map((group) => ({
+      ...group,
+      apps: group.apps.sort((left, right) => left.title.localeCompare(right.title, "zh-CN"))
+    }));
+}
+
+function appGroupFor(app: AppPackageManifest): Pick<AppOverviewGroup, "id" | "label" | "detail"> {
+  const refs = new Set([...app.objectRefs, ...app.atomRefs, app.id]);
+  if ([...refs].some((item) => ["person", "project", "task"].includes(item))) {
+    return { id: "object", label: "对象与任务", detail: "创建身份对象、项目和任务页面。" };
+  }
+  if ([...refs].some((item) => ["wallet", "finance", "finance-suite", "living-cost", "bill"].includes(item))) {
+    return { id: "finance", label: "财务与成本", detail: "记账、钱包、订阅和生活成本分析。" };
+  }
+  if ([...refs].some((item) => ["event", "diary", "activity"].includes(item))) {
+    return { id: "activity", label: "活动与时间", detail: "事件流、日记画像、热力图和情绪趋势。" };
+  }
+  return { id: "system", label: "系统与扩展", detail: "契约、资源、视图和开发者扩展面。" };
 }
 
 function pruneAppGraph(graph: AppPackageGraph, focusAppId: string): AppPackageGraph {
@@ -369,7 +466,7 @@ function pruneAppGraph(graph: AppPackageGraph, focusAppId: string): AppPackageGr
   };
 }
 
-function buildCapabilityGraph(registry: AppPackageRegistry, focusAppId: string): AppPackageGraph {
+function buildWorkflowGraph(registry: AppPackageRegistry, focusAppId: string): AppPackageGraph {
   const app = registry.get(focusAppId);
   if (!app) return { nodes: [], edges: [] };
   const nodes: AppPackageGraphNode[] = [{
@@ -379,27 +476,100 @@ function buildCapabilityGraph(registry: AppPackageRegistry, focusAppId: string):
     description: app.description
   }];
   const edges: AppPackageGraphEdge[] = [];
-  for (const action of appActionsForApp(app.id)) {
-    nodes.push({
+  const knownNodeIds = new Set(nodes.map((node) => node.id));
+  const pushNode = (node: AppPackageGraphNode) => {
+    if (knownNodeIds.has(node.id)) return;
+    knownNodeIds.add(node.id);
+    nodes.push(node);
+  };
+  const pushEdge = (from: string, to: string, kind: AppPackageGraphEdge["kind"], label: string) => {
+    edges.push({ from, to, kind, label });
+  };
+  for (const atomRef of app.atomRefs) {
+    const atom = registry.listAtoms().find((item) => item.id === atomRef);
+    pushNode({
+      id: `atom:${atomRef}`,
+      kind: "atom",
+      label: atom?.label ?? atomRef,
+      description: atom?.description ?? `${atomRef} atom`
+    });
+    pushEdge(`atom:${atomRef}`, `app:${app.id}`, "references-atom", "source");
+  }
+  for (const objectRef of app.objectRefs) {
+    const object = registry.listObjects().find((item) => item.id === objectRef);
+    pushNode({
+      id: `object:${objectRef}`,
+      kind: "object",
+      label: object?.label ?? objectRef,
+      description: object?.description ?? `${objectRef} object`
+    });
+    pushEdge(`object:${objectRef}`, `app:${app.id}`, "references-object", "identity");
+  }
+  const actions = appActionsForApp(app.id);
+  const outputRefs = new Set<string>();
+  for (const action of actions) {
+    pushNode({
       id: `action:${action.id}`,
       kind: "action",
       label: action.label,
       description: action.description
     });
-    edges.push({
-      from: `app:${app.id}`,
-      to: `action:${action.id}`,
-      kind: "offers-action",
-      label: action.category
-    });
+    pushEdge(`app:${app.id}`, `action:${action.id}`, "offers-action", action.category);
+    for (const output of actionOutputs(action, app)) {
+      outputRefs.add(output.id);
+      pushNode(output);
+      pushEdge(`action:${action.id}`, output.id, output.kind === "view" ? "owns-view" : output.kind === "resource" ? "owns-resource" : "owns-template", output.label);
+    }
+  }
+  for (const view of app.views) {
+    if (outputRefs.has(`view:${view}`)) continue;
+    pushNode({ id: `view:${view}`, kind: "view", label: view, description: "Application view output." });
+    pushEdge(`app:${app.id}`, `view:${view}`, "owns-view", "view");
+  }
+  for (const resource of app.resources) {
+    if (outputRefs.has(`resource:${resource}`)) continue;
+    pushNode({ id: `resource:${resource}`, kind: "resource", label: resource, description: "Projection-backed or runtime resource." });
+    pushEdge(`app:${app.id}`, `resource:${resource}`, "owns-resource", "resource");
   }
   return { nodes, edges };
+}
+
+function actionOutputs(action: AppActionTemplate, app: { views: string[]; resources: string[] }): AppPackageGraphNode[] {
+  const outputs: AppPackageGraphNode[] = [];
+  const seen = new Set<string>();
+  const add = (node: AppPackageGraphNode) => {
+    if (seen.has(node.id)) return;
+    seen.add(node.id);
+    outputs.push(node);
+  };
+  for (const item of action.impactPath ?? []) {
+    const normalized = item.trim();
+    if (!normalized) continue;
+    const view = app.views.find((candidate) => normalized.toLowerCase().includes(candidate.toLowerCase()) || normalized.toLowerCase().includes(candidate.split(".").pop()!.toLowerCase()));
+    const resource = app.resources.find((candidate) => normalized.toLowerCase().includes(candidate.toLowerCase()));
+    if (view) {
+      add({ id: `view:${view}`, kind: "view", label: view, description: normalized });
+    } else if (resource || /summary|projection|resource/i.test(normalized)) {
+      const id = resource ?? normalized.replace(/\s+/g, "-");
+      add({ id: `resource:${id}`, kind: "resource", label: id, description: normalized });
+    } else if (/template|object|atom|record/i.test(normalized)) {
+      const id = normalized.replace(/\s+/g, "-");
+      add({ id: `template:${id}`, kind: "template", label: normalized, description: "Generated Markdown surface." });
+    }
+  }
+  if (action.templateId) {
+    add({ id: `template:${action.templateId}`, kind: "template", label: action.templateId, description: "Backed by app or contract template." });
+  }
+  return outputs;
 }
 
 function appIdFromNode(nodeId: string, edges: AppPackageGraphEdge[]): string {
   if (nodeId.startsWith("app:")) return nodeId.slice(4);
   const edge = edges.find((item) => item.to === nodeId && item.from.startsWith("app:"));
-  return edge?.from.slice(4) ?? "";
+  if (edge) return edge.from.slice(4);
+  const actionEdge = edges.find((item) => item.to === nodeId && item.from.startsWith("action:"));
+  const appEdge = actionEdge ? edges.find((item) => item.to === actionEdge.from && item.from.startsWith("app:")) : undefined;
+  return appEdge?.from.slice(4) ?? "";
 }
 
 function layoutGraph(graph: AppPackageGraph, warningByNode: Map<string, string>, compact: boolean): GraphLayout {

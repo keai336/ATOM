@@ -27,6 +27,7 @@ describe("app graph renderer", () => {
     });
 
     assert.match(host.text(), /atom-app-overview/);
+    assert.match(host.text(), /对象与任务|财务与成本|活动与时间/);
     assert.match(host.text(), /data-app-id/);
     assert.match(host.text(), /atom-app-overview-row/);
     assert.match(host.text(), /wallet/);
@@ -53,6 +54,8 @@ describe("app graph renderer", () => {
     assert.match(host.text(), /来源/);
     assert.match(host.text(), /app \/ app:wallet/);
     assert.match(host.text(), /walletSummary/);
+    assert.match(host.text(), /相关模板/);
+    assert.match(host.text(), /文档入口/);
 
     const billNode = findByAttr(host, "data-node-id", "atom:bill");
     assert.ok(billNode);
@@ -64,7 +67,7 @@ describe("app graph renderer", () => {
     assert.match(host.text(), /Out \d/);
   });
 
-  it("renders the default graph as an application capability map with action buttons", () => {
+  it("renders the default graph as a workflow map with sources, actions, and outputs", () => {
     const registry = createDefaultAppPackageRegistry({
       atomTypes: createDefaultAtomRegistry().list(),
       objectTypes: createDefaultObjectRegistry().list(),
@@ -81,13 +84,35 @@ describe("app graph renderer", () => {
       }
     });
 
-    assert.match(host.text(), /应用|action/);
+    assert.match(host.text(), /来源/);
+    assert.match(host.text(), /应用/);
+    assert.match(host.text(), /展示/);
     assert.match(host.text(), /记录订阅\/生活成本/);
+    assert.match(host.text(), /bill/);
+    assert.match(host.text(), /livingCostSummary/);
+    assert.match(host.text(), /living-cost/);
     assert.doesNotMatch(host.text(), /contract:living-cost/);
     const actionButton = findByAttr(host, "data-action-id", "living-cost.record");
     assert.ok(actionButton);
     actionButton.click();
     assert.equal(opened, "living-cost.record");
+  });
+
+  it("searches by action metadata in the overview", () => {
+    const registry = createDefaultAppPackageRegistry({
+      atomTypes: createDefaultAtomRegistry().list(),
+      objectTypes: createDefaultObjectRegistry().list(),
+      contracts: createDefaultApplicationContractRegistry().list()
+    });
+    const host = new FakeElement("div");
+
+    renderAppGraphOverview(host as never, registry, { compact: true });
+    const search = findByTag(host, "input");
+    assert.ok(search);
+    search.value = "情绪";
+    search.dispatch("input");
+
+    assert.match(host.text(), /情绪趋势|emotion/);
   });
 
   it("surfaces diagnostics warnings on invalid app nodes", () => {
@@ -121,6 +146,15 @@ function findByAttr(root: FakeElement, name: string, value: string): FakeElement
   if (root.attrs[name] === value) return root;
   for (const child of root.children) {
     const match = findByAttr(child, name, value);
+    if (match) return match;
+  }
+  return null;
+}
+
+function findByTag(root: FakeElement, tag: string): FakeElement | null {
+  if (root.tag === tag) return root;
+  for (const child of root.children) {
+    const match = findByTag(child, tag);
     if (match) return match;
   }
   return null;
@@ -184,6 +218,10 @@ class FakeElement {
 
   addEventListener(event: string, listener: () => void): void {
     this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener]);
+  }
+
+  dispatch(event: string): void {
+    for (const listener of this.listeners.get(event) ?? []) listener();
   }
 
   click(): void {

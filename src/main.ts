@@ -760,41 +760,32 @@ class TemplateInsertModal extends Modal {
       const mainContent = layout.createDiv({ cls: "atom-quick-action-content" });
       const grid = mainContent.createDiv({ cls: "atom-quick-action-actions-grid" });
 
-      const contracts = this.plugin.runtime.applicationContracts.list();
-      const allItems: { contract: any; template: any }[] = [];
-      for (const contract of contracts) {
-        const templates = contract.templates.filter(
-          (t) => t.target === "new-note" && t.kind === "object"
-        );
-        for (const t of templates) {
-          allItems.push({ contract, template: t });
-        }
-      }
-
-      const CONTRACT_ICONS: Record<string, string> = {
+      const createActions = getDefaultAppActionTemplates().filter((action) => action.category === "object" && action.target === "new-note");
+      const appIcons: Record<string, string> = {
+        wallet: "💰",
         person: "👤",
         project: "📦",
-        task: "📝",
-        wallet: "💰"
+        task: "📝"
       };
 
-      allItems.forEach(({ contract, template }) => {
+      createActions.forEach((action) => {
         const card = grid.createDiv({ cls: "atom-quick-action-card" });
 
         const cardHeader = card.createDiv({ cls: "atom-quick-action-card-header" });
-        const icon = CONTRACT_ICONS[contract.id] || "🧭";
-        cardHeader.createDiv({ cls: "atom-quick-action-card-title", text: `${icon} 新建${contract.label}` });
+        const icon = appIcons[action.appId] || "🧭";
+        cardHeader.createDiv({ cls: "atom-quick-action-card-title", text: `${icon} ${action.label}` });
 
         cardHeader.createDiv({
           cls: "atom-quick-action-card-badge is-cyan",
           text: "新建页面"
         });
 
-        card.createDiv({ cls: "atom-quick-action-card-desc", text: template.description || `创建 ${contract.label} 实体配置页。` });
+        card.createDiv({ cls: "atom-quick-action-card-desc", text: action.description });
 
         card.addEventListener("click", () => {
-          this.selectedContractId = contract.id;
-          this.selectedTemplateId = template.id;
+          this.mode = "app";
+          this.selectedActionId = action.id;
+          this.selectedAppId = action.appId;
           this.params = {};
           this.render();
         });
@@ -849,7 +840,7 @@ class TemplateInsertModal extends Modal {
 
     const isCreate = this.target === "new-note";
 
-    if (isCreate && !this.selectedContractId) {
+    if (isCreate && !this.selectedContractId && !(this.mode === "app" && this.selectedActionId)) {
       this.renderWizard(contentEl);
       return;
     }
@@ -894,6 +885,21 @@ class TemplateInsertModal extends Modal {
       });
       const contract = this.plugin.runtime.applicationContracts.list().find(c => c.id === this.selectedContractId);
       headerText = contract ? `配置与创建：${contract.label}` : "配置与创建";
+    } else if (isCreate && this.mode === "app" && this.selectedActionId) {
+      const backBtn = header.createEl("span", {
+        cls: "atom-quick-action-back-btn",
+        text: "⬅️ 返回选择"
+      });
+      backBtn.style.cssText = "cursor: pointer; margin-right: 12px; font-size: 0.8em; color: var(--text-muted); transition: color 0.2s;";
+      backBtn.addEventListener("mouseenter", () => backBtn.style.color = "var(--interactive-accent)");
+      backBtn.addEventListener("mouseleave", () => backBtn.style.color = "var(--text-muted)");
+      backBtn.addEventListener("click", () => {
+        this.selectedActionId = "";
+        this.selectedAppId = "";
+        this.params = {};
+        this.render();
+      });
+      headerText = "配置与创建";
     } else if (!isCreate && this.selectedInsertCategory) {
       const backBtn = header.createEl("span", {
         cls: "atom-quick-action-back-btn",
@@ -1009,19 +1015,14 @@ class TemplateInsertModal extends Modal {
     }
 
     const items: VirtualActionItem[] = [];
+    const category = this.selectedInsertCategory === "fact" ? "record" : "view";
+    for (const action of getDefaultAppActionTemplates().filter((item) => item.category === category && item.target === "editor")) {
+      items.push({ id: action.id, label: action.label, description: action.description, isVirtual: false });
+    }
     if (this.selectedInsertCategory === "fact") {
-      items.push(
-        { id: "wallet.bill", label: "记一笔账", description: "在当前日记或文件的光标位置记录一条原子化的单笔交易事实流（BILL）。", isVirtual: false },
-        { id: "living-cost.record", label: "记录订阅与生活成本", description: "插入带有使用周期与天数限制的生活成本订阅账目，免去手写复杂的 LIFE 约束。", isVirtual: false },
-        { id: "activity.event", label: "记录单次事件", description: "在当前文件插入单次事件的原子数据，支持专注时间以及心情指数的追踪。", isVirtual: false },
-        { id: "insert-contract-template", label: "插入契约模板", description: "在光标处插入原子或契约的底层规范元数据声明与 Markdown 结构占位符。", isVirtual: true }
-      );
+      items.push({ id: "insert-contract-template", label: "插入契约模板", description: "在光标处插入原子或契约的底层规范元数据声明与 Markdown 结构占位符。", isVirtual: true });
     } else {
-      items.push(
-        { id: "living-cost.view", label: "插入生活成本视图", description: "在当前文件光标位置插入一个 living-cost 视图代码块，直观展示日常与订阅的收支走势。", isVirtual: false },
-        { id: "activity.diary-profile", label: "插入日记画像视图", description: "在当前日记或文章中插入包含任务完成、收支流动与事件统计的动态看板视图。", isVirtual: false },
-        { id: "insert-contract-view", label: "插入共享系统视图", description: "在光标处插入原子或契约的财务大盘、汇总趋势等共享式系统 atom-view 看板块。", isVirtual: true }
-      );
+      items.push({ id: "insert-contract-view", label: "插入共享系统视图", description: "在光标处插入原子或契约的财务大盘、汇总趋势等共享式系统 atom-view 看板块。", isVirtual: true });
     }
 
     if (!this.selectedActionId || !items.some((item) => item.id === this.selectedActionId)) {
@@ -1116,7 +1117,7 @@ class TemplateInsertModal extends Modal {
 
       this.renderActionInfo(contentEl, selectedAction);
       this.renderActionFields(contentEl, selectedAction);
-      this.renderActionButton(contentEl, selectedAction);
+      this.renderActionPreviewAndButton(contentEl, selectedAction);
     }
   }
 
@@ -1172,7 +1173,7 @@ class TemplateInsertModal extends Modal {
     }
     this.renderActionInfo(contentEl, selectedAction);
     this.renderActionFields(contentEl, selectedAction);
-    this.renderActionButton(contentEl, selectedAction);
+    this.renderActionPreviewAndButton(contentEl, selectedAction);
   }
 
   private renderAppTemplateAdvanced(contentEl: HTMLElement): void {
@@ -1232,6 +1233,11 @@ class TemplateInsertModal extends Modal {
     const info = contentEl.createDiv({ cls: "atom-template-insert-info atom-action-info" });
     info.createDiv({ cls: "atom-template-insert-title", text: action.label });
     info.createDiv({ cls: "atom-template-insert-description", text: action.description });
+    if (action.impactPath?.length) {
+      const path = info.createDiv({ cls: "atom-action-impact-path" });
+      path.createDiv({ cls: "atom-action-impact-title", text: "影响路径" });
+      for (const item of action.impactPath) path.createDiv({ cls: "atom-action-impact-step", text: item });
+    }
   }
 
   private renderActionFields(contentEl: HTMLElement, action: AppActionTemplate): void {
@@ -1277,11 +1283,18 @@ class TemplateInsertModal extends Modal {
       text.onChange((value) => {
         this.params[field.key] = field.type === "number" ? Number(value) : value;
         if (action.fields.some((item) => item.visibleWhen?.[field.key] !== undefined)) this.render();
+        else this.updateActionPreview(action);
       });
     });
   }
 
-  private renderActionButton(contentEl: HTMLElement, action: AppActionTemplate): void {
+  private renderActionPreviewAndButton(contentEl: HTMLElement, action: AppActionTemplate): void {
+    const details = contentEl.createEl("details", { cls: "atom-preview-source-details atom-action-preview-details" });
+    details.setAttribute("open", "true");
+    details.createEl("summary", { text: "预览将写入的 Markdown" });
+    const preview = details.createEl("pre", { cls: "atom-contract-template-preview" });
+    preview.setAttribute("data-action-preview", action.id);
+    this.updateActionPreview(action);
     new Setting(contentEl)
       .addButton((button) => button
         .setButtonText(action.target === "new-note" ? "创建" : "插入")
@@ -1290,6 +1303,20 @@ class TemplateInsertModal extends Modal {
           await this.plugin.insertRenderedAppAction(action.id, this.params);
           this.close();
         }));
+  }
+
+  private updateActionPreview(action: AppActionTemplate): void {
+    const preview = this.contentEl.querySelector(`[data-action-preview='${action.id}']`);
+    if (!preview) return;
+    try {
+      const today = currentDateString();
+      preview.textContent = action.render(this.params, {
+        currentDate: today,
+        currentPath: this.plugin.app.workspace.getActiveFile()?.path
+      });
+    } catch (error) {
+      preview.textContent = error instanceof Error ? error.message : String(error);
+    }
   }
 
   private renderTemplateFields(contentEl: HTMLElement, template: TemplateInsertSpec, templateId: string): void {

@@ -2563,6 +2563,33 @@
   gap: 8px;
 }
 
+.atom-app-overview-group {
+  display: grid;
+  gap: 8px;
+}
+
+.atom-app-overview-group-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+  padding: 0 2px;
+}
+
+.atom-app-overview-group-title {
+  font-weight: 700;
+}
+
+.atom-app-overview-group-detail {
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-app-overview-group-grid {
+  display: grid;
+  gap: 8px;
+}
+
 .atom-app-overview-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2881,6 +2908,29 @@
   margin-top: 8px;
 }
 
+.atom-app-graph-ref-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.atom-app-graph-ref {
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  color: var(--text-muted);
+  font-size: 0.78em;
+  overflow-wrap: anywhere;
+}
+
+.atom-app-graph-ref.is-primary {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+
 .atom-app-graph-inspector-stats {
   display: flex;
   gap: 6px;
@@ -2906,6 +2956,42 @@
 
 .atom-app-graph-warning-list {
   margin-top: 8px;
+}
+
+.atom-app-graph-impact-path,
+.atom-action-impact-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.atom-action-impact-title {
+  flex-basis: 100%;
+  color: var(--text-muted);
+  font-size: 0.78em;
+  font-weight: 700;
+}
+
+.atom-app-graph-impact-step,
+.atom-action-impact-step {
+  position: relative;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: 0.8em;
+  overflow-wrap: anywhere;
+}
+
+.atom-app-graph-impact-step:not(:last-child)::after,
+.atom-action-impact-step:not(:last-child)::after {
+  content: "→";
+  margin-left: 6px;
+  color: var(--text-faint);
 }
 
 .atom-contract-graph-canvas {

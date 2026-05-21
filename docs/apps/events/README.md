@@ -4,7 +4,7 @@
 
 ## 版本基线
 
-本套事件最佳实践基于当前工作树中的 `lifeos-indexeddb-runtime@1.1.0-alpha.22`，核心解析基线为 `PARSER_VERSION = 1.0.1`、`INDEX_SCHEMA_VERSION = 4`。它承接 M9 审计后的优化状态编写，目标是把当前已经存在的事件原子、事件视图和对象消费规则写成可执行、可验证、可维护的文档。
+本套事件最佳实践基于当前工作树中的 `atom@1.1.0-alpha.38`，核心解析基线为 `PARSER_VERSION = 1.0.2`、`INDEX_SCHEMA_VERSION = 4`。它承接 M9 审计后的优化状态编写，目标是把当前已经存在的事件原子、事件视图和对象消费规则写成可执行、可验证、可维护的文档。
 
 如果后续优化修改了 `src/parser/markdown-parser.ts`、`src/contracts/application-contracts.ts`、`src/consumer/consumers.ts` 或事件相关视图，本目录里的样例必须重新跑解析验证，并在本节更新版本基线。
 
@@ -24,7 +24,7 @@
 - [事件契约](./contract.md)：字段、解析来源、链接、标签、边界和职责分层。
 - [最佳写法](./writing-guide.md)：日记、独立事件页、link-only、时间、情绪、混合账单和迁移写法。
 - [测试库案例](./test-vault-examples.md)：基于 `Plugin-Acceptance-Vault` 的真实写法盘点。
-- [模板说明](./templates.md)：可插入的事件 Markdown 和 `lifeos-view` 示例。
+- [模板说明](./templates.md)：可插入的事件 Markdown 和 `atom-view` 示例。
 - [视图说明](./views.md)：`event-stream`、`diary-profile`、`calendar-heatmap`、`emotion-chart` 和对象画像如何消费事件。
 - [关系图](./relation.mmd)：事件原子、账单原子、对象链接和视图的关系。
 - [验证记录](./validation.md)：当前文档样例使用 parser 验证的范围和结论。
@@ -108,15 +108,15 @@ tags:
 
 ## 当前实现边界
 
-当前 `1.1.0-alpha.22` 没有独立的 `events` app package。事件能力由以下层共同提供：
+当前 `1.1.0-alpha.38` 已有内置 `events` app package。事件能力由以下层共同提供：
 
 - parser：从 Markdown 生成 `event` atom、link 和 tag。
-- infrastructure contracts：`activity`、`calendar-heatmap`、`emotion-chart` 绑定事件视图。
+- application contracts：`activity`、`calendar-heatmap`、`emotion-chart` 绑定事件视图。
 - consumers：`activity.all()`、`activity.events()`、`activity.diary(path)` 提供事件和活动数据集。
 - object apps：`person`、`project`、`task` 通过 `linkedToSelf` 消费事件。
 - views：`event-stream`、`diary-profile`、`calendar-heatmap`、`emotion-chart` 渲染事件和活动。
 
-这意味着本文档是当前事件最佳实践，而不是新增运行时语义。只有文档变更时不需要 bump 插件版本；如果后续把事件做成内置 app package、改变 parser 或新增模板注册，则必须按发布流程 bump 版本并补测试。
+这意味着本文档是当前事件最佳实践，而不是新增运行时语义。只有文档变更时不需要 bump 插件版本；如果后续改变 parser、事件 contract、模板注册或视图行为，则必须按发布流程 bump 版本并补测试。
 
 ## 维护规则
 

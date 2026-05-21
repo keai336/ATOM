@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0-alpha.39
+
+### M12 Atom Contract Closure
+
+- Unified the plugin id and default install/app package folder around `atom`, while keeping startup migration from the legacy `lifeos-indexeddb-runtime` data and snapshot folders.
+- Changed built-in templates and application contract docs to emit `atom-view` by default; `lifeos-view` remains a runtime compatibility alias.
+- Removed `task` from shared atom declarations and app package atom refs; task state now belongs to task objects, task config extensions, and `taskSummary`.
+- Added external app package schema validation with focused warnings for duplicate refs, invalid consume bindings, invalid script metadata, and malformed manifest fields.
+- Added the new app PR checklist and atom contract RFC template to lock in file layout, registration points, version bump rules, tests, and acceptance evidence.
+- Cleaned the public docs and release checklist to prefer `atom` naming, `atom-query`, and the new review templates.
+
 ## 1.1.0-alpha.35
 
 ### M11.1 Graph UI Polish

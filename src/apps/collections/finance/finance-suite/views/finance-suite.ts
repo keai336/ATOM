@@ -15,28 +15,28 @@ const entries: SuiteEntry[] = [
     viewType: "wallet-collection",
     contract: "wallet",
     purpose: "按钱包对象聚合余额、贷款、还款、近期账单和交易明细。",
-    template: "```lifeos-view\ntype: wallet-collection\n```"
+    template: "```atom-view\ntype: wallet-collection\n```"
   },
   {
     title: "财务分析",
     viewType: "finance-analysis",
     contract: "finance-analysis",
     purpose: "按时间窗口、一级标签和下钻标签分析收入、支出、净流和分类结构。",
-    template: "```lifeos-view\ntype: finance-analysis\n```"
+    template: "```atom-view\ntype: finance-analysis\n```"
   },
   {
     title: "账单热力图",
     viewType: "bill-heatmap",
     contract: "finance-analysis",
     purpose: "通过少量参数生成标签、反选标签、链接或专注记录热力图。",
-    template: "```lifeos-view\ntype: bill-heatmap\nkind: 账单\ntags: 零食,!转账\nmeasure: amount\n```"
+    template: "```atom-view\ntype: bill-heatmap\nkind: 账单\ntags: 零食,!转账\nmeasure: amount\n```"
   },
   {
     title: "生活成本",
     viewType: "living-cost",
     contract: "living-cost",
     purpose: "消费带生活成本扩展的账单原子，按 LIFE 分摊规则产出生活成本汇总。",
-    template: "```lifeos-view\ntype: living-cost\n```"
+    template: "```atom-view\ntype: living-cost\n```"
   }
 ];
 

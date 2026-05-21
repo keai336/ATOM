@@ -32,7 +32,7 @@ Important modules:
 
 ## Extension API
 
-`LifeOSPlugin.getAPI()` returns:
+`AtomPlugin.getAPI()` returns the current SDK. The old `LifeOSExtensionAPI` type alias remains available for compatibility:
 
 - `consumers`: wallet/person/project/task/object/finance/livingCost/activity consumers.
 - `store`: read-only index store.
@@ -130,11 +130,13 @@ ViewKit.renderRecordList(list, {
 
 Built-in `bill` and `event` atoms are only built-in presets. They have the same architectural status as future custom atom types, so app contracts own their interpretation and ViewCore owns only their display surface.
 
-The current event best-practice baseline is `atom@1.1.0-alpha.22` with `PARSER_VERSION = 1.0.1`. The legacy plugin id remains `lifeos-indexeddb-runtime` for compatibility. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
+The current event best-practice baseline is `atom@1.1.0-alpha.38` with `PARSER_VERSION = 1.0.2`. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
 
 ## App Package Organization
 
 Each app package should own its manifest, contract, scripts, templates, views, resources, docs, and relation graph. Core registers packages and provides parser/index/query/UICore infrastructure; app packages define business interpretation.
+
+Use `.github/PULL_REQUEST_TEMPLATE/new-app.md` for built-in app changes, and use `docs/templates/atom-contract-rfc.md` before introducing a new parser atom.
 
 External app packages are plugin-maintained assets. The default external package root is:
 
@@ -145,7 +147,7 @@ External app packages are plugin-maintained assets. The default external package
 In a normal vault this resolves to:
 
 ```text
-.obsidian/plugins/lifeos-indexeddb-runtime/apps
+.obsidian/plugins/atom/apps
 ```
 
 Do not place maintained app packages in the vault root. The legacy `lifeos-apps` root is normalized to `<plugin-dir>/apps` and should only be treated as an old migration source.

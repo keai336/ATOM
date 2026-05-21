@@ -5,5 +5,5 @@ export const personProfileViewTemplate = appTemplate(
   "Person profile view",
   "Insert person profile view block.",
   "view",
-  "```lifeos-view\ntype: person-profile\n```\n"
+  "```atom-view\ntype: person-profile\n```\n"
 );

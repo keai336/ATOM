@@ -17,4 +17,4 @@
 
 ## 测试库维护目录
 
-- `.obsidian/plugins/lifeos-indexeddb-runtime/apps/collections/finance/`
+- `.obsidian/plugins/atom/apps/collections/finance/`

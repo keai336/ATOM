@@ -7,7 +7,7 @@
 
 ## `wallet-profile`
 
-```lifeos-view
+```atom-view
 type: wallet-profile
 ```
 
@@ -23,7 +23,7 @@ The view resolves the current file as the wallet object when possible.
 
 ## `wallet-collection`
 
-```lifeos-view
+```atom-view
 type: wallet-collection
 dailySpend: 30
 forecastDays: 30

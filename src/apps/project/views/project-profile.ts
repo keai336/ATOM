@@ -1,4 +1,4 @@
-﻿import type { App } from "obsidian";
+import type { App } from "obsidian";
 import type { ViewRegistry } from "../../../view/view-registry";
 import * as Shared from "../../../view/views/shared";
 
@@ -69,7 +69,7 @@ export function registerProjectProfileView(
       const dataset = await context.consumers.project.profile(selectorFromParams(params, currentFilePath(context)));
       const profile = dataset.items[0] as { object?: { name?: string }; timeline?: unknown[]; events?: unknown[]; transactions?: unknown[]; config?: Record<string, unknown> };
       if (!profile.object && !(profile.timeline ?? []).length) {
-        ViewKit.renderEmptyState(container, "未匹配到项目对象", "请在项目对象页使用该视图，或在 lifeos-view 中显式提供 path/name。");
+        ViewKit.renderEmptyState(container, "未匹配到项目对象", "请在项目对象页使用该视图，或在 atom-view 中显式提供 path/name。");
         return;
       }
       ViewKit.renderMetricCards(container, {

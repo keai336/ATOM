@@ -44,11 +44,11 @@ aliases: [FSWB]
 
 ## 视图
 
-```lifeos-view
+```atom-view
 type: project-profile
 ```
 
-```lifeos-view
+```atom-view
 type: project-compass
 ```
 

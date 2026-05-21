@@ -41,16 +41,16 @@ export class ViewRegistry {
     const renderer = this.renderers.get(name);
     container.empty();
     if (!renderer) {
-      container.createDiv({ text: `Unknown LifeOS view: ${name}` });
+      container.createDiv({ text: `Unknown atom view: ${name}` });
       return;
     }
     try {
       await context.refreshCurrentFile?.();
       await renderer(container, context, params);
     } catch (error) {
-      console.error(`LifeOS view render failed: ${name}`, error);
+      console.error(`atom view render failed: ${name}`, error);
       container.createDiv({
-        text: `LifeOS view failed: ${error instanceof Error ? error.message : String(error)}`
+        text: `atom view failed: ${error instanceof Error ? error.message : String(error)}`
       });
     }
   }
@@ -63,7 +63,7 @@ export class LifeOSViewExtensionRegistry {
 
   register(name: string, renderer: LifeOSViewExtension, options: LifeOSViewExtensionOptions = {}): () => void {
     const id = normalizeViewName(name);
-    if (!id) throw new Error("LifeOS view extension id is required.");
+    if (!id) throw new Error("atom view extension id is required.");
     registerLifeOSView(this.registry, id, renderer);
     this.registrations.set(id, {
       id,

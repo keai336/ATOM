@@ -10,7 +10,7 @@ import {
   type AppActionTemplate
 } from "./apps/app-actions";
 import { AtomRuntime } from "./core/AtomRuntime";
-import { DEFAULT_SETTINGS, LEGACY_EXTERNAL_APP_PACKAGES_PATH, PLUGIN_DIR_TOKEN } from "./settings/defaults";
+import { DEFAULT_SETTINGS, LEGACY_EXTERNAL_APP_PACKAGES_PATHS, PLUGIN_DIR_TOKEN } from "./settings/defaults";
 import { AtomSettingTab } from "./settings/SettingsTab";
 import type { LifeOSSettings } from "./settings/types";
 import { MarkdownParserRuntime } from "./parser/markdown-parser";
@@ -37,22 +37,23 @@ export default class AtomPlugin extends Plugin {
     const newPath = ".obsidian/plugins/atom";
     const adapter = this.app.vault.adapter;
 
-    if (await adapter.exists(oldPath)) {
-      // 迁移 data.json
-      const oldConfigPath = `${oldPath}/data.json`;
-      const newConfigPath = `${newPath}/data.json`;
-      if (await adapter.exists(oldConfigPath) && !(await adapter.exists(newConfigPath))) {
-        await adapter.copy(oldConfigPath, newConfigPath);
-        console.log("[Atom Migration] Migrated data.json successfully.");
-      }
+    if (!(await adapter.exists(oldPath))) return;
+    if (!(await adapter.exists(newPath))) {
+      await adapter.mkdir(newPath);
+    }
 
-      // 迁移 .lifeos 目录到 .atom
-      const oldLifeOSPath = `${oldPath}/.lifeos`;
-      const newAtomPath = `${newPath}/.atom`;
-      if (await adapter.exists(oldLifeOSPath) && !(await adapter.exists(newAtomPath))) {
-        await this.migrateDirectory(oldLifeOSPath, newAtomPath);
-        console.log("[Atom Migration] Migrated .lifeos snapshots to .atom successfully.");
-      }
+    const oldConfigPath = `${oldPath}/data.json`;
+    const newConfigPath = `${newPath}/data.json`;
+    if (await adapter.exists(oldConfigPath) && !(await adapter.exists(newConfigPath))) {
+      await adapter.copy(oldConfigPath, newConfigPath);
+      console.log("[atom migration] migrated data.json from the legacy plugin folder.");
+    }
+
+    const oldLifeOSPath = `${oldPath}/.lifeos`;
+    const newAtomPath = `${newPath}/.atom`;
+    if (await adapter.exists(oldLifeOSPath) && !(await adapter.exists(newAtomPath))) {
+      await this.migrateDirectory(oldLifeOSPath, newAtomPath);
+      console.log("[atom migration] migrated legacy .lifeos snapshots into .atom.");
     }
   }
 
@@ -133,7 +134,7 @@ export default class AtomPlugin extends Plugin {
 
     this.registerMarkdownCodeBlockProcessor("lifeos-view", async (source, el) => {
       if (!this.runtime.status().started) await this.runtime.start();
-      el.addClass("lifeos-view"); el.addClass("atom-view");
+      el.addClass("lifeos-view");
       el.addClass("atom-view");
       const block = parseViewBlock(source);
       await this.runtime.views.render(block.name, el, {
@@ -144,7 +145,6 @@ export default class AtomPlugin extends Plugin {
     });
     this.registerMarkdownCodeBlockProcessor("atom-view", async (source, el) => {
       if (!this.runtime.status().started) await this.runtime.start();
-      el.addClass("lifeos-view"); el.addClass("atom-view");
       el.addClass("atom-view");
       const block = parseViewBlock(source);
       await this.runtime.views.render(block.name, el, {
@@ -503,7 +503,7 @@ function normalizeSettings(loaded: Partial<LifeOSSettings> | null | undefined): 
 function normalizeExternalAppPackagesPath(value: unknown): string {
   if (typeof value !== "string") return DEFAULT_SETTINGS.externalAppPackagesPath;
   const trimmed = value.trim();
-  if (!trimmed || trimmed === LEGACY_EXTERNAL_APP_PACKAGES_PATH) return DEFAULT_SETTINGS.externalAppPackagesPath;
+  if (!trimmed || (LEGACY_EXTERNAL_APP_PACKAGES_PATHS as readonly string[]).includes(trimmed)) return DEFAULT_SETTINGS.externalAppPackagesPath;
   return trimmed;
 }
 

@@ -1,11 +1,11 @@
-# lifeos-query DSL
+# atom-query DSL
 
-`lifeos-query` 是面向索引数据的声明式查询代码块。它读取 LifeOS IndexedDB 索引，不直接扫描 Markdown。
+`atom-query` 是面向索引数据的声明式查询代码块。它读取 atom IndexedDB 索引，不直接扫描 Markdown。
 
 ## 示例
 
 ````markdown
-```lifeos-query
+```atom-query
 from: atoms
 where: atomType = "bill"
 where: amount < -100

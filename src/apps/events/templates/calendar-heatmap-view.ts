@@ -5,7 +5,7 @@ export const calendarHeatmapViewTemplate = appTemplate(
   "Calendar heatmap view",
   "Insert an activity calendar heatmap. Use tags such as !转账 to exclude noise.",
   "view",
-  "```lifeos-view\ntype: calendar-heatmap\nkind: {{kind}}\nmeasure: {{measure}}\ntags: {{tags}}\n```\n",
+  "```atom-view\ntype: calendar-heatmap\nkind: {{kind}}\nmeasure: {{measure}}\ntags: {{tags}}\n```\n",
   [
     appField("kind", "Kind", "select", false, "全部", ["账单", "专注", "全部"]),
     appField("measure", "Measure", "select", false, "auto", ["auto", "amount", "time", "count"]),

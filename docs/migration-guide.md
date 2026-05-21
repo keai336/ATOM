@@ -103,7 +103,7 @@ Do not migrate heatmaps or microbars to Chart.js.
 
 ## Step-by-Step Rollout
 
-1. Install and enable atom. The legacy plugin id remains `lifeos-indexeddb-runtime` for compatibility.
+1. Install and enable atom from `.obsidian/plugins/atom/`. Legacy `lifeos-indexeddb-runtime` data is copied forward during startup migration.
 2. Run **atom: rebuild index**.
 3. Open **atom: open diagnostics** and confirm source/object/atom/projection counts.
 4. Replace one DataviewJS block with an `atom-view` block.
@@ -116,14 +116,14 @@ Do not migrate heatmaps or microbars to Chart.js.
 External app packages now live under the plugin private directory by default:
 
 ```text
-.obsidian/plugins/lifeos-indexeddb-runtime/apps/
+.obsidian/plugins/atom/apps/
 ```
 
 The settings value is `<plugin-dir>/apps`. If an old vault still has `externalAppPackagesPath: "lifeos-apps"`, the plugin normalizes it to the new default. Move any maintained packages from root-level `lifeos-apps/` into the plugin directory, for example:
 
 ```text
 lifeos-apps/collections/finance/wallet
-  -> .obsidian/plugins/lifeos-indexeddb-runtime/apps/collections/finance/wallet
+  -> .obsidian/plugins/atom/apps/collections/finance/wallet
 ```
 
 This keeps app maintenance assets out of the note repository root. Markdown under `.obsidian/` is excluded from atom business indexing, so app package docs and templates do not become indexed source records.

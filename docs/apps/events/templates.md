@@ -4,7 +4,7 @@
 
 ## 版本基线
 
-本页基于 `lifeos-indexeddb-runtime@1.1.0-alpha.22` 和 `PARSER_VERSION = 1.0.1`。当前事件相关模板主要由 application contract infrastructure 提供 view block 模板；本文中的 Markdown 模板是推荐写法样例，不表示已经注册为内置插入模板。
+本页基于 `atom@1.1.0-alpha.38` 和 `PARSER_VERSION = 1.0.2`。当前事件相关模板主要由 application contract infrastructure 提供 view block 模板；本文中的 Markdown 模板是推荐写法样例，不表示已经注册为内置插入模板。
 
 ## 模板设计原则
 
@@ -182,7 +182,7 @@ tags:
 事件流：
 
 ````markdown
-```lifeos-view
+```atom-view
 type: event-stream
 ```
 ````
@@ -190,7 +190,7 @@ type: event-stream
 日记画像：
 
 ````markdown
-```lifeos-view
+```atom-view
 type: diary-profile
 ```
 ````
@@ -198,7 +198,7 @@ type: diary-profile
 指定日记路径：
 
 ````markdown
-```lifeos-view
+```atom-view
 type: diary-profile
 path: 01 日记/2026-05-18 周一.md
 ```
@@ -207,7 +207,7 @@ path: 01 日记/2026-05-18 周一.md
 日历热力：
 
 ````markdown
-```lifeos-view
+```atom-view
 type: calendar-heatmap
 ```
 ````
@@ -215,7 +215,7 @@ type: calendar-heatmap
 情绪趋势：
 
 ````markdown
-```lifeos-view
+```atom-view
 type: emotion-chart
 ```
 ````
@@ -223,21 +223,21 @@ type: emotion-chart
 对象画像：
 
 ````markdown
-```lifeos-view
+```atom-view
 type: person-profile
 path: 03 人物/张远.md
 ```
 ````
 
 ````markdown
-```lifeos-view
+```atom-view
 type: project-profile
 path: 04 项目/毕业设计.md
 ```
 ````
 
 ````markdown
-```lifeos-view
+```atom-view
 type: task-profile
 path: 04 项目/任务/提交计算书.md
 ```

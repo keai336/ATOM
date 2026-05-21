@@ -7,7 +7,7 @@ export const walletObjectContentTemplate = appTemplate(
   "object",
   `# {{name}}
 
-\`\`\`lifeos-view
+\`\`\`atom-view
 type: wallet-profile
 \`\`\`
 

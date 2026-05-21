@@ -7,7 +7,7 @@
 
 ## `task-profile`
 
-```lifeos-view
+```atom-view
 type: task-profile
 ```
 
@@ -23,7 +23,7 @@ Only atoms linked to the task object are included.
 
 ## `task-compass`
 
-```lifeos-view
+```atom-view
 type: task-compass
 ```
 

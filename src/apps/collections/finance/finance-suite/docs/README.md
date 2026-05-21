@@ -17,6 +17,6 @@
 
 插入入口：
 
-```lifeos-view
+```atom-view
 type: finance-suite
 ```

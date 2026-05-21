@@ -7,7 +7,7 @@
 
 ## `project-profile`
 
-```lifeos-view
+```atom-view
 type: project-profile
 ```
 
@@ -23,7 +23,7 @@ Only atoms linked to the project are included.
 
 ## `project-compass`
 
-```lifeos-view
+```atom-view
 type: project-compass
 ```
 

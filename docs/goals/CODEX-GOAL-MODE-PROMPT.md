@@ -19,7 +19,7 @@
    - npm run typecheck；
    - npm test；
    - npm run release:prepare；
-   - 同步 dist/lifeos-indexeddb-runtime/main.js、manifest.json、styles.css 到 Plugin-Acceptance-Vault/.obsidian/plugins/lifeos-indexeddb-runtime/；
+   - 同步 dist/atom/main.js、manifest.json、styles.css 到 Plugin-Acceptance-Vault/.obsidian/plugins/atom/；
    - 跑必要的 export/parity/验收脚本；
    - 写 reports/ 下的进度报告；
    - 更新对应 Goal 文件状态与 checklist；

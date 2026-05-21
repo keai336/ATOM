@@ -23,11 +23,28 @@ describe("app package registry", () => {
 
     const billApps = registry.appsForAtom("bill").map((app) => app.id).sort();
     assert.deepEqual(billApps, ["events", "finance", "finance-suite", "living-cost", "person", "project", "task", "wallet"]);
+    assert.deepEqual(registry.appsForAtom("task"), []);
 
     const diagnostics = registry.diagnostics();
     assert.equal(diagnostics.warningCount, 0);
     assert.ok(diagnostics.appCount >= 5);
     assert.ok(diagnostics.queryPlanCount >= diagnostics.appCount);
+  });
+
+  it("does not model task as a shared atom", () => {
+    const registry = createDefaultAppPackageRegistry({
+      atomTypes: createDefaultAtomRegistry().list(),
+      objectTypes: createDefaultObjectRegistry().list(),
+      contracts: createDefaultApplicationContractRegistry().list()
+    });
+
+    assert.equal(registry.listAtoms().some((atom) => atom.id === "task"), false);
+    for (const appId of ["person", "project", "task"]) {
+      const app = registry.get(appId);
+      assert.ok(app);
+      assert.deepEqual(app.atomRefs, ["event", "bill"]);
+      assert.ok(app.consumes.some((binding) => binding.resourceRef?.endsWith("Summary") && binding.relation === "resourceOfObject"));
+    }
   });
 
   it("declares wallet collection through wallet object resources instead of redefining bill atoms", () => {

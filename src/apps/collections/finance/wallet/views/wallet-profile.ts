@@ -79,7 +79,7 @@ export function registerWalletProfileView(
       };
       const transactions = Array.isArray(profile.transactions) ? profile.transactions : Array.isArray(profile.atoms) ? profile.atoms : [];
       if (!profile.object && transactions.length === 0) {
-        ViewKit.renderEmptyState(container, "未匹配到钱包对象", "请在钱包对象页使用该视图，或在 lifeos-view 中显式提供 path/name。");
+        ViewKit.renderEmptyState(container, "未匹配到钱包对象", "请在钱包对象页使用该视图，或在 atom-view 中显式提供 path/name。");
         return;
       }
       const summary = profile.summary ?? profile.projection?.payload ?? {};

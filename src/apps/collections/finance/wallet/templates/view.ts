@@ -5,5 +5,5 @@ export const walletViewTemplate = appTemplate(
   "Wallet collection view",
   "Insert the wallet collection view block.",
   "view",
-  "```lifeos-view\ntype: wallet-collection\n```\n"
+  "```atom-view\ntype: wallet-collection\n```\n"
 );

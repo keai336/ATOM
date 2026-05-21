@@ -23,14 +23,14 @@
 
 参数化热力图消费活动原子，可用少量参数表达常见查询：
 
-```lifeos-view
+```atom-view
 type: bill-heatmap
 kind: 账单
 tags: 零食,!转账
 measure: amount
 ```
 
-```lifeos-view
+```atom-view
 type: bill-heatmap
 kind: 专注
 link: 04 项目/FSWB.md

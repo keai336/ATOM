@@ -1,4 +1,4 @@
-﻿import type { App } from "obsidian";
+import type { App } from "obsidian";
 import type { ViewRegistry } from "../../../view/view-registry";
 import * as Shared from "../../../view/views/shared";
 
@@ -75,7 +75,7 @@ export function registerPersonProfileView(
         birthday?: Record<string, unknown> | null;
       };
       if (!profile.object && !(profile.timeline ?? []).length) {
-        ViewKit.renderEmptyState(container, "未匹配到人物对象", "请在人物对象页使用该视图，或在 lifeos-view 中显式提供 path/name。");
+        ViewKit.renderEmptyState(container, "未匹配到人物对象", "请在人物对象页使用该视图，或在 atom-view 中显式提供 path/name。");
         return;
       }
       ViewKit.renderMetricCards(container, {

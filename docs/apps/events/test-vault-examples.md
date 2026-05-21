@@ -4,7 +4,7 @@
 
 ## 版本基线
 
-本页基于 `lifeos-indexeddb-runtime@1.1.0-alpha.22`、`PARSER_VERSION = 1.0.1` 和当前工作区 `Plugin-Acceptance-Vault` 的只读观察。该 vault 正在承接审计后优化，样例数量和个别文件内容可能继续变化；本文记录的是 2026-05-18 当前工作树可见事实。
+本页基于 `atom@1.1.0-alpha.38`、`PARSER_VERSION = 1.0.2` 和当前工作区 `Plugin-Acceptance-Vault` 的只读观察。该 vault 正在承接审计后优化，样例数量和个别文件内容可能继续变化；本文记录的是 2026-05-18 当前工作树可见事实。
 
 ## 目录统计
 

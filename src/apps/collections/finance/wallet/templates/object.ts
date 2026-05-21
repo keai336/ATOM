@@ -15,7 +15,7 @@ type: {{type}}
 
 # {{name}}
 
-\`\`\`lifeos-view
+\`\`\`atom-view
 type: wallet-profile
 \`\`\`
 

@@ -2,7 +2,7 @@
 
 当前模板：
 
-```lifeos-view
+```atom-view
 type: finance-suite
 ```
 

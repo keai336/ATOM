@@ -4,14 +4,14 @@ export const taskAppPackage: AppPackageManifest = {
   id: "task",
   title: "任务",
   version: "1",
-  description: "任务对象消费链接到自身的事件、账单和任务原子，产出任务画像、任务罗盘和任务状态资源。",
-  atomRefs: ["event", "bill", "task"],
+  description: "任务对象消费链接到自身的事件和账单事实，产出任务画像、任务罗盘和任务状态资源。",
+  atomRefs: ["event", "bill"],
   objectRefs: ["task"],
   contracts: ["task"],
   consumes: [
     { atomRef: "event", relation: "linkedToSelf", description: "任务只消费链接到自己的事件事实。" },
     { atomRef: "bill", relation: "linkedToSelf", description: "任务只消费链接到自己的账单事实。" },
-    { atomRef: "task", relation: "linkedToSelf", description: "任务只消费链接到自己的任务事实。" }
+    { resourceRef: "taskSummary", relation: "resourceOfObject", description: "任务状态来自任务对象配置和任务摘要投影，不定义 task atom。" }
   ],
   resources: ["taskSummary", "taskTimeline"],
   views: ["task.profile", "task.collection"],

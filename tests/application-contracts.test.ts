@@ -58,7 +58,7 @@ describe("application contract metadata registry", () => {
     assert.match(contentMarkdown, /wallet-profile/);
 
     const diaryMarkdown = await registry.renderTemplate("activity:activity.diary-profile.view", {});
-    assert.equal(diaryMarkdown, "```lifeos-view\ntype: diary-profile\n```\n");
+    assert.equal(diaryMarkdown, "```atom-view\ntype: diary-profile\n```\n");
 
     const diaryPathMarkdown = await registry.renderTemplate("activity:activity.diary-profile.view", {
       path: "01 日记/2026-05-18 周一.md"

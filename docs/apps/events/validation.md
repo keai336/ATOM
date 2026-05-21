@@ -4,7 +4,7 @@
 
 ## 版本基线
 
-本页验证目标基于 `lifeos-indexeddb-runtime@1.1.0-alpha.22`、`PARSER_VERSION = 1.0.1`、`INDEX_SCHEMA_VERSION = 4`。验证范围只覆盖文档样例和只读测试库观察，不修改 parser、contract、view 或测试库文件。
+本页验证目标基于 `atom@1.1.0-alpha.38`、`PARSER_VERSION = 1.0.2`、`INDEX_SCHEMA_VERSION = 4`。验证范围只覆盖文档样例和只读测试库观察，不修改 parser、contract、view 或测试库文件。
 
 ## 验证范围
 
@@ -70,4 +70,4 @@ duration_ms 3033.0729
 
 ## 结论
 
-当前文档中的关键事件和账单样例与 `PARSER_VERSION = 1.0.1` 行为一致。本文档集只新增和更新文档，没有修改 runtime、parser、contract、view 或测试库数据，因此不需要版本 bump。
+当前文档中的关键事件和账单样例与 `PARSER_VERSION = 1.0.2` 行为一致。本文档集只新增和更新文档，没有修改 runtime、parser、contract、view 或测试库数据，因此不需要版本 bump。

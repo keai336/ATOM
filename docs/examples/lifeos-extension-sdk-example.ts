@@ -4,10 +4,10 @@ import type { LifeOSExtensionAPI } from "../../src/api";
 export function registerReadingExtension(plugin: Plugin, app: App): void {
   const lifeos = (app as unknown as {
     plugins: { getPlugin(id: string): { getAPI?: () => LifeOSExtensionAPI } | undefined };
-  }).plugins.getPlugin("lifeos-indexeddb-runtime")?.getAPI?.();
+  }).plugins.getPlugin("atom")?.getAPI?.();
 
   if (!lifeos) {
-    console.warn("LifeOS IndexedDB Runtime is not enabled.");
+    console.warn("atom is not enabled.");
     return;
   }
 

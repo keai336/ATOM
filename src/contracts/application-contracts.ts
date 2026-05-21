@@ -260,7 +260,7 @@ export class ApplicationContractRegistry {
 
   async renderTemplate(templateIdOrId: string, params: Record<string, unknown> = {}, context: Partial<ContractTemplateContext> = {}): Promise<string> {
     const found = this.findTemplate(templateIdOrId);
-    if (!found) throw new Error(`Unknown LifeOS contract template: ${templateIdOrId}`);
+    if (!found) throw new Error(`Unknown atom contract template: ${templateIdOrId}`);
     const today = new Date();
     const fullContext: ContractTemplateContext = {
       currentDate: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`,
@@ -384,8 +384,8 @@ function objectContract(
         field("name", "Name", "string", true, `新${supertag}`),
         field("supertag", "Supertag", "string", true, supertag)
       ], "new-note"),
-      template(`${id}.profile-view`, `${label} profile view`, `Insert ${label.toLowerCase()} profile view block.`, "view", `\`\`\`lifeos-view\ntype: ${profileView}\n\`\`\`\n`),
-      template(`${id}.collection-view`, `${label} collection view`, `Insert ${label.toLowerCase()} collection view block.`, "view", `\`\`\`lifeos-view\ntype: ${collectionView}\n\`\`\`\n`)
+      template(`${id}.profile-view`, `${label} profile view`, `Insert ${label.toLowerCase()} profile view block.`, "view", `\`\`\`atom-view\ntype: ${profileView}\n\`\`\`\n`),
+      template(`${id}.collection-view`, `${label} collection view`, `Insert ${label.toLowerCase()} collection view block.`, "view", `\`\`\`atom-view\ntype: ${collectionView}\n\`\`\`\n`)
     ],
     views: [
       view(`${id}.collection`, `${label} collection`, collectionView, "projection", [`${id}.collection-view`]),
@@ -407,7 +407,7 @@ function infrastructureContract(id: string, label: string, viewTypes: string[], 
     description,
     bindings: { atoms: [{ type: "event", atomRef: "event", description: "Indexed event/activity atoms." }] },
     resources: { metrics: [{ key: `${id}.renderCount`, unit: "count", description: `${label} render count.` }] },
-    templates: viewTypes.map((viewType) => template(`${id}.${viewType}.view`, `${viewType} view`, `Insert ${viewType} view block.`, "view", `\`\`\`lifeos-view\ntype: ${viewType}\n\`\`\`\n`)),
+    templates: viewTypes.map((viewType) => template(`${id}.${viewType}.view`, `${viewType} view`, `Insert ${viewType} view block.`, "view", `\`\`\`atom-view\ntype: ${viewType}\n\`\`\`\n`)),
     views: viewTypes.map((viewType) => ({
       id: `${id}.${viewType}`,
       label: viewType,
@@ -417,8 +417,8 @@ function infrastructureContract(id: string, label: string, viewTypes: string[], 
       dataset: { kind: viewType, source: "mixed" as const },
       templates: [`${id}.${viewType}.view`]
     })),
-    docs: docs(label, description, `\`\`\`lifeos-view\ntype: ${viewTypes[0]}\n\`\`\``, [
-      docField("type", "string", true, "lifeos-view type.")
+    docs: docs(label, description, `\`\`\`atom-view\ntype: ${viewTypes[0]}\n\`\`\``, [
+      docField("type", "string", true, "atom-view type.")
     ], ["Infrastructure views are classified separately from domain contracts."])
   });
 }

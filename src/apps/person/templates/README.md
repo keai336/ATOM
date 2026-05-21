@@ -20,13 +20,13 @@ status: active
 
 `person.profile-view`:
 
-```lifeos-view
+```atom-view
 type: person-profile
 ```
 
 `person.collection-view`:
 
-```lifeos-view
+```atom-view
 type: person-compass
 ```
 

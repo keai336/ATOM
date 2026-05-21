@@ -7,11 +7,11 @@
 - `bill` 原子由 core/shared atom 解析。
 - 钱包事实由 wallet 应用契约提供。
 - 财务应用负责更上层的聚合、分类、热力图和查询模板。
-- 常规热力图优先使用参数化 `lifeos-view`，只有模板无法表达时才写 `lifeos-script`。
+- 常规热力图优先使用参数化 `atom-view`，只有模板无法表达时才写 `lifeos-script`。
 
 ## 财务分析视图
 
-```lifeos-view
+```atom-view
 type: finance-analysis
 ```
 
@@ -21,7 +21,7 @@ type: finance-analysis
 
 按标签查账单：
 
-```lifeos-view
+```atom-view
 type: bill-heatmap
 kind: 账单
 tags: 零食
@@ -30,7 +30,7 @@ measure: auto
 
 按标签查专注事件，并排除某类标签：
 
-```lifeos-view
+```atom-view
 type: bill-heatmap
 kind: 专注
 tags: 零食,!记账
@@ -39,7 +39,7 @@ measure: auto
 
 按链接对象查活动：
 
-```lifeos-view
+```atom-view
 type: bill-heatmap
 kind: 全部
 link: 04 项目/FSWB.md

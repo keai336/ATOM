@@ -1,11 +1,11 @@
 # atom User Guide
 
-This guide describes the atom runtime as implemented in the `1.1.0-alpha.36` line.
+This guide describes the atom runtime as implemented in the `1.1.0-alpha.38` line.
 
 ## Quick Start
 
-1. Copy `main.js`, `manifest.json`, and `styles.css` into `.obsidian/plugins/lifeos-indexeddb-runtime/`.
-2. Enable **atom** in Obsidian community plugins. The plugin folder still uses the legacy id for compatibility.
+1. Copy `main.js`, `manifest.json`, and `styles.css` into `.obsidian/plugins/atom/`.
+2. Enable **atom** in Obsidian community plugins. Startup migration copies legacy `atom` data when present.
 3. Run **atom: rebuild index** once.
 4. Insert a view block:
 
@@ -135,7 +135,7 @@ debug: true
 
 ## Chart Boundary
 
-Macro charts use Chart.js through `LifeOSUICore`:
+Macro charts use Chart.js through UICore:
 
 - line charts
 - diverging bar charts
@@ -181,10 +181,10 @@ measure: amount
 
 `kind` can be `账单`, `专注`, or `全部`. `tags` accepts comma-separated values and `!标签` / `-标签` for exclusion. `link` filters records linked to a page or object. `measure: auto` follows `kind`; `measure: amount` sums money, `measure: time` sums focus time, and `measure: count` counts records.
 
-`lifeos-query` provides read-only table/list/card/timeline output:
+`atom-query` provides read-only table/list/card/timeline output:
 
 ````
-```lifeos-query
+```atom-query
 from: atoms
 where: atomType = bill
 sort: occurredAt desc
@@ -210,7 +210,7 @@ Finance tag convention:
 
 ## Script Blocks
 
-`lifeos-script` exposes a restricted read-only runtime for custom rendering. It gets `query`, `consumers`, `ui`, `viewKit`, `chart`, `container`, formatting helpers, and `openSource`, but not a raw `app` object. Prefer built-in views and `lifeos-query` for normal use. Use scripts only when a view is not expressive enough.
+`lifeos-script` exposes a restricted read-only runtime for custom rendering. It gets `query`, `consumers`, `ui`, `viewKit`, `chart`, `container`, formatting helpers, and `openSource`, but not a raw `app` object. Prefer built-in views and `atom-query` for normal use. Use scripts only when a view is not expressive enough.
 
 ## Settings and Commands
 
@@ -237,7 +237,7 @@ Use **atom: insert action** or the settings button **插入 atom 动作** for co
 External app packages are maintenance assets, not user notes. Keep them under the plugin directory:
 
 ```text
-.obsidian/plugins/lifeos-indexeddb-runtime/apps/
+.obsidian/plugins/atom/apps/
   collections/
     finance/
       wallet/

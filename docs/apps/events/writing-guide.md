@@ -4,7 +4,7 @@
 
 ## 版本基线
 
-本页写法基于 `lifeos-indexeddb-runtime@1.1.0-alpha.22` 和 `PARSER_VERSION = 1.0.1`。它面向当前 M9 审计后优化状态，不假设尚未实现的事件 app package。
+本页写法基于 `atom@1.1.0-alpha.38` 和 `PARSER_VERSION = 1.0.2`。它面向当前 M9 审计后优化状态，不假设尚未实现的事件 app package。
 
 ## 总原则
 

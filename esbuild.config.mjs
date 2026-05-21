@@ -9,7 +9,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 
 const context = await esbuild.context({
   banner: {
-    js: "/* LifeOS IndexedDB Runtime */"
+    js: "/* atom Obsidian runtime */"
   },
   absWorkingDir: root,
   entryPoints: ["src/main.ts"],

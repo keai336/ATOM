@@ -14,7 +14,7 @@
 
 - 让常用记录 3 步内完成。
 - 让生活成本、钱包对象、日记画像等高频写法不需要手写底层协议。
-- 保持旧模板系统可访问，避免破坏已有 `lifeos-view` 和 Markdown 写法。
+- 保持旧模板系统可访问，避免破坏已有 `atom-view` 和 Markdown 写法。
 
 ## 首批动作
 
@@ -33,7 +33,7 @@
 
 ## 事件模板
 
-事件写法必须能被当前 parser 解析，不能只插入看起来像协议的文本。当前事件最佳实践基于 `lifeos-indexeddb-runtime@1.1.0-alpha.22` 和 `PARSER_VERSION = 1.0.1`。
+事件写法必须能被当前 parser 解析，不能只插入看起来像协议的文本。当前事件最佳实践基于 `atom@1.1.0-alpha.38` 和 `PARSER_VERSION = 1.0.2`。
 
 推荐事件模板见 [事件模板说明](../apps/events/templates.md)，覆盖：
 

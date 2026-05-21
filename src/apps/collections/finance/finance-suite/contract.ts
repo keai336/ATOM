@@ -39,7 +39,7 @@ export function createFinanceSuiteApplicationContract(_input: ContractRegistryIn
     docs: appDocs(
       "Finance Suite",
       "财务应用集是一个上层组织包：它把钱包、财务分析、账单热力图、生活成本放在同一个入口和文档范式下，但不把这些契约合并成一个大契约。",
-      "```lifeos-view\ntype: finance-suite\n```",
+      "```atom-view\ntype: finance-suite\n```",
       [
         appDocField("type", "finance-suite", true, "插入财务应用集入口视图。"),
         appDocField("tags", "string", false, "子应用如 bill-heatmap 使用的标签筛选参数；协议标签之后的第一个业务标签是一级分类。"),

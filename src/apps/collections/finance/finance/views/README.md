@@ -7,7 +7,7 @@
 
 ## `finance-analysis`
 
-```lifeos-view
+```atom-view
 type: finance-analysis
 ```
 
@@ -20,14 +20,14 @@ Shows global financial summaries:
 
 ## `bill-heatmap`
 
-```lifeos-view
+```atom-view
 type: bill-heatmap
 kind: 账单
 tags: 零食,!转账
 measure: auto
 ```
 
-```lifeos-view
+```atom-view
 type: bill-heatmap
 kind: 专注
 link: 04 项目/FSWB.md

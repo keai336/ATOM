@@ -4,7 +4,7 @@
 
 ## 版本基线
 
-本页基于 `lifeos-indexeddb-runtime@1.1.0-alpha.22`、`PARSER_VERSION = 1.0.1`、`INDEX_SCHEMA_VERSION = 4`。当前仍处于 M9 审计后优化延续阶段，因此本文把实现中已经稳定的行为写成最佳实践，不声明尚未落地的新 parser 能力。
+本页基于 `atom@1.1.0-alpha.38`、`PARSER_VERSION = 1.0.2`、`INDEX_SCHEMA_VERSION = 4`。当前仍处于 M9 审计后优化延续阶段，因此本文把实现中已经稳定的行为写成最佳实践，不声明尚未落地的新 parser 能力。
 
 ## 契约一句话
 
@@ -225,7 +225,7 @@ Obsidian Tasks 语法可以出现在日记里：
 - [ ] 完成 水系统 [[04 项目/归档/毕业设计]] #学业 📅 2025-04-20
 ```
 
-当前 parser 会剥掉 task marker，但是否产生 `event` 仍取决于事件规则。如果这行没有数值子项、没有 link-only 默认事件条件，也没有自定义 task atom 信号，它不会自动成为任务事实。任务对象页和任务 app 消费的 `task` 事实需要另行契约化，不能把所有 checklist 都写成事件。
+当前 parser 会剥掉 task marker，但是否产生 `event` 仍取决于事件规则。如果这行没有数值子项、没有 link-only 默认事件条件，也没有任务对象或任务扩展信号，它不会自动成为任务事实。任务对象页和任务 app 的状态来自对象配置与 `taskSummary`，不能把所有 checklist 都写成事件。
 
 ## 版本管理
 

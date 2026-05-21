@@ -5,7 +5,7 @@ export const livingCostViewTemplate = appTemplate(
   "Living-cost view",
   "Insert the living-cost view block.",
   "view",
-  "```lifeos-view\ntype: living-cost\n```\n",
+  "```atom-view\ntype: living-cost\n```\n",
   [],
   "editor",
   { actionId: "living-cost.view", mode: "simple", category: "view" }

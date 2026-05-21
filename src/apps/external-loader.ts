@@ -25,12 +25,14 @@ export async function loadExternalAppPackages(adapter: ExternalAppAdapter, rootP
   for (const manifestPath of unique(manifestPaths)) {
     try {
       const parsed = JSON.parse(await adapter.read(manifestPath)) as unknown;
-      if (!isAppPackageManifest(parsed)) {
-        warnings.push(`${manifestPath}: invalid LifeOS app package manifest.`);
+      const schema = validateAppPackageManifest(parsed);
+      if (!schema.ok) {
+        warnings.push(`${manifestPath}: invalid atom app package manifest: ${schema.warnings.join("; ")}`);
         continue;
       }
-      warnings.push(...await validatePackageFiles(adapter, manifestPath, parsed));
-      loaded.push(parsed);
+      warnings.push(...schema.warnings.map((warning) => `${manifestPath}: ${warning}`));
+      warnings.push(...await validatePackageFiles(adapter, manifestPath, schema.manifest));
+      loaded.push(schema.manifest);
     } catch (error) {
       warnings.push(`${manifestPath}: ${messageOf(error)}`);
     }
@@ -60,23 +62,50 @@ async function collectManifestPaths(adapter: ExternalAppAdapter, rootPath: strin
   return manifestPaths;
 }
 
-function isAppPackageManifest(value: unknown): value is AppPackageManifest {
-  if (!value || typeof value !== "object") return false;
+type AppPackageManifestSchemaResult =
+  | { ok: true; manifest: AppPackageManifest; warnings: string[] }
+  | { ok: false; warnings: string[] };
+
+function validateAppPackageManifest(value: unknown): AppPackageManifestSchemaResult {
+  if (!value || typeof value !== "object") {
+    return { ok: false, warnings: ["manifest must be an object"] };
+  }
   const record = value as Record<string, unknown>;
-  return typeof record.id === "string"
-    && typeof record.title === "string"
-    && typeof record.version === "string"
-    && typeof record.description === "string"
-    && Array.isArray(record.atomRefs)
-    && Array.isArray(record.objectRefs)
-    && Array.isArray(record.contracts)
-    && Array.isArray(record.consumes)
-    && Array.isArray(record.resources)
-    && Array.isArray(record.views)
-    && Array.isArray(record.templates)
-    && (record.scripts === undefined || Array.isArray(record.scripts))
-    && Array.isArray(record.docs)
-    && typeof record.relationGraph === "string";
+  const warnings: string[] = [];
+  const requiredStrings = ["id", "title", "version", "description", "relationGraph"] as const;
+  for (const key of requiredStrings) {
+    if (!isNonEmptyString(record[key])) warnings.push(`${key} must be a non-empty string`);
+  }
+  if (typeof record.id === "string" && !/^[a-z0-9][a-z0-9-]*$/.test(record.id)) {
+    warnings.push("id must use lowercase kebab-case");
+  }
+  const requiredStringArrays = ["atomRefs", "objectRefs", "contracts", "resources", "views", "templates", "docs"] as const;
+  for (const key of requiredStringArrays) {
+    if (!isStringArray(record[key])) warnings.push(`${key} must be an array of strings`);
+  }
+  if (!Array.isArray(record.consumes)) warnings.push("consumes must be an array");
+  if (record.scripts !== undefined && !Array.isArray(record.scripts)) warnings.push("scripts must be an array when present");
+  if (warnings.length) return { ok: false, warnings };
+
+  const manifest = {
+    ...record,
+    scripts: record.scripts ?? []
+  } as unknown as AppPackageManifest;
+  warnings.push(...duplicateWarnings("atomRefs", manifest.atomRefs));
+  warnings.push(...duplicateWarnings("objectRefs", manifest.objectRefs));
+  warnings.push(...duplicateWarnings("contracts", manifest.contracts));
+  warnings.push(...duplicateWarnings("resources", manifest.resources));
+  warnings.push(...duplicateWarnings("views", manifest.views));
+  warnings.push(...duplicateWarnings("templates", manifest.templates));
+  warnings.push(...duplicateWarnings("docs", manifest.docs));
+
+  for (const [index, binding] of manifest.consumes.entries()) {
+    warnings.push(...validateConsumeBinding(binding, index));
+  }
+  for (const [index, script] of (manifest.scripts ?? []).entries()) {
+    warnings.push(...validateScript(script, index));
+  }
+  return { ok: true, manifest, warnings };
 }
 
 async function validatePackageFiles(adapter: ExternalAppAdapter, manifestPath: string, manifest: AppPackageManifest): Promise<string[]> {
@@ -112,6 +141,51 @@ async function validatePackageFiles(adapter: ExternalAppAdapter, manifestPath: s
 
 function normalizePath(path: string): string {
   return path.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "").trim();
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function duplicateWarnings(field: string, values: string[]): string[] {
+  const seen = new Set<string>();
+  const warnings: string[] = [];
+  for (const value of values.map((item) => item.trim()).filter(Boolean)) {
+    const normalized = value.toLowerCase();
+    if (seen.has(normalized)) warnings.push(`${field} contains duplicate value ${value}`);
+    seen.add(normalized);
+  }
+  return warnings;
+}
+
+function validateConsumeBinding(value: unknown, index: number): string[] {
+  const warnings: string[] = [];
+  if (!value || typeof value !== "object") return [`consumes[${index}] must be an object`];
+  const record = value as Record<string, unknown>;
+  const refs = ["atomRef", "objectRef", "extensionRef", "resourceRef"].filter((key) => isNonEmptyString(record[key]));
+  if (refs.length !== 1) warnings.push(`consumes[${index}] must declare exactly one ref`);
+  if (!["any", "linkedToSelf", "resourceOfObject", "extensionOfAtom"].includes(String(record.relation ?? ""))) {
+    warnings.push(`consumes[${index}].relation is invalid`);
+  }
+  if (!isNonEmptyString(record.description)) warnings.push(`consumes[${index}].description is required`);
+  return warnings;
+}
+
+function validateScript(value: unknown, index: number): string[] {
+  const warnings: string[] = [];
+  if (!value || typeof value !== "object") return [`scripts[${index}] must be an object`];
+  const record = value as Record<string, unknown>;
+  if (!isNonEmptyString(record.id)) warnings.push(`scripts[${index}].id is required`);
+  if (!isNonEmptyString(record.path)) warnings.push(`scripts[${index}].path is required`);
+  if (!["register", "runtime-contract", "application-contract", "view", "projection", "template", "utility"].includes(String(record.kind ?? ""))) {
+    warnings.push(`scripts[${index}].kind is invalid`);
+  }
+  if (!isNonEmptyString(record.description)) warnings.push(`scripts[${index}].description is required`);
+  return warnings;
 }
 
 function resolvePackagePath(packageRoot: string, relativePath: string): string | null {

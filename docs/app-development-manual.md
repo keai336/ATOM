@@ -1,12 +1,12 @@
-# 📘 Atom 上层应用与契约开发手册 (M12-v9-Ultimate)
+# 📘 atom 上层应用与契约开发手册 (M12 收口版)
 
-本手册是 **Atom 运行时系统 (高性能 Markdown-IndexedDB 事实流引擎)** 下，上层应用包 (App Package) 与业务契约 (Contract) 自定义开发的最高物理标准与权威参考手册。
+本手册是 **atom 运行时系统** 下，上层应用包 (App Package) 与业务契约 (Contract) 自定义开发的参考手册。历史上的 `LifeOS` 命名在代码里仍可能作为兼容别名出现，但对外说明优先使用 `atom`。
 
 ---
 
 ## 📌 1. 应用包目录组织与必要元素 (Required Elements)
 
-Atom 采用 **“小内核，大生态”** 的物理隔离架构。所有的业务语义（例如账单、人物、项目、任务）全部由上层的 **App Package (应用包)** 来进行自定义和解释，Core 引擎只负责公共索引、 IndexedDB 缓存以及看板容器渲染。
+atom 采用 **“小内核，大生态”** 的物理隔离架构。所有的业务语义（例如账单、人物、项目、任务）全部由上层的 **App Package (应用包)** 来进行自定义和解释，Core 引擎只负责公共索引、 IndexedDB 缓存以及看板容器渲染。
 
 每个标准的外部应用包（App Package）必须物理放置于 `<plugin-dir>/src/apps/` 下的对应位置，其物理目录树及必要文件必须严格满足以下结构：
 
@@ -219,6 +219,6 @@ flowchart LR
 ### 💾 离线部署验证
 你只需将最新的 `dist/atom-<version>.zip` 解压并物理覆盖到 Obsidian 库的插件目录下：
 ```text
-.obsidian/plugins/lifeos-indexeddb-runtime/
+.obsidian/plugins/atom/
 ```
 即可实现真机的无痛热部署与 100% 物理一致性验证！

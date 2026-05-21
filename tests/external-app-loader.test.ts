@@ -62,7 +62,7 @@ describe("external app package loader", () => {
 
   it("loads app packages from a plugin-private app folder", async () => {
     const adapter = memoryAdapter({
-      ".obsidian/plugins/lifeos-indexeddb-runtime/apps/collections/finance/wallet/manifest.json": JSON.stringify({
+      ".obsidian/plugins/atom/apps/collections/finance/wallet/manifest.json": JSON.stringify({
         id: "wallet",
         title: "Wallet",
         version: "1",
@@ -78,10 +78,10 @@ describe("external app package loader", () => {
         docs: ["README.md"],
         relationGraph: "bill -> wallet"
       }),
-      ".obsidian/plugins/lifeos-indexeddb-runtime/apps/collections/finance/wallet/README.md": "# Wallet"
+      ".obsidian/plugins/atom/apps/collections/finance/wallet/README.md": "# Wallet"
     });
 
-    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/lifeos-indexeddb-runtime/apps");
+    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/atom/apps");
 
     assert.deepEqual(result.warnings, []);
     assert.equal(result.loaded.length, 1);
@@ -152,6 +152,62 @@ describe("external app package loader", () => {
 
     assert.equal(result.loaded.length, 0);
     assert.match(result.warnings.join("\n"), /invalid/i);
+  });
+
+  it("validates external manifest schema and reports semantic warnings", async () => {
+    const adapter = memoryAdapter({
+      "lifeos-apps/sample/manifest.json": JSON.stringify({
+        id: "sample",
+        title: "Sample App",
+        version: "1",
+        description: "External app manifest.",
+        atomRefs: ["event", "event"],
+        objectRefs: [],
+        contracts: [],
+        consumes: [{ atomRef: "event", objectRef: "person", relation: "nearby", description: "" }],
+        resources: [],
+        views: [],
+        templates: [],
+        scripts: [{ id: "register", path: "scripts/register.js", kind: "unsafe", description: "" }],
+        docs: ["README.md"],
+        relationGraph: "event -> sample"
+      }),
+      "lifeos-apps/sample/README.md": "# Sample App",
+      "lifeos-apps/sample/scripts/register.js": "export function register() {}"
+    });
+
+    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+
+    assert.equal(result.loaded.length, 1);
+    assert.match(result.warnings.join("\n"), /duplicate value event/);
+    assert.match(result.warnings.join("\n"), /must declare exactly one ref/);
+    assert.match(result.warnings.join("\n"), /relation is invalid/);
+    assert.match(result.warnings.join("\n"), /scripts\[0\]\.kind is invalid/);
+  });
+
+  it("rejects manifests with invalid ids and malformed arrays", async () => {
+    const adapter = memoryAdapter({
+      "lifeos-apps/bad/manifest.json": JSON.stringify({
+        id: "Bad App",
+        title: "Bad App",
+        version: "1",
+        description: "Invalid package.",
+        atomRefs: "event",
+        objectRefs: [],
+        contracts: [],
+        consumes: [],
+        resources: [],
+        views: [],
+        templates: [],
+        docs: [],
+        relationGraph: "bad"
+      })
+    });
+
+    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+
+    assert.equal(result.loaded.length, 0);
+    assert.match(result.warnings.join("\n"), /id must use lowercase kebab-case|atomRefs must be an array/);
   });
 });
 

@@ -5,7 +5,7 @@ export const emotionChartViewTemplate = appTemplate(
   "Emotion chart view",
   "Insert an emotion trend chart over event atoms.",
   "view",
-  "```lifeos-view\ntype: emotion-chart\ndays: {{days}}\n```\n",
+  "```atom-view\ntype: emotion-chart\ndays: {{days}}\n```\n",
   [
     {
       ...appField("days", "Days", "number", false, 30),

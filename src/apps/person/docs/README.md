@@ -43,11 +43,11 @@ aliases: [弟弟]
 
 ## 视图
 
-```lifeos-view
+```atom-view
 type: person-profile
 ```
 
-```lifeos-view
+```atom-view
 type: person-compass
 ```
 

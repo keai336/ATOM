@@ -1,6 +1,6 @@
 # atom
 
-atom is an Obsidian plugin that indexes Markdown into a local rebuildable IndexedDB cache and renders finance, wallet, people, project, task, activity, calendar, and diagnostics views through `atom-view` blocks. The legacy `lifeos-view` block still works for compatibility.
+atom is an Obsidian plugin that indexes Markdown into a local rebuildable IndexedDB cache and renders finance, wallet, people, project, task, activity, calendar, and diagnostics views through `atom-view` blocks. The legacy `lifeos-view` block remains a compatibility alias.
 
 ## Architecture
 
@@ -16,13 +16,13 @@ atom is an Obsidian plugin that indexes Markdown into a local rebuildable Indexe
 
 ## Install
 
-Copy these files into `.obsidian/plugins/lifeos-indexeddb-runtime/`:
+Copy these files into `.obsidian/plugins/atom/`:
 
 - `manifest.json`
 - `main.js`
 - `styles.css`
 
-Enable the plugin in Obsidian. The visible brand is atom; the legacy plugin folder stays `lifeos-indexeddb-runtime` for compatibility. The plugin is mobile-capable and has `isDesktopOnly: false`.
+Enable the plugin in Obsidian. The plugin id and default folder are `atom`; startup migration copies legacy `lifeos-indexeddb-runtime` data and snapshots when present. The plugin is mobile-capable and has `isDesktopOnly: false`.
 
 ## Quick Start
 
@@ -43,7 +43,7 @@ wallet-collection
 External app packages are maintained under the plugin private directory by default:
 
 ```text
-.obsidian/plugins/lifeos-indexeddb-runtime/apps/
+.obsidian/plugins/atom/apps/
 ```
 
 The setting value is stored as `<plugin-dir>/apps`, so the path follows the plugin directory instead of polluting the vault root. The old root-level `lifeos-apps/` path is treated as a legacy location and is no longer the default.

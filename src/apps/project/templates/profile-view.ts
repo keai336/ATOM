@@ -5,5 +5,5 @@ export const projectProfileViewTemplate = appTemplate(
   "Project profile view",
   "Insert project profile view block.",
   "view",
-  "```lifeos-view\ntype: project-profile\n```\n"
+  "```atom-view\ntype: project-profile\n```\n"
 );

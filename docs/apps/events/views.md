@@ -4,7 +4,7 @@
 
 ## 版本基线
 
-本页基于 `lifeos-indexeddb-runtime@1.1.0-alpha.22`、`PARSER_VERSION = 1.0.1`。当前事件视图是 infrastructure view 和对象 app view 的组合，不是独立 `events` app package。
+本页基于 `atom@1.1.0-alpha.38`、`PARSER_VERSION = 1.0.2`。当前事件视图是 infrastructure view 和对象 app view 的组合，不是独立 `events` app package。
 
 ## 视图总览
 
@@ -23,7 +23,7 @@
 插入：
 
 ````markdown
-```lifeos-view
+```atom-view
 type: event-stream
 ```
 ````
@@ -58,7 +58,7 @@ type: event-stream
 插入：
 
 ````markdown
-```lifeos-view
+```atom-view
 type: diary-profile
 ```
 ````
@@ -66,7 +66,7 @@ type: diary-profile
 指定路径：
 
 ````markdown
-```lifeos-view
+```atom-view
 type: diary-profile
 path: 01 日记/2026-05-18 周一.md
 ```
@@ -102,7 +102,7 @@ path: 01 日记/2026-05-18 周一.md
 插入：
 
 ````markdown
-```lifeos-view
+```atom-view
 type: calendar-heatmap
 ```
 ````
@@ -136,7 +136,7 @@ type: calendar-heatmap
 插入：
 
 ````markdown
-```lifeos-view
+```atom-view
 type: emotion-chart
 ```
 ````
@@ -172,7 +172,7 @@ type: emotion-chart
 人物画像：
 
 ````markdown
-```lifeos-view
+```atom-view
 type: person-profile
 path: 03 人物/张远.md
 ```
@@ -181,7 +181,7 @@ path: 03 人物/张远.md
 项目画像：
 
 ````markdown
-```lifeos-view
+```atom-view
 type: project-profile
 path: 04 项目/毕业设计.md
 ```
@@ -190,7 +190,7 @@ path: 04 项目/毕业设计.md
 任务画像：
 
 ````markdown
-```lifeos-view
+```atom-view
 type: task-profile
 path: 04 项目/任务/提交计算书.md
 ```
@@ -221,7 +221,7 @@ path: 04 项目/任务/提交计算书.md
 支持 debug 的视图可传：
 
 ````markdown
-```lifeos-view
+```atom-view
 type: diary-profile
 path: 01 日记/2026-05-18 周一.md
 debug: true

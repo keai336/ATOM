@@ -10,13 +10,13 @@
 
 `finance.view`:
 
-```lifeos-view
+```atom-view
 type: finance-analysis
 ```
 
 `finance.bill-heatmap-tag`:
 
-```lifeos-view
+```atom-view
 type: bill-heatmap
 kind: 账单
 tags: 零食,!转账
@@ -25,7 +25,7 @@ measure: auto
 
 `finance.bill-heatmap-link`:
 
-```lifeos-view
+```atom-view
 type: bill-heatmap
 kind: 全部
 link: 04 项目/FSWB.md

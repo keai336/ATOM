@@ -5,7 +5,7 @@ export const financeBillHeatmapLinkTemplate = appTemplate(
   "Bill heatmap by link",
   "Insert a parameterized activity heatmap filtered by linked object or page.",
   "view",
-  "```lifeos-view\ntype: bill-heatmap\nkind: {{kind}}\nlink: {{link}}\nmeasure: {{measure}}\n```\n",
+  "```atom-view\ntype: bill-heatmap\nkind: {{kind}}\nlink: {{link}}\nmeasure: {{measure}}\n```\n",
   [
     appField("kind", "Kind", "select", false, "账单", ["账单", "专注", "全部"]),
     appField("link", "Link", "string", true, "04 项目/FSWB.md"),

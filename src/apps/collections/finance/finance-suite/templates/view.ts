@@ -5,5 +5,5 @@ export const financeSuiteViewTemplate = appTemplate(
   "Finance suite view",
   "Insert finance suite overview view block.",
   "view",
-  "```lifeos-view\ntype: finance-suite\n```\n"
+  "```atom-view\ntype: finance-suite\n```\n"
 );

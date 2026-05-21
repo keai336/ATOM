@@ -43,11 +43,11 @@ tags: [钱包]
 
 ## 视图
 
-```lifeos-view
+```atom-view
 type: wallet-profile
 ```
 
-```lifeos-view
+```atom-view
 type: wallet-collection
 dailySpend: 30
 forecastDays: 30

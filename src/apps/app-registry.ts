@@ -321,13 +321,11 @@ function sharedAtomDefinitions(atomTypes: AtomTypeDefinition[]): SharedAtomDefin
   const labels: Record<string, string> = {
     bill: "账单原子",
     event: "事件原子",
-    task: "任务原子",
     journal: "日记原子"
   };
   const descriptions: Record<string, string> = {
     bill: "共享财务事实原子，可被钱包、财务、生活成本、人物、项目等契约引用。",
     event: "共享活动事实原子，可被人物、项目、日记、时间线等契约引用。",
-    task: "共享任务事实原子，可被任务、人物、项目等契约引用。",
     journal: "共享日记事实原子。"
   };
   const seen = new Set<string>();
@@ -341,7 +339,7 @@ function sharedAtomDefinitions(atomTypes: AtomTypeDefinition[]): SharedAtomDefin
       description: descriptions[id] ?? `${atom.type} atom definition.`
     };
   });
-  for (const fallback of ["bill", "event", "task"]) {
+  for (const fallback of ["bill", "event"]) {
     if (!seen.has(fallback)) {
       definitions.push({
         id: fallback,

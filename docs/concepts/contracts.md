@@ -12,7 +12,7 @@
 
 ## 事件契约边界
 
-当前 `1.1.0-alpha.22` 中，事件不是独立 app package，而是共享 `event` atom 加基础设施 contract：
+当前 `1.1.0-alpha.38` 中，事件不是独立 app package，而是共享 `event` atom 加基础设施 contract：
 
 - `activity` 绑定 `event-stream` 和 `diary-profile`。
 - `calendar-heatmap` 绑定日历热力视图。

@@ -19,11 +19,11 @@
 
 ## 写法
 
-```lifeos-view
+```atom-view
 type: diary-profile
 ```
 
-```lifeos-view
+```atom-view
 type: diary-profile
 path: 01 日记/2026-05-18 周一.md
 ```

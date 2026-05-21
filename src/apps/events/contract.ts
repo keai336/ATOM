@@ -32,7 +32,7 @@ export function createActivityApplicationContract(_input: ContractRegistryInput 
     docs: appDocs(
       "Activity",
       "Activity views consume shared Markdown atoms. Diary profile is a source-file profile: it reads the current diary file or an explicit path and renders that day's events, bills, related files, and activity density.",
-      "```lifeos-view\ntype: diary-profile\n```",
+      "```atom-view\ntype: diary-profile\n```",
       [
         appDocField("type", "string", true, "Use diary-profile or event-stream."),
         appDocField("path", "string", false, "Optional diary file path. Empty means current file.")

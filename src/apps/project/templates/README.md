@@ -20,13 +20,13 @@ status: active
 
 `project.profile-view`:
 
-```lifeos-view
+```atom-view
 type: project-profile
 ```
 
 `project.collection-view`:
 
-```lifeos-view
+```atom-view
 type: project-compass
 ```
 

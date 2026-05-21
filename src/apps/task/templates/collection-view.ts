@@ -5,5 +5,5 @@ export const taskCollectionViewTemplate = appTemplate(
   "Task collection view",
   "Insert task collection view block.",
   "view",
-  "```lifeos-view\ntype: task-compass\n```\n"
+  "```atom-view\ntype: task-compass\n```\n"
 );

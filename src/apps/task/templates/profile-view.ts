@@ -5,5 +5,5 @@ export const taskProfileViewTemplate = appTemplate(
   "Task profile view",
   "Insert task profile view block.",
   "view",
-  "```lifeos-view\ntype: task-profile\n```\n"
+  "```atom-view\ntype: task-profile\n```\n"
 );

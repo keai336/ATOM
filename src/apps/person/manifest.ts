@@ -4,14 +4,14 @@ export const personAppPackage: AppPackageManifest = {
   id: "person",
   title: "人物",
   version: "1",
-  description: "人物对象消费链接到自身的事件、账单和任务原子，产出人物画像和人物罗盘。",
-  atomRefs: ["event", "bill", "task"],
+  description: "人物对象消费链接到自身的事件和账单事实，产出人物画像和人物罗盘。",
+  atomRefs: ["event", "bill"],
   objectRefs: ["person"],
   contracts: ["person"],
   consumes: [
-    { atomRef: "event", relation: "linkedToSelf", description: "人物只消费链接到自己的事件原子。" },
+    { atomRef: "event", relation: "linkedToSelf", description: "人物只消费链接到自己的事件事实。" },
     { atomRef: "bill", relation: "linkedToSelf", description: "人物只消费链接到自己的账单事实。" },
-    { atomRef: "task", relation: "linkedToSelf", description: "人物只消费链接到自己的任务事实。" }
+    { resourceRef: "personSummary", relation: "resourceOfObject", description: "人物画像从人物对象投影读取任务状态等对象级摘要。" }
   ],
   resources: ["personSummary", "personTimeline"],
   views: ["person.profile", "person.collection"],

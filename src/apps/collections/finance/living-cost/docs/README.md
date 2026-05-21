@@ -32,7 +32,7 @@ BILL: 2026-05-15 -300 [[支付宝0991]] LIFE:30 #生活成本
 
 ## 视图
 
-```lifeos-view
+```atom-view
 type: living-cost
 ```
 

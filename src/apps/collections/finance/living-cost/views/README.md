@@ -6,7 +6,7 @@
 
 ## `living-cost`
 
-```lifeos-view
+```atom-view
 type: living-cost
 ```
 

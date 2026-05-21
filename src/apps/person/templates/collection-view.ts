@@ -5,5 +5,5 @@ export const personCollectionViewTemplate = appTemplate(
   "Person collection view",
   "Insert person collection view block.",
   "view",
-  "```lifeos-view\ntype: person-compass\n```\n"
+  "```atom-view\ntype: person-compass\n```\n"
 );

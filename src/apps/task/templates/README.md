@@ -20,13 +20,13 @@ status: active
 
 `task.profile-view`:
 
-```lifeos-view
+```atom-view
 type: task-profile
 ```
 
 `task.collection-view`:
 
-```lifeos-view
+```atom-view
 type: task-compass
 ```
 

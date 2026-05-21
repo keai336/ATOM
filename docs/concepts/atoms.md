@@ -45,7 +45,7 @@
 
 ## 事件原子
 
-当前事件最佳实践基于 `lifeos-indexeddb-runtime@1.1.0-alpha.22` 和 `PARSER_VERSION = 1.0.1`。事件原子主要由三类 Markdown 生成：
+当前事件最佳实践基于 `atom@1.1.0-alpha.38` 和 `PARSER_VERSION = 1.0.2`。事件原子主要由三类 Markdown 生成：
 
 - 独立事件页的结构化 frontmatter，例如 `值`、`项目`、`关联`、`标签`。
 - 日记或正文列表项加数字子项，例如 `- 完成方案 [[项目]]` / `  - 2`。

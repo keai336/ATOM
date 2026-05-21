@@ -5,5 +5,5 @@ export const projectCollectionViewTemplate = appTemplate(
   "Project collection view",
   "Insert project collection view block.",
   "view",
-  "```lifeos-view\ntype: project-compass\n```\n"
+  "```atom-view\ntype: project-compass\n```\n"
 );

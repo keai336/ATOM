@@ -7,7 +7,7 @@
 
 ## `person-profile`
 
-```lifeos-view
+```atom-view
 type: person-profile
 ```
 
@@ -23,7 +23,7 @@ Only atoms explicitly linked to the person are included.
 
 ## `person-compass`
 
-```lifeos-view
+```atom-view
 type: person-compass
 ```
 

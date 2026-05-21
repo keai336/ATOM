@@ -4,14 +4,14 @@ export const projectAppPackage: AppPackageManifest = {
   id: "project",
   title: "项目",
   version: "1",
-  description: "项目对象消费链接到自身的事件、账单和任务原子，产出项目画像和项目罗盘。",
-  atomRefs: ["event", "bill", "task"],
+  description: "项目对象消费链接到自身的事件和账单事实，产出项目画像和项目罗盘。",
+  atomRefs: ["event", "bill"],
   objectRefs: ["project"],
   contracts: ["project"],
   consumes: [
-    { atomRef: "event", relation: "linkedToSelf", description: "项目只消费链接到自己的事件原子。" },
+    { atomRef: "event", relation: "linkedToSelf", description: "项目只消费链接到自己的事件事实。" },
     { atomRef: "bill", relation: "linkedToSelf", description: "项目只消费链接到自己的账单事实。" },
-    { atomRef: "task", relation: "linkedToSelf", description: "项目只消费链接到自己的任务事实。" }
+    { resourceRef: "projectSummary", relation: "resourceOfObject", description: "项目画像从项目对象投影读取任务状态等对象级摘要。" }
   ],
   resources: ["projectSummary", "projectTimeline"],
   views: ["project.profile", "project.collection"],

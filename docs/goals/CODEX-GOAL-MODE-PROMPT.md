@@ -7,11 +7,11 @@
 1. 先读取 lifeos-plugin/docs/goals/v1.0-master.md，确认当前版本线、依赖图和执行顺序。
 2. 当前工作树版本是 1.1.0-alpha.42；PARSER_VERSION 是 1.0.2。
 3. v1.0.0-rc.1 已 ready，但 final v1.0.0 仍 pending signoff，不要在未授权时打 tag 或切 final。
-4. 当前优先目标是 M14.2 后续验收与 M14 runtime boundary 收口，路径是：
-   - 补 M14.2 Obsidian 手工截图验收证据；
-   - 继续 Runtime 边界治理；
-   - 收口 LifeOS 兼容命名矩阵；
-   - 保持 app action workflow metadata、图谱和模板向导一致。
+4. 当前优先目标是 M14.3 插入/新建模板单栏化与跨平台效率优化，路径是：
+   - 先固化 UI 顺序规范；
+   - 把 TemplateInsertModal 改成单栏流程；
+   - 收口跨平台样式与交互；
+   - 保持图谱工作台分栏与 app action workflow metadata 一致。
 5. 每个 Goal 必须按对应 Goal 文件的 Step 顺序执行，不要只做部分实现。
 6. 涉及运行时代码变更时，必须：
    - 保持 package.json / package-lock.json / manifest.json / src/core/version.ts 一致；
@@ -34,6 +34,6 @@
 - v1.0.0-rc.1 发布候选证据完整；final v1.0.0 尚未签发。
 - M6.1 已实现为 1.1.0-alpha.1。
 - M6.2 为 alpha 稳定化，M13/M14.2 进入手工验收收口。
-- 下一步 Goal：docs/goals/M14-architecture-governance/M14.2-graph-template-workflow-polish.md。
+- 下一步 Goal：docs/goals/M14-architecture-governance/M14.3-template-modal-single-column-responsive.md。
 - 安全模型：AsyncFunction 隔离 + 预检查禁用词 + 超时保护 + 只读 API。
 ```

@@ -1,4 +1,4 @@
-import type { AppActionCategory, AppActionEndpoint, AppActionTarget, AppActionTemplate } from "./app-actions";
+import type { AppActionCategory, AppActionEndpoint, AppActionMode, AppActionTarget, AppActionTemplate } from "./app-actions";
 
 export interface AppActionWorkflowSummary {
   categoryLabel: string;
@@ -6,6 +6,18 @@ export interface AppActionWorkflowSummary {
   templateLabel: string;
   inputLabels: string[];
   outputLabels: string[];
+}
+
+export interface TemplateInsertFlowPlan {
+  title: string;
+  backLabel?: string;
+  showDeveloperMeta: boolean;
+  sections: TemplateInsertFlowSection[];
+}
+
+export interface TemplateInsertFlowSection {
+  id: "selection" | "summary" | "fields" | "preview" | "cta";
+  label: string;
 }
 
 const CATEGORY_LABELS: Record<AppActionCategory, string> = {
@@ -46,4 +58,52 @@ export function summarizeAppActionWorkflow(action: AppActionTemplate, includeIds
 
 export function actionMatchesInsertCategory(action: AppActionTemplate, category: "fact" | "view"): boolean {
   return category === "fact" ? action.category === "record" : action.category === "view";
+}
+
+export function describeTemplateInsertFlow(options: {
+  isCreate: boolean;
+  mode: "app" | "contract";
+  actionMode: AppActionMode;
+  selectedActionId: string;
+  selectedInsertCategory: "fact" | "view" | "";
+}): TemplateInsertFlowPlan {
+  const hasSelection = Boolean(options.selectedActionId || options.selectedInsertCategory);
+  const title = options.isCreate
+    ? hasSelection
+      ? "配置与创建"
+      : "atom 创建页面向导"
+    : hasSelection
+      ? options.selectedInsertCategory === "fact"
+        ? "配置与插入原子事实"
+        : options.selectedInsertCategory === "view"
+          ? "配置与插入共享视图"
+          : "配置与插入"
+      : "atom 插入内容向导";
+
+  const backLabel = hasSelection
+    ? options.isCreate
+      ? "返回选择"
+      : options.selectedInsertCategory
+        ? "返回向导"
+        : "返回"
+    : undefined;
+
+  const sections: TemplateInsertFlowSection[] = [
+    { id: "selection", label: hasSelection ? "选择与切换" : "选择入口" },
+    { id: "summary", label: "动作摘要" },
+    { id: "fields", label: "参数填写" },
+    { id: "preview", label: "预览确认" },
+    { id: "cta", label: "执行" }
+  ];
+
+  if (options.mode === "contract" && !options.selectedActionId && !options.selectedInsertCategory) {
+    sections[0] = { id: "selection", label: "选择模板类型" };
+  }
+
+  return {
+    title,
+    backLabel,
+    showDeveloperMeta: options.actionMode === "developer",
+    sections
+  };
 }

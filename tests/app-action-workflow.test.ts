@@ -1,41 +1,49 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { findAppActionTemplate } from "../src/apps/app-actions";
-import {
-  actionMatchesInsertCategory,
-  appActionEndpointLabel,
-  summarizeAppActionWorkflow
-} from "../src/apps/app-action-workflow";
+import { describeTemplateInsertFlow } from "../src/apps/app-action-workflow";
 
-describe("app action workflow helpers", () => {
-  it("summarizes action category, target, template, and endpoints for UI surfaces", () => {
-    const action = findAppActionTemplate("wallet.bill");
-    assert.ok(action);
+describe("template insert flow", () => {
+  it("describes the default app insertion path as a single-column sequence", () => {
+    const plan = describeTemplateInsertFlow({
+      isCreate: false,
+      mode: "app",
+      actionMode: "simple",
+      selectedActionId: "wallet.bill",
+      selectedInsertCategory: ""
+    });
 
-    const summary = summarizeAppActionWorkflow(action);
-
-    assert.equal(summary.categoryLabel, "写入事实");
-    assert.equal(summary.targetLabel, "当前光标");
-    assert.equal(summary.templateLabel, "wallet:wallet.bill.minimal");
-    assert.ok(summary.inputLabels.includes("账单原子"));
-    assert.ok(summary.outputLabels.includes("钱包汇总"));
+    assert.equal(plan.title, "配置与插入");
+    assert.equal(plan.backLabel, "返回");
+    assert.equal(plan.showDeveloperMeta, false);
+    assert.deepEqual(plan.sections.map((section) => section.id), ["selection", "summary", "fields", "preview", "cta"]);
   });
 
-  it("can include ids for developer-facing endpoint labels", () => {
-    const action = findAppActionTemplate("living-cost.view");
-    assert.ok(action?.outputs?.[0]);
+  it("keeps developer metadata behind the advanced flow only", () => {
+    const plan = describeTemplateInsertFlow({
+      isCreate: true,
+      mode: "app",
+      actionMode: "developer",
+      selectedActionId: "wallet.create",
+      selectedInsertCategory: ""
+    });
 
-    assert.equal(appActionEndpointLabel(action.outputs[0], true), "生活成本视图模板 (template:living-cost:living-cost.view)");
+    assert.equal(plan.title, "配置与创建");
+    assert.equal(plan.backLabel, "返回选择");
+    assert.equal(plan.showDeveloperMeta, true);
+    assert.deepEqual(plan.sections.map((section) => section.label), ["选择与切换", "动作摘要", "参数填写", "预览确认", "执行"]);
   });
 
-  it("maps insert wizard buckets to action categories", () => {
-    const record = findAppActionTemplate("living-cost.record");
-    const view = findAppActionTemplate("living-cost.view");
-    assert.ok(record);
-    assert.ok(view);
+  it("labels contract insert flows by category", () => {
+    const plan = describeTemplateInsertFlow({
+      isCreate: false,
+      mode: "contract",
+      actionMode: "simple",
+      selectedActionId: "",
+      selectedInsertCategory: "view"
+    });
 
-    assert.equal(actionMatchesInsertCategory(record, "fact"), true);
-    assert.equal(actionMatchesInsertCategory(record, "view"), false);
-    assert.equal(actionMatchesInsertCategory(view, "view"), true);
+    assert.equal(plan.title, "配置与插入共享视图");
+    assert.equal(plan.backLabel, "返回向导");
+    assert.equal(plan.showDeveloperMeta, false);
   });
 });

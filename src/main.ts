@@ -13,6 +13,7 @@ import {
 import {
   actionMatchesInsertCategory,
   appActionEndpointLabel,
+  describeTemplateInsertFlow,
   summarizeAppActionWorkflow
 } from "./apps/app-action-workflow";
 import { AtomRuntime } from "./core/AtomRuntime";
@@ -758,13 +759,47 @@ class TemplateInsertModal extends Modal {
   private renderWizard(contentEl: HTMLElement): void {
     contentEl.empty();
     const isCreate = this.target === "new-note";
-    contentEl.createEl("h2", { text: isCreate ? "atom 创建页面向导" : "atom 插入内容向导" });
+    const flow = contentEl.createDiv({ cls: "atom-template-insert-flow" });
+    const flowPlan = describeTemplateInsertFlow({
+      isCreate,
+      mode: this.mode,
+      actionMode: this.actionMode,
+      selectedActionId: this.selectedActionId,
+      selectedInsertCategory: this.selectedInsertCategory
+    });
 
-    const layout = contentEl.createDiv({ cls: "atom-quick-action-layout is-full-width" });
+    const header = flow.createDiv({ cls: "atom-template-insert-header" });
+    const titleRow = header.createDiv({ cls: "atom-template-insert-title-row" });
+    titleRow.createEl("h2", { text: flowPlan.title });
+    if (flowPlan.backLabel) {
+      const backBtn = titleRow.createEl("button", {
+        cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
+        text: flowPlan.backLabel,
+        attr: { type: "button" }
+      });
+      backBtn.addEventListener("click", () => {
+        if (isCreate) {
+          this.selectedContractId = "";
+          this.selectedTemplateId = "";
+          this.selectedActionId = "";
+          this.selectedAppId = "";
+          this.mode = "app";
+        } else {
+          this.selectedInsertCategory = "";
+          this.selectedActionId = "";
+          this.selectedAppId = "";
+          this.mode = "app";
+        }
+        this.params = {};
+        this.render();
+      });
+    }
 
     if (isCreate) {
-      const mainContent = layout.createDiv({ cls: "atom-quick-action-content" });
-      const grid = mainContent.createDiv({ cls: "atom-quick-action-actions-grid" });
+      const section = flow.createDiv({ cls: "atom-template-insert-section" });
+      section.createDiv({ cls: "atom-template-insert-section-title", text: "选择创建类型" });
+      section.createDiv({ cls: "atom-template-insert-section-desc", text: "先选对象类型，再进入参数填写与预览确认。" });
+      const grid = section.createDiv({ cls: "atom-quick-action-actions-grid" });
 
       const createActions = getDefaultAppActionTemplates().filter((action) => action.category === "object" && action.target === "new-note");
       const appIcons: Record<string, string> = {
@@ -797,8 +832,10 @@ class TemplateInsertModal extends Modal {
         });
       });
     } else {
-      const mainContent = layout.createDiv({ cls: "atom-quick-action-content" });
-      const grid = mainContent.createDiv({ cls: "atom-quick-action-actions-grid" });
+      const section = flow.createDiv({ cls: "atom-template-insert-section" });
+      section.createDiv({ cls: "atom-template-insert-section-title", text: "选择插入类型" });
+      section.createDiv({ cls: "atom-template-insert-section-desc", text: "先选事实或视图，再继续选择动作、模板和字段。" });
+      const grid = section.createDiv({ cls: "atom-quick-action-actions-grid" });
 
       const wizardItems = [
         {
@@ -845,14 +882,15 @@ class TemplateInsertModal extends Modal {
     contentEl.empty();
 
     const isCreate = this.target === "new-note";
+    const flow = contentEl.createDiv({ cls: "atom-template-insert-flow" });
 
     if (isCreate && !this.selectedContractId && !(this.mode === "app" && this.selectedActionId)) {
-      this.renderWizard(contentEl);
+      this.renderWizard(flow);
       return;
     }
 
     if (!isCreate && !this.selectedInsertCategory) {
-      this.renderWizard(contentEl);
+      this.renderWizard(flow);
       return;
     }
 
@@ -872,17 +910,23 @@ class TemplateInsertModal extends Modal {
       return;
     }
 
-    let headerText = this.mode === "app" ? "插入 atom 动作" : "插入契约模板";
-    const header = contentEl.createEl("h2");
+    const flowPlan = describeTemplateInsertFlow({
+      isCreate,
+      mode: this.mode,
+      actionMode: this.actionMode,
+      selectedActionId: this.selectedActionId,
+      selectedInsertCategory: this.selectedInsertCategory
+    });
+    const header = flow.createDiv({ cls: "atom-template-insert-header" });
+    const titleRow = header.createDiv({ cls: "atom-template-insert-title-row" });
+    titleRow.createEl("h2", { text: flowPlan.title });
 
     if (isCreate && this.selectedContractId) {
-      const backBtn = header.createEl("span", {
-        cls: "atom-quick-action-back-btn",
-        text: "返回选择"
+      const backBtn = titleRow.createEl("button", {
+        cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
+        text: "返回选择",
+        attr: { type: "button" }
       });
-      backBtn.style.cssText = "cursor: pointer; margin-right: 12px; font-size: 0.8em; color: var(--text-muted); transition: color 0.2s;";
-      backBtn.addEventListener("mouseenter", () => backBtn.style.color = "var(--interactive-accent)");
-      backBtn.addEventListener("mouseleave", () => backBtn.style.color = "var(--text-muted)");
       backBtn.addEventListener("click", () => {
         this.selectedContractId = "";
         this.selectedTemplateId = "";
@@ -890,30 +934,26 @@ class TemplateInsertModal extends Modal {
         this.render();
       });
       const contract = this.plugin.runtime.applicationContracts.list().find(c => c.id === this.selectedContractId);
-      headerText = contract ? `配置与创建：${contract.label}` : "配置与创建";
+      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: contract ? `配置与创建：${contract.label}` : "配置与创建" });
     } else if (isCreate && this.mode === "app" && this.selectedActionId) {
-      const backBtn = header.createEl("span", {
-        cls: "atom-quick-action-back-btn",
-        text: "返回选择"
+      const backBtn = titleRow.createEl("button", {
+        cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
+        text: "返回选择",
+        attr: { type: "button" }
       });
-      backBtn.style.cssText = "cursor: pointer; margin-right: 12px; font-size: 0.8em; color: var(--text-muted); transition: color 0.2s;";
-      backBtn.addEventListener("mouseenter", () => backBtn.style.color = "var(--interactive-accent)");
-      backBtn.addEventListener("mouseleave", () => backBtn.style.color = "var(--text-muted)");
       backBtn.addEventListener("click", () => {
         this.selectedActionId = "";
         this.selectedAppId = "";
         this.params = {};
         this.render();
       });
-      headerText = "配置与创建";
+      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: "配置与创建" });
     } else if (!isCreate && this.selectedInsertCategory) {
-      const backBtn = header.createEl("span", {
-        cls: "atom-quick-action-back-btn",
-        text: "返回向导"
+      const backBtn = titleRow.createEl("button", {
+        cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
+        text: "返回向导",
+        attr: { type: "button" }
       });
-      backBtn.style.cssText = "cursor: pointer; margin-right: 12px; font-size: 0.8em; color: var(--text-muted); transition: color 0.2s;";
-      backBtn.addEventListener("mouseenter", () => backBtn.style.color = "var(--interactive-accent)");
-      backBtn.addEventListener("mouseleave", () => backBtn.style.color = "var(--text-muted)");
       backBtn.addEventListener("click", () => {
         this.selectedInsertCategory = "";
         this.selectedActionId = "";
@@ -922,39 +962,36 @@ class TemplateInsertModal extends Modal {
         this.params = {};
         this.render();
       });
-      headerText = this.selectedInsertCategory === "fact" ? "配置与插入原子事实" : "配置与插入共享视图";
+      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: this.selectedInsertCategory === "fact" ? "配置与插入原子事实" : "配置与插入共享视图" });
     } else if (this.mode === "app" && this.selectedActionId) {
-      const backBtn = header.createEl("span", {
-        cls: "atom-quick-action-back-btn",
-        text: "返回"
+      const backBtn = titleRow.createEl("button", {
+        cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
+        text: "返回",
+        attr: { type: "button" }
       });
-      backBtn.style.cssText = "cursor: pointer; margin-right: 12px; font-size: 0.8em; color: var(--text-muted); transition: color 0.2s;";
-      backBtn.addEventListener("mouseenter", () => backBtn.style.color = "var(--interactive-accent)");
-      backBtn.addEventListener("mouseleave", () => backBtn.style.color = "var(--text-muted)");
       backBtn.addEventListener("click", () => {
         this.selectedActionId = "";
         this.render();
       });
-      headerText = isCreate ? "配置与创建" : "配置与插入";
+      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: isCreate ? "配置与创建" : "配置与插入" });
     }
-    header.createSpan({ text: headerText });
 
     if (!isCreate && this.selectedInsertCategory) {
-      this.renderAppModeTabs(contentEl);
+      this.renderAppModeTabs(flow);
       if (this.actionMode === "simple") {
-        this.renderUnifiedInsertWizard(contentEl);
+        this.renderUnifiedInsertWizard(flow);
       } else {
-        this.renderAppTemplateAdvanced(contentEl);
+        this.renderAppTemplateAdvanced(flow);
       }
       return;
     }
 
     if (this.mode === "app") {
-      this.renderAppModeTabs(contentEl);
+      this.renderAppModeTabs(flow);
       if (this.actionMode === "simple") {
-        this.renderAppActionWizard(contentEl);
+        this.renderAppActionWizard(flow);
       } else {
-        this.renderAppTemplateAdvanced(contentEl);
+        this.renderAppTemplateAdvanced(flow);
       }
       return;
     }
@@ -963,7 +1000,7 @@ class TemplateInsertModal extends Modal {
       contract.templates.some((template) => this.matchesTemplate(template))
     );
     if (!contracts.length) {
-      contentEl.createDiv({ text: "没有匹配的契约模板。" });
+      flow.createDiv({ text: "没有匹配的契约模板。" });
       return;
     }
     if (!this.selectedContractId || !contracts.some((contract) => contract.id === this.selectedContractId)) {
@@ -981,7 +1018,7 @@ class TemplateInsertModal extends Modal {
     selectedResolvedTemplate.contractLabel = selectedContract.label;
 
     if (!isCreate) {
-      new Setting(contentEl)
+      new Setting(flow)
         .setName("Contract")
         .addDropdown((dropdown) => {
           for (const contract of contracts) dropdown.addOption(contract.id, contract.label);
@@ -994,7 +1031,7 @@ class TemplateInsertModal extends Modal {
           });
         });
 
-      new Setting(contentEl)
+      new Setting(flow)
         .setName("Template")
         .addDropdown((dropdown) => {
           for (const template of templates) dropdown.addOption(template.id, `${template.label} (${template.kind})`);
@@ -1007,9 +1044,9 @@ class TemplateInsertModal extends Modal {
         });
     }
 
-    this.renderTemplateInfo(contentEl, selectedResolvedTemplate);
-    this.renderTemplateFields(contentEl, selectedTemplate, selectedResolvedTemplate.id);
-    this.renderPreviewAndAction(contentEl, selectedResolvedTemplate);
+    this.renderTemplateInfo(flow, selectedResolvedTemplate, this.actionMode === "developer");
+    this.renderTemplateFields(flow, selectedTemplate, selectedResolvedTemplate.id);
+    this.renderPreviewAndAction(flow, selectedResolvedTemplate);
   }
 
   private renderUnifiedInsertWizard(contentEl: HTMLElement): void {
@@ -1038,7 +1075,10 @@ class TemplateInsertModal extends Modal {
     const selectedItem = items.find((item) => item.id === this.selectedActionId) ?? items[0];
     if (!selectedItem) return;
 
-    const grouped = contentEl.createDiv({ cls: "atom-action-picker" });
+    const chooser = contentEl.createDiv({ cls: "atom-template-insert-section" });
+    chooser.createDiv({ cls: "atom-template-insert-section-title", text: "动作选择" });
+    chooser.createDiv({ cls: "atom-template-insert-section-desc", text: "先选插入动作，再继续查看摘要、填写参数和预览。" });
+    const grouped = chooser.createDiv({ cls: "atom-action-picker" });
     for (const item of items) {
       const button = grouped.createEl("button", {
         cls: `atom-action-choice${item.id === selectedItem.id ? " is-selected" : ""}`,
@@ -1088,7 +1128,11 @@ class TemplateInsertModal extends Modal {
       const selectedResolvedTemplate = resolvedTemplate(selectedContract.id, selectedTemplate);
       selectedResolvedTemplate.contractLabel = selectedContract.label;
 
-      new Setting(contentEl)
+      const selectorSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+      selectorSection.createDiv({ cls: "atom-template-insert-section-title", text: "模板选择" });
+      selectorSection.createDiv({ cls: "atom-template-insert-section-desc", text: "先确认所属契约和模板，再继续填写字段与预览。" });
+
+      new Setting(selectorSection)
         .setName("Contract (所属契约)")
         .addDropdown((dropdown) => {
           for (const contract of contracts) dropdown.addOption(contract.id, contract.label);
@@ -1101,7 +1145,7 @@ class TemplateInsertModal extends Modal {
           });
         });
 
-      new Setting(contentEl)
+      new Setting(selectorSection)
         .setName("Template (选择模板/大盘)")
         .addDropdown((dropdown) => {
           for (const template of templates) dropdown.addOption(template.id, `${template.label} (${template.kind})`);
@@ -1113,17 +1157,33 @@ class TemplateInsertModal extends Modal {
           });
         });
 
-      this.renderTemplateInfo(contentEl, selectedResolvedTemplate);
-      this.renderTemplateFields(contentEl, selectedTemplate, selectedResolvedTemplate.id);
-      this.renderPreviewAndAction(contentEl, selectedResolvedTemplate);
+      const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+      summarySection.createDiv({ cls: "atom-template-insert-section-title", text: "模板摘要" });
+      this.renderTemplateInfo(summarySection, selectedResolvedTemplate, this.actionMode === "developer");
+
+      const fieldsSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+      fieldsSection.createDiv({ cls: "atom-template-insert-section-title", text: "参数填写" });
+      this.renderTemplateFields(fieldsSection, selectedTemplate, selectedResolvedTemplate.id);
+
+      const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+      previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
+      this.renderPreviewAndAction(previewSection, selectedResolvedTemplate);
     } else {
       const actions = getDefaultAppActionTemplates().filter((action) => this.matchesAction(action));
       const selectedAction = actions.find((action) => action.id === selectedItem.id);
       if (!selectedAction) return;
 
-      this.renderActionInfo(contentEl, selectedAction);
-      this.renderActionFields(contentEl, selectedAction);
-      this.renderActionPreviewAndButton(contentEl, selectedAction);
+      const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+      summarySection.createDiv({ cls: "atom-template-insert-section-title", text: "动作摘要" });
+      this.renderActionInfo(summarySection, selectedAction);
+
+      const fieldsSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+      fieldsSection.createDiv({ cls: "atom-template-insert-section-title", text: "参数填写" });
+      this.renderActionFields(fieldsSection, selectedAction);
+
+      const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+      previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
+      this.renderActionPreviewAndButton(previewSection, selectedAction);
     }
   }
 
@@ -1163,7 +1223,10 @@ class TemplateInsertModal extends Modal {
     }
     const selectedAction = actions.find((action) => action.id === this.selectedActionId) ?? actions[0];
     if (!selectedAction) return;
-    const grouped = contentEl.createDiv({ cls: "atom-action-picker" });
+    const chooser = contentEl.createDiv({ cls: "atom-template-insert-section" });
+    chooser.createDiv({ cls: "atom-template-insert-section-title", text: "动作选择" });
+    chooser.createDiv({ cls: "atom-template-insert-section-desc", text: "选择一个动作后，摘要、字段和预览会按顺序展开。" });
+    const grouped = chooser.createDiv({ cls: "atom-action-picker" });
     for (const action of actions) {
       const button = grouped.createEl("button", {
         cls: `atom-action-choice${action.id === selectedAction.id ? " is-selected" : ""}`,
@@ -1177,9 +1240,17 @@ class TemplateInsertModal extends Modal {
         this.render();
       });
     }
-    this.renderActionInfo(contentEl, selectedAction);
-    this.renderActionFields(contentEl, selectedAction);
-    this.renderActionPreviewAndButton(contentEl, selectedAction);
+    const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+    summarySection.createDiv({ cls: "atom-template-insert-section-title", text: "动作摘要" });
+    this.renderActionInfo(summarySection, selectedAction);
+
+    const fieldsSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+    fieldsSection.createDiv({ cls: "atom-template-insert-section-title", text: "参数填写" });
+    this.renderActionFields(fieldsSection, selectedAction);
+
+    const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+    previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
+    this.renderActionPreviewAndButton(previewSection, selectedAction);
   }
 
   private renderAppTemplateAdvanced(contentEl: HTMLElement): void {
@@ -1199,10 +1270,22 @@ class TemplateInsertModal extends Modal {
     }
     const selectedTemplate = appTemplates.find((template) => template.id === this.selectedTemplateId) ?? appTemplates[0];
     if (!selectedTemplate) return;
-    this.renderAppSelectors(contentEl, appIds, appTemplates, selectedTemplate);
-    this.renderTemplateInfo(contentEl, selectedTemplate, this.actionMode === "developer");
-    this.renderTemplateFields(contentEl, selectedTemplate, selectedTemplate.id);
-    this.renderPreviewAndAction(contentEl, selectedTemplate);
+    const selectorSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+    selectorSection.createDiv({ cls: "atom-template-insert-section-title", text: "应用模板选择" });
+    selectorSection.createDiv({ cls: "atom-template-insert-section-desc", text: "开发者模式下可直接切换应用和模板，再逐步填写参数。" });
+    this.renderAppSelectors(selectorSection, appIds, appTemplates, selectedTemplate);
+
+    const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+    summarySection.createDiv({ cls: "atom-template-insert-section-title", text: "模板摘要" });
+    this.renderTemplateInfo(summarySection, selectedTemplate, this.actionMode === "developer");
+
+    const fieldsSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+    fieldsSection.createDiv({ cls: "atom-template-insert-section-title", text: "参数填写" });
+    this.renderTemplateFields(fieldsSection, selectedTemplate, selectedTemplate.id);
+
+    const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+    previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
+    this.renderPreviewAndAction(previewSection, selectedTemplate);
   }
 
   private renderAppSelectors(contentEl: HTMLElement, appIds: string[], appTemplates: AppPackageTemplateRef[], selectedTemplate: AppPackageTemplateRef): void {
@@ -1244,8 +1327,8 @@ class TemplateInsertModal extends Modal {
     this.renderActionSummaryItem(meta, "写入位置", summary.targetLabel);
     this.renderActionSummaryItem(meta, "模板来源", summary.templateLabel);
     info.createDiv({ cls: "atom-template-insert-description", text: action.description });
-    this.renderActionEndpointInfo(info, "输入", action.inputs);
-    this.renderActionEndpointInfo(info, "输出", action.outputs);
+    this.renderActionEndpointInfo(info, "输入", action.inputs, this.actionMode === "developer");
+    this.renderActionEndpointInfo(info, "输出", action.outputs, this.actionMode === "developer");
     if (action.impactPath?.length) {
       const path = info.createDiv({ cls: "atom-action-impact-path" });
       path.createDiv({ cls: "atom-action-impact-title", text: "影响路径" });
@@ -1324,7 +1407,7 @@ class TemplateInsertModal extends Modal {
         }));
   }
 
-  private renderActionEndpointInfo(container: HTMLElement, title: string, endpoints?: AppActionEndpoint[]): void {
+  private renderActionEndpointInfo(container: HTMLElement, title: string, endpoints?: AppActionEndpoint[], includeDeveloperMeta = false): void {
     if (!endpoints?.length) return;
     const section = container.createDiv({ cls: "atom-action-endpoint-section" });
     section.createDiv({ cls: "atom-action-endpoint-title", text: title });
@@ -1332,7 +1415,7 @@ class TemplateInsertModal extends Modal {
     for (const endpoint of endpoints) {
       list.createDiv({
         cls: `atom-action-endpoint-item kind-${endpoint.kind}`,
-        text: appActionEndpointLabel(endpoint, this.actionMode === "developer")
+        text: appActionEndpointLabel(endpoint, includeDeveloperMeta)
       });
     }
   }
@@ -1395,9 +1478,17 @@ class TemplateInsertModal extends Modal {
   private renderTemplateInfo(contentEl: HTMLElement, template: TemplateInsertSpec, showDeveloperMeta = true): void {
     const info = contentEl.createDiv({ cls: "atom-template-insert-info" });
     info.createDiv({ cls: "atom-template-insert-title", text: template.label });
-    const metaBits = showDeveloperMeta ? [template.appTitle, template.contractLabel, template.kind, template.id].filter(Boolean) : [template.appTitle].filter(Boolean);
-    if (metaBits.length) {
-      info.createDiv({ cls: "atom-template-insert-meta", text: metaBits.join(" · ") });
+    const publicMeta = [template.appTitle].filter(Boolean);
+    if (publicMeta.length) {
+      info.createDiv({ cls: "atom-template-insert-meta", text: publicMeta.join(" · ") });
+    }
+    if (showDeveloperMeta) {
+      const details = info.createEl("details", { cls: "atom-template-insert-developer" });
+      details.createEl("summary", { text: "开发者信息" });
+      const metaBits = [template.contractLabel, template.kind, template.id].filter(Boolean);
+      if (metaBits.length) {
+        details.createDiv({ cls: "atom-template-insert-meta", text: metaBits.join(" · ") });
+      }
     }
     info.createDiv({ cls: "atom-template-insert-description", text: template.description });
   }

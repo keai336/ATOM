@@ -5,13 +5,14 @@
 
 当前策略：
 1. 先读取 lifeos-plugin/docs/goals/v1.0-master.md，确认当前版本线、依赖图和执行顺序。
-2. 当前工作树版本是 1.1.0-alpha.4；PARSER_VERSION 是 1.0.0。
+2. 当前工作树版本是 1.1.0-alpha.41；PARSER_VERSION 是 1.0.2。
 3. v1.0.0-rc.1 已 ready，但 final v1.0.0 仍 pending signoff，不要在未授权时打 tag 或切 final。
-4. 当前优先目标是 M6.3 Contract Delivery Surface and Settings Catalog，路径是：
-   - 设置页契约目录与关系可见化；
-   - Contract Explorer / 模板插入 Obsidian 手工验收；
-   - public contract API 稳定化；
-   - 自动回归与完成审计。
+4. 当前优先目标是 M14.1 架构治理与应用/原子契约规范收口，路径是：
+   - 先收口版本线与 Goal 文档状态；
+   - 补 M13 Obsidian 手工验收证据；
+   - 结构化 app action metadata；
+   - app package schema 跨文件引用校验；
+   - Runtime 边界治理与版本纪律。
 5. 每个 Goal 必须按对应 Goal 文件的 Step 顺序执行，不要只做部分实现。
 6. 涉及运行时代码变更时，必须：
    - 保持 package.json / package-lock.json / manifest.json / src/core/version.ts 一致；
@@ -30,10 +31,10 @@
 10. 不要用可能破坏中文编码的批量重写脚本；中文 Markdown 必须保持 UTF-8 可读。
 
 当前状态提醒：
-- 当前版本：1.1.0-alpha.4，测试通过。
+- 当前版本：1.1.0-alpha.41，测试通过。
 - v1.0.0-rc.1 发布候选证据完整；final v1.0.0 尚未签发。
 - M6.1 已实现为 1.1.0-alpha.1。
-- M6.2 为 alpha 稳定化，M6.3 是当前交付层目标。
-- 下一步 Goal：docs/goals/M6-contract-system/M6.3-contract-delivery-surface-settings-catalog.md。
+- M6.2 为 alpha 稳定化，M13 进入手工验收收口，M14.1 是当前架构治理目标。
+- 下一步 Goal：docs/goals/M14-architecture-governance/M14.1-architecture-governance-and-contract-spec.md。
 - 安全模型：AsyncFunction 隔离 + 预检查禁用词 + 超时保护 + 只读 API。
 ```

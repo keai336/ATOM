@@ -7,6 +7,8 @@
 - Motivation:
 - User-facing examples:
 - Target version:
+- Parser / contract / projection impact:
+- Recommended version bump:
 
 ## Decision Gate
 
@@ -15,6 +17,7 @@
 - [ ] Existing `bill` or `event` atoms plus contract extensions cannot express it cleanly.
 - [ ] The proposed syntax has stable positive and negative examples.
 - [ ] The atom does not include projection, summary, or view-specific payloads.
+- [ ] The RFC explains where app packages consume this atom and where they do not.
 
 ## Markdown Syntax
 
@@ -38,6 +41,7 @@ Negative examples:
 - `occurredAt` rule:
 - Source path and line behavior:
 - Stable id impact:
+- Parser version bump rule:
 
 ## Extension And App Consumption
 
@@ -46,6 +50,7 @@ Negative examples:
 - Consuming apps:
 - Query examples:
 - View examples:
+- App package / application contract references:
 
 ## Version Management
 
@@ -53,6 +58,7 @@ Negative examples:
 - [ ] Bump affected `CONTRACT_VERSIONS` when extension payload semantics change.
 - [ ] Bump affected `PROJECTION_VERSIONS` when projections consume the new atom or change payload.
 - [ ] Bump `package.json`, `package-lock.json`, `manifest.json`, and `src/core/version.ts` for user-visible releases.
+- [ ] Document whether the change is parser-only, contract-only, projection-only, or a full runtime release.
 
 ## Required Files
 
@@ -62,6 +68,7 @@ Negative examples:
 - [ ] App package manifests updated to reference only implemented atom refs.
 - [ ] User documentation updated with syntax and pitfalls.
 - [ ] Migration notes for old Markdown if behavior changes.
+- [ ] Goal or release note updated with the version rationale.
 
 ## Tests
 
@@ -70,6 +77,7 @@ Negative examples:
 - [ ] Projection invalidation or rebuild behavior when applicable.
 - [ ] Query behavior for the new atom.
 - [ ] Existing `bill` and `event` behavior remains unchanged unless intentionally versioned.
+- [ ] App package diagnostics or schema validation updated when references change.
 
 ## Verification
 
@@ -78,4 +86,3 @@ Negative examples:
 - [ ] `npm run release:prepare`
 - [ ] App output report:
 - [ ] Parity or screenshot report when views change:
-

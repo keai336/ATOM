@@ -1,6 +1,7 @@
 import type { ContractTemplateSpec, LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
 import type { AtomTypeDefinition, ObjectTypeDefinition } from "../parser/registries";
 import { financeAppPackage, financeSuiteAppPackage, livingCostAppPackage, walletAppPackage } from "./collections/finance";
+import { appActionsForApp } from "./app-actions";
 import { eventsAppPackage } from "./events";
 import { personAppPackage } from "./person";
 import { projectAppPackage } from "./project";
@@ -16,7 +17,12 @@ export type AppRelationKind =
   | "references-atom"
   | "references-object"
   | "consumes"
-  | "offers-action";
+  | "offers-action"
+  | "generates-template"
+  | "renders-view"
+  | "backed-by-resource"
+  | "produces-object"
+  | "produces-atom";
 
 export type AppConsumeRelation =
   | "any"
@@ -434,7 +440,42 @@ function validatePackage(
     if (!script.path) warnings.push(`${manifest.id}: script ${script.id} path is required.`);
     if (!script.description) warnings.push(`${manifest.id}: script ${script.id} needs description.`);
   }
+  warnings.push(...validateAppActionCatalog(manifest, contracts));
   return warnings;
+}
+
+function validateAppActionCatalog(
+  manifest: AppPackageManifest,
+  contracts: Map<string, LifeOSApplicationContractDefinition>
+): string[] {
+  const warnings: string[] = [];
+  for (const action of appActionsForApp(manifest.id)) {
+    if (!action.templateId) continue;
+    if (!findTemplateForPackage(manifest, action.templateId, contracts)) {
+      warnings.push(`${manifest.id}: action ${action.id} references missing template ${action.templateId}.`);
+    }
+    for (const endpoint of action.outputs ?? []) {
+      if (!endpointReferenceExists(manifest, endpoint, contracts)) {
+        warnings.push(`${manifest.id}: action ${action.id} output ${endpoint.kind}:${endpoint.id} is not registered in the app package.`);
+      }
+    }
+  }
+  return warnings;
+}
+
+function endpointReferenceExists(
+  manifest: AppPackageManifest,
+  endpoint: { kind: "atom" | "object" | "extension" | "resource" | "template" | "view"; id: string },
+  contracts: Map<string, LifeOSApplicationContractDefinition>
+): boolean {
+  const normalized = normalizeId(endpoint.id);
+  if (endpoint.kind === "atom") return manifest.atomRefs.some((item) => normalizeId(item) === normalized);
+  if (endpoint.kind === "object") return manifest.objectRefs.some((item) => normalizeId(item) === normalized);
+  if (endpoint.kind === "resource") return manifest.resources.some((item) => normalizeId(item) === normalized);
+  if (endpoint.kind === "view") return manifest.views.some((item) => normalizeId(item) === normalized);
+  if (endpoint.kind === "template") return Boolean(findTemplateForPackage(manifest, normalized, contracts));
+  if (endpoint.kind === "extension") return manifest.consumes.some((binding) => normalizeId(binding.extensionRef ?? "") === normalized);
+  return false;
 }
 
 function findTemplateForPackage(

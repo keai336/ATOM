@@ -6,6 +6,7 @@ import {
   getDefaultAppActionTemplates,
   isAppActionFieldVisible,
   type AppActionField,
+  type AppActionEndpoint,
   type AppActionMode,
   type AppActionTemplate
 } from "./apps/app-actions";
@@ -1233,6 +1234,8 @@ class TemplateInsertModal extends Modal {
     const info = contentEl.createDiv({ cls: "atom-template-insert-info atom-action-info" });
     info.createDiv({ cls: "atom-template-insert-title", text: action.label });
     info.createDiv({ cls: "atom-template-insert-description", text: action.description });
+    this.renderActionEndpointInfo(info, "输入", action.inputs);
+    this.renderActionEndpointInfo(info, "输出", action.outputs);
     if (action.impactPath?.length) {
       const path = info.createDiv({ cls: "atom-action-impact-path" });
       path.createDiv({ cls: "atom-action-impact-title", text: "影响路径" });
@@ -1303,6 +1306,19 @@ class TemplateInsertModal extends Modal {
           await this.plugin.insertRenderedAppAction(action.id, this.params);
           this.close();
         }));
+  }
+
+  private renderActionEndpointInfo(container: HTMLElement, title: string, endpoints?: AppActionEndpoint[]): void {
+    if (!endpoints?.length) return;
+    const section = container.createDiv({ cls: "atom-action-endpoint-section" });
+    section.createDiv({ cls: "atom-action-endpoint-title", text: title });
+    const list = section.createDiv({ cls: "atom-action-endpoint-list" });
+    for (const endpoint of endpoints) {
+      list.createDiv({
+        cls: `atom-action-endpoint-item kind-${endpoint.kind}`,
+        text: endpoint.label ? `${endpoint.label} (${endpoint.kind}:${endpoint.id})` : `${endpoint.kind}:${endpoint.id}`
+      });
+    }
   }
 
   private updateActionPreview(action: AppActionTemplate): void {

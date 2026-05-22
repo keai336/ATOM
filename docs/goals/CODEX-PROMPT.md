@@ -14,14 +14,15 @@
 
 ## 当前版本口径
 
-- 当前工作树：`1.1.0-alpha.4`
-- Parser 版本：`1.0.0`
+- 当前工作树：`1.1.0-alpha.41`
+- Parser 版本：`1.0.2`
 - `v1.0.0-rc.1`：发布候选已 ready，有完整证据。
 - `v1.0.0` final：未签发、未提交、未打 tag。
 - M6.1：已作为 `1.1.0-alpha.1` 实现。
-- 下一步：执行 `M6-contract-system/M6.3-contract-delivery-surface-settings-catalog.md`。
+- M13：应用工作台已实现，待 Obsidian 手工验收。
+- M14.1：架构治理与应用/原子契约规范收口，目标线为 `1.1.0-alpha.41` 起。
 
-不要把当前 `1.1.0-alpha.4` 工作树当成 `v1.0.0` final。final v1.0 只能从 rc.1 证据线签发，且必须经过人工授权。
+不要把当前 `1.1.0-alpha.41` 工作树当成 `v1.0.0` final。final v1.0 只能从 rc.1 证据线签发，且必须经过人工授权。
 
 ## 核心架构
 
@@ -71,13 +72,12 @@ DOM 渲染 / lifeos-view 代码块
 ## 当前执行顺序
 
 ```text
-1. 保护版本线：确认当前是 1.1.0-alpha.4，v1.0 final 仍待签发。
-2. 清理 Goal 文档：修复乱码，统一当前状态。
-3. 执行 M6.3：Contract Delivery Surface and Settings Catalog。
-4. 做 Obsidian 手工 UX 验收：设置页契约目录、Contract Explorer、模板插入、对象页创建、跳转、诊断。
-5. 稳定 public application contract API 和第三方示例。
-6. 跑自动回归、导出、parity、截图审计。
-7. 写 M6.3 completion audit，再考虑 1.1.0-beta.1。
+1. 保护版本线：确认当前是 1.1.0-alpha.41，v1.0 final 仍待签发。
+2. 清理 Goal 文档：修复版本漂移，统一当前状态。
+3. 执行 M14.1：先收口版本治理与应用/原子契约规范。
+4. 补 M13 的 Obsidian 手工 UX 验收：应用地图、workflow 图、模板插入、新建对象页、图谱联动。
+5. 跑自动回归、导出、parity、截图审计。
+6. 写对应 completion audit，再考虑 1.1.0-beta.1。
 ```
 
 ## 已完成状态摘要
@@ -86,7 +86,9 @@ DOM 渲染 / lifeos-view 代码块
 - M3.7 / M3.1 / M3.2 回归确认 / M2.3 / M3.8 / M4 / M5.1 / M5.2 已完成。
 - M5.3 状态是 rc.1 ready，final v1.0 pending signoff。
 - M6.1 已实现为 `1.1.0-alpha.1`，证据见 `reports/m6.1-contract-system-alpha1-completion-audit-2026-05-15.md`。
-- M6.2 为契约系统 alpha 稳定化，M6.3 为交付层和设置目录。
+- M6.2 为契约系统 alpha 稳定化。
+- M13 进入 Obsidian 手工验收收口阶段。
+- M14.1 是当前架构治理与契约规范目标。
 
 ## 使用方式
 

@@ -2,6 +2,7 @@ export type AppActionCategory = "object" | "record" | "view" | "developer";
 export type AppActionMode = "simple" | "advanced" | "developer";
 export type AppActionTarget = "editor" | "new-note" | "clipboard";
 export type AppActionFieldType = "text" | "number" | "date" | "select" | "multi-select" | "checkbox" | "link" | "tags";
+export type AppActionEndpointKind = "atom" | "object" | "extension" | "resource" | "template" | "view";
 
 export interface AppActionFieldOption {
   label: string;
@@ -24,6 +25,12 @@ export interface AppActionRenderContext {
   currentDate: string;
 }
 
+export interface AppActionEndpoint {
+  kind: AppActionEndpointKind;
+  id: string;
+  label?: string;
+}
+
 export interface AppActionTemplate {
   id: string;
   appId: string;
@@ -37,12 +44,201 @@ export interface AppActionTemplate {
   preview?: (values: Record<string, unknown>, context: AppActionRenderContext) => string;
   templateId?: string;
   impactPath?: string[];
+  inputs?: AppActionEndpoint[];
+  outputs?: AppActionEndpoint[];
 }
 
 const TODAY = "{{today}}";
+const APP_ACTION_METADATA: Record<string, { inputs: AppActionEndpoint[]; outputs: AppActionEndpoint[] }> = {
+  "wallet.create": {
+    inputs: [endpoint("object", "wallet", "钱包对象")],
+    outputs: [
+      endpoint("object", "wallet", "钱包对象页"),
+      endpoint("template", "wallet:wallet.object", "钱包对象模板"),
+      endpoint("view", "wallet.profile", "钱包画像"),
+      endpoint("view", "wallet.collection", "钱包集合")
+    ]
+  },
+  "wallet.bill": {
+    inputs: [
+      endpoint("atom", "bill", "账单原子"),
+      endpoint("object", "wallet", "钱包对象")
+    ],
+    outputs: [
+      endpoint("atom", "bill", "账单事实"),
+      endpoint("resource", "walletSummary", "钱包汇总"),
+      endpoint("template", "wallet:wallet.bill.minimal", "账单模板"),
+      endpoint("view", "wallet.collection", "钱包集合")
+    ]
+  },
+  "living-cost.record": {
+    inputs: [
+      endpoint("atom", "bill", "账单原子"),
+      endpoint("object", "wallet", "钱包对象")
+    ],
+    outputs: [
+      endpoint("atom", "bill", "账单事实"),
+      endpoint("resource", "livingCostSummary", "生活成本汇总"),
+      endpoint("template", "living-cost:living-cost.atom", "生活成本模板"),
+      endpoint("view", "living-cost.main", "生活成本视图")
+    ]
+  },
+  "activity.event": {
+    inputs: [endpoint("atom", "event", "事件原子")],
+    outputs: [
+      endpoint("atom", "event", "事件事实"),
+      endpoint("resource", "activity.renderCount", "事件流统计"),
+      endpoint("template", "activity:activity.event-stream.view", "事件流模板"),
+      endpoint("view", "activity.event-stream", "事件流")
+    ]
+  },
+  "person.create": {
+    inputs: [endpoint("object", "person", "人物对象")],
+    outputs: [
+      endpoint("object", "person", "人物对象页"),
+      endpoint("resource", "personSummary", "人物汇总"),
+      endpoint("template", "person:person.object", "人物对象模板"),
+      endpoint("view", "person.profile", "人物画像")
+    ]
+  },
+  "project.create": {
+    inputs: [endpoint("object", "project", "项目对象")],
+    outputs: [
+      endpoint("object", "project", "项目对象页"),
+      endpoint("resource", "projectSummary", "项目汇总"),
+      endpoint("template", "project:project.object", "项目对象模板"),
+      endpoint("view", "project.profile", "项目画像")
+    ]
+  },
+  "task.create": {
+    inputs: [endpoint("object", "task", "任务对象")],
+    outputs: [
+      endpoint("object", "task", "任务对象页"),
+      endpoint("resource", "taskSummary", "任务汇总"),
+      endpoint("template", "task:task.object", "任务对象模板"),
+      endpoint("view", "task.profile", "任务画像")
+    ]
+  },
+  "living-cost.view": {
+    inputs: [
+      endpoint("resource", "livingCostSummary", "生活成本汇总"),
+      endpoint("atom", "bill", "账单原子")
+    ],
+    outputs: [
+      endpoint("template", "living-cost:living-cost.view", "生活成本视图模板"),
+      endpoint("view", "living-cost.main", "生活成本视图")
+    ]
+  },
+  "wallet.view": {
+    inputs: [
+      endpoint("resource", "walletSummary", "钱包汇总"),
+      endpoint("object", "wallet", "钱包对象")
+    ],
+    outputs: [
+      endpoint("template", "wallet:wallet.view", "钱包视图模板"),
+      endpoint("view", "wallet.collection", "钱包集合")
+    ]
+  },
+  "finance.view": {
+    inputs: [
+      endpoint("resource", "financeDailySummary", "财务日汇总"),
+      endpoint("resource", "financeCategorySummary", "财务分类汇总"),
+      endpoint("atom", "bill", "账单原子")
+    ],
+    outputs: [
+      endpoint("template", "finance-analysis:finance.view", "财务分析模板"),
+      endpoint("view", "finance.analysis", "财务大盘")
+    ]
+  },
+  "activity.diary-profile": {
+    inputs: [
+      endpoint("atom", "event", "事件原子"),
+      endpoint("atom", "bill", "账单原子")
+    ],
+    outputs: [
+      endpoint("template", "activity:activity.diary-profile.view", "日记画像模板"),
+      endpoint("view", "activity.diary-profile", "日记画像")
+    ]
+  },
+  "activity.event-stream": {
+    inputs: [endpoint("atom", "event", "事件原子")],
+    outputs: [
+      endpoint("template", "activity:activity.event-stream.view", "事件流模板"),
+      endpoint("view", "activity.event-stream", "事件流")
+    ]
+  },
+  "activity.calendar-heatmap": {
+    inputs: [
+      endpoint("atom", "event", "事件原子"),
+      endpoint("atom", "bill", "账单原子")
+    ],
+    outputs: [
+      endpoint("template", "calendar-heatmap:calendar-heatmap.calendar-heatmap.view", "日历热力图模板"),
+      endpoint("view", "calendar-heatmap.calendar-heatmap", "日历热力图")
+    ]
+  },
+  "activity.emotion-chart": {
+    inputs: [endpoint("atom", "event", "事件原子")],
+    outputs: [
+      endpoint("template", "emotion-chart:emotion-chart.emotion-chart.view", "情绪图模板"),
+      endpoint("view", "emotion-chart.emotion-chart", "情绪趋势")
+    ]
+  },
+  "person.profile": {
+    inputs: [
+      endpoint("object", "person", "人物对象"),
+      endpoint("resource", "personSummary", "人物汇总")
+    ],
+    outputs: [
+      endpoint("template", "person:person.profile-view", "人物画像模板"),
+      endpoint("view", "person.profile", "人物画像")
+    ]
+  },
+  "person.collection": {
+    inputs: [endpoint("resource", "personSummary", "人物汇总")],
+    outputs: [
+      endpoint("template", "person:person.collection-view", "人物集合模板"),
+      endpoint("view", "person.collection", "人物罗盘")
+    ]
+  },
+  "project.profile": {
+    inputs: [
+      endpoint("object", "project", "项目对象"),
+      endpoint("resource", "projectSummary", "项目汇总")
+    ],
+    outputs: [
+      endpoint("template", "project:project.profile-view", "项目画像模板"),
+      endpoint("view", "project.profile", "项目画像")
+    ]
+  },
+  "project.collection": {
+    inputs: [endpoint("resource", "projectSummary", "项目汇总")],
+    outputs: [
+      endpoint("template", "project:project.collection-view", "项目集合模板"),
+      endpoint("view", "project.collection", "项目罗盘")
+    ]
+  },
+  "task.profile": {
+    inputs: [
+      endpoint("object", "task", "任务对象"),
+      endpoint("resource", "taskSummary", "任务汇总")
+    ],
+    outputs: [
+      endpoint("template", "task:task.profile-view", "任务画像模板"),
+      endpoint("view", "task.profile", "任务画像")
+    ]
+  },
+  "task.collection": {
+    inputs: [endpoint("resource", "taskSummary", "任务汇总")],
+    outputs: [
+      endpoint("template", "task:task.collection-view", "任务集合模板"),
+      endpoint("view", "task.collection", "任务罗盘")
+    ]
+  }
+};
 
 export function getDefaultAppActionTemplates(): AppActionTemplate[] {
-  return [
+  return enrichActions([
     {
       id: "wallet.create",
       appId: "wallet",
@@ -330,7 +526,7 @@ export function getDefaultAppActionTemplates(): AppActionTemplate[] {
     viewAction("project.collection", "project", "插入项目罗盘", "插入项目集合视图。", "project-compass", "project:project.collection-view", ["projectSummary", "project-compass"]),
     viewAction("task.profile", "task", "插入任务画像", "插入任务画像视图。", "task-profile", "task:task.profile-view", ["task object", "taskSummary", "task-profile"]),
     viewAction("task.collection", "task", "插入任务罗盘", "插入任务集合视图。", "task-compass", "task:task.collection-view", ["taskSummary", "task-compass"])
-  ];
+  ]);
 }
 
 function objectAction(
@@ -376,6 +572,17 @@ function viewAction(id: string, appId: string, label: string, description: strin
     fields: [],
     render: () => `\`\`\`atom-view\ntype: ${viewType}\n\`\`\`\n`
   };
+}
+
+function enrichActions(actions: AppActionTemplate[]): AppActionTemplate[] {
+  return actions.map((action) => ({
+    ...action,
+    ...APP_ACTION_METADATA[action.id]
+  }));
+}
+
+function endpoint(kind: AppActionEndpointKind, id: string, label?: string): AppActionEndpoint {
+  return { kind, id, label };
 }
 
 export function findAppActionTemplate(id: string): AppActionTemplate | null {

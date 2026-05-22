@@ -32,6 +32,7 @@ describe("app action templates", () => {
     }
     assert.ok(actions.every((action) => action.mode === "simple"));
     assert.ok(actions.every((action) => action.appId && action.category && action.target && action.label && action.description));
+    assert.ok(actions.every((action) => action.inputs?.length && action.outputs?.length), "every action should expose structured inputs and outputs");
     assert.ok(actions.some((action) => action.impactPath?.length));
   });
 
@@ -89,6 +90,18 @@ describe("app action templates", () => {
     assert.equal(findAppActionTemplate("finance.view")?.render({}, { currentDate: "2026-05-18" }), "```atom-view\ntype: finance-analysis\n```\n");
     assert.match(findAppActionTemplate("activity.calendar-heatmap")?.render({ kind: "全部", measure: "count", tags: "工作" }, { currentDate: "2026-05-18" }) ?? "", /type: calendar-heatmap/);
     assert.match(findAppActionTemplate("activity.emotion-chart")?.render({ days: 14 }, { currentDate: "2026-05-18" }) ?? "", /days: 14/);
+  });
+
+  it("exposes structured action metadata for graphs and templates", () => {
+    const wallet = findAppActionTemplate("wallet.bill");
+    const livingCost = findAppActionTemplate("living-cost.record");
+    const finance = findAppActionTemplate("finance.view");
+    assert.ok(wallet?.inputs?.some((endpoint) => endpoint.kind === "atom" && endpoint.id === "bill"));
+    assert.ok(wallet?.outputs?.some((endpoint) => endpoint.kind === "view" && endpoint.id === "wallet.collection"));
+    assert.ok(livingCost?.inputs?.some((endpoint) => endpoint.kind === "object" && endpoint.id === "wallet"));
+    assert.ok(livingCost?.outputs?.some((endpoint) => endpoint.kind === "resource" && endpoint.id === "livingCostSummary"));
+    assert.ok(finance?.inputs?.some((endpoint) => endpoint.kind === "resource" && endpoint.id === "financeDailySummary"));
+    assert.ok(finance?.outputs?.some((endpoint) => endpoint.kind === "view" && endpoint.id === "finance.analysis"));
   });
 
   it("renders event insertion with single or combined focus and mood values", () => {

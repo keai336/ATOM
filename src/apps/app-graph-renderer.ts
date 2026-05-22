@@ -5,7 +5,7 @@ import type {
   AppPackageManifest,
   AppPackageRegistry
 } from "./app-registry";
-import { appActionsForApp, getDefaultAppActionTemplates, type AppActionTemplate } from "./app-actions";
+import { appActionsForApp, getDefaultAppActionTemplates, type AppActionEndpoint, type AppActionTemplate } from "./app-actions";
 
 export interface AppGraphRendererOptions {
   title?: string;
@@ -326,11 +326,9 @@ function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selec
         }).addEventListener("click", () => options.onOpenAction?.(action.id, action.appId));
       }
       const selectedAction = actions.find((action) => `action:${action.id}` === node.id);
-      if (selectedAction?.impactPath?.length) {
-        container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "影响路径" });
-        const path = container.createDiv({ cls: "atom-app-graph-impact-path" });
-        for (const item of selectedAction.impactPath) path.createDiv({ cls: "atom-app-graph-impact-step", text: item });
-      }
+      renderActionEndpointSection(container, "输入", selectedAction?.inputs);
+      renderActionEndpointSection(container, "输出", selectedAction?.outputs);
+      if (selectedAction?.impactPath?.length) renderImpactPathSection(container, selectedAction.impactPath);
     }
   }
   renderInspectorPackageContext(container, app, node);
@@ -404,6 +402,8 @@ function appSearchText(app: { id: string; title: string; description: string; re
       action.description,
       action.category,
       action.templateId ?? "",
+      ...endpointSearchText(action.inputs),
+      ...endpointSearchText(action.outputs),
       ...(action.impactPath ?? [])
     ])
   ].join(" ").toLowerCase();
@@ -515,10 +515,14 @@ function buildWorkflowGraph(registry: AppPackageRegistry, focusAppId: string): A
       description: action.description
     });
     pushEdge(`app:${app.id}`, `action:${action.id}`, "offers-action", action.category);
-    for (const output of actionOutputs(action, app)) {
-      outputRefs.add(output.id);
-      pushNode(output);
-      pushEdge(`action:${action.id}`, output.id, output.kind === "view" ? "owns-view" : output.kind === "resource" ? "owns-resource" : "owns-template", output.label);
+    for (const input of resolveActionEndpoints(action.inputs, app)) {
+      pushNode(input.node);
+      pushEdge(input.node.id, `action:${action.id}`, "consumes", input.label);
+    }
+    for (const output of resolveActionEndpoints(action.outputs, app)) {
+      outputRefs.add(output.node.id);
+      pushNode(output.node);
+      pushEdge(`action:${action.id}`, output.node.id, output.edgeKind, output.label);
     }
   }
   for (const view of app.views) {
@@ -531,36 +535,12 @@ function buildWorkflowGraph(registry: AppPackageRegistry, focusAppId: string): A
     pushNode({ id: `resource:${resource}`, kind: "resource", label: resource, description: "Projection-backed or runtime resource." });
     pushEdge(`app:${app.id}`, `resource:${resource}`, "owns-resource", "resource");
   }
+  for (const template of app.templates) {
+    if (outputRefs.has(`template:${template}`)) continue;
+    pushNode({ id: `template:${template}`, kind: "template", label: template, description: "App-owned Markdown template." });
+    pushEdge(`app:${app.id}`, `template:${template}`, "owns-template", "template");
+  }
   return { nodes, edges };
-}
-
-function actionOutputs(action: AppActionTemplate, app: { views: string[]; resources: string[] }): AppPackageGraphNode[] {
-  const outputs: AppPackageGraphNode[] = [];
-  const seen = new Set<string>();
-  const add = (node: AppPackageGraphNode) => {
-    if (seen.has(node.id)) return;
-    seen.add(node.id);
-    outputs.push(node);
-  };
-  for (const item of action.impactPath ?? []) {
-    const normalized = item.trim();
-    if (!normalized) continue;
-    const view = app.views.find((candidate) => normalized.toLowerCase().includes(candidate.toLowerCase()) || normalized.toLowerCase().includes(candidate.split(".").pop()!.toLowerCase()));
-    const resource = app.resources.find((candidate) => normalized.toLowerCase().includes(candidate.toLowerCase()));
-    if (view) {
-      add({ id: `view:${view}`, kind: "view", label: view, description: normalized });
-    } else if (resource || /summary|projection|resource/i.test(normalized)) {
-      const id = resource ?? normalized.replace(/\s+/g, "-");
-      add({ id: `resource:${id}`, kind: "resource", label: id, description: normalized });
-    } else if (/template|object|atom|record/i.test(normalized)) {
-      const id = normalized.replace(/\s+/g, "-");
-      add({ id: `template:${id}`, kind: "template", label: normalized, description: "Generated Markdown surface." });
-    }
-  }
-  if (action.templateId) {
-    add({ id: `template:${action.templateId}`, kind: "template", label: action.templateId, description: "Backed by app or contract template." });
-  }
-  return outputs;
 }
 
 function appIdFromNode(nodeId: string, edges: AppPackageGraphEdge[]): string {
@@ -656,4 +636,80 @@ function nodeKindLabel(kind: AppPackageGraphNode["kind"]): string {
     doc: "doc"
   };
   return labels[kind] ?? kind;
+}
+
+function renderActionEndpointSection(container: HTMLElement, title: string, endpoints?: AppActionEndpoint[]): void {
+  if (!endpoints?.length) return;
+  container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: title });
+  const list = container.createDiv({ cls: "atom-app-graph-ref-list" });
+  for (const endpoint of endpoints) {
+    list.createDiv({ cls: `atom-app-graph-ref kind-${endpoint.kind}`, text: endpointLabel(endpoint) });
+  }
+}
+
+function renderImpactPathSection(container: HTMLElement, impactPath: string[]): void {
+  container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "影响路径" });
+  const path = container.createDiv({ cls: "atom-app-graph-impact-path" });
+  for (const item of impactPath) path.createDiv({ cls: "atom-app-graph-impact-step", text: item });
+}
+
+function resolveActionEndpoints(
+  endpoints: AppActionEndpoint[] | undefined,
+  app: AppPackageManifest
+): Array<{ node: AppPackageGraphNode; edgeKind: AppPackageGraphEdge["kind"]; label: string }> {
+  const resolved: Array<{ node: AppPackageGraphNode; edgeKind: AppPackageGraphEdge["kind"]; label: string }> = [];
+  const seen = new Set<string>();
+  for (const endpoint of endpoints ?? []) {
+    const node = endpointNode(endpoint, app);
+    if (seen.has(node.id)) continue;
+    seen.add(node.id);
+    resolved.push({
+      node,
+      edgeKind: endpoint.kind === "view"
+        ? "renders-view"
+        : endpoint.kind === "resource"
+          ? "backed-by-resource"
+          : endpoint.kind === "template"
+            ? "generates-template"
+            : endpoint.kind === "object"
+              ? "produces-object"
+              : "produces-atom",
+      label: endpointLabel(endpoint)
+    });
+  }
+  return resolved;
+}
+
+function endpointNode(endpoint: AppActionEndpoint, app: AppPackageManifest): AppPackageGraphNode {
+  switch (endpoint.kind) {
+    case "atom":
+      return { id: `atom:${endpoint.id}`, kind: "atom", label: endpoint.label ?? endpoint.id, description: endpoint.label ?? `${endpoint.id} atom` };
+    case "object":
+      return { id: `object:${endpoint.id}`, kind: "object", label: endpoint.label ?? endpoint.id, description: endpoint.label ?? `${endpoint.id} object` };
+    case "extension":
+      return { id: `contract:${endpoint.id}`, kind: "contract", label: endpoint.label ?? endpoint.id, description: endpoint.label ?? `${endpoint.id} extension` };
+    case "resource":
+      return { id: `resource:${endpoint.id}`, kind: "resource", label: endpoint.label ?? endpoint.id, description: endpoint.label ?? `${endpoint.id} resource` };
+    case "template":
+      return { id: `template:${templateNodeId(endpoint.id)}`, kind: "template", label: endpoint.label ?? templateNodeId(endpoint.id), description: endpoint.label ?? `${endpoint.id} template` };
+    case "view":
+      return {
+        id: `view:${endpoint.id}`,
+        kind: "view",
+        label: endpoint.label ?? endpoint.id,
+        description: app.views.includes(endpoint.id) ? endpoint.label ?? `${endpoint.id} view` : `${endpoint.label ?? endpoint.id} (not registered in manifest)`
+      };
+  }
+}
+
+function endpointLabel(endpoint: AppActionEndpoint): string {
+  return endpoint.label ? `${endpoint.label} (${endpoint.kind}:${endpoint.id})` : `${endpoint.kind}:${endpoint.id}`;
+}
+
+function endpointSearchText(endpoints?: AppActionEndpoint[]): string[] {
+  return (endpoints ?? []).flatMap((endpoint) => [endpoint.kind, endpoint.id, endpoint.label ?? ""]).filter(Boolean);
+}
+
+function templateNodeId(templateId: string): string {
+  return templateId.includes(":") ? templateId.split(":").slice(1).join(":") : templateId;
 }

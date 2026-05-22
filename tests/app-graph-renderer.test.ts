@@ -47,22 +47,28 @@ describe("app graph renderer", () => {
     });
     const host = new FakeElement("div");
 
-    renderAppGraphExplorer(host as never, registry, { focusAppId: "wallet", selectedId: "app:wallet", mode: "developer" });
+    renderAppGraphExplorer(host as never, registry, { focusAppId: "wallet", selectedId: "app:wallet", mode: "workflow" });
 
     assert.match(host.text(), /atom-app-graph-workbench/);
     assert.match(host.text(), /atom-app-graph-lanes/);
     assert.match(host.text(), /来源/);
-    assert.match(host.text(), /app \/ app:wallet/);
     assert.match(host.text(), /walletSummary/);
     assert.match(host.text(), /相关模板/);
     assert.match(host.text(), /文档入口/);
+
+    const actionNode = findByAttr(host, "data-node-id", "action:wallet.bill");
+    assert.ok(actionNode);
+    actionNode.click();
+    assert.match(host.text(), /输入/);
+    assert.match(host.text(), /输出/);
 
     const billNode = findByAttr(host, "data-node-id", "atom:bill");
     assert.ok(billNode);
     billNode.click();
 
-    assert.match(host.text(), /atom \/ atom:bill/);
+    assert.match(host.text(), /账单原子/);
     assert.match(host.text(), /references-atom/);
+    assert.match(host.text(), /produces-atom/);
     assert.match(host.text(), /In \d/);
     assert.match(host.text(), /Out \d/);
   });
@@ -90,7 +96,7 @@ describe("app graph renderer", () => {
     assert.match(host.text(), /记录订阅\/生活成本/);
     assert.match(host.text(), /bill/);
     assert.match(host.text(), /livingCostSummary/);
-    assert.match(host.text(), /living-cost/);
+    assert.match(host.text(), /living-cost.main/);
     assert.doesNotMatch(host.text(), /contract:living-cost/);
     const actionButton = findByAttr(host, "data-action-id", "living-cost.record");
     assert.ok(actionButton);

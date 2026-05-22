@@ -6,6 +6,7 @@ import type {
   AppPackageRegistry
 } from "./app-registry";
 import { appActionsForApp, getDefaultAppActionTemplates, type AppActionEndpoint, type AppActionTemplate } from "./app-actions";
+import { appActionEndpointLabel, summarizeAppActionWorkflow } from "./app-action-workflow";
 
 export interface AppGraphRendererOptions {
   title?: string;
@@ -207,7 +208,7 @@ export function renderAppGraphExplorer(container: HTMLElement, registry: AppPack
     const diagnostics = registry.diagnostics(state.focusAppId);
     const warningByNode = warningNodeIndex(diagnostics.warnings);
     const layout = layoutGraph(graph, warningByNode, options.compact === true);
-    renderGraphStage(stage, layout, state.selectedId, (id) => {
+    renderGraphStage(stage, layout, state.selectedId, mode, (id) => {
       state.selectedId = id;
       render();
     });
@@ -239,7 +240,7 @@ function renderGraphEmptyState(container: HTMLElement, title: string, detail?: s
   if (detail) empty.createDiv({ cls: "atom-empty-detail", text: detail });
 }
 
-function renderGraphStage(container: HTMLElement, layout: GraphLayout, selectedId: string, onSelect: (id: string) => void): void {
+function renderGraphStage(container: HTMLElement, layout: GraphLayout, selectedId: string, mode: AppGraphRendererOptions["mode"], onSelect: (id: string) => void): void {
   const selected = connectedNodeIds(layout.edges, selectedId);
   const lanes = container.createDiv({ cls: "atom-app-graph-lanes" });
   lanes.style.width = `${layout.width}px`;
@@ -292,7 +293,7 @@ function renderGraphStage(container: HTMLElement, layout: GraphLayout, selectedI
     button.style.top = `${node.y}px`;
     button.style.width = `${node.width}px`;
     button.style.height = `${node.height}px`;
-    button.createDiv({ cls: "atom-app-graph-node-kind", text: nodeKindLabel(node.kind) });
+    button.createDiv({ cls: "atom-app-graph-node-kind", text: nodeKindLabel(node.kind, mode) });
     button.createDiv({ cls: "atom-app-graph-node-label", text: node.label });
     if (node.description) button.createDiv({ cls: "atom-app-graph-node-desc", text: node.description });
     if (node.warning) button.createDiv({ cls: "atom-app-graph-node-warning", text: "warning" });
@@ -326,6 +327,7 @@ function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selec
         }).addEventListener("click", () => options.onOpenAction?.(action.id, action.appId));
       }
       const selectedAction = actions.find((action) => `action:${action.id}` === node.id);
+      if (selectedAction) renderActionWorkflowSummary(container, selectedAction, options.mode === "developer");
       renderActionEndpointSection(container, "输入", selectedAction?.inputs);
       renderActionEndpointSection(container, "输出", selectedAction?.outputs);
       if (selectedAction?.impactPath?.length) renderImpactPathSection(container, selectedAction.impactPath);
@@ -346,7 +348,7 @@ function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selec
     const other = layout.nodes.find((item) => item.id === otherId);
     list.createDiv({
       cls: "atom-app-graph-inspector-edge",
-      text: `${edge.kind}: ${other?.label ?? otherId}`
+      text: `${edgeKindLabel(edge.kind, options.mode)}: ${other?.label ?? otherId}`
     });
   }
   const warningMatches = warnings.filter((warning) => warning.toLowerCase().includes(node.id.replace(/^[^:]+:/, "").toLowerCase()));
@@ -622,20 +624,58 @@ function compareNodes(left: AppPackageGraphNode, right: AppPackageGraphNode): nu
   return left.kind.localeCompare(right.kind) || left.label.localeCompare(right.label, "zh-CN") || left.id.localeCompare(right.id);
 }
 
-function nodeKindLabel(kind: AppPackageGraphNode["kind"]): string {
+function nodeKindLabel(kind: AppPackageGraphNode["kind"], mode: AppGraphRendererOptions["mode"]): string {
+  if (mode === "developer") return kind;
   const labels: Record<AppPackageGraphNode["kind"], string> = {
-    app: "app",
-    action: "action",
-    atom: "atom",
-    object: "object",
-    contract: "contract",
-    resource: "resource",
-    view: "view",
-    template: "template",
-    script: "script",
-    doc: "doc"
+    app: "应用",
+    action: "动作",
+    atom: "原子",
+    object: "对象",
+    contract: "契约",
+    resource: "资源",
+    view: "视图",
+    template: "模板",
+    script: "脚本",
+    doc: "文档"
   };
   return labels[kind] ?? kind;
+}
+
+function edgeKindLabel(kind: AppPackageGraphEdge["kind"], mode: AppGraphRendererOptions["mode"]): string {
+  if (mode === "developer") return kind;
+  const labels: Record<AppPackageGraphEdge["kind"], string> = {
+    "owns-contract": "拥有契约",
+    "owns-resource": "产出资源",
+    "owns-view": "提供视图",
+    "owns-template": "提供模板",
+    "owns-script": "提供脚本",
+    documents: "文档",
+    "references-atom": "引用原子",
+    "references-object": "引用对象",
+    consumes: "读取",
+    "offers-action": "提供动作",
+    "generates-template": "使用模板",
+    "renders-view": "打开视图",
+    "backed-by-resource": "更新资源",
+    "produces-object": "创建对象",
+    "produces-atom": "写入原子"
+  };
+  return labels[kind] ?? kind;
+}
+
+function renderActionWorkflowSummary(container: HTMLElement, action: AppActionTemplate, includeIds: boolean): void {
+  const summary = summarizeAppActionWorkflow(action, includeIds);
+  container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "执行摘要" });
+  const grid = container.createDiv({ cls: "atom-app-graph-workflow-summary" });
+  renderWorkflowSummaryItem(grid, "动作类型", summary.categoryLabel);
+  renderWorkflowSummaryItem(grid, "写入位置", summary.targetLabel);
+  renderWorkflowSummaryItem(grid, "模板来源", summary.templateLabel);
+}
+
+function renderWorkflowSummaryItem(container: HTMLElement, label: string, value: string): void {
+  const item = container.createDiv({ cls: "atom-app-graph-workflow-summary-item" });
+  item.createDiv({ cls: "atom-app-graph-workflow-summary-label", text: label });
+  item.createDiv({ cls: "atom-app-graph-workflow-summary-value", text: value });
 }
 
 function renderActionEndpointSection(container: HTMLElement, title: string, endpoints?: AppActionEndpoint[]): void {
@@ -643,7 +683,7 @@ function renderActionEndpointSection(container: HTMLElement, title: string, endp
   container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: title });
   const list = container.createDiv({ cls: "atom-app-graph-ref-list" });
   for (const endpoint of endpoints) {
-    list.createDiv({ cls: `atom-app-graph-ref kind-${endpoint.kind}`, text: endpointLabel(endpoint) });
+    list.createDiv({ cls: `atom-app-graph-ref kind-${endpoint.kind}`, text: appActionEndpointLabel(endpoint, true) });
   }
 }
 
@@ -674,7 +714,7 @@ function resolveActionEndpoints(
             : endpoint.kind === "object"
               ? "produces-object"
               : "produces-atom",
-      label: endpointLabel(endpoint)
+      label: appActionEndpointLabel(endpoint, true)
     });
   }
   return resolved;
@@ -700,10 +740,6 @@ function endpointNode(endpoint: AppActionEndpoint, app: AppPackageManifest): App
         description: app.views.includes(endpoint.id) ? endpoint.label ?? `${endpoint.id} view` : `${endpoint.label ?? endpoint.id} (not registered in manifest)`
       };
   }
-}
-
-function endpointLabel(endpoint: AppActionEndpoint): string {
-  return endpoint.label ? `${endpoint.label} (${endpoint.kind}:${endpoint.id})` : `${endpoint.kind}:${endpoint.id}`;
 }
 
 function endpointSearchText(endpoints?: AppActionEndpoint[]): string[] {

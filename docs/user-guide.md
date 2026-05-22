@@ -1,6 +1,6 @@
 # atom User Guide
 
-This guide describes the atom runtime as implemented in the `1.1.0-alpha.41` line.
+This guide describes the atom runtime as implemented in the `1.1.0-alpha.42` line.
 
 ## Quick Start
 

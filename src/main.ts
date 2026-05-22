@@ -10,6 +10,11 @@ import {
   type AppActionMode,
   type AppActionTemplate
 } from "./apps/app-actions";
+import {
+  actionMatchesInsertCategory,
+  appActionEndpointLabel,
+  summarizeAppActionWorkflow
+} from "./apps/app-action-workflow";
 import { AtomRuntime } from "./core/AtomRuntime";
 import { DEFAULT_SETTINGS, LEGACY_EXTERNAL_APP_PACKAGES_PATHS, PLUGIN_DIR_TOKEN } from "./settings/defaults";
 import { AtomSettingTab } from "./settings/SettingsTab";
@@ -753,7 +758,7 @@ class TemplateInsertModal extends Modal {
   private renderWizard(contentEl: HTMLElement): void {
     contentEl.empty();
     const isCreate = this.target === "new-note";
-    contentEl.createEl("h2", { text: isCreate ? "🚀 Atom 创建页面向导" : "⚡ Atom 插入内容与脚本向导" });
+    contentEl.createEl("h2", { text: isCreate ? "atom 创建页面向导" : "atom 插入内容向导" });
 
     const layout = contentEl.createDiv({ cls: "atom-quick-action-layout is-full-width" });
 
@@ -763,22 +768,22 @@ class TemplateInsertModal extends Modal {
 
       const createActions = getDefaultAppActionTemplates().filter((action) => action.category === "object" && action.target === "new-note");
       const appIcons: Record<string, string> = {
-        wallet: "💰",
-        person: "👤",
-        project: "📦",
-        task: "📝"
+        wallet: "钱包",
+        person: "人物",
+        project: "项目",
+        task: "任务"
       };
 
       createActions.forEach((action) => {
         const card = grid.createDiv({ cls: "atom-quick-action-card" });
 
         const cardHeader = card.createDiv({ cls: "atom-quick-action-card-header" });
-        const icon = appIcons[action.appId] || "🧭";
-        cardHeader.createDiv({ cls: "atom-quick-action-card-title", text: `${icon} ${action.label}` });
+        const appLabel = appIcons[action.appId] || action.appId;
+        cardHeader.createDiv({ cls: "atom-quick-action-card-title", text: action.label });
 
         cardHeader.createDiv({
           cls: "atom-quick-action-card-badge is-cyan",
-          text: "新建页面"
+          text: appLabel
         });
 
         card.createDiv({ cls: "atom-quick-action-card-desc", text: action.description });
@@ -798,14 +803,14 @@ class TemplateInsertModal extends Modal {
       const wizardItems = [
         {
           id: "fact",
-          label: "🧭 契约与原子事实",
+          label: "原子事实",
           badge: "数据插入",
           badgeColor: "green",
           description: "向库中录入记一笔账、记录订阅或事件等具体契约原子数据，或在当前光标位置插入原子契约元数据定义声明。"
         },
         {
           id: "view",
-          label: "📊 共享系统视图",
+          label: "共享视图",
           badge: "视图插入",
           badgeColor: "orange",
           description: "在当前日记或文件光标位置插入生活成本分析趋势图、日记画像大盘或财务大盘等动态 atom-view 看板块。"
@@ -873,7 +878,7 @@ class TemplateInsertModal extends Modal {
     if (isCreate && this.selectedContractId) {
       const backBtn = header.createEl("span", {
         cls: "atom-quick-action-back-btn",
-        text: "⬅️ 返回选择"
+        text: "返回选择"
       });
       backBtn.style.cssText = "cursor: pointer; margin-right: 12px; font-size: 0.8em; color: var(--text-muted); transition: color 0.2s;";
       backBtn.addEventListener("mouseenter", () => backBtn.style.color = "var(--interactive-accent)");
@@ -889,7 +894,7 @@ class TemplateInsertModal extends Modal {
     } else if (isCreate && this.mode === "app" && this.selectedActionId) {
       const backBtn = header.createEl("span", {
         cls: "atom-quick-action-back-btn",
-        text: "⬅️ 返回选择"
+        text: "返回选择"
       });
       backBtn.style.cssText = "cursor: pointer; margin-right: 12px; font-size: 0.8em; color: var(--text-muted); transition: color 0.2s;";
       backBtn.addEventListener("mouseenter", () => backBtn.style.color = "var(--interactive-accent)");
@@ -904,7 +909,7 @@ class TemplateInsertModal extends Modal {
     } else if (!isCreate && this.selectedInsertCategory) {
       const backBtn = header.createEl("span", {
         cls: "atom-quick-action-back-btn",
-        text: "⬅️ 返回向导"
+        text: "返回向导"
       });
       backBtn.style.cssText = "cursor: pointer; margin-right: 12px; font-size: 0.8em; color: var(--text-muted); transition: color 0.2s;";
       backBtn.addEventListener("mouseenter", () => backBtn.style.color = "var(--interactive-accent)");
@@ -921,7 +926,7 @@ class TemplateInsertModal extends Modal {
     } else if (this.mode === "app" && this.selectedActionId) {
       const backBtn = header.createEl("span", {
         cls: "atom-quick-action-back-btn",
-        text: "⬅️ 返回"
+        text: "返回"
       });
       backBtn.style.cssText = "cursor: pointer; margin-right: 12px; font-size: 0.8em; color: var(--text-muted); transition: color 0.2s;";
       backBtn.addEventListener("mouseenter", () => backBtn.style.color = "var(--interactive-accent)");
@@ -1016,8 +1021,8 @@ class TemplateInsertModal extends Modal {
     }
 
     const items: VirtualActionItem[] = [];
-    const category = this.selectedInsertCategory === "fact" ? "record" : "view";
-    for (const action of getDefaultAppActionTemplates().filter((item) => item.category === category && item.target === "editor")) {
+    const category = this.selectedInsertCategory || "fact";
+    for (const action of getDefaultAppActionTemplates().filter((item) => actionMatchesInsertCategory(item, category) && item.target === "editor")) {
       items.push({ id: action.id, label: action.label, description: action.description, isVirtual: false });
     }
     if (this.selectedInsertCategory === "fact") {
@@ -1231,8 +1236,13 @@ class TemplateInsertModal extends Modal {
   }
 
   private renderActionInfo(contentEl: HTMLElement, action: AppActionTemplate): void {
+    const summary = summarizeAppActionWorkflow(action, this.actionMode === "developer");
     const info = contentEl.createDiv({ cls: "atom-template-insert-info atom-action-info" });
     info.createDiv({ cls: "atom-template-insert-title", text: action.label });
+    const meta = info.createDiv({ cls: "atom-action-execution-summary" });
+    this.renderActionSummaryItem(meta, "动作类型", summary.categoryLabel);
+    this.renderActionSummaryItem(meta, "写入位置", summary.targetLabel);
+    this.renderActionSummaryItem(meta, "模板来源", summary.templateLabel);
     info.createDiv({ cls: "atom-template-insert-description", text: action.description });
     this.renderActionEndpointInfo(info, "输入", action.inputs);
     this.renderActionEndpointInfo(info, "输出", action.outputs);
@@ -1241,6 +1251,12 @@ class TemplateInsertModal extends Modal {
       path.createDiv({ cls: "atom-action-impact-title", text: "影响路径" });
       for (const item of action.impactPath) path.createDiv({ cls: "atom-action-impact-step", text: item });
     }
+  }
+
+  private renderActionSummaryItem(container: HTMLElement, label: string, value: string): void {
+    const item = container.createDiv({ cls: "atom-action-summary-item" });
+    item.createDiv({ cls: "atom-action-summary-label", text: label });
+    item.createDiv({ cls: "atom-action-summary-value", text: value });
   }
 
   private renderActionFields(contentEl: HTMLElement, action: AppActionTemplate): void {
@@ -1300,7 +1316,7 @@ class TemplateInsertModal extends Modal {
     this.updateActionPreview(action);
     new Setting(contentEl)
       .addButton((button) => button
-        .setButtonText(action.target === "new-note" ? "创建" : "插入")
+        .setButtonText(action.target === "new-note" ? "创建页面" : "插入到当前光标")
         .setCta()
         .onClick(async () => {
           await this.plugin.insertRenderedAppAction(action.id, this.params);
@@ -1316,7 +1332,7 @@ class TemplateInsertModal extends Modal {
     for (const endpoint of endpoints) {
       list.createDiv({
         cls: `atom-action-endpoint-item kind-${endpoint.kind}`,
-        text: endpoint.label ? `${endpoint.label} (${endpoint.kind}:${endpoint.id})` : `${endpoint.kind}:${endpoint.id}`
+        text: appActionEndpointLabel(endpoint, this.actionMode === "developer")
       });
     }
   }
@@ -1387,7 +1403,6 @@ class TemplateInsertModal extends Modal {
   }
 
   private renderPreviewAndAction(contentEl: HTMLElement, template: TemplateInsertSpec): void {
-    // 渲染图形化仿真卡片槽！
     const cardContainer = contentEl.createDiv({ cls: "atom-card-simulator-container" });
     const card = cardContainer.createDiv({ cls: "atom-card-simulator" });
     
@@ -1404,9 +1419,8 @@ class TemplateInsertModal extends Modal {
     // 根据 params 渲染动态卡面指标
     card.createDiv({ cls: "atom-card-simulator-body" });
     
-    // 原本冷冰冰的原始 markdown 语法块预览折叠在 details 下面
     const details = contentEl.createEl("details", { cls: "atom-preview-source-details" });
-    details.createEl("summary", { text: "👁️ 查看原始 Markdown 代码块" });
+    details.createEl("summary", { text: "查看原始 Markdown" });
     const preview = details.createEl("pre", { cls: "atom-contract-template-preview atom-contract-template-preview" });
     preview.setAttribute("data-preview", "1");
     
@@ -1414,7 +1428,7 @@ class TemplateInsertModal extends Modal {
 
     new Setting(contentEl)
       .addButton((button) => button
-        .setButtonText(template.target === "new-note" || this.target === "new-note" ? "创建" : "插入")
+        .setButtonText(template.target === "new-note" || this.target === "new-note" ? "创建页面" : "插入到当前光标")
         .setCta()
         .onClick(async () => {
           await this.plugin.insertRenderedContractTemplate(template.id, this.params, this.target);
@@ -1447,12 +1461,10 @@ class TemplateInsertModal extends Modal {
       });
       preview.textContent = markdown;
       
-      // 刷新仿真卡片的内容！
       const cardBody = this.contentEl.querySelector(".atom-card-simulator-body");
       if (cardBody) {
         cardBody.empty();
         
-        // 尝试解析 params 以在卡面上展现最漂亮的数据
         const fields = Object.entries(this.params);
         if (fields.length > 0) {
           const statsGrid = cardBody.createDiv({ cls: "atom-card-simulator-stats" });

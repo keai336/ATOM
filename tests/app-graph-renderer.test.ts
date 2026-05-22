@@ -52,6 +52,8 @@ describe("app graph renderer", () => {
     assert.match(host.text(), /atom-app-graph-workbench/);
     assert.match(host.text(), /atom-app-graph-lanes/);
     assert.match(host.text(), /来源/);
+    assert.match(host.text(), /原子/);
+    assert.match(host.text(), /动作/);
     assert.match(host.text(), /walletSummary/);
     assert.match(host.text(), /相关模板/);
     assert.match(host.text(), /文档入口/);
@@ -59,6 +61,10 @@ describe("app graph renderer", () => {
     const actionNode = findByAttr(host, "data-node-id", "action:wallet.bill");
     assert.ok(actionNode);
     actionNode.click();
+    assert.match(host.text(), /执行摘要/);
+    assert.match(host.text(), /写入事实/);
+    assert.match(host.text(), /当前光标/);
+    assert.match(host.text(), /wallet:wallet.bill.minimal/);
     assert.match(host.text(), /输入/);
     assert.match(host.text(), /输出/);
 
@@ -67,8 +73,8 @@ describe("app graph renderer", () => {
     billNode.click();
 
     assert.match(host.text(), /账单原子/);
-    assert.match(host.text(), /references-atom/);
-    assert.match(host.text(), /produces-atom/);
+    assert.match(host.text(), /引用原子/);
+    assert.match(host.text(), /写入原子/);
     assert.match(host.text(), /In \d/);
     assert.match(host.text(), /Out \d/);
   });

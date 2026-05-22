@@ -2908,6 +2908,38 @@
   margin-top: 8px;
 }
 
+.atom-app-graph-workflow-summary,
+.atom-action-execution-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.atom-app-graph-workflow-summary-item,
+.atom-action-summary-item {
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+}
+
+.atom-app-graph-workflow-summary-label,
+.atom-action-summary-label {
+  color: var(--text-muted);
+  font-size: 0.72em;
+}
+
+.atom-app-graph-workflow-summary-value,
+.atom-action-summary-value {
+  margin-top: 2px;
+  color: var(--text-normal);
+  font-size: 0.84em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .atom-app-graph-ref-list {
   display: flex;
   flex-wrap: wrap;
@@ -3154,6 +3186,11 @@
   }
 
   .atom-app-graph-workbench {
+    grid-template-columns: 1fr;
+  }
+
+  .atom-app-graph-workflow-summary,
+  .atom-action-execution-summary {
     grid-template-columns: 1fr;
   }
 
@@ -3456,7 +3493,7 @@
 
 .atom-quick-action-card {
   border: 1px solid var(--background-modifier-border);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--background-primary);
   padding: 14px;
   cursor: pointer;
@@ -3469,9 +3506,9 @@
 }
 
 .atom-quick-action-card:hover {
-  transform: translateY(-4px);
+  transform: translateY(-2px);
   border-color: var(--interactive-accent);
-  box-shadow: 0 8px 24px rgba(var(--interactive-accent-rgb), 0.12);
+  box-shadow: 0 6px 18px rgba(var(--interactive-accent-rgb), 0.10);
 }
 
 .atom-quick-action-card-header {

@@ -14,6 +14,7 @@ import {
   actionMatchesInsertCategory,
   appActionEndpointLabel,
   describeTemplateInsertFlow,
+  isDirectCreateActionId,
   summarizeAppActionWorkflow
 } from "./apps/app-action-workflow";
 import { AtomRuntime } from "./core/AtomRuntime";
@@ -276,7 +277,15 @@ export default class AtomPlugin extends Plugin {
   }
 
   openAppActionTemplate(actionId?: string, appId?: string): void {
-    new TemplateInsertModal(this, "app", undefined, undefined, actionId, appId).open();
+    const directCreate = actionId ? isDirectCreateActionId(actionId) : false;
+    new TemplateInsertModal(
+      this,
+      "app",
+      directCreate ? "new-note" : undefined,
+      directCreate ? "object" : undefined,
+      actionId,
+      appId
+    ).open();
   }
 
   async insertRenderedAppAction(actionId: string, values: Record<string, unknown>): Promise<void> {
@@ -783,8 +792,11 @@ class TemplateInsertModal extends Modal {
           this.selectedTemplateId = "";
           this.selectedActionId = "";
           this.selectedAppId = "";
+          this.selectedInsertCategory = "";
           this.mode = "app";
         } else {
+          this.selectedContractId = "";
+          this.selectedTemplateId = "";
           this.selectedInsertCategory = "";
           this.selectedActionId = "";
           this.selectedAppId = "";
@@ -827,6 +839,9 @@ class TemplateInsertModal extends Modal {
           this.mode = "app";
           this.selectedActionId = action.id;
           this.selectedAppId = action.appId;
+          this.selectedContractId = "";
+          this.selectedTemplateId = "";
+          this.selectedInsertCategory = "";
           this.params = {};
           this.render();
         });
@@ -870,6 +885,8 @@ class TemplateInsertModal extends Modal {
         card.addEventListener("click", () => {
           this.selectedInsertCategory = item.id as "fact" | "view";
           this.selectedActionId = "";
+          this.selectedContractId = "";
+          this.selectedTemplateId = "";
           this.params = {};
           this.render();
         });
@@ -906,7 +923,7 @@ class TemplateInsertModal extends Modal {
     }
 
     if (this.mode === "app" && !this.selectedActionId) {
-      this.renderWizard(contentEl);
+      this.renderWizard(flow);
       return;
     }
 
@@ -930,6 +947,7 @@ class TemplateInsertModal extends Modal {
       backBtn.addEventListener("click", () => {
         this.selectedContractId = "";
         this.selectedTemplateId = "";
+        this.selectedInsertCategory = "";
         this.params = {};
         this.render();
       });
@@ -944,6 +962,9 @@ class TemplateInsertModal extends Modal {
       backBtn.addEventListener("click", () => {
         this.selectedActionId = "";
         this.selectedAppId = "";
+        this.selectedContractId = "";
+        this.selectedTemplateId = "";
+        this.selectedInsertCategory = "";
         this.params = {};
         this.render();
       });
@@ -971,9 +992,25 @@ class TemplateInsertModal extends Modal {
       });
       backBtn.addEventListener("click", () => {
         this.selectedActionId = "";
+        this.selectedContractId = "";
+        this.selectedTemplateId = "";
+        this.selectedInsertCategory = "";
         this.render();
       });
       titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: isCreate ? "配置与创建" : "配置与插入" });
+    }
+
+    const directCreateSelected = isCreate && this.selectedActionId && isDirectCreateActionId(this.selectedActionId);
+    if (directCreateSelected) {
+      const action = findAppActionTemplate(this.selectedActionId);
+      if (!action) {
+        flow.createDiv({ text: "没有匹配的动作。" });
+        return;
+      }
+      this.selectedAppId = action.appId;
+      this.renderAppModeTabs(flow);
+      this.renderDirectActionFlow(flow, action);
+      return;
     }
 
     if (!isCreate && this.selectedInsertCategory) {
@@ -1251,6 +1288,20 @@ class TemplateInsertModal extends Modal {
     const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
     previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
     this.renderActionPreviewAndButton(previewSection, selectedAction);
+  }
+
+  private renderDirectActionFlow(contentEl: HTMLElement, action: AppActionTemplate): void {
+    const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+    summarySection.createDiv({ cls: "atom-template-insert-section-title", text: "动作摘要" });
+    this.renderActionInfo(summarySection, action);
+
+    const fieldsSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+    fieldsSection.createDiv({ cls: "atom-template-insert-section-title", text: "参数填写" });
+    this.renderActionFields(fieldsSection, action);
+
+    const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
+    previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
+    this.renderActionPreviewAndButton(previewSection, action);
   }
 
   private renderAppTemplateAdvanced(contentEl: HTMLElement): void {

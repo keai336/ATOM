@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { describeTemplateInsertFlow } from "../src/apps/app-action-workflow";
+import { describeTemplateInsertFlow, isDirectCreateActionId } from "../src/apps/app-action-workflow";
 
 describe("template insert flow", () => {
   it("describes the default app insertion path as a single-column sequence", () => {
@@ -45,5 +45,14 @@ describe("template insert flow", () => {
     assert.equal(plan.title, "配置与插入共享视图");
     assert.equal(plan.backLabel, "返回向导");
     assert.equal(plan.showDeveloperMeta, false);
+  });
+
+  it("recognizes direct create actions as the explicit create route", () => {
+    for (const id of ["wallet.create", "person.create", "project.create", "task.create"]) {
+      assert.equal(isDirectCreateActionId(id), true, `${id} should be treated as a direct create action`);
+    }
+    for (const id of ["wallet.bill", "living-cost.view", "activity.event"]) {
+      assert.equal(isDirectCreateActionId(id), false, `${id} should not be treated as a direct create action`);
+    }
   });
 });

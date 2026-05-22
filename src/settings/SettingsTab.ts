@@ -136,7 +136,7 @@ function renderAppPackageSurface(containerEl: HTMLElement, plugin: AtomPlugin): 
     detail: "选择一个应用，查看它能执行的常用动作。",
     compact: true,
     mode: "simple",
-    onOpenAction: (actionId) => plugin.openAppActionTemplate(actionId),
+    onOpenAction: (actionId, appId) => plugin.openAppActionTemplate(actionId, appId),
     onOpenApp: (appId) => void plugin.openContractExplorer(appId)
   });
 }

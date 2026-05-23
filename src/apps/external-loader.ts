@@ -100,6 +100,9 @@ function validateAppPackageManifest(value: unknown): AppPackageManifestSchemaRes
   warnings.push(...duplicateWarnings("templates", manifest.templates));
   warnings.push(...duplicateWarnings("actions", manifest.actions ?? []));
   warnings.push(...duplicateWarnings("docs", manifest.docs));
+  for (const actionId of manifest.actions ?? []) {
+    if (!isStableActionId(actionId)) warnings.push(`actions contains invalid action id ${actionId}`);
+  }
 
   for (const [index, binding] of manifest.consumes.entries()) {
     warnings.push(...validateConsumeBinding(binding, index));
@@ -188,6 +191,11 @@ function validateScript(value: unknown, index: number): string[] {
   }
   if (!isNonEmptyString(record.description)) warnings.push(`scripts[${index}].description is required`);
   return warnings;
+}
+
+function isStableActionId(id: string): boolean {
+  const value = String(id ?? "").trim();
+  return value === value.toLowerCase() && /^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$/.test(value);
 }
 
 function resolvePackagePath(packageRoot: string, relativePath: string): string | null {

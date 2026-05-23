@@ -120,6 +120,9 @@ export interface AppPackageDiagnosticsSnapshot {
   appCount: number;
   atomDefinitionCount: number;
   objectDefinitionCount: number;
+  declaredActionCount: number;
+  registeredActionCount: number;
+  unresolvedActionCount: number;
   actionCount: number;
   consumeBindingCount: number;
   queryPlanCount: number;
@@ -334,11 +337,15 @@ export class AppPackageRegistry {
   diagnostics(appId?: string): AppPackageDiagnosticsSnapshot {
     const packages = appId ? [this.get(appId)].filter(Boolean) as AppPackageManifest[] : this.list();
     const warnings = packages.flatMap((app) => this.warnings.get(app.id) ?? []);
+    const registeredActionCount = packages.reduce((sum, app) => sum + this.actions(app.id).length, 0);
     return {
       appCount: packages.length,
       atomDefinitionCount: this.atoms.size,
       objectDefinitionCount: this.objects.size,
-      actionCount: packages.reduce((sum, app) => sum + this.actions(app.id).length, 0),
+      declaredActionCount: packages.reduce((sum, app) => sum + (app.actions?.length ?? 0), 0),
+      registeredActionCount,
+      unresolvedActionCount: packages.reduce((sum, app) => sum + unresolvedActionIds(app, this.actions(app.id)).length, 0),
+      actionCount: registeredActionCount,
       consumeBindingCount: packages.reduce((sum, app) => sum + app.consumes.length, 0),
       queryPlanCount: this.queryPlans(appId).length,
       warningCount: warnings.length,
@@ -533,15 +540,15 @@ function validateAppActionCatalog(
 ): string[] {
   const warnings: string[] = [];
   const declared = new Set((manifest.actions ?? []).map(normalizeId));
-  for (const actionId of declared) {
-    if (!actions.some((action) => action.id === actionId)) {
-      warnings.push(`${manifest.id}: declared action ${actionId} has no registered action definition.`);
-    }
+  for (const actionId of manifest.actions ?? []) {
+    if (!isStableActionId(actionId)) warnings.push(`${manifest.id}: action id ${actionId} must use lowercase dot notation.`);
   }
+  for (const actionId of unresolvedActionIds(manifest, actions)) warnings.push(`${manifest.id}: declared action ${actionId} has no registered action definition.`);
   for (const action of actions) {
     if (declared.size > 0 && !declared.has(action.id)) {
       warnings.push(`${manifest.id}: registered action ${action.id} is not declared in manifest.actions.`);
     }
+    warnings.push(...validateActionDefinition(manifest.id, action));
     if (!action.templateId) continue;
     if (!findTemplateForPackage(manifest, action.templateId, contracts)) {
       warnings.push(`${manifest.id}: action ${action.id} references missing template ${action.templateId}.`);
@@ -552,6 +559,23 @@ function validateAppActionCatalog(
       }
     }
   }
+  return warnings;
+}
+
+function unresolvedActionIds(manifest: AppPackageManifest, actions: AppActionTemplate[]): string[] {
+  return (manifest.actions ?? []).filter((actionId) => !actions.some((action) => action.id === normalizeId(actionId)));
+}
+
+function validateActionDefinition(appId: string, action: AppActionTemplate): string[] {
+  const warnings: string[] = [];
+  if (!isStableActionId(action.id)) warnings.push(`${appId}: action ${action.id} must use lowercase dot notation.`);
+  if (!["object", "record", "view", "developer"].includes(String(action.category ?? ""))) warnings.push(`${appId}: action ${action.id} category is invalid.`);
+  if (!["simple", "advanced", "developer"].includes(String(action.mode ?? ""))) warnings.push(`${appId}: action ${action.id} mode is invalid.`);
+  if (action.target && !["editor", "new-note", "clipboard"].includes(String(action.target))) warnings.push(`${appId}: action ${action.id} target is invalid.`);
+  if (!action.label) warnings.push(`${appId}: action ${action.id} label is required.`);
+  if (!action.description) warnings.push(`${appId}: action ${action.id} description is required.`);
+  if (!Array.isArray(action.fields)) warnings.push(`${appId}: action ${action.id} fields must be an array.`);
+  if (typeof action.render !== "function") warnings.push(`${appId}: action ${action.id} render function is required.`);
   return warnings;
 }
 
@@ -598,4 +622,9 @@ function consumeTargetId(binding: AppConsumeBinding): string | null {
 
 function normalizeId(id: string): string {
   return String(id ?? "").trim().toLowerCase();
+}
+
+function isStableActionId(id: string): boolean {
+  const value = String(id ?? "").trim();
+  return value === value.toLowerCase() && /^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$/.test(value);
 }

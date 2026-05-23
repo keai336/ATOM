@@ -32,6 +32,36 @@ describe("external app package loader", () => {
     assert.equal(result.loaded[0].id, "sample");
   });
 
+  it("loads external action declarations without executing runtime scripts", async () => {
+    const adapter = memoryAdapter({
+      "lifeos-apps/sample/manifest.json": JSON.stringify({
+        id: "sample",
+        title: "Sample App",
+        version: "1",
+        description: "External app manifest with declarative action ids.",
+        atomRefs: ["event"],
+        objectRefs: [],
+        contracts: [],
+        consumes: [],
+        resources: [],
+        views: [],
+        templates: [],
+        actions: ["sample.open"],
+        scripts: [{ id: "register", path: "scripts/register.js", kind: "register", description: "Trusted runtime may register actions through the Extension API." }],
+        docs: ["README.md"],
+        relationGraph: "event -> sample"
+      }),
+      "lifeos-apps/sample/README.md": "# Sample App",
+      "lifeos-apps/sample/scripts/register.js": "throw new Error('loader must not execute this file');"
+    });
+
+    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+
+    assert.deepEqual(result.warnings, []);
+    assert.equal(result.loaded.length, 1);
+    assert.deepEqual(result.loaded[0].actions, ["sample.open"]);
+  });
+
   it("loads nested app package manifests from collection folders", async () => {
     const adapter = memoryAdapter({
       "lifeos-apps/collections/finance/wallet/manifest.json": JSON.stringify({
@@ -183,6 +213,34 @@ describe("external app package loader", () => {
     assert.match(result.warnings.join("\n"), /must declare exactly one ref/);
     assert.match(result.warnings.join("\n"), /relation is invalid/);
     assert.match(result.warnings.join("\n"), /scripts\[0\]\.kind is invalid/);
+  });
+
+  it("validates external action ids as lowercase dot notation", async () => {
+    const adapter = memoryAdapter({
+      "lifeos-apps/sample/manifest.json": JSON.stringify({
+        id: "sample",
+        title: "Sample App",
+        version: "1",
+        description: "External app manifest.",
+        atomRefs: ["event"],
+        objectRefs: [],
+        contracts: [],
+        consumes: [],
+        resources: [],
+        views: [],
+        templates: [],
+        actions: ["Bad Action"],
+        scripts: [],
+        docs: ["README.md"],
+        relationGraph: "event -> sample"
+      }),
+      "lifeos-apps/sample/README.md": "# Sample App"
+    });
+
+    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+
+    assert.equal(result.loaded.length, 1);
+    assert.match(result.warnings.join("\n"), /invalid action id Bad Action/);
   });
 
   it("rejects manifests with invalid ids and malformed arrays", async () => {

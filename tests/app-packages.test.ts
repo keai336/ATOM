@@ -7,6 +7,8 @@ import {
   createDefaultAppPackageRegistry,
   type AppPackageManifest
 } from "../src/apps/app-registry";
+import type { AppActionTemplate } from "../src/apps/app-actions";
+import { createAtomExtensionAPI } from "../src/api";
 import { createDefaultApplicationContractRegistry } from "../src/contracts/application-contracts";
 import { createDefaultAtomRegistry, createDefaultObjectRegistry } from "../src/parser/registries";
 
@@ -208,7 +210,81 @@ describe("app package registry", () => {
 
     const diagnostics = custom.diagnostics("custom-app");
     assert.equal(diagnostics.actionCount, 0);
+    assert.equal(diagnostics.declaredActionCount, 1);
+    assert.equal(diagnostics.registeredActionCount, 0);
+    assert.equal(diagnostics.unresolvedActionCount, 1);
     assert.match(diagnostics.warnings.join("\n"), /declared action custom\.missing has no registered action definition/);
+
+    const action: AppActionTemplate = {
+      id: "custom.missing",
+      appId: "custom-app",
+      category: "view",
+      mode: "simple",
+      label: "Open Custom App",
+      description: "Runtime-provided action for custom app.",
+      target: "editor",
+      fields: [],
+      render: () => "custom"
+    };
+    const unregister = custom.registerActions("custom-app", [action]);
+    const resolvedDiagnostics = custom.diagnostics("custom-app");
+    assert.equal(resolvedDiagnostics.warningCount, 0);
+    assert.equal(resolvedDiagnostics.actionCount, 1);
+    assert.equal(resolvedDiagnostics.declaredActionCount, 1);
+    assert.equal(resolvedDiagnostics.registeredActionCount, 1);
+    assert.equal(resolvedDiagnostics.unresolvedActionCount, 0);
+
+    unregister();
+    const unresolvedAgain = custom.diagnostics("custom-app");
+    assert.equal(unresolvedAgain.actionCount, 0);
+    assert.equal(unresolvedAgain.unresolvedActionCount, 1);
+    assert.match(unresolvedAgain.warnings.join("\n"), /declared action custom\.missing has no registered action definition/);
+  });
+
+  it("lets trusted extensions resolve external action declarations through the Extension API", () => {
+    const registry = new AppPackageRegistry();
+    const api = createAtomExtensionAPI({
+      appPackages: registry,
+      status: () => ({ started: true, backend: "memory", queue: null })
+    } as never);
+    const manifest: AppPackageManifest = {
+      id: "external-app",
+      title: "External App",
+      version: "1",
+      description: "External package fixture.",
+      atomRefs: [],
+      objectRefs: [],
+      contracts: [],
+      consumes: [],
+      resources: [],
+      views: [],
+      templates: [],
+      actions: ["external.open"],
+      docs: [],
+      relationGraph: "external"
+    };
+    const action: AppActionTemplate = {
+      id: "external.open",
+      appId: "external-app",
+      category: "view",
+      mode: "simple",
+      label: "Open External App",
+      description: "Trusted runtime action.",
+      target: "editor",
+      fields: [],
+      render: () => "external"
+    };
+
+    api.registerAppPackage(manifest);
+    assert.equal(api.appPackages.diagnostics("external-app").unresolvedActionCount, 1);
+    const unregisterActions = api.registerAppActions("external-app", [action]);
+
+    assert.equal(api.appPackages.findAction("external.open")?.render({}, { currentDate: "2026-05-23" }), "external");
+    assert.equal(api.appPackages.diagnostics("external-app").warningCount, 0);
+
+    unregisterActions();
+    assert.equal(api.appPackages.findAction("external.open"), null);
+    assert.equal(api.appPackages.diagnostics("external-app").unresolvedActionCount, 1);
   });
 
   it("warns when an app package references a missing shared atom", () => {

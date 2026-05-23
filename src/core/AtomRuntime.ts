@@ -16,6 +16,7 @@ import { createDefaultAtomRegistry, createDefaultObjectRegistry, type AtomTypeDe
 import { createIndexStore } from "../index/store-factory";
 import { createDefaultProjectionRegistry } from "../projection/builtin-projections";
 import { ProjectionEngine, type ProjectionDefinition, type ProjectionRegistry } from "../projection/projection-engine";
+import { DirtySourceTracker, type DirtySourceSelectionOptions } from "./runtime/DirtySourceTracker";
 import { ObsidianSourceAdapter } from "../source/ObsidianSourceAdapter";
 import type { SourceAdapter, SourceFileInfo, VaultEvent } from "../source/SourceAdapter";
 import type { DiagnosticTraceEvent, DiagnosticsSnapshot, SourceFileRecord } from "../types";
@@ -65,8 +66,7 @@ export class AtomRuntime {
   private queryGeneration = 0;
   private cachedStore!: CachedIndexStore;
   private startTask: Promise<void> | null = null;
-  private readonly dirtySourceFiles = new Map<string, DirtySourceFile>();
-  private lazyFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly dirtySources = new DirtySourceTracker(AtomRuntime.LAZY_BACKGROUND_FLUSH_MS);
   private lazyFlushTask: Promise<void> | null = null;
   private projectionMaintenanceTask: Promise<void> | null = null;
   private snapshotService!: IndexSnapshotService;
@@ -180,10 +180,7 @@ export class AtomRuntime {
     this.unregisterVaultEvents = null;
     this.unregisterContractChanges?.();
     this.unregisterContractChanges = null;
-    if (this.lazyFlushTimer) {
-      clearTimeout(this.lazyFlushTimer);
-      this.lazyFlushTimer = null;
-    }
+    this.dirtySources.cancelLazyFlush();
     if (this.snapshotWriteTimer) {
       clearTimeout(this.snapshotWriteTimer);
       this.snapshotWriteTimer = null;
@@ -208,8 +205,8 @@ export class AtomRuntime {
       started: this.started,
       backend: this.storeBackend,
       queue: this.indexer?.queueState() ?? null,
-      dirtyFiles: this.dirtySourceFiles.size,
-      dirtyPaths: [...this.dirtySourceFiles.keys()].slice(-50),
+      dirtyFiles: this.dirtySources.size(),
+      dirtyPaths: this.dirtySources.paths(50),
       telemetry: { ...this.telemetry },
       trace: this.trace.snapshot(limit)
     };
@@ -278,7 +275,7 @@ export class AtomRuntime {
     return !!manifest;
   }
 
-  async ensureFresh(reason = "query", options: EnsureFreshOptions = {}): Promise<void> {
+  async ensureFresh(reason = "query", options: DirtySourceSelectionOptions = {}): Promise<void> {
     if (!this.started) await this.start();
     const paths = this.selectDirtySourcePaths(options);
     if (!paths.length) {
@@ -569,15 +566,11 @@ export class AtomRuntime {
   }
 
   private markSourceDirty(file: SourceFileInfo, reason: string): void {
-    this.dirtySourceFiles.set(file.path, {
-      file,
-      reason,
-      dirtyAt: Date.now()
-    });
-    this.telemetry["index.dirtyFiles"] = this.dirtySourceFiles.size;
+    const pending = this.dirtySources.mark(file, reason);
+    this.telemetry["index.dirtyFiles"] = pending;
     this.telemetry["index.lastDirtyPath"] = file.path;
     this.telemetry["index.lastDirtyReason"] = reason;
-    this.recordTrace({ scope: "dirty", event: "mark", path: file.path, details: { reason, pending: this.dirtySourceFiles.size } });
+    this.recordTrace({ scope: "dirty", event: "mark", path: file.path, details: { reason, pending } });
     if (this.settings.enableBackgroundIndex) {
       this.scheduleLazyFlush();
     }
@@ -646,37 +639,29 @@ export class AtomRuntime {
   }
 
   private clearDirtySourceFile(path: string): void {
-    this.dirtySourceFiles.delete(path);
-    this.telemetry["index.dirtyFiles"] = this.dirtySourceFiles.size;
+    this.telemetry["index.dirtyFiles"] = this.dirtySources.clear(path);
   }
 
   private scheduleLazyFlush(): void {
-    if (this.lazyFlushTimer) clearTimeout(this.lazyFlushTimer);
-    this.lazyFlushTimer = setTimeout(() => {
-      this.lazyFlushTimer = null;
+    const scheduled = this.dirtySources.scheduleLazyFlush(() => {
       void this.flushDirtySourceFiles("lazy-background");
-    }, AtomRuntime.LAZY_BACKGROUND_FLUSH_MS);
+    });
     this.recordTrace({
       scope: "dirty",
       event: "flush.scheduled",
-      details: { pending: this.dirtySourceFiles.size, delayMs: AtomRuntime.LAZY_BACKGROUND_FLUSH_MS }
+      details: scheduled
     });
   }
 
   private async flushDirtySourceFiles(reason: string, selectedPaths?: string[]): Promise<void> {
     if (selectedPaths?.length) {
-      if (this.lazyFlushTimer) {
-        clearTimeout(this.lazyFlushTimer);
-        this.lazyFlushTimer = null;
-      }
-      const entries = selectedPaths
-        .map((path) => this.dirtySourceFiles.get(path))
-        .filter((entry): entry is DirtySourceFile => !!entry);
+      this.dirtySources.cancelLazyFlush();
+      const entries = this.dirtySources.entriesFor(selectedPaths);
       if (!entries.length) return;
       const paths = entries.map((entry) => entry.file.path);
       const startedAt = perfNow();
       this.recordTrace({ scope: "dirty", event: "flush.start", details: { reason, files: paths.length, mode: "foreground" } });
-      const liveFiles = this.resolveExistingDirtyFiles(paths);
+      const liveFiles = this.dirtySources.resolveExisting(paths, this.source);
       for (const path of liveFiles.missingPaths) {
         await this.indexer.deleteFile(path);
       }
@@ -684,8 +669,7 @@ export class AtomRuntime {
         const snapshot = await this.source.readFile(file.path);
         await this.indexer.reindexSnapshot(snapshot);
       }
-      for (const path of paths) this.dirtySourceFiles.delete(path);
-      this.telemetry["index.dirtyFiles"] = this.dirtySourceFiles.size;
+      this.telemetry["index.dirtyFiles"] = this.dirtySources.clearMany(paths);
       this.invalidateQueryCache(`dirty:${reason}`);
       this.telemetry["index.lazyFlushFiles"] = paths.length;
       this.telemetry["index.lazyFlushDeletedFiles"] = liveFiles.missingPaths.length;
@@ -700,19 +684,15 @@ export class AtomRuntime {
       await this.lazyFlushTask;
       return;
     }
-    if (this.lazyFlushTimer) {
-      clearTimeout(this.lazyFlushTimer);
-      this.lazyFlushTimer = null;
-    }
-    const entries = [...this.dirtySourceFiles.values()];
+    this.dirtySources.cancelLazyFlush();
+    const entries = this.dirtySources.entries();
     if (!entries.length) return;
     const paths = entries.map((entry) => entry.file.path);
     const startedAt = perfNow();
     this.lazyFlushTask = (async () => {
       this.recordTrace({ scope: "dirty", event: "flush.start", details: { reason, files: paths.length } });
       await this.indexer.reindexSourcePaths(paths);
-      for (const path of paths) this.dirtySourceFiles.delete(path);
-      this.telemetry["index.dirtyFiles"] = this.dirtySourceFiles.size;
+      this.telemetry["index.dirtyFiles"] = this.dirtySources.clearMany(paths);
       this.invalidateQueryCache(`dirty:${reason}`);
       this.telemetry["index.lazyFlushFiles"] = paths.length;
       this.telemetry["index.lazyFlushMs"] = elapsedMs(startedAt);
@@ -722,29 +702,15 @@ export class AtomRuntime {
       this.recordTrace({ scope: "dirty", event: "flush.end", durationMs: elapsedMs(startedAt), details: { reason, files: paths.length } });
     })().finally(() => {
       this.lazyFlushTask = null;
-      if (this.settings.enableBackgroundIndex && this.dirtySourceFiles.size > 0) {
+      if (this.settings.enableBackgroundIndex && this.dirtySources.size() > 0) {
         this.scheduleLazyFlush();
       }
     });
     await this.lazyFlushTask;
   }
 
-  private selectDirtySourcePaths(options: EnsureFreshOptions): string[] {
-    const scopePath = options.scopePath?.trim();
-    if (!scopePath) return [...this.dirtySourceFiles.values()].map((entry) => entry.file.path);
-    const scoped = this.dirtySourceFiles.get(scopePath);
-    return scoped ? [scoped.file.path] : [];
-  }
-
-  private resolveExistingDirtyFiles(paths: string[]): { files: SourceFileInfo[]; missingPaths: string[] } {
-    const files: SourceFileInfo[] = [];
-    const missingPaths: string[] = [];
-    for (const path of paths) {
-      const file = this.source.statFile(path);
-      if (file) files.push(file);
-      else missingPaths.push(path);
-    }
-    return { files, missingPaths };
+  private selectDirtySourcePaths(options: DirtySourceSelectionOptions): string[] {
+    return this.dirtySources.selectPaths(options);
   }
 
   private async handleDeletedFile(path: string, enqueueAfter: SourceFileInfo | null = null): Promise<void> {
@@ -810,17 +776,6 @@ function sourceStatsChanged(record: SourceFileRecord, file: SourceFileInfo, curr
     || record.schemaVersion !== INDEX_SCHEMA_VERSION
     || record.parserVersion !== PARSER_VERSION
     || record.contractFingerprint !== currentFingerprint;
-}
-
-interface DirtySourceFile {
-  file: SourceFileInfo;
-  reason: string;
-  dirtyAt: number;
-}
-
-interface EnsureFreshOptions {
-  scopePath?: string;
-  maxFiles?: number;
 }
 
 interface RuntimeDebugSnapshot {

@@ -31,6 +31,32 @@ import type { AppPackageTemplateRef } from "./apps/app-registry";
 import type { ContractTemplateField } from "./contracts/application-contracts";
 import { type LifeOSViewExtension, type LifeOSViewExtensionOptions, parseViewBlock } from "./view/view-registry";
 import { createAtomExtensionAPI, type AtomExtensionAPI } from "./api";
+import {
+  type TemplateInsertMode,
+  type TemplateInsertSpec,
+  resolvedTemplate,
+  currentDateString
+} from "./apps/template-constants";
+import {
+  type IWizardModal,
+  renderWizard,
+  renderAppModeTabs,
+  renderAppActionWizard,
+  renderDirectActionFlow,
+  renderAppTemplateAdvanced,
+  renderUnifiedInsertWizard,
+  renderTemplateInfo
+} from "./apps/template-wizard-renderer";
+import {
+  renderTemplateFields,
+  renderActionFields
+} from "./apps/template-form-fields";
+import {
+  renderPreviewAndAction,
+  renderActionPreviewAndButton,
+  updatePreview,
+  updateActionPreview
+} from "./apps/template-preview";
 
 const DIAGNOSTICS_VIEW_TYPE = "atom-index-diagnostics";
 const CONTRACT_EXPLORER_VIEW_TYPE = "atom-contract-explorer";
@@ -570,182 +596,21 @@ class ContractExplorerView extends ItemView {
   }
 }
 
-type TemplateInsertMode = "contract" | "app";
-
-interface TemplateInsertSpec {
-  id: string;
-  label: string;
-  description: string;
-  kind: string;
-  target: "editor" | "new-note" | "clipboard";
-  fields?: ContractTemplateField[];
-  preview?: string;
-  appTitle?: string;
-  contractLabel?: string;
-}
-
-interface QuickActionItem {
-  id: string;
-  type: "app-action" | "custom";
-  label: string;
-  description: string;
-  kindBadge: string;
-}
-
-interface QuickActionAppGroup {
-  appId: string;
-  title: string;
-  icon: string;
-  items: QuickActionItem[];
-}
-
-const CREATE_GROUPS: QuickActionAppGroup[] = [
-  {
-    appId: "finance",
-    title: "💰 账务中心",
-    icon: "💰",
-    items: [
-      {
-        id: "wallet.create",
-        type: "custom",
-        label: "新建钱包",
-        kindBadge: "新建页面",
-        description: "在库中新建一个钱包配置实体（如信用卡、现金账户），设定初始余额与强还款日约定规则。"
-      }
-    ]
-  },
-  {
-    appId: "person",
-    title: "👤 人物与关系",
-    icon: "👤",
-    items: [
-      {
-        id: "person.create",
-        type: "custom",
-        label: "新建人物",
-        kindBadge: "新建页面",
-        description: "创建一位人物的配置实体页，设定其生日（支持农历/公历换算）、重要度以及级联活动关系。"
-      }
-    ]
-  },
-  {
-    appId: "project",
-    title: "📦 项目管理",
-    icon: "📦",
-    items: [
-      {
-        id: "project.create",
-        type: "custom",
-        label: "新建项目",
-        kindBadge: "新建页面",
-        description: "创建一个项目的配置实体页，设定项目状态、宏观目标愿景、项目预算以及跟踪其实时进度。"
-      }
-    ]
-  },
-  {
-    appId: "contract",
-    title: "🧭 契约系统",
-    icon: "🧭",
-    items: [
-      {
-        id: "contract-object",
-        type: "custom",
-        label: "创建契约对象页",
-        kindBadge: "新建页面",
-        description: "新建一个原子或契约的实体文件页，开始享受级联契约约约定强配置语义约束。"
-      }
-    ]
-  }
-];
-
-const INSERT_GROUPS: QuickActionAppGroup[] = [
-  {
-    appId: "finance",
-    title: "💰 账务中心",
-    icon: "💰",
-    items: [
-      {
-        id: "wallet.bill",
-        type: "app-action",
-        label: "记一笔账",
-        kindBadge: "插入事实",
-        description: "在当前日记或文件的光标位置记录一条原子化的单笔交易事实流（BILL）。"
-      },
-      {
-        id: "living-cost.record",
-        type: "app-action",
-        label: "记录订阅与生活成本",
-        kindBadge: "插入事实",
-        description: "插入带有使用周期与天数限制的生活成本订阅账目，免去手写复杂的 LIFE 约束。"
-      },
-      {
-        id: "living-cost.view",
-        type: "app-action",
-        label: "插入生活成本视图",
-        kindBadge: "插入视图",
-        description: "在当前文件光标位置插入一个 living-cost 视图代码块，直观展示日常与订阅的收支走势。"
-      }
-    ]
-  },
-  {
-    appId: "activity",
-    title: "📅 日记与活动",
-    icon: "📅",
-    items: [
-      {
-        id: "activity.event",
-        type: "app-action",
-        label: "记录单次事件",
-        kindBadge: "插入事实",
-        description: "在当前文件插入单次事件的原子数据，支持专注时间以及心情指数的追踪。"
-      },
-      {
-        id: "activity.diary-profile",
-        type: "app-action",
-        label: "插入日记画像视图",
-        kindBadge: "插入视图",
-        description: "在当前日记或文章中插入包含任务完成、收支流动与事件统计的动态看板视图。"
-      }
-    ]
-  },
-  {
-    appId: "contract",
-    title: "🧭 契约系统",
-    icon: "🧭",
-    items: [
-      {
-        id: "insert-contract-template",
-        type: "custom",
-        label: "插入契约模板",
-        kindBadge: "插入模板",
-        description: "在光标处插入原子或契约的底层规范元数据声明与 Markdown 结构占位符。"
-      },
-      {
-        id: "insert-contract-view",
-        type: "custom",
-        label: "插入共享系统视图",
-        kindBadge: "插入视图",
-        description: "在光标处插入原子或契约的财务大盘、汇总趋势等共享式系统 atom-view 看板块。"
-      }
-    ]
-  }
-];
-
-class TemplateInsertModal extends Modal {
-  private selectedAppId = "";
-  private selectedContractId = "";
-  private selectedTemplateId = "";
-  private selectedActionId = "";
-  private actionMode: AppActionMode = "simple";
-  private params: Record<string, unknown> = {};
-  private selectedWizardAppId = "";
-  private selectedInsertCategory: "fact" | "view" | "" = "";
+export class TemplateInsertModal extends Modal implements IWizardModal {
+  public selectedAppId = "";
+  public selectedContractId = "";
+  public selectedTemplateId = "";
+  public selectedActionId = "";
+  public actionMode: AppActionMode = "simple";
+  public params: Record<string, unknown> = {};
+  public selectedWizardAppId = "";
+  public selectedInsertCategory: "fact" | "view" | "" = "";
 
   constructor(
-    private readonly plugin: AtomPlugin,
-    private mode: TemplateInsertMode,
-    private target?: "editor" | "new-note" | "clipboard",
-    private kind?: "atom" | "object" | "view" | "example" | "migration",
+    public readonly plugin: AtomPlugin,
+    public mode: TemplateInsertMode,
+    public target?: "editor" | "new-note" | "clipboard",
+    public kind?: "atom" | "object" | "view" | "example" | "migration",
     initialActionId?: string,
     initialAppId?: string
   ) {
@@ -765,136 +630,31 @@ class TemplateInsertModal extends Modal {
     this.render();
   }
 
-  private renderWizard(contentEl: HTMLElement): void {
-    contentEl.empty();
-    const isCreate = this.target === "new-note";
-    const flow = contentEl.createDiv({ cls: "atom-template-insert-flow" });
-    const flowPlan = describeTemplateInsertFlow({
-      isCreate,
-      mode: this.mode,
-      actionMode: this.actionMode,
-      selectedActionId: this.selectedActionId,
-      selectedInsertCategory: this.selectedInsertCategory
-    });
-
-    const header = flow.createDiv({ cls: "atom-template-insert-header" });
-    const titleRow = header.createDiv({ cls: "atom-template-insert-title-row" });
-    titleRow.createEl("h2", { text: flowPlan.title });
-    if (flowPlan.backLabel) {
-      const backBtn = titleRow.createEl("button", {
-        cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
-        text: flowPlan.backLabel,
-        attr: { type: "button" }
-      });
-      backBtn.addEventListener("click", () => {
-        if (isCreate) {
-          this.selectedContractId = "";
-          this.selectedTemplateId = "";
-          this.selectedActionId = "";
-          this.selectedAppId = "";
-          this.selectedInsertCategory = "";
-          this.mode = "app";
-        } else {
-          this.selectedContractId = "";
-          this.selectedTemplateId = "";
-          this.selectedInsertCategory = "";
-          this.selectedActionId = "";
-          this.selectedAppId = "";
-          this.mode = "app";
-        }
-        this.params = {};
-        this.render();
-      });
-    }
-
-    if (isCreate) {
-      const section = flow.createDiv({ cls: "atom-template-insert-section" });
-      section.createDiv({ cls: "atom-template-insert-section-title", text: "选择创建类型" });
-      section.createDiv({ cls: "atom-template-insert-section-desc", text: "先选对象类型，再进入参数填写与预览确认。" });
-      const grid = section.createDiv({ cls: "atom-quick-action-actions-grid" });
-
-      const createActions = getDefaultAppActionTemplates().filter((action) => action.category === "object" && action.target === "new-note");
-      const appIcons: Record<string, string> = {
-        wallet: "钱包",
-        person: "人物",
-        project: "项目",
-        task: "任务"
-      };
-
-      createActions.forEach((action) => {
-        const card = grid.createDiv({ cls: "atom-quick-action-card" });
-
-        const cardHeader = card.createDiv({ cls: "atom-quick-action-card-header" });
-        const appLabel = appIcons[action.appId] || action.appId;
-        cardHeader.createDiv({ cls: "atom-quick-action-card-title", text: action.label });
-
-        cardHeader.createDiv({
-          cls: "atom-quick-action-card-badge is-cyan",
-          text: appLabel
-        });
-
-        card.createDiv({ cls: "atom-quick-action-card-desc", text: action.description });
-
-        card.addEventListener("click", () => {
-          this.mode = "app";
-          this.selectedActionId = action.id;
-          this.selectedAppId = action.appId;
-          this.selectedContractId = "";
-          this.selectedTemplateId = "";
-          this.selectedInsertCategory = "";
-          this.params = {};
-          this.render();
-        });
-      });
-    } else {
-      const section = flow.createDiv({ cls: "atom-template-insert-section" });
-      section.createDiv({ cls: "atom-template-insert-section-title", text: "选择插入类型" });
-      section.createDiv({ cls: "atom-template-insert-section-desc", text: "先选事实或视图，再继续选择动作、模板和字段。" });
-      const grid = section.createDiv({ cls: "atom-quick-action-actions-grid" });
-
-      const wizardItems = [
-        {
-          id: "fact",
-          label: "原子事实",
-          badge: "数据插入",
-          badgeColor: "green",
-          description: "向库中录入记一笔账、记录订阅或事件等具体契约原子数据，或在当前光标位置插入原子契约元数据定义声明。"
-        },
-        {
-          id: "view",
-          label: "共享视图",
-          badge: "视图插入",
-          badgeColor: "orange",
-          description: "在当前日记或文件光标位置插入生活成本分析趋势图、日记画像大盘或财务大盘等动态 atom-view 看板块。"
-        }
-      ];
-
-      wizardItems.forEach((item) => {
-        const card = grid.createDiv({ cls: "atom-quick-action-card" });
-
-        const cardHeader = card.createDiv({ cls: "atom-quick-action-card-header" });
-        cardHeader.createDiv({ cls: "atom-quick-action-card-title", text: item.label });
-
-        cardHeader.createDiv({
-          cls: `atom-quick-action-card-badge is-${item.badgeColor}`,
-          text: item.badge
-        });
-
-        card.createDiv({ cls: "atom-quick-action-card-desc", text: item.description });
-
-        card.addEventListener("click", () => {
-          this.selectedInsertCategory = item.id as "fact" | "view";
-          this.selectedActionId = "";
-          this.selectedContractId = "";
-          this.selectedTemplateId = "";
-          this.params = {};
-          this.render();
-        });
-      });
-    }
+  public matchesTemplate(template: { kind: string; target: string }): boolean {
+    if (this.kind && template.kind !== this.kind) return false;
+    if (this.target === "new-note") return template.target === "new-note";
+    if (this.target === "editor") return template.target === "editor";
+    if (this.target === "clipboard") return template.target === "clipboard";
+    return true;
   }
 
-  private render(): void {
+  public matchesAction(action: AppActionTemplate): boolean {
+    if (this.kind === "object" && action.category !== "object") return false;
+    if (this.kind === "view" && action.category !== "view") return false;
+    if (this.kind === "atom" && action.category !== "record") return false;
+    if (this.target && action.target !== this.target) return false;
+    return true;
+  }
+
+  async updatePreview(templateId: string): Promise<void> {
+    await updatePreview(this, templateId);
+  }
+
+  updateActionPreview(action: AppActionTemplate): void {
+    updateActionPreview(this, action);
+  }
+
+  public render(): void {
     const { contentEl } = this;
     contentEl.empty();
 
@@ -902,12 +662,12 @@ class TemplateInsertModal extends Modal {
     const flow = contentEl.createDiv({ cls: "atom-template-insert-flow" });
 
     if (isCreate && !this.selectedContractId && !(this.mode === "app" && this.selectedActionId)) {
-      this.renderWizard(flow);
+      renderWizard(this, flow);
       return;
     }
 
     if (!isCreate && !this.selectedInsertCategory) {
-      this.renderWizard(flow);
+      renderWizard(this, flow);
       return;
     }
 
@@ -923,7 +683,7 @@ class TemplateInsertModal extends Modal {
     }
 
     if (this.mode === "app" && !this.selectedActionId) {
-      this.renderWizard(flow);
+      renderWizard(this, flow);
       return;
     }
 
@@ -1008,27 +768,27 @@ class TemplateInsertModal extends Modal {
         return;
       }
       this.selectedAppId = action.appId;
-      this.renderAppModeTabs(flow);
-      this.renderDirectActionFlow(flow, action);
+      renderAppModeTabs(this, flow);
+      renderDirectActionFlow(this, flow, action);
       return;
     }
 
     if (!isCreate && this.selectedInsertCategory) {
-      this.renderAppModeTabs(flow);
+      renderAppModeTabs(this, flow);
       if (this.actionMode === "simple") {
-        this.renderUnifiedInsertWizard(flow);
+        renderUnifiedInsertWizard(this, flow);
       } else {
-        this.renderAppTemplateAdvanced(flow);
+        renderAppTemplateAdvanced(this, flow);
       }
       return;
     }
 
     if (this.mode === "app") {
-      this.renderAppModeTabs(flow);
+      renderAppModeTabs(this, flow);
       if (this.actionMode === "simple") {
-        this.renderAppActionWizard(flow);
+        renderAppActionWizard(this, flow);
       } else {
-        this.renderAppTemplateAdvanced(flow);
+        renderAppTemplateAdvanced(this, flow);
       }
       return;
     }
@@ -1081,591 +841,8 @@ class TemplateInsertModal extends Modal {
         });
     }
 
-    this.renderTemplateInfo(flow, selectedResolvedTemplate, this.actionMode === "developer");
-    this.renderTemplateFields(flow, selectedTemplate, selectedResolvedTemplate.id);
-    this.renderPreviewAndAction(flow, selectedResolvedTemplate);
+    renderTemplateInfo(this, flow, selectedResolvedTemplate, this.actionMode === "developer");
+    renderTemplateFields(this, flow, selectedTemplate, selectedResolvedTemplate.id);
+    renderPreviewAndAction(this, flow, selectedResolvedTemplate);
   }
-
-  private renderUnifiedInsertWizard(contentEl: HTMLElement): void {
-    interface VirtualActionItem {
-      id: string;
-      label: string;
-      description: string;
-      isVirtual: boolean;
-    }
-
-    const items: VirtualActionItem[] = [];
-    const category = this.selectedInsertCategory || "fact";
-    for (const action of getDefaultAppActionTemplates().filter((item) => actionMatchesInsertCategory(item, category) && item.target === "editor")) {
-      items.push({ id: action.id, label: action.label, description: action.description, isVirtual: false });
-    }
-    if (this.selectedInsertCategory === "fact") {
-      items.push({ id: "insert-contract-template", label: "插入契约模板", description: "在光标处插入原子或契约的底层规范元数据声明与 Markdown 结构占位符。", isVirtual: true });
-    } else {
-      items.push({ id: "insert-contract-view", label: "插入共享系统视图", description: "在光标处插入原子或契约的财务大盘、汇总趋势等共享式系统 atom-view 看板块。", isVirtual: true });
-    }
-
-    if (!this.selectedActionId || !items.some((item) => item.id === this.selectedActionId)) {
-      this.selectedActionId = items[0]?.id ?? "";
-      this.params = {};
-    }
-    const selectedItem = items.find((item) => item.id === this.selectedActionId) ?? items[0];
-    if (!selectedItem) return;
-
-    const chooser = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    chooser.createDiv({ cls: "atom-template-insert-section-title", text: "动作选择" });
-    chooser.createDiv({ cls: "atom-template-insert-section-desc", text: "先选插入动作，再继续查看摘要、填写参数和预览。" });
-    const grouped = chooser.createDiv({ cls: "atom-action-picker" });
-    for (const item of items) {
-      const button = grouped.createEl("button", {
-        cls: `atom-action-choice${item.id === selectedItem.id ? " is-selected" : ""}`,
-        attr: { type: "button", "data-action-id": item.id }
-      });
-      button.createDiv({ cls: "atom-action-choice-label", text: item.label });
-      button.createDiv({ cls: "atom-action-choice-desc", text: item.description });
-      button.addEventListener("click", () => {
-        this.selectedActionId = item.id;
-        this.params = {};
-        if (item.id === "insert-contract-template") {
-          this.mode = "contract";
-          this.kind = "atom";
-          this.selectedContractId = "";
-          this.selectedTemplateId = "";
-        } else if (item.id === "insert-contract-view") {
-          this.mode = "contract";
-          this.kind = "view";
-          this.selectedContractId = "";
-          this.selectedTemplateId = "";
-        } else {
-          this.mode = "app";
-        }
-        this.render();
-      });
-    }
-
-    if (selectedItem.isVirtual) {
-      const contracts = this.plugin.runtime.applicationContracts.list().filter((contract) =>
-        contract.templates.some((template) => this.matchesTemplate(template))
-      );
-      if (!contracts.length) {
-        contentEl.createDiv({ text: "没有匹配的契约模板。" });
-        return;
-      }
-      if (!this.selectedContractId || !contracts.some((contract) => contract.id === this.selectedContractId)) {
-        this.selectedContractId = contracts[0].id;
-      }
-      const selectedContract = contracts.find((contract) => contract.id === this.selectedContractId) ?? contracts[0];
-      const templates = selectedContract.templates.filter((template) => this.matchesTemplate(template));
-      if (!this.selectedTemplateId || !templates.some((template) => template.id === this.selectedTemplateId)) {
-        this.selectedTemplateId = templates[0]?.id ?? "";
-        this.params = {};
-      }
-      const selectedTemplate = templates.find((template) => template.id === this.selectedTemplateId) ?? templates[0];
-      if (!selectedTemplate) return;
-      const selectedResolvedTemplate = resolvedTemplate(selectedContract.id, selectedTemplate);
-      selectedResolvedTemplate.contractLabel = selectedContract.label;
-
-      const selectorSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-      selectorSection.createDiv({ cls: "atom-template-insert-section-title", text: "模板选择" });
-      selectorSection.createDiv({ cls: "atom-template-insert-section-desc", text: "先确认所属契约和模板，再继续填写字段与预览。" });
-
-      new Setting(selectorSection)
-        .setName("Contract (所属契约)")
-        .addDropdown((dropdown) => {
-          for (const contract of contracts) dropdown.addOption(contract.id, contract.label);
-          dropdown.setValue(selectedContract.id);
-          dropdown.onChange((value) => {
-            this.selectedContractId = value;
-            this.selectedTemplateId = "";
-            this.params = {};
-            this.render();
-          });
-        });
-
-      new Setting(selectorSection)
-        .setName("Template (选择模板/大盘)")
-        .addDropdown((dropdown) => {
-          for (const template of templates) dropdown.addOption(template.id, `${template.label} (${template.kind})`);
-          dropdown.setValue(selectedTemplate.id);
-          dropdown.onChange((value) => {
-            this.selectedTemplateId = value;
-            this.params = {};
-            this.render();
-          });
-        });
-
-      const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-      summarySection.createDiv({ cls: "atom-template-insert-section-title", text: "模板摘要" });
-      this.renderTemplateInfo(summarySection, selectedResolvedTemplate, this.actionMode === "developer");
-
-      const fieldsSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-      fieldsSection.createDiv({ cls: "atom-template-insert-section-title", text: "参数填写" });
-      this.renderTemplateFields(fieldsSection, selectedTemplate, selectedResolvedTemplate.id);
-
-      const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-      previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
-      this.renderPreviewAndAction(previewSection, selectedResolvedTemplate);
-    } else {
-      const actions = getDefaultAppActionTemplates().filter((action) => this.matchesAction(action));
-      const selectedAction = actions.find((action) => action.id === selectedItem.id);
-      if (!selectedAction) return;
-
-      const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-      summarySection.createDiv({ cls: "atom-template-insert-section-title", text: "动作摘要" });
-      this.renderActionInfo(summarySection, selectedAction);
-
-      const fieldsSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-      fieldsSection.createDiv({ cls: "atom-template-insert-section-title", text: "参数填写" });
-      this.renderActionFields(fieldsSection, selectedAction);
-
-      const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-      previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
-      this.renderActionPreviewAndButton(previewSection, selectedAction);
-    }
-  }
-
-  private renderAppModeTabs(contentEl: HTMLElement): void {
-    const tabs = contentEl.createDiv({ cls: "atom-action-mode-tabs" });
-    for (const mode of ["simple", "advanced", "developer"] as AppActionMode[]) {
-      const labels: Record<AppActionMode, string> = {
-        simple: "普通",
-        advanced: "高级",
-        developer: "开发者"
-      };
-      const button = tabs.createEl("button", {
-        cls: `atom-action-mode-tab${this.actionMode === mode ? " is-active" : ""}`,
-        text: labels[mode],
-        attr: { type: "button", "data-action-mode": mode }
-      });
-      button.addEventListener("click", () => {
-        this.actionMode = mode;
-        this.params = {};
-        this.render();
-      });
-    }
-  }
-
-  private renderAppActionWizard(contentEl: HTMLElement): void {
-    const actions = getDefaultAppActionTemplates().filter((action) => this.matchesAction(action));
-    if (!actions.length) {
-      contentEl.createDiv({ text: "没有匹配的动作。" });
-      return;
-    }
-    const categoryOrder = ["object", "record", "view", "developer"];
-    actions.sort((left, right) => categoryOrder.indexOf(left.category) - categoryOrder.indexOf(right.category) || left.label.localeCompare(right.label, "zh-CN"));
-    if (!this.selectedActionId || !actions.some((action) => action.id === this.selectedActionId)) {
-      const preferred = this.selectedAppId ? actions.find((action) => action.appId === this.selectedAppId) : undefined;
-      this.selectedActionId = preferred?.id ?? actions[0].id;
-      this.params = {};
-    }
-    const selectedAction = actions.find((action) => action.id === this.selectedActionId) ?? actions[0];
-    if (!selectedAction) return;
-    const chooser = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    chooser.createDiv({ cls: "atom-template-insert-section-title", text: "动作选择" });
-    chooser.createDiv({ cls: "atom-template-insert-section-desc", text: "选择一个动作后，摘要、字段和预览会按顺序展开。" });
-    const grouped = chooser.createDiv({ cls: "atom-action-picker" });
-    for (const action of actions) {
-      const button = grouped.createEl("button", {
-        cls: `atom-action-choice${action.id === selectedAction.id ? " is-selected" : ""}`,
-        attr: { type: "button", "data-action-id": action.id }
-      });
-      button.createDiv({ cls: "atom-action-choice-label", text: action.label });
-      button.createDiv({ cls: "atom-action-choice-desc", text: action.description });
-      button.addEventListener("click", () => {
-        this.selectedActionId = action.id;
-        this.params = {};
-        this.render();
-      });
-    }
-    const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    summarySection.createDiv({ cls: "atom-template-insert-section-title", text: "动作摘要" });
-    this.renderActionInfo(summarySection, selectedAction);
-
-    const fieldsSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    fieldsSection.createDiv({ cls: "atom-template-insert-section-title", text: "参数填写" });
-    this.renderActionFields(fieldsSection, selectedAction);
-
-    const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
-    this.renderActionPreviewAndButton(previewSection, selectedAction);
-  }
-
-  private renderDirectActionFlow(contentEl: HTMLElement, action: AppActionTemplate): void {
-    const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    summarySection.createDiv({ cls: "atom-template-insert-section-title", text: "动作摘要" });
-    this.renderActionInfo(summarySection, action);
-
-    const fieldsSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    fieldsSection.createDiv({ cls: "atom-template-insert-section-title", text: "参数填写" });
-    this.renderActionFields(fieldsSection, action);
-
-    const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
-    this.renderActionPreviewAndButton(previewSection, action);
-  }
-
-  private renderAppTemplateAdvanced(contentEl: HTMLElement): void {
-    const availableTemplates = this.plugin.runtime.appPackages.templates().filter((template) => this.matchesTemplate(template));
-    if (!availableTemplates.length) {
-      contentEl.createDiv({ text: "没有匹配的应用模板。" });
-      return;
-    }
-    const appIds = [...new Set(availableTemplates.map((template) => template.appId))];
-    if (!this.selectedAppId || !appIds.includes(this.selectedAppId)) {
-      this.selectedAppId = appIds[0] ?? "";
-    }
-    const appTemplates = availableTemplates.filter((template) => template.appId === this.selectedAppId);
-    if (!this.selectedTemplateId || !appTemplates.some((template) => template.id === this.selectedTemplateId)) {
-      this.selectedTemplateId = appTemplates[0]?.id ?? "";
-      this.params = {};
-    }
-    const selectedTemplate = appTemplates.find((template) => template.id === this.selectedTemplateId) ?? appTemplates[0];
-    if (!selectedTemplate) return;
-    const selectorSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    selectorSection.createDiv({ cls: "atom-template-insert-section-title", text: "应用模板选择" });
-    selectorSection.createDiv({ cls: "atom-template-insert-section-desc", text: "开发者模式下可直接切换应用和模板，再逐步填写参数。" });
-    this.renderAppSelectors(selectorSection, appIds, appTemplates, selectedTemplate);
-
-    const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    summarySection.createDiv({ cls: "atom-template-insert-section-title", text: "模板摘要" });
-    this.renderTemplateInfo(summarySection, selectedTemplate, this.actionMode === "developer");
-
-    const fieldsSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    fieldsSection.createDiv({ cls: "atom-template-insert-section-title", text: "参数填写" });
-    this.renderTemplateFields(fieldsSection, selectedTemplate, selectedTemplate.id);
-
-    const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
-    this.renderPreviewAndAction(previewSection, selectedTemplate);
-  }
-
-  private renderAppSelectors(contentEl: HTMLElement, appIds: string[], appTemplates: AppPackageTemplateRef[], selectedTemplate: AppPackageTemplateRef): void {
-    new Setting(contentEl)
-      .setName("App")
-      .addDropdown((dropdown) => {
-        for (const appId of appIds) {
-          const app = this.plugin.runtime.appPackages.get(appId);
-          dropdown.addOption(appId, app?.title ?? appId);
-        }
-        dropdown.setValue(this.selectedAppId);
-        dropdown.onChange((value) => {
-          this.selectedAppId = value;
-          this.selectedTemplateId = "";
-          this.params = {};
-          this.render();
-        });
-      });
-
-    new Setting(contentEl)
-      .setName("Template")
-      .addDropdown((dropdown) => {
-        for (const template of appTemplates) dropdown.addOption(template.id, `${template.label} (${template.kind})`);
-        dropdown.setValue(selectedTemplate.id);
-        dropdown.onChange((value) => {
-          this.selectedTemplateId = value;
-          this.params = {};
-          this.render();
-        });
-      });
-  }
-
-  private renderActionInfo(contentEl: HTMLElement, action: AppActionTemplate): void {
-    const summary = summarizeAppActionWorkflow(action, this.actionMode === "developer");
-    const info = contentEl.createDiv({ cls: "atom-template-insert-info atom-action-info" });
-    info.createDiv({ cls: "atom-template-insert-title", text: action.label });
-    const meta = info.createDiv({ cls: "atom-action-execution-summary" });
-    this.renderActionSummaryItem(meta, "动作类型", summary.categoryLabel);
-    this.renderActionSummaryItem(meta, "写入位置", summary.targetLabel);
-    this.renderActionSummaryItem(meta, "模板来源", summary.templateLabel);
-    info.createDiv({ cls: "atom-template-insert-description", text: action.description });
-    this.renderActionEndpointInfo(info, "输入", action.inputs, this.actionMode === "developer");
-    this.renderActionEndpointInfo(info, "输出", action.outputs, this.actionMode === "developer");
-    if (action.impactPath?.length) {
-      const path = info.createDiv({ cls: "atom-action-impact-path" });
-      path.createDiv({ cls: "atom-action-impact-title", text: "影响路径" });
-      for (const item of action.impactPath) path.createDiv({ cls: "atom-action-impact-step", text: item });
-    }
-  }
-
-  private renderActionSummaryItem(container: HTMLElement, label: string, value: string): void {
-    const item = container.createDiv({ cls: "atom-action-summary-item" });
-    item.createDiv({ cls: "atom-action-summary-label", text: label });
-    item.createDiv({ cls: "atom-action-summary-value", text: value });
-  }
-
-  private renderActionFields(contentEl: HTMLElement, action: AppActionTemplate): void {
-    const currentDate = currentDateString();
-    for (const field of action.fields) {
-      if (this.params[field.key] === undefined) this.params[field.key] = defaultAppActionValue(field, currentDate);
-    }
-    if (this.params.preset === "yearly" && (this.params.days === "" || this.params.days === 30)) this.params.days = 365;
-    if (this.params.preset === "monthly" && (this.params.days === "" || this.params.days === 365)) this.params.days = 30;
-    for (const field of action.fields) {
-      if (!isAppActionFieldVisible(field, this.params)) continue;
-      this.renderActionField(contentEl, action, field);
-    }
-  }
-
-  private renderActionField(contentEl: HTMLElement, action: AppActionTemplate, field: AppActionField): void {
-    const current = this.params[field.key] ?? "";
-    const setting = new Setting(contentEl).setName(field.label).setDesc(field.help ?? "");
-    if (field.type === "select" && (field.options?.length ?? 0) > 0) {
-      setting.addDropdown((dropdown) => {
-        for (const option of field.options ?? []) dropdown.addOption(option.value, option.label);
-        dropdown.setValue(String(current ?? field.options?.[0]?.value ?? ""));
-        dropdown.onChange((value) => {
-          this.params[field.key] = value;
-          this.render();
-        });
-      });
-      return;
-    }
-    if (field.type === "checkbox") {
-      setting.addToggle((toggle) => {
-        toggle.setValue(Boolean(current));
-        toggle.onChange((value) => {
-          this.params[field.key] = value;
-          this.render();
-        });
-      });
-      return;
-    }
-    setting.addText((text) => {
-      text.setValue(String(current ?? ""));
-      text.inputEl.type = field.type === "number" ? "number" : field.type === "date" ? "date" : "text";
-      text.onChange((value) => {
-        this.params[field.key] = field.type === "number" ? Number(value) : value;
-        if (action.fields.some((item) => item.visibleWhen?.[field.key] !== undefined)) this.render();
-        else this.updateActionPreview(action);
-      });
-    });
-  }
-
-  private renderActionPreviewAndButton(contentEl: HTMLElement, action: AppActionTemplate): void {
-    const details = contentEl.createEl("details", { cls: "atom-preview-source-details atom-action-preview-details" });
-    details.setAttribute("open", "true");
-    details.createEl("summary", { text: "预览将写入的 Markdown" });
-    const preview = details.createEl("pre", { cls: "atom-contract-template-preview" });
-    preview.setAttribute("data-action-preview", action.id);
-    this.updateActionPreview(action);
-    new Setting(contentEl)
-      .addButton((button) => button
-        .setButtonText(action.target === "new-note" ? "创建页面" : "插入到当前光标")
-        .setCta()
-        .onClick(async () => {
-          await this.plugin.insertRenderedAppAction(action.id, this.params);
-          this.close();
-        }));
-  }
-
-  private renderActionEndpointInfo(container: HTMLElement, title: string, endpoints?: AppActionEndpoint[], includeDeveloperMeta = false): void {
-    if (!endpoints?.length) return;
-    const section = container.createDiv({ cls: "atom-action-endpoint-section" });
-    section.createDiv({ cls: "atom-action-endpoint-title", text: title });
-    const list = section.createDiv({ cls: "atom-action-endpoint-list" });
-    for (const endpoint of endpoints) {
-      list.createDiv({
-        cls: `atom-action-endpoint-item kind-${endpoint.kind}`,
-        text: appActionEndpointLabel(endpoint, includeDeveloperMeta)
-      });
-    }
-  }
-
-  private updateActionPreview(action: AppActionTemplate): void {
-    const preview = this.contentEl.querySelector(`[data-action-preview='${action.id}']`);
-    if (!preview) return;
-    try {
-      const today = currentDateString();
-      preview.textContent = action.render(this.params, {
-        currentDate: today,
-        currentPath: this.plugin.app.workspace.getActiveFile()?.path
-      });
-    } catch (error) {
-      preview.textContent = error instanceof Error ? error.message : String(error);
-    }
-  }
-
-  private renderTemplateFields(contentEl: HTMLElement, template: TemplateInsertSpec, templateId: string): void {
-    for (const field of template.fields ?? []) {
-      const current = this.params[field.name] ?? defaultModalFieldValue(field.default);
-      this.params[field.name] = current;
-      const setting = new Setting(contentEl).setName(field.label).setDesc(field.description ?? "");
-      if (field.type === "select" && (field.options?.length ?? 0) > 0) {
-        setting.addDropdown((dropdown) => {
-          for (const option of field.options ?? []) dropdown.addOption(option, option);
-          const initial = String(current ?? field.default ?? field.options?.[0] ?? "");
-          dropdown.setValue(initial);
-          this.params[field.name] = initial;
-          dropdown.onChange((value) => {
-            this.params[field.name] = value;
-            this.updatePreview(templateId);
-          });
-        });
-        continue;
-      }
-      if (field.type === "boolean") {
-        setting.addToggle((toggle) => {
-          const initial = Boolean(current);
-          toggle.setValue(initial);
-          this.params[field.name] = initial;
-          toggle.onChange((value) => {
-            this.params[field.name] = value;
-            this.updatePreview(templateId);
-          });
-        });
-        continue;
-      }
-      setting.addText((text) => {
-        text.setValue(String(current ?? ""));
-        text.inputEl.type = field.type === "number" ? "number" : field.type === "date" ? "date" : "text";
-        text.onChange((value) => {
-          this.params[field.name] = field.type === "number" ? Number(value) : value;
-          this.updatePreview(templateId);
-        });
-      });
-    }
-  }
-
-  private renderTemplateInfo(contentEl: HTMLElement, template: TemplateInsertSpec, showDeveloperMeta = true): void {
-    const info = contentEl.createDiv({ cls: "atom-template-insert-info" });
-    info.createDiv({ cls: "atom-template-insert-title", text: template.label });
-    const publicMeta = [template.appTitle].filter(Boolean);
-    if (publicMeta.length) {
-      info.createDiv({ cls: "atom-template-insert-meta", text: publicMeta.join(" · ") });
-    }
-    if (showDeveloperMeta) {
-      const details = info.createEl("details", { cls: "atom-template-insert-developer" });
-      details.createEl("summary", { text: "开发者信息" });
-      const metaBits = [template.contractLabel, template.kind, template.id].filter(Boolean);
-      if (metaBits.length) {
-        details.createDiv({ cls: "atom-template-insert-meta", text: metaBits.join(" · ") });
-      }
-    }
-    info.createDiv({ cls: "atom-template-insert-description", text: template.description });
-  }
-
-  private renderPreviewAndAction(contentEl: HTMLElement, template: TemplateInsertSpec): void {
-    const cardContainer = contentEl.createDiv({ cls: "atom-card-simulator-container" });
-    const card = cardContainer.createDiv({ cls: "atom-card-simulator" });
-    
-    // 渐变底色根据 template.id 哈希出不同的渐变色！
-    const colors = getGradientForTemplate(template.id);
-    card.style.background = `linear-gradient(135deg, ${colors.from}, ${colors.to})`;
-    
-    const cardHeader = card.createDiv({ cls: "atom-card-simulator-header" });
-    cardHeader.createDiv({ cls: "atom-card-simulator-brand", text: "atom capability" });
-    cardHeader.createDiv({ cls: "atom-card-simulator-type", text: template.kind.toUpperCase() });
-    
-    card.createDiv({ cls: "atom-card-simulator-title", text: template.label });
-    
-    // 根据 params 渲染动态卡面指标
-    card.createDiv({ cls: "atom-card-simulator-body" });
-    
-    const details = contentEl.createEl("details", { cls: "atom-preview-source-details" });
-    details.createEl("summary", { text: "查看原始 Markdown" });
-    const preview = details.createEl("pre", { cls: "atom-contract-template-preview atom-contract-template-preview" });
-    preview.setAttribute("data-preview", "1");
-    
-    void this.updatePreview(template.id);
-
-    new Setting(contentEl)
-      .addButton((button) => button
-        .setButtonText(template.target === "new-note" || this.target === "new-note" ? "创建页面" : "插入到当前光标")
-        .setCta()
-        .onClick(async () => {
-          await this.plugin.insertRenderedContractTemplate(template.id, this.params, this.target);
-          this.close();
-        }));
-  }
-
-  private matchesTemplate(template: { kind: string; target: string }): boolean {
-    if (this.kind && template.kind !== this.kind) return false;
-    if (this.target === "new-note") return template.target === "new-note";
-    if (this.target === "editor") return template.target === "editor";
-    if (this.target === "clipboard") return template.target === "clipboard";
-    return true;
-  }
-
-  private matchesAction(action: AppActionTemplate): boolean {
-    if (this.kind === "object" && action.category !== "object") return false;
-    if (this.kind === "view" && action.category !== "view") return false;
-    if (this.kind === "atom" && action.category !== "record") return false;
-    if (this.target && action.target !== this.target) return false;
-    return true;
-  }
-
-  private async updatePreview(templateId: string): Promise<void> {
-    const preview = this.contentEl.querySelector("[data-preview='1']");
-    if (!preview) return;
-    try {
-      const markdown = await this.plugin.runtime.applicationContracts.renderTemplate(templateId, this.params, {
-        currentPath: this.plugin.app.workspace.getActiveFile()?.path
-      });
-      preview.textContent = markdown;
-      
-      const cardBody = this.contentEl.querySelector(".atom-card-simulator-body");
-      if (cardBody) {
-        cardBody.empty();
-        
-        const fields = Object.entries(this.params);
-        if (fields.length > 0) {
-          const statsGrid = cardBody.createDiv({ cls: "atom-card-simulator-stats" });
-          for (const [k, v] of fields) {
-            if (k === "preset" || k === "target" || !v) continue;
-            const stat = statsGrid.createDiv({ cls: "atom-card-simulator-stat" });
-            stat.createDiv({ cls: "atom-card-simulator-stat-label", text: translateFieldKey(k) });
-            stat.createDiv({ cls: "atom-card-simulator-stat-value", text: String(v) });
-          }
-        } else {
-          cardBody.createDiv({ cls: "atom-card-simulator-fallback", text: "无参数配置" });
-        }
-      }
-    } catch (error) {
-      preview.textContent = error instanceof Error ? error.message : String(error);
-    }
-  }
-}
-
-function getGradientForTemplate(id: string): { from: string; to: string } {
-  if (id.includes("wallet")) return { from: "hsl(215, 60%, 48%)", to: "hsl(260, 65%, 45%)" }; // 极客深蓝
-  if (id.includes("living") || id.includes("finance")) return { from: "hsl(140, 55%, 38%)", to: "hsl(170, 60%, 35%)" }; // 祖母绿
-  if (id.includes("diary") || id.includes("person")) return { from: "hsl(340, 65%, 48%)", to: "hsl(15, 75%, 50%)" }; // 火珊瑚渐变
-  return { from: "hsl(280, 50%, 45%)", to: "hsl(320, 55%, 45%)" }; // 经典洋红
-}
-
-function translateFieldKey(key: string): string {
-  const dict: Record<string, string> = {
-    initialBalance: "初始余额",
-    name: "卡片名称",
-    owner: "持有人",
-    days: "持续天数",
-    limit: "额度上限",
-    tag: "归属标签",
-    category: "交易类别",
-    description: "描述信息",
-    currency: "货币类型",
-    expectedCost: "预期开销",
-    target: "目标路径"
-  };
-  return dict[key] ?? key;
-}
-
-function resolvedTemplate(contractId: string, template: { id: string; label: string; description: string; kind: string; target: "editor" | "new-note" | "clipboard"; fields?: ContractTemplateField[]; preview?: string }): TemplateInsertSpec {
-  return {
-    ...template,
-    id: `${contractId}:${template.id}`,
-    kind: template.kind
-  };
-}
-
-function defaultModalFieldValue(value: unknown): unknown {
-  if (value === "{{today}}") {
-    return currentDateString();
-  }
-  return value ?? "";
-}
-
-function currentDateString(): string {
-  const date = new Date();
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }

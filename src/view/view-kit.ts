@@ -460,39 +460,7 @@ export class ViewKit {
       fill.style.width = `${horizontalBarPercent(row.value, rows)}%`;
       fill.setAttribute("data-value", String(row.value));
     }
-/*
-          label: "分布",
-        }]
-      },
-      options: {
-        indexAxis: "y",
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              label: (item) => {
-                const row = rows[item.dataIndex];
-                return [options.valueLabel?.(row.value, row) ?? formatSignedNumber(row.value), row.meta].filter(Boolean).join(" · ");
-              }
-            }
-          }
-        },
-        scales: {
-          x: {
-            grid: { display: false },
-            border: { display: false },
-            ticks: { display: false }
-          },
-          y: {
-            grid: { display: false },
-            border: { display: false },
-            ticks: { display: false }
-          }
-        }
-      }
-    });
-    if (!chart) chartHost.addClass("is-fallback");
-*/
+
   }
 
   static renderDebugPanel(container: HTMLElement, options: DebugPanelOptions = {}): void {

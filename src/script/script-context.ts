@@ -70,11 +70,117 @@ export function createScriptContext(options: CreateScriptContextOptions): Script
 
 export function createScriptQuery(store: IndexStore): ScriptContext["query"] {
   return {
-    atoms: async (spec) => applyScriptFilter(await store.queryAtoms({}), spec) as AtomRecord[],
-    objects: async (spec) => applyScriptFilter(await store.queryObjects({}), spec) as ObjectRecord[],
-    extensions: async (spec) => applyScriptFilter(await store.queryExtensions({}), spec) as ExtensionRecord[],
-    projections: async (spec) => applyScriptFilter(await store.queryProjections({}), spec) as ProjectionRecord[]
+    atoms: async (spec) => applyScriptFilter(await store.queryAtoms(buildScriptPushdownQuery(spec, "atoms")), spec) as AtomRecord[],
+    objects: async (spec) => applyScriptFilter(await store.queryObjects(buildScriptPushdownQuery(spec, "objects")), spec) as ObjectRecord[],
+    extensions: async (spec) => applyScriptFilter(await store.queryExtensions(buildScriptPushdownQuery(spec, "extensions")), spec) as ExtensionRecord[],
+    projections: async (spec) => applyScriptFilter(await store.queryProjections(buildScriptPushdownQuery(spec, "projections")), spec) as ProjectionRecord[]
   };
+}
+
+function getEqValue(val: ScriptWhereValue): unknown {
+  if (val === null || typeof val !== "object") {
+    return val;
+  }
+  if ("eq" in val) {
+    return val.eq;
+  }
+  return undefined;
+}
+
+export function buildScriptPushdownQuery(spec?: ScriptQueryFilter, source?: "atoms" | "objects" | "extensions" | "projections"): any {
+  if (!spec || !spec.where) return {};
+  const where = spec.where;
+  const query: any = {};
+
+  if (source === "atoms") {
+    if ("atomType" in where) {
+      const val = getEqValue(where.atomType);
+      if (typeof val === "string") query.atomType = val;
+    }
+    if ("sourcePath" in where) {
+      const val = getEqValue(where.sourcePath);
+      if (typeof val === "string") query.sourcePath = val;
+    }
+    if ("atomId" in where) {
+      const val = getEqValue(where.atomId);
+      if (typeof val === "string") query.atomIds = [val];
+    }
+    if ("occurredAt" in where) {
+      const val = where.occurredAt;
+      if (val && typeof val === "object") {
+        if ("gte" in val && typeof val.gte === "number") {
+          query.occurredAfter = val.gte;
+        } else if ("gt" in val && typeof val.gt === "number") {
+          query.occurredAfter = val.gt;
+        }
+        if ("lte" in val && typeof val.lte === "number") {
+          query.occurredBefore = val.lte;
+        } else if ("lt" in val && typeof val.lt === "number") {
+          query.occurredBefore = val.lt;
+        }
+      } else if (typeof val === "number") {
+        query.occurredAfter = val;
+        query.occurredBefore = val;
+      }
+    }
+  } else if (source === "objects") {
+    if ("objectType" in where) {
+      const val = getEqValue(where.objectType);
+      if (typeof val === "string") query.objectType = val;
+    }
+    if ("supertag" in where) {
+      const val = getEqValue(where.supertag);
+      if (typeof val === "string") query.supertag = val;
+    }
+    if ("sourcePath" in where) {
+      const val = getEqValue(where.sourcePath);
+      if (typeof val === "string") query.sourcePath = val;
+    }
+    if ("objectId" in where) {
+      const val = getEqValue(where.objectId);
+      if (typeof val === "string") query.objectIds = [val];
+    }
+  } else if (source === "extensions") {
+    if ("ownerType" in where) {
+      const val = getEqValue(where.ownerType);
+      if (val === "atom" || val === "object") query.ownerType = val;
+    }
+    if ("ownerId" in where) {
+      const val = getEqValue(where.ownerId);
+      if (typeof val === "string") query.ownerId = val;
+    }
+    if ("sourcePath" in where) {
+      const val = getEqValue(where.sourcePath);
+      if (typeof val === "string") query.sourcePath = val;
+    }
+    if ("namespace" in where) {
+      const val = getEqValue(where.namespace);
+      if (typeof val === "string") query.namespace = val;
+    }
+    if ("version" in where) {
+      const val = getEqValue(where.version);
+      if (typeof val === "string" || typeof val === "number") query.version = val;
+    }
+  } else if (source === "projections") {
+    if ("namespace" in where) {
+      const val = getEqValue(where.namespace);
+      if (typeof val === "string") query.namespace = val;
+    }
+    if ("key" in where) {
+      const val = getEqValue(where.key);
+      if (typeof val === "string") query.key = val;
+    }
+    if ("ownerId" in where) {
+      const val = getEqValue(where.ownerId);
+      if (typeof val === "string") query.ownerId = val;
+    }
+    if ("dirty" in where) {
+      const val = getEqValue(where.dirty);
+      if (typeof val === "boolean") query.dirty = val;
+    }
+  }
+
+  return query;
 }
 
 export function applyScriptFilter<T extends QueryRecord>(items: T[], spec: ScriptQueryFilter = {}): T[] {

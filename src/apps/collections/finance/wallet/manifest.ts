@@ -31,6 +31,7 @@ export const walletAppPackage: AppPackageManifest = {
     { id: "actions", path: "actions.ts", kind: "utility", description: "Declares wallet-owned user actions." },
     { id: "application-contract", path: "contract.ts", kind: "application-contract", description: "Owns wallet application contract metadata and template bindings." },
     { id: "runtime-contract", path: "contracts/runtime.ts", kind: "runtime-contract", description: "Parses wallet bill and wallet object config extensions." },
+    { id: "domain", path: "domain/index.ts", kind: "utility", description: "Owns wallet summary, liability, repayment, and ledger interpretation." },
     { id: "view", path: "views.ts", kind: "view", description: "Registers wallet profile and collection views." }
   ],
   docs: ["README.md", "contract.md", "relation.mmd"],

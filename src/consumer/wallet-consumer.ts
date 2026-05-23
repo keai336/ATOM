@@ -1,5 +1,14 @@
 import type { IndexStore } from "../index/index-store";
-import type { AtomRecord, LifeOSDataset, ProjectionRecord } from "../types";
+import type { LifeOSDataset, ProjectionRecord } from "../types";
+import {
+  type WalletCollectionBill,
+  type WalletCollectionTransaction,
+  applyWalletCollectionBillMetrics,
+  walletCollectionLedger,
+  walletKpis,
+  walletRepaymentBills,
+  walletSummaryFromExtensions
+} from "../apps/collections/finance/wallet/domain";
 import { AtomQueryService, ObjectQueryService, linkedAtomsForObject } from "./query-services";
 import {
   type ObjectSelectorInput,
@@ -12,43 +21,8 @@ import {
   groupBy,
   sortByRecent,
   startOfDay,
-  atomFacetSummary,
-  walletCollectionLedger,
-  walletSummaryFromExtensions,
-  walletRepaymentBills,
-  walletKpis,
-  applyWalletCollectionBillMetrics
+  atomFacetSummary
 } from "./consumer-utils";
-
-export interface WalletCollectionBill {
-  atomId: string;
-  date: string;
-  value: number;
-  wallet: string;
-  walletPath: string;
-  sourcePath: string;
-  line?: number;
-  displayParts: AtomRecord["displayParts"];
-  description: string;
-  displayText: string;
-  type: string;
-}
-
-export interface WalletCollectionTransaction {
-  atomId: string;
-  date: string;
-  occurredAt?: number;
-  value: number;
-  wallet: string;
-  walletPath: string;
-  sourcePath: string;
-  line?: number;
-  displayText: string;
-  description: string;
-  type: "balance" | "loan";
-  tags: string[];
-  displayParts: AtomRecord["displayParts"];
-}
 
 export interface WalletCollectionDataset extends LifeOSDataset<ProjectionRecord["payload"]> {
   cashBalance: number;
@@ -74,7 +48,7 @@ export class WalletConsumer {
     const dataset = projectionDataset ?? await liveObjectSummaryDataset(this.store, "walletSummary", "wallet");
     const liveMs = projectionDataset ? 0 : elapsedMs(liveStartedAt);
     const ledgerStartedAt = perfNow();
-    const ledger = await walletCollectionLedger(this.store) as any;
+    const ledger = await walletCollectionLedger(this.store);
     const ledgerMs = elapsedMs(ledgerStartedAt);
     const items = applyWalletCollectionBillMetrics(dataset.items, ledger.futureBills);
     const totalBalance = items.reduce((sum: number, item: any) => sum + Number(item.currentBalance ?? item.balance ?? item.totalAmount ?? 0), 0);

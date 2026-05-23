@@ -1,6 +1,6 @@
 {
   "name": "atom",
-  "version": "1.1.0-alpha.55",
+  "version": "1.1.0-alpha.56",
   "private": true,
   "description": "atom is a local rebuildable IndexedDB runtime for Markdown-based systems.",
   "main": "main.js",

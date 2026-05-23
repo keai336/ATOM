@@ -1,6 +1,10 @@
 import type { IndexStore } from "../index/index-store";
 import type { AtomRecord, ExtensionRecord, ObjectRecord, ProjectionRecord } from "../types";
-import { isWalletLiabilityMovement } from "../consumer/consumer-utils";
+import {
+  startOfDay,
+  walletRepaymentBills,
+  walletSummaryFromExtensions
+} from "../apps/collections/finance/wallet/domain";
 import { profileAtomsForObject } from "../consumer/query-services";
 import { ProjectionRegistry, projectionId, projectionVersion } from "./projection-engine";
 
@@ -162,38 +166,20 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
   const config = (await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }))[0]?.payload ?? {};
   const atomById = new Map(atoms.map((atom) => [atom.atomId, atom]));
   const tags = atoms.length ? await store.queryTags({ atomIds: atoms.map((atom) => atom.atomId) }) : [];
-  const tagsByAtom = new Map<string, Set<string>>();
+  const tagsByAtom = new Map<string, Array<{ tag: string }>>();
   for (const tag of tags) {
-    if (!tagsByAtom.has(tag.atomId)) tagsByAtom.set(tag.atomId, new Set());
-    tagsByAtom.get(tag.atomId)!.add(tag.tag);
+    tagsByAtom.set(tag.atomId, [...(tagsByAtom.get(tag.atomId) ?? []), { tag: tag.tag }]);
   }
-
-  const rawInitialBalance = Number(config.initialBalance ?? 0);
-  const initialBalance = Number.isFinite(rawInitialBalance) ? rawInitialBalance : 0;
-  let positiveBalance = initialBalance;
-  let liabilityBalance = 0;
-
-  for (const extension of walletExtensions) {
-    const atom = atomById.get(extension.ownerId);
-    if (!atom) continue;
-    const amount = Number(extension.payload.amount ?? 0);
-    const tagNames = tagsByAtom.get(atom.atomId) ?? new Set<string>();
-    if (isWalletLiabilityMovement(extension.payload ?? {}, atom, tagNames)) {
-      liabilityBalance += amount;
-    } else {
-      positiveBalance += amount;
-    }
-  }
-
-  const currentBalance = positiveBalance + liabilityBalance;
+  const repaymentBills = walletRepaymentBills(walletExtensions, atomById, tagsByAtom, config);
+  const walletSummary = walletSummaryFromExtensions(walletExtensions, config, Date.now(), repaymentBills, atomById, tagsByAtom);
+  const currentBalance = walletSummary.currentBalance;
   const eventAtoms = atoms.filter((atom) => atom.atomType === "event");
   const billAtoms = atoms.filter((atom) => atom.atomType === "bill");
   const totalTime = eventAtoms.reduce((sum, atom) => sum + Number(atom.value.time ?? 0), 0);
   const emotionValues = eventAtoms.map((atom) => Number(atom.value.emotion ?? 0)).filter((value) => value !== 0);
   const averageEmotion = emotionValues.length ? emotionValues.reduce((sum, value) => sum + value, 0) / emotionValues.length : 0;
-  const debt = liabilityBalance || 0;
-  const creditLimit = Number(config.creditLimit ?? config["信用"] ?? config["信用额度"] ?? 0);
-  const availableCredit = creditLimit + currentBalance;
+  const todayStart = startOfDay(new Date()).getTime();
+  const futureBillCount = repaymentBills.filter((bill) => Date.parse(String(bill.date)) >= todayStart).length;
 
   return {
     projectionId: projectionId(namespace, object.objectId),
@@ -213,18 +199,17 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
       averageEmotion,
       totalAmount: currentBalance,
       balance: currentBalance,
-      initialBalance,
-      positiveBalance,
-      debt,
+      initialBalance: walletSummary.initialBalance,
+      positiveBalance: walletSummary.positiveBalance,
+      debt: walletSummary.debt,
       currentBalance,
-      netWorth: currentBalance,
-      liabilities: Math.abs(debt),
-      creditLimit,
-      availableCredit,
-      futureBillCount: walletExtensions.filter((extension) => {
-        const date = Date.parse(String(extension.payload.billingDate ?? extension.payload.billDate ?? ""));
-        return Number.isFinite(date) && date > Date.now();
-      }).length,
+      netWorth: walletSummary.netWorth,
+      liabilities: walletSummary.liabilities,
+      creditLimit: walletSummary.creditLimit,
+      availableCredit: walletSummary.availableCredit,
+      futureBillCount,
+      futureInflow: walletSummary.futureInflow,
+      futureOutflow: walletSummary.futureOutflow,
       fieldFacets: objectFieldFacets(object, config),
       pageFieldFacets: objectFieldFacets(object, config),
       lastActivityAt: Math.max(0, ...atoms.map((atom) => atom.occurredAt ?? 0))

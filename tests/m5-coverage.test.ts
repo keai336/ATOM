@@ -6,7 +6,7 @@ import { MemoryIndexStore } from "../src/index/memory-index-store";
 import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markdown-parser";
 import { AtomTypeRegistry, ObjectTypeRegistry, frontmatterTags } from "../src/parser/registries";
 import { AtomQueryService, linkedAtomsForTargets } from "../src/consumer/query-services";
-import { walletRepaymentBills, walletSummaryFromExtensions } from "../src/consumer/consumer-utils";
+import { walletRepaymentBills, walletSummaryFromExtensions } from "../src/apps/collections/finance/wallet/domain";
 import type { AtomRecord, ObjectRecord, ExtensionRecord } from "../src/types";
 
 describe("M5.1 focused coverage", () => {

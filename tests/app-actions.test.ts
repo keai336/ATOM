@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { findAppActionTemplate, getDefaultAppActionTemplates } from "../src/apps/app-actions";
+import { createDefaultAppPackageRegistry } from "../src/apps/app-registry";
+import { createDefaultApplicationContractRegistry } from "../src/contracts/application-contracts";
+import { createDefaultAtomRegistry, createDefaultObjectRegistry } from "../src/parser/registries";
 
 describe("app action templates", () => {
   it("registers grouped user-facing actions for create, record, and view workflows", () => {
-    const actions = getDefaultAppActionTemplates();
+    const registry = createActionRegistry();
+    const actions = registry.actions();
     const ids = actions.map((action) => action.id);
     for (const id of [
       "wallet.create",
@@ -34,10 +37,15 @@ describe("app action templates", () => {
     assert.ok(actions.every((action) => action.appId && action.category && action.target && action.label && action.description));
     assert.ok(actions.every((action) => action.inputs?.length && action.outputs?.length), "every action should expose structured inputs and outputs");
     assert.ok(actions.some((action) => action.impactPath?.length));
+    for (const app of registry.list()) {
+      for (const action of registry.actions(app.id)) {
+        assert.ok(app.actions?.includes(action.id), `${app.id} should declare owned action ${action.id}`);
+      }
+    }
   });
 
   it("renders living-cost LIFE retirement syntax without requiring raw protocol input", () => {
-    const action = findAppActionTemplate("living-cost.record");
+    const action = createActionRegistry().findAction("living-cost.record");
     assert.ok(action);
     const markdown = action.render({
       preset: "retired",
@@ -53,7 +61,7 @@ describe("app action templates", () => {
   });
 
   it("renders wallet creation with recognized frontmatter and optional profile view", () => {
-    const action = findAppActionTemplate("wallet.create");
+    const action = createActionRegistry().findAction("wallet.create");
     assert.ok(action);
     const markdown = action.render({
       name: "支付宝0991",
@@ -71,9 +79,10 @@ describe("app action templates", () => {
   });
 
   it("renders object creation actions for person, project, and task", () => {
-    const person = findAppActionTemplate("person.create");
-    const project = findAppActionTemplate("project.create");
-    const task = findAppActionTemplate("task.create");
+    const registry = createActionRegistry();
+    const person = registry.findAction("person.create");
+    const project = registry.findAction("project.create");
+    const task = registry.findAction("task.create");
     assert.ok(person);
     assert.ok(project);
     assert.ok(task);
@@ -84,16 +93,18 @@ describe("app action templates", () => {
   });
 
   it("renders common view insertion actions", () => {
-    assert.equal(findAppActionTemplate("wallet.view")?.render({}, { currentDate: "2026-05-18" }), "```atom-view\ntype: wallet-collection\n```\n");
-    assert.equal(findAppActionTemplate("finance.view")?.render({}, { currentDate: "2026-05-18" }), "```atom-view\ntype: finance-analysis\n```\n");
-    assert.match(findAppActionTemplate("activity.calendar-heatmap")?.render({ kind: "全部", measure: "count", tags: "工作" }, { currentDate: "2026-05-18" }) ?? "", /type: calendar-heatmap/);
-    assert.match(findAppActionTemplate("activity.emotion-chart")?.render({ days: 14 }, { currentDate: "2026-05-18" }) ?? "", /days: 14/);
+    const registry = createActionRegistry();
+    assert.equal(registry.findAction("wallet.view")?.render({}, { currentDate: "2026-05-18" }), "```atom-view\ntype: wallet-collection\n```\n");
+    assert.equal(registry.findAction("finance.view")?.render({}, { currentDate: "2026-05-18" }), "```atom-view\ntype: finance-analysis\n```\n");
+    assert.match(registry.findAction("activity.calendar-heatmap")?.render({ kind: "全部", measure: "count", tags: "工作" }, { currentDate: "2026-05-18" }) ?? "", /type: calendar-heatmap/);
+    assert.match(registry.findAction("activity.emotion-chart")?.render({ days: 14 }, { currentDate: "2026-05-18" }) ?? "", /days: 14/);
   });
 
   it("exposes structured action metadata for graphs and templates", () => {
-    const wallet = findAppActionTemplate("wallet.bill");
-    const livingCost = findAppActionTemplate("living-cost.record");
-    const finance = findAppActionTemplate("finance.view");
+    const registry = createActionRegistry();
+    const wallet = registry.findAction("wallet.bill");
+    const livingCost = registry.findAction("living-cost.record");
+    const finance = registry.findAction("finance.view");
     assert.ok(wallet?.inputs?.some((endpoint) => endpoint.kind === "atom" && endpoint.id === "bill"));
     assert.ok(wallet?.outputs?.some((endpoint) => endpoint.kind === "view" && endpoint.id === "wallet.collection"));
     assert.ok(livingCost?.inputs?.some((endpoint) => endpoint.kind === "object" && endpoint.id === "wallet"));
@@ -103,7 +114,7 @@ describe("app action templates", () => {
   });
 
   it("renders event insertion with single or combined focus and mood values", () => {
-    const action = findAppActionTemplate("activity.event");
+    const action = createActionRegistry().findAction("activity.event");
     assert.ok(action);
 
     // 1. 同时有专注时间和心情
@@ -140,3 +151,11 @@ describe("app action templates", () => {
     assert.equal(onlyMood, "- 2026-05-18 完成测试\n  - 0, 4");
   });
 });
+
+function createActionRegistry() {
+  return createDefaultAppPackageRegistry({
+    atomTypes: createDefaultAtomRegistry().list(),
+    objectTypes: createDefaultObjectRegistry().list(),
+    contracts: createDefaultApplicationContractRegistry().list()
+  });
+}

@@ -1,7 +1,8 @@
 import type { ContractTemplateSpec, LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
 import type { AtomTypeDefinition, ObjectTypeDefinition } from "../parser/registries";
 import { financeAppPackage, financeSuiteAppPackage, livingCostAppPackage, walletAppPackage } from "./collections/finance";
-import { appActionsForApp } from "./app-actions";
+import type { AppActionTemplate } from "./app-action-helpers";
+import { builtInAppActionGroups } from "./builtin-app-actions";
 import { eventsAppPackage } from "./events";
 import { personAppPackage } from "./person";
 import { projectAppPackage } from "./project";
@@ -89,6 +90,7 @@ export interface AppPackageManifest {
   resources: string[];
   views: string[];
   templates: string[];
+  actions?: string[];
   scripts?: AppPackageScript[];
   docs: string[];
   relationGraph: string;
@@ -118,6 +120,7 @@ export interface AppPackageDiagnosticsSnapshot {
   appCount: number;
   atomDefinitionCount: number;
   objectDefinitionCount: number;
+  actionCount: number;
   consumeBindingCount: number;
   queryPlanCount: number;
   warningCount: number;
@@ -134,30 +137,60 @@ export class AppPackageRegistry {
   private readonly objects = new Map<string, SharedObjectDefinitionRef>();
   private readonly packages = new Map<string, AppPackageManifest>();
   private readonly contractIndex = new Map<string, LifeOSApplicationContractDefinition>();
+  private readonly actionIndex = new Map<string, AppActionTemplate>();
+  private readonly actionOwners = new Map<string, string>();
   private readonly warnings = new Map<string, string[]>();
 
   registerAtom(definition: SharedAtomDefinitionRef): void {
     this.atoms.set(normalizeId(definition.id), { ...definition, id: normalizeId(definition.id) });
+    this.refreshAllWarnings();
   }
 
   registerObject(definition: SharedObjectDefinitionRef): void {
     this.objects.set(normalizeId(definition.id), { ...definition, id: normalizeId(definition.id) });
+    this.refreshAllWarnings();
   }
 
   registerContract(definition: LifeOSApplicationContractDefinition): void {
     this.contractIndex.set(normalizeId(definition.id), definition);
+    this.refreshAllWarnings();
   }
 
   registerPackage(manifest: AppPackageManifest): () => void {
     const normalized = normalizePackage(manifest);
     this.packages.set(normalized.id, normalized);
-    this.warnings.set(normalized.id, validatePackage(normalized, this.atoms, this.objects, this.contractIndex));
+    this.refreshWarnings(normalized.id);
     return () => this.unregisterPackage(normalized.id);
+  }
+
+  registerActions(appId: string, actions: AppActionTemplate[]): () => void {
+    const normalizedAppId = normalizeId(appId);
+    const registeredIds: string[] = [];
+    for (const action of actions) {
+      const normalizedAction = normalizeAction(action, normalizedAppId);
+      this.actionIndex.set(normalizedAction.id, normalizedAction);
+      this.actionOwners.set(normalizedAction.id, normalizedAppId);
+      registeredIds.push(normalizedAction.id);
+    }
+    this.refreshWarnings(normalizedAppId);
+    return () => {
+      for (const actionId of registeredIds) {
+        if (this.actionOwners.get(actionId) !== normalizedAppId) continue;
+        this.actionOwners.delete(actionId);
+        this.actionIndex.delete(actionId);
+      }
+      this.refreshWarnings(normalizedAppId);
+    };
   }
 
   unregisterPackage(id: string): boolean {
     const normalizedId = normalizeId(id);
     this.warnings.delete(normalizedId);
+    for (const [actionId, ownerId] of [...this.actionOwners.entries()]) {
+      if (ownerId !== normalizedId) continue;
+      this.actionOwners.delete(actionId);
+      this.actionIndex.delete(actionId);
+    }
     return this.packages.delete(normalizedId);
   }
 
@@ -198,6 +231,16 @@ export class AppPackageRegistry {
       }
     }
     return resolved.sort((left, right) => left.appTitle.localeCompare(right.appTitle) || left.label.localeCompare(right.label));
+  }
+
+  actions(appId?: string): AppActionTemplate[] {
+    const normalizedAppId = appId ? normalizeId(appId) : "";
+    return [...this.actionIndex.values()]
+      .filter((action) => !normalizedAppId || action.appId === normalizedAppId);
+  }
+
+  findAction(id: string): AppActionTemplate | null {
+    return this.actionIndex.get(normalizeId(id)) ?? null;
   }
 
   get(id: string): AppPackageManifest | null {
@@ -262,6 +305,15 @@ export class AppPackageRegistry {
         });
         addEdge(`app:${app.id}`, `template:${template.id}`, "owns-template", template.localId);
       }
+      for (const action of this.actions(app.id)) {
+        addNode({
+          id: `action:${action.id}`,
+          kind: "action",
+          label: action.label,
+          description: action.description
+        });
+        addEdge(`app:${app.id}`, `action:${action.id}`, "offers-action", action.category);
+      }
       for (const script of app.scripts ?? []) {
         addNode({ id: `script:${app.id}:${script.id}`, kind: "script", label: script.path, description: script.description });
         addEdge(`app:${app.id}`, `script:${app.id}:${script.id}`, "owns-script", script.kind);
@@ -286,6 +338,7 @@ export class AppPackageRegistry {
       appCount: packages.length,
       atomDefinitionCount: this.atoms.size,
       objectDefinitionCount: this.objects.size,
+      actionCount: packages.reduce((sum, app) => sum + this.actions(app.id).length, 0),
       consumeBindingCount: packages.reduce((sum, app) => sum + app.consumes.length, 0),
       queryPlanCount: this.queryPlans(appId).length,
       warningCount: warnings.length,
@@ -306,6 +359,23 @@ export class AppPackageRegistry {
     }
     return null;
   }
+
+  private refreshWarnings(appId: string): void {
+    const normalizedId = normalizeId(appId);
+    const manifest = this.packages.get(normalizedId);
+    if (!manifest) return;
+    this.warnings.set(normalizedId, validatePackage(
+      manifest,
+      this.atoms,
+      this.objects,
+      this.contractIndex,
+      this.actions(normalizedId)
+    ));
+  }
+
+  private refreshAllWarnings(): void {
+    for (const appId of this.packages.keys()) this.refreshWarnings(appId);
+  }
 }
 
 export interface DefaultAppPackageRegistryInput {
@@ -320,6 +390,7 @@ export function createDefaultAppPackageRegistry(input: DefaultAppPackageRegistry
   for (const object of sharedObjectDefinitions(input.objectTypes ?? [])) registry.registerObject(object);
   for (const contract of input.contracts ?? []) registry.registerContract(contract);
   for (const manifest of builtInAppPackages()) registry.registerPackage(manifest);
+  for (const group of builtInAppActionGroups()) registry.registerActions(group.appId, group.actions);
   return registry;
 }
 
@@ -404,7 +475,17 @@ function normalizePackage(manifest: AppPackageManifest): AppPackageManifest {
     objectRefs: manifest.objectRefs.map(normalizeId),
     contracts: manifest.contracts.map(normalizeId),
     templates: manifest.templates.map(normalizeId),
+    actions: (manifest.actions ?? []).map(normalizeId),
     scripts: (manifest.scripts ?? []).map((script) => ({ ...script, id: normalizeId(script.id) }))
+  };
+}
+
+function normalizeAction(action: AppActionTemplate, appId: string): AppActionTemplate {
+  return {
+    ...action,
+    id: normalizeId(action.id),
+    appId,
+    templateId: action.templateId
   };
 }
 
@@ -412,7 +493,8 @@ function validatePackage(
   manifest: AppPackageManifest,
   atoms: Map<string, SharedAtomDefinitionRef>,
   objects: Map<string, SharedObjectDefinitionRef>,
-  contracts: Map<string, LifeOSApplicationContractDefinition>
+  contracts: Map<string, LifeOSApplicationContractDefinition>,
+  actions: AppActionTemplate[]
 ): string[] {
   const warnings: string[] = [];
   if (!manifest.id) warnings.push("App package id is required.");
@@ -440,16 +522,26 @@ function validatePackage(
     if (!script.path) warnings.push(`${manifest.id}: script ${script.id} path is required.`);
     if (!script.description) warnings.push(`${manifest.id}: script ${script.id} needs description.`);
   }
-  warnings.push(...validateAppActionCatalog(manifest, contracts));
+  warnings.push(...validateAppActionCatalog(manifest, contracts, actions));
   return warnings;
 }
 
 function validateAppActionCatalog(
   manifest: AppPackageManifest,
-  contracts: Map<string, LifeOSApplicationContractDefinition>
+  contracts: Map<string, LifeOSApplicationContractDefinition>,
+  actions: AppActionTemplate[]
 ): string[] {
   const warnings: string[] = [];
-  for (const action of appActionsForApp(manifest.id)) {
+  const declared = new Set((manifest.actions ?? []).map(normalizeId));
+  for (const actionId of declared) {
+    if (!actions.some((action) => action.id === actionId)) {
+      warnings.push(`${manifest.id}: declared action ${actionId} has no registered action definition.`);
+    }
+  }
+  for (const action of actions) {
+    if (declared.size > 0 && !declared.has(action.id)) {
+      warnings.push(`${manifest.id}: registered action ${action.id} is not declared in manifest.actions.`);
+    }
     if (!action.templateId) continue;
     if (!findTemplateForPackage(manifest, action.templateId, contracts)) {
       warnings.push(`${manifest.id}: action ${action.id} references missing template ${action.templateId}.`);

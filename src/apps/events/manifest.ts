@@ -20,8 +20,16 @@ export const eventsAppPackage: AppPackageManifest = {
     "calendar-heatmap.calendar-heatmap.view",
     "emotion-chart.emotion-chart.view"
   ],
+  actions: [
+    "activity.event",
+    "activity.diary-profile",
+    "activity.event-stream",
+    "activity.calendar-heatmap",
+    "activity.emotion-chart"
+  ],
   scripts: [
     { id: "register", path: "scripts/register.ts", kind: "register", description: "Registers the events app package with core." },
+    { id: "actions", path: "actions.ts", kind: "utility", description: "Declares activity-owned user actions." },
     { id: "application-contract", path: "contract.ts", kind: "application-contract", description: "Owns activity contract metadata and diary profile template bindings." },
     { id: "view", path: "views.ts", kind: "view", description: "Registers event stream, diary profile, heatmap, and emotion views." }
   ],

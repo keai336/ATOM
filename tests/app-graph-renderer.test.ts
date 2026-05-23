@@ -5,6 +5,7 @@ import {
   createDefaultAppPackageRegistry,
   type AppPackageManifest
 } from "../src/apps/app-registry";
+import type { AppActionTemplate } from "../src/apps/app-actions";
 import { renderAppGraphExplorer, renderAppGraphOverview } from "../src/apps/app-graph-renderer";
 import { createDefaultApplicationContractRegistry } from "../src/contracts/application-contracts";
 import { createDefaultAtomRegistry, createDefaultObjectRegistry } from "../src/parser/registries";
@@ -128,6 +129,45 @@ describe("app graph renderer", () => {
     assert.match(host.text(), /情绪趋势|emotion/);
   });
 
+  it("renders actions registered through the app package registry", () => {
+    const registry = new AppPackageRegistry();
+    const manifest: AppPackageManifest = {
+      id: "custom-app",
+      title: "Custom App",
+      version: "1",
+      description: "Custom package-owned action fixture.",
+      atomRefs: [],
+      objectRefs: [],
+      contracts: [],
+      consumes: [],
+      resources: [],
+      views: [],
+      templates: [],
+      actions: ["custom.open"],
+      docs: [],
+      relationGraph: "custom"
+    };
+    const action: AppActionTemplate = {
+      id: "custom.open",
+      appId: "custom-app",
+      category: "view",
+      mode: "simple",
+      label: "Open Custom Surface",
+      description: "A package-owned custom action.",
+      target: "editor",
+      fields: [],
+      render: () => "custom"
+    };
+    registry.registerPackage(manifest);
+    registry.registerActions("custom-app", [action]);
+    const host = new FakeElement("div");
+
+    renderAppGraphOverview(host as never, registry, { compact: true });
+
+    assert.match(host.text(), /Open Custom Surface/);
+    assert.equal(registry.diagnostics("custom-app").warningCount, 0);
+  });
+
   it("surfaces diagnostics warnings on invalid app nodes", () => {
     const registry = new AppPackageRegistry();
     const manifest: AppPackageManifest = {
@@ -154,4 +194,3 @@ describe("app graph renderer", () => {
     assert.match(host.text(), /missing shared atom definition missing/);
   });
 });
-

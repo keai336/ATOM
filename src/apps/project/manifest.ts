@@ -16,8 +16,10 @@ export const projectAppPackage: AppPackageManifest = {
   resources: ["projectSummary", "projectTimeline"],
   views: ["project.profile", "project.collection"],
   templates: ["project.object", "project.profile-view", "project.collection-view"],
+  actions: ["project.create", "project.profile", "project.collection"],
   scripts: [
     { id: "register", path: "scripts/register.ts", kind: "register", description: "Registers the project app package with core." },
+    { id: "actions", path: "actions.ts", kind: "utility", description: "Declares project-owned user actions." },
     { id: "application-contract", path: "contract.ts", kind: "application-contract", description: "Owns project application contract metadata and template bindings." },
     { id: "runtime-contract", path: "contracts/runtime.ts", kind: "runtime-contract", description: "Parses project object config extensions." },
     { id: "view", path: "views.ts", kind: "view", description: "Registers project profile and compass views." }

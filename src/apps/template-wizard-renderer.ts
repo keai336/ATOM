@@ -3,9 +3,7 @@ import type AtomPlugin from "../main";
 import {
   type AppActionMode,
   type AppActionTemplate,
-  type AppActionEndpoint,
-  getDefaultAppActionTemplates,
-  findAppActionTemplate
+  type AppActionEndpoint
 } from "./app-actions";
 import {
   actionMatchesInsertCategory,
@@ -18,9 +16,7 @@ import type { AppPackageTemplateRef } from "./app-registry";
 import {
   type TemplateInsertMode,
   type TemplateInsertSpec,
-  resolvedTemplate,
-  CREATE_GROUPS,
-  INSERT_GROUPS
+  resolvedTemplate
 } from "./template-constants";
 import { renderTemplateFields, renderActionFields } from "./template-form-fields";
 import { renderPreviewAndAction, renderActionPreviewAndButton } from "./template-preview";
@@ -93,7 +89,7 @@ export function renderWizard(modal: IWizardModal, contentEl: HTMLElement): void 
     section.createDiv({ cls: "atom-template-insert-section-desc", text: "先选对象类型，再进入参数填写与预览确认。" });
     const grid = section.createDiv({ cls: "atom-quick-action-actions-grid" });
 
-    const createActions = getDefaultAppActionTemplates().filter((action) => action.category === "object" && action.target === "new-note");
+    const createActions = appActions(modal).filter((action) => action.category === "object" && action.target === "new-note");
     const appIcons: Record<string, string> = {
       wallet: "钱包",
       person: "人物",
@@ -196,7 +192,7 @@ export function renderAppModeTabs(modal: IWizardModal, contentEl: HTMLElement): 
 }
 
 export function renderAppActionWizard(modal: IWizardModal, contentEl: HTMLElement): void {
-  const actions = getDefaultAppActionTemplates().filter((action) => modal.matchesAction(action));
+  const actions = appActions(modal).filter((action) => modal.matchesAction(action));
   if (!actions.length) {
     contentEl.createDiv({ text: "没有匹配的动作。" });
     return;
@@ -335,7 +331,7 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, contentEl: HTMLEl
 
   const items: VirtualActionItem[] = [];
   const category = modal.selectedInsertCategory || "fact";
-  for (const action of getDefaultAppActionTemplates().filter((item) => actionMatchesInsertCategory(item, category) && item.target === "editor")) {
+  for (const action of appActions(modal).filter((item) => actionMatchesInsertCategory(item, category) && item.target === "editor")) {
     items.push({ id: action.id, label: action.label, description: action.description, isVirtual: false });
   }
   if (modal.selectedInsertCategory === "fact") {
@@ -445,7 +441,7 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, contentEl: HTMLEl
     previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
     renderPreviewAndAction(modal, previewSection, selectedResolvedTemplate);
   } else {
-    const actions = getDefaultAppActionTemplates().filter((action) => modal.matchesAction(action));
+    const actions = appActions(modal).filter((action) => modal.matchesAction(action));
     const selectedAction = actions.find((action) => action.id === selectedItem.id);
     if (!selectedAction) return;
 
@@ -526,4 +522,8 @@ export function renderActionEndpointInfo(
       text: appActionEndpointLabel(endpoint, includeDeveloperMeta)
     });
   }
+}
+
+function appActions(modal: IWizardModal): AppActionTemplate[] {
+  return modal.plugin.runtime.appPackages.actions();
 }

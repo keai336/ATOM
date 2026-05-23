@@ -83,6 +83,7 @@ function validateAppPackageManifest(value: unknown): AppPackageManifestSchemaRes
   for (const key of requiredStringArrays) {
     if (!isStringArray(record[key])) warnings.push(`${key} must be an array of strings`);
   }
+  if (record.actions !== undefined && !isStringArray(record.actions)) warnings.push("actions must be an array of strings when present");
   if (!Array.isArray(record.consumes)) warnings.push("consumes must be an array");
   if (record.scripts !== undefined && !Array.isArray(record.scripts)) warnings.push("scripts must be an array when present");
   if (warnings.length) return { ok: false, warnings };
@@ -97,6 +98,7 @@ function validateAppPackageManifest(value: unknown): AppPackageManifestSchemaRes
   warnings.push(...duplicateWarnings("resources", manifest.resources));
   warnings.push(...duplicateWarnings("views", manifest.views));
   warnings.push(...duplicateWarnings("templates", manifest.templates));
+  warnings.push(...duplicateWarnings("actions", manifest.actions ?? []));
   warnings.push(...duplicateWarnings("docs", manifest.docs));
 
   for (const [index, binding] of manifest.consumes.entries()) {

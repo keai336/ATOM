@@ -28,6 +28,7 @@ describe("app package registry", () => {
     const diagnostics = registry.diagnostics();
     assert.equal(diagnostics.warningCount, 0);
     assert.ok(diagnostics.appCount >= 5);
+    assert.ok(diagnostics.actionCount >= 20);
     assert.ok(diagnostics.queryPlanCount >= diagnostics.appCount);
   });
 
@@ -61,6 +62,8 @@ describe("app package registry", () => {
     assert.ok(wallet.consumes.some((binding) => binding.atomRef === "bill" && binding.relation === "linkedToSelf"));
     assert.ok(wallet.consumes.some((binding) => binding.resourceRef === "walletSummary" && binding.relation === "resourceOfObject"));
     assert.ok(wallet.views.includes("wallet.collection"));
+    assert.deepEqual(wallet.actions, ["wallet.create", "wallet.bill", "wallet.view"]);
+    assert.deepEqual(registry.actions("wallet").map((action) => action.id), ["wallet.create", "wallet.bill", "wallet.view"]);
   });
 
   it("surfaces package graph nodes and consumes edges for settings and diagnostics", () => {
@@ -86,6 +89,7 @@ describe("app package registry", () => {
       const appDir = join(financeCollectionDir, appId);
       assert.equal(existsSync(join(appDir, "manifest.ts")), true, `${appId} manifest.ts should exist`);
       assert.equal(existsSync(join(appDir, "index.ts")), true, `${appId} index.ts should exist`);
+      if (appId !== "finance-suite") assert.equal(existsSync(join(appDir, "actions.ts")), true, `${appId} actions.ts should exist`);
       assert.equal(existsSync(join(appDir, "views.ts")), true, `${appId} app view registration should exist`);
       assert.equal(existsSync(join(appDir, "contract.ts")), true, `${appId} application contract should exist`);
       assert.equal(existsSync(join(appDir, "scripts", "register.ts")), true, `${appId} registration script should exist`);
@@ -105,6 +109,7 @@ describe("app package registry", () => {
       const appDir = join(root, "src", "apps", appId);
       assert.equal(existsSync(join(appDir, "manifest.ts")), true, `${appId} manifest.ts should exist`);
       assert.equal(existsSync(join(appDir, "index.ts")), true, `${appId} index.ts should exist`);
+      assert.equal(existsSync(join(appDir, "actions.ts")), true, `${appId} actions.ts should exist`);
       assert.equal(existsSync(join(appDir, "views.ts")), true, `${appId} app view registration should exist`);
       assert.equal(existsSync(join(appDir, "contract.ts")), true, `${appId} application contract should exist`);
       assert.equal(existsSync(join(appDir, "scripts", "register.ts")), true, `${appId} registration script should exist`);
@@ -169,6 +174,41 @@ describe("app package registry", () => {
     assert.ok(eventTemplates.some((template) => template.id === "activity:activity.diary-profile.view"));
     assert.ok(eventTemplates.some((template) => template.id === "activity:activity.event-stream.view"));
     assert.equal(eventTemplates.find((template) => template.id === "activity:activity.diary-profile.view")?.action?.actionId, "activity.diary-profile");
+  });
+
+  it("validates app-owned action declarations and registrations", () => {
+    const registry = createDefaultAppPackageRegistry({
+      atomTypes: createDefaultAtomRegistry().list(),
+      objectTypes: createDefaultObjectRegistry().list(),
+      contracts: createDefaultApplicationContractRegistry().list()
+    });
+
+    assert.equal(registry.findAction("wallet.bill")?.appId, "wallet");
+    assert.equal(registry.findAction("activity.emotion-chart")?.appId, "events");
+    assert.equal(registry.diagnostics("wallet").warningCount, 0);
+
+    const custom = new AppPackageRegistry();
+    const manifest: AppPackageManifest = {
+      id: "custom-app",
+      title: "Custom App",
+      version: "1",
+      description: "Invalid action ownership fixture.",
+      atomRefs: [],
+      objectRefs: [],
+      contracts: [],
+      consumes: [],
+      resources: [],
+      views: [],
+      templates: [],
+      actions: ["custom.missing"],
+      docs: [],
+      relationGraph: "custom"
+    };
+    custom.registerPackage(manifest);
+
+    const diagnostics = custom.diagnostics("custom-app");
+    assert.equal(diagnostics.actionCount, 0);
+    assert.match(diagnostics.warnings.join("\n"), /declared action custom\.missing has no registered action definition/);
   });
 
   it("warns when an app package references a missing shared atom", () => {

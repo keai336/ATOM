@@ -24,8 +24,10 @@ export const financeAppPackage: AppPackageManifest = {
   resources: ["financeDailySummary", "financeCategorySummary"],
   views: ["finance.analysis", "finance.bill-heatmap"],
   templates: ["finance.view", "finance.bill-heatmap-tag", "finance.bill-heatmap-link"],
+  actions: ["finance.view"],
   scripts: [
     { id: "register", path: "scripts/register.ts", kind: "register", description: "Registers the finance app package with core." },
+    { id: "actions", path: "actions.ts", kind: "utility", description: "Declares finance-owned user actions." },
     { id: "application-contract", path: "contract.ts", kind: "application-contract", description: "Owns finance application contract metadata and template bindings." },
     { id: "view", path: "views/finance-analysis.ts", kind: "view", description: "Renders finance analysis views." },
     { id: "bill-heatmap", path: "views/bill-heatmap.ts", kind: "view", description: "Renders parameterized bill heatmap views." }

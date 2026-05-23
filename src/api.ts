@@ -6,6 +6,7 @@ import type {
   AppPackageManifest,
   AppPackageTemplateRef
 } from "./apps/app-registry";
+import type { AppActionTemplate } from "./apps/app-action-helpers";
 import type {
   ContractDiagnosticsSnapshot,
   ContractResourceStatus,
@@ -43,6 +44,7 @@ export interface AtomExtensionAPI {
   registerContract(definition: ContractDefinition): () => void;
   registerApplicationContract(definition: LifeOSApplicationContractDefinition): () => void;
   registerAppPackage(definition: AppPackageManifest): () => void;
+  registerAppActions(appId: string, actions: AppActionTemplate[]): () => void;
   registerProjection(definition: ProjectionDefinition): () => void;
   registerView(name: string, renderer: LifeOSViewExtension, options?: LifeOSViewExtensionOptions): () => void;
   rebuildIndex(): Promise<void>;
@@ -62,6 +64,8 @@ export interface AtomAppPackageAPI {
   list(): AppPackageManifest[];
   get(id: string): AppPackageManifest | null;
   templates(appId?: string): AppPackageTemplateRef[];
+  actions(appId?: string): AppActionTemplate[];
+  findAction(id: string): AppActionTemplate | null;
   diagnostics(id?: string): AppPackageDiagnosticsSnapshot;
   queryPlans(appId?: string): AppContractQueryPlan[];
   graph(appId?: string): AppPackageGraph;
@@ -95,6 +99,7 @@ export function createAtomExtensionAPI(runtime: AtomRuntime): AtomExtensionAPI {
     registerContract: (definition) => runtime.registerContract(definition),
     registerApplicationContract: (definition) => runtime.registerApplicationContract(definition),
     registerAppPackage: (definition) => runtime.appPackages.registerPackage(definition),
+    registerAppActions: (appId, actions) => runtime.appPackages.registerActions(appId, actions),
     registerProjection: (definition) => runtime.registerProjection(definition),
     registerView: (name, renderer, options) => runtime.registerViewExtension(name, renderer, options),
     rebuildIndex: async () => {
@@ -113,6 +118,8 @@ function createAppPackageAPI(runtime: AtomRuntime): AtomAppPackageAPI {
     list: () => runtime.appPackages.list(),
     get: (id) => runtime.appPackages.get(id),
     templates: (appId) => runtime.appPackages.templates(appId),
+    actions: (appId) => runtime.appPackages.actions(appId),
+    findAction: (id) => runtime.appPackages.findAction(id),
     diagnostics: (id) => runtime.appPackages.diagnostics(id),
     queryPlans: (appId) => runtime.appPackages.queryPlans(appId),
     graph: (appId) => runtime.appPackages.graph(appId)
@@ -152,4 +159,3 @@ export type LifeOSExtensionAPI = AtomExtensionAPI;
 export type LifeOSApplicationContractAPI = AtomApplicationContractAPI;
 export type LifeOSAppPackageAPI = AtomAppPackageAPI;
 export const createLifeOSExtensionAPI = createAtomExtensionAPI;
-

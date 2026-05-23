@@ -5,7 +5,7 @@ import type {
   AppPackageManifest,
   AppPackageRegistry
 } from "./app-registry";
-import { appActionsForApp, getDefaultAppActionTemplates, type AppActionEndpoint, type AppActionTemplate } from "./app-actions";
+import type { AppActionEndpoint, AppActionTemplate } from "./app-actions";
 import { appActionEndpointLabel, summarizeAppActionWorkflow } from "./app-action-workflow";
 
 export interface AppGraphRendererOptions {
@@ -70,7 +70,7 @@ export function renderAppGraphOverview(container: HTMLElement, registry: AppPack
     renderGraphMetric(metrics, "原子", diagnostics.atomDefinitionCount);
     renderGraphMetric(metrics, "对象", diagnostics.objectDefinitionCount);
   } else {
-    renderGraphMetric(metrics, "动作", getDefaultAppActionTemplates().length);
+    renderGraphMetric(metrics, "动作", registry.actions().length);
   }
   renderGraphMetric(metrics, "警告", diagnostics.warningCount);
 
@@ -86,7 +86,7 @@ export function renderAppGraphOverview(container: HTMLElement, registry: AppPack
   const render = () => {
     list.empty();
     const query = state.query.trim().toLowerCase();
-    const visible = apps.filter((app) => appSearchText(app).includes(query));
+    const visible = apps.filter((app) => appSearchText(app, registry.actions(app.id)).includes(query));
     if (!visible.length) {
       renderGraphEmptyState(list, "未找到匹配的应用", "换一个应用名、标识或能力关键词再试。");
       return;
@@ -117,7 +117,7 @@ export function renderAppGraphOverview(container: HTMLElement, registry: AppPack
             : app.description
         });
         if (mode !== "simple") main.createDiv({ cls: "atom-app-overview-relation", text: app.relationGraph });
-        const actions = appActionsForApp(app.id);
+        const actions = registry.actions(app.id);
         if (actions.length) {
           const actionBar = main.createDiv({ cls: "atom-app-overview-actions" });
           for (const action of actions.slice(0, 3)) {
@@ -173,7 +173,7 @@ export function renderAppGraphExplorer(container: HTMLElement, registry: AppPack
     renderGraphMetric(metrics, "原子", registry.listAtoms().length);
     renderGraphMetric(metrics, "对象", registry.listObjects().length);
   } else {
-    renderGraphMetric(metrics, "动作", getDefaultAppActionTemplates().length);
+    renderGraphMetric(metrics, "动作", registry.actions().length);
   }
   renderGraphMetric(metrics, "警告", registry.diagnostics(focusAppId).warningCount);
 
@@ -314,8 +314,8 @@ function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selec
   const app = registry?.get(appId);
   if (node.kind === "app" || node.kind === "action") {
     const actions = node.kind === "action"
-      ? getDefaultAppActionTemplates().filter((action) => `action:${action.id}` === node.id)
-      : appActionsForApp(appId);
+      ? [registry?.findAction(node.id.slice("action:".length))].filter((action): action is AppActionTemplate => Boolean(action))
+      : registry?.actions(appId) ?? [];
     if (actions.length) {
       container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "可用动作" });
       const actionBar = container.createDiv({ cls: "atom-app-graph-action-list" });
@@ -333,7 +333,8 @@ function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selec
       if (selectedAction?.impactPath?.length) renderImpactPathSection(container, selectedAction.impactPath);
     }
   }
-  renderInspectorPackageContext(container, app, node);
+  const selectedAction = node.kind === "action" ? registry?.findAction(node.id.slice("action:".length)) ?? undefined : undefined;
+  renderInspectorPackageContext(container, app, node, selectedAction);
   const relatedEdges = layout.edges.filter((edge) => edge.from === node.id || edge.to === node.id);
   const inbound = relatedEdges.filter((edge) => edge.to === node.id).length;
   const outbound = relatedEdges.filter((edge) => edge.from === node.id).length;
@@ -359,11 +360,8 @@ function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selec
   }
 }
 
-function renderInspectorPackageContext(container: HTMLElement, app: AppPackageManifest | null | undefined, node: LayoutNode): void {
+function renderInspectorPackageContext(container: HTMLElement, app: AppPackageManifest | null | undefined, node: LayoutNode, selectedAction?: AppActionTemplate): void {
   if (!app) return;
-  const selectedAction = node.kind === "action"
-    ? getDefaultAppActionTemplates().find((action) => `action:${action.id}` === node.id)
-    : undefined;
   const templateRefs = selectedAction?.templateId
     ? [selectedAction.templateId, ...app.templates.filter((item) => item !== selectedAction.templateId)]
     : app.templates;
@@ -384,8 +382,7 @@ function renderInspectorPackageContext(container: HTMLElement, app: AppPackageMa
   }
 }
 
-function appSearchText(app: { id: string; title: string; description: string; relationGraph: string; atomRefs: string[]; objectRefs: string[]; contracts: string[]; resources: string[]; views: string[]; templates: string[]; docs: string[] }): string {
-  const actions = appActionsForApp(app.id);
+function appSearchText(app: { id: string; title: string; description: string; relationGraph: string; atomRefs: string[]; objectRefs: string[]; contracts: string[]; resources: string[]; views: string[]; templates: string[]; docs: string[] }, actions: AppActionTemplate[]): string {
   return [
     app.id,
     app.title,
@@ -507,7 +504,7 @@ function buildWorkflowGraph(registry: AppPackageRegistry, focusAppId: string): A
     });
     pushEdge(`object:${objectRef}`, `app:${app.id}`, "references-object", "identity");
   }
-  const actions = appActionsForApp(app.id);
+  const actions = registry.actions(app.id);
   const outputRefs = new Set<string>();
   for (const action of actions) {
     pushNode({

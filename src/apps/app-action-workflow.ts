@@ -60,6 +60,10 @@ export function actionMatchesInsertCategory(action: AppActionTemplate, category:
   return category === "fact" ? action.category === "record" : action.category === "view";
 }
 
+export function isDirectCreateAction(action: AppActionTemplate | null | undefined): boolean {
+  return action?.category === "object" && action.target === "new-note";
+}
+
 const DIRECT_CREATE_ACTION_IDS = new Set(["wallet.create", "person.create", "project.create", "task.create"]);
 
 export function isDirectCreateActionId(actionId: string): boolean {

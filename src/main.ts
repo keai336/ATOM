@@ -2,8 +2,6 @@ import { ItemView, MarkdownView, Modal, Notice, Plugin, Setting, WorkspaceLeaf }
 import { loadExternalAppPackages } from "./apps/external-loader";
 import {
   defaultAppActionValue,
-  findAppActionTemplate,
-  getDefaultAppActionTemplates,
   isAppActionFieldVisible,
   type AppActionField,
   type AppActionEndpoint,
@@ -14,7 +12,7 @@ import {
   actionMatchesInsertCategory,
   appActionEndpointLabel,
   describeTemplateInsertFlow,
-  isDirectCreateActionId,
+  isDirectCreateAction,
   summarizeAppActionWorkflow
 } from "./apps/app-action-workflow";
 import { AtomRuntime } from "./core/AtomRuntime";
@@ -303,7 +301,7 @@ export default class AtomPlugin extends Plugin {
   }
 
   openAppActionTemplate(actionId?: string, appId?: string): void {
-    const directCreate = actionId ? isDirectCreateActionId(actionId) : false;
+    const directCreate = actionId ? isDirectCreateAction(this.runtime.appPackages.findAction(actionId)) : false;
     new TemplateInsertModal(
       this,
       "app",
@@ -315,7 +313,7 @@ export default class AtomPlugin extends Plugin {
   }
 
   async insertRenderedAppAction(actionId: string, values: Record<string, unknown>): Promise<void> {
-    const action = findAppActionTemplate(actionId);
+    const action = this.runtime.appPackages.findAction(actionId);
     if (!action) throw new Error(`Unknown app action ${actionId}`);
     const currentPath = this.app.workspace.getActiveFile()?.path;
     const currentDate = currentDateString();
@@ -672,13 +670,11 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
     }
 
     if (!isCreate && this.selectedInsertCategory && !this.selectedActionId) {
-      if (this.selectedInsertCategory === "fact") {
-        this.selectedActionId = "wallet.bill";
-        this.mode = "app";
-      } else {
-        this.selectedActionId = "living-cost.view";
-        this.mode = "app";
-      }
+      const insertCategory = this.selectedInsertCategory;
+      const defaultAction = this.plugin.runtime.appPackages.actions()
+        .find((action) => actionMatchesInsertCategory(action, insertCategory) && action.target === "editor");
+      this.selectedActionId = defaultAction?.id ?? "";
+      this.mode = "app";
       this.params = {};
     }
 
@@ -760,9 +756,10 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
       titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: isCreate ? "配置与创建" : "配置与插入" });
     }
 
-    const directCreateSelected = isCreate && this.selectedActionId && isDirectCreateActionId(this.selectedActionId);
+    const selectedRegistryAction = this.selectedActionId ? this.plugin.runtime.appPackages.findAction(this.selectedActionId) : null;
+    const directCreateSelected = isCreate && isDirectCreateAction(selectedRegistryAction);
     if (directCreateSelected) {
-      const action = findAppActionTemplate(this.selectedActionId);
+      const action = selectedRegistryAction;
       if (!action) {
         flow.createDiv({ text: "没有匹配的动作。" });
         return;

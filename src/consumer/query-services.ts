@@ -114,7 +114,7 @@ function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
   return map;
 }
 
-function objectTargetValues(object: ObjectRecord): string[] {
+export function objectTargetValues(object: ObjectRecord): string[] {
   return [
     object.sourcePath,
     object.name,
@@ -123,7 +123,7 @@ function objectTargetValues(object: ObjectRecord): string[] {
   ];
 }
 
-function targetCandidates(values: string[]): Set<string> {
+export function targetCandidates(values: string[]): Set<string> {
   const candidates = new Set<string>();
   for (const value of values) {
     if (!value) continue;
@@ -140,7 +140,7 @@ function targetCandidates(values: string[]): Set<string> {
   return candidates;
 }
 
-function linkMatchesTargetSet(link: AtomLinkRecord, targets: Set<string>): boolean {
+export function linkMatchesTargetSet(link: AtomLinkRecord, targets: Set<string>): boolean {
   return [link.targetPath, link.targetName, link.alias]
     .filter((value): value is string => !!value)
     .some((value) => targets.has(normalizeTarget(value)) || targets.has(normalizeTarget(basenameWithoutMd(value))));

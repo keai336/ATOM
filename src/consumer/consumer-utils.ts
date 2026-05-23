@@ -1,6 +1,6 @@
 import type { IndexStore } from "../index/index-store";
-import type { AtomRecord, ExtensionRecord, LifeOSDataset, ObjectRecord, ProjectionRecord } from "../types";
-import { AtomQueryService, linkedAtomsForObject, linkedAtomsForTargets, ObjectQueryService, profileAtomsForObject } from "./query-services";
+import type { AtomLinkRecord, AtomRecord, ExtensionRecord, LifeOSDataset, ObjectRecord, ProjectionRecord } from "../types";
+import { AtomQueryService, linkedAtomsForObject, linkedAtomsForTargets, ObjectQueryService, profileAtomsForObject, objectTargetValues, targetCandidates, linkMatchesTargetSet } from "./query-services";
 
 export interface ObjectSelector {
   id?: string;
@@ -203,7 +203,30 @@ export async function activityDataset(
 export async function liveObjectSummaryDataset(store: IndexStore, namespace: string, objectType: string): Promise<LifeOSDataset<ProjectionRecord["payload"]>> {
   const objects = await store.queryObjects({ objectType });
   if (!objects.length) return projectionDataset(store, namespace);
-  const items = await Promise.all(objects.map((object) => liveObjectSummary(store, object)));
+
+  // 1. 启动全批量化数据库拉取 - 一次性并发获取全表数据
+  const [allAtoms, allLinks, allExtensions, allTags] = await Promise.all([
+    store.queryAtoms({}),
+    store.queryLinks({}),
+    store.queryExtensions({}),
+    store.queryTags({})
+  ]);
+
+  // 2. 内存建立极其高速的索引 Map
+  const atomsMap = new Map(allAtoms.map((atom) => [atom.atomId, atom]));
+  const extensionsByOwner = groupBy(allExtensions, (ext) => ext.ownerId);
+  const tagsByAtom = groupBy(allTags, (tag) => tag.atomId);
+
+  const preloadedData = {
+    allLinks,
+    atomsMap,
+    extensionsByOwner,
+    tagsByAtom
+  };
+
+  // 3. 对每个 object 映射，纯内存计算组装
+  const items = await Promise.all(objects.map((object) => liveObjectSummary(store, object, undefined, preloadedData)));
+
   return {
     kind: namespace,
     generatedAt: Date.now(),
@@ -212,12 +235,47 @@ export async function liveObjectSummaryDataset(store: IndexStore, namespace: str
   };
 }
 
-export async function liveObjectSummary(store: IndexStore, object: ObjectRecord, allAtoms?: AtomRecord[]): Promise<ProjectionRecord["payload"]> {
-  const atoms = await profileAtomsForObject(store, object, allAtoms);
-  const extensions = atoms.length ? await store.queryExtensions({ ownerType: "atom", ownerIds: atoms.map((atom) => atom.atomId) }) : [];
+export async function liveObjectSummary(
+  store: IndexStore,
+  object: ObjectRecord,
+  allAtoms?: AtomRecord[],
+  preloadedData?: {
+    allLinks: AtomLinkRecord[];
+    atomsMap: Map<string, AtomRecord>;
+    extensionsByOwner: Map<string, ExtensionRecord[]>;
+    tagsByAtom: Map<string, any[]>;
+  }
+): Promise<ProjectionRecord["payload"]> {
+  let atoms: AtomRecord[] = [];
+  let extensions: ExtensionRecord[] = [];
+  let config: Record<string, unknown> = {};
+  let tags: any[] = [];
+
+  if (preloadedData) {
+    // 纯内存高能计算，彻底消除 N+1 数据库事务
+    const targets = targetCandidates(objectTargetValues(object));
+    const matchedLinks = preloadedData.allLinks.filter((link) => link.role !== "source" && linkMatchesTargetSet(link, targets));
+    const atomIds = Array.from(new Set(matchedLinks.map((l) => l.atomId)));
+    atoms = atomIds.map((id) => preloadedData.atomsMap.get(id)).filter(Boolean) as AtomRecord[];
+
+    for (const atom of atoms) {
+      const atomExts = preloadedData.extensionsByOwner.get(atom.atomId) ?? [];
+      extensions.push(...atomExts);
+      const atomTags = preloadedData.tagsByAtom.get(atom.atomId) ?? [];
+      tags.push(...atomTags);
+    }
+
+    const objectExts = preloadedData.extensionsByOwner.get(object.objectId) ?? [];
+    config = objectExts[0]?.payload ?? {};
+  } else {
+    // 兼容原本的渐进式异步 I/O 查询
+    atoms = await profileAtomsForObject(store, object, allAtoms);
+    extensions = atoms.length ? await store.queryExtensions({ ownerType: "atom", ownerIds: atoms.map((atom) => atom.atomId) }) : [];
+    config = (await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }))[0]?.payload ?? {};
+    tags = atoms.length ? await store.queryTags({ atomIds: atoms.map((atom) => atom.atomId) }) : [];
+  }
+
   const walletExtensions = extensions.filter((extension) => extension.namespace === "wallet");
-  const config = (await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }))[0]?.payload ?? {};
-  const tags = atoms.length ? await store.queryTags({ atomIds: atoms.map((atom) => atom.atomId) }) : [];
   const atomIds = new Set(atoms.map((atom) => atom.atomId));
   const tagsByAtom = groupBy(tags.filter((tag) => atomIds.has(tag.atomId)), (tag) => tag.atomId);
   const atomsById = new Map(atoms.map((atom) => [atom.atomId, atom]));
@@ -229,7 +287,7 @@ export async function liveObjectSummary(store: IndexStore, object: ObjectRecord,
   const totalTime = eventAtoms.reduce((sum, atom) => sum + Number(atom.value.time ?? 0), 0);
   const emotionValues = eventAtoms.map((atom) => Number(atom.value.emotion ?? 0)).filter((value) => value !== 0);
   const averageEmotion = emotionValues.length ? emotionValues.reduce((sum, value) => sum + value, 0) / emotionValues.length : 0;
-  const creditLimit = Number(config.creditLimit ?? 0);
+  const creditLimit = Number(config.creditLimit ?? config["信用"] ?? 0);
   const projectFields = object.objectType === "project" ? {
     status: String(config.status ?? "未设置"),
     progress: finiteNumberOrNull(config.progress),

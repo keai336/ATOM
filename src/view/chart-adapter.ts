@@ -82,10 +82,24 @@ const liveCharts = new Set<ManagedChart>();
 let observerStarted = false;
 
 export class ChartAdapter {
+  static cleanOrphanedCharts(): void {
+    for (const chart of liveCharts) {
+      if (chart.canvas && !document.contains(chart.canvas)) {
+        try {
+          chart.destroy();
+        } catch (e) {
+          // Ignore
+        }
+        liveCharts.delete(chart);
+      }
+    }
+  }
+
   static createChart<TType extends keyof ChartTypeRegistry>(
     container: HTMLElement,
     config: ChartConfiguration<TType>
   ): Chart<TType> | null {
+    ChartAdapter.cleanOrphanedCharts();
     ChartAdapter.destroyChart(container);
     const canvas = container.createEl("canvas", { cls: "atom-chartjs-canvas" }) as HTMLCanvasElement;
     const context = typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
@@ -100,6 +114,7 @@ export class ChartAdapter {
     charts.set(container, chart);
     liveCharts.add(chart);
     startThemeObserver();
+    startGcInterval();
     return chart;
   }
 
@@ -220,4 +235,13 @@ export function colorWithAlpha(color: string, alpha: number): string {
   }
   if (value.startsWith("rgb(")) return value.replace(/^rgb\((.*)\)$/i, `rgba($1, ${alpha})`);
   return value;
+}
+
+let gcIntervalStarted = false;
+function startGcInterval(): void {
+  if (gcIntervalStarted || typeof setInterval === "undefined") return;
+  gcIntervalStarted = true;
+  setInterval(() => {
+    ChartAdapter.cleanOrphanedCharts();
+  }, 10000);
 }

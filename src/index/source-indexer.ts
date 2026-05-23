@@ -183,14 +183,22 @@ export class SourceIndexer {
 
   async reindexSourcePaths(paths: string[]): Promise<void> {
     if (!this.options.source || paths.length === 0) return;
-    this.trace("indexer", "reindexSourcePaths.start", { details: { paths: paths.length } });
-    for (const path of paths) {
+    const uniquePaths = [...new Set(paths)];
+    this.trace("indexer", "reindexSourcePaths.start", { details: { paths: uniquePaths.length } });
+    for (const path of uniquePaths) {
       this.queue.delete(path);
       this.clearScheduledFile(path);
     }
     this.syncQueueState();
-    const wanted = new Set(paths);
-    const files = this.options.source.listMarkdownFiles().filter((file) => wanted.has(file.path));
+    const wanted = new Set(uniquePaths);
+    const currentFiles = this.options.source.listMarkdownFiles();
+    const currentByPath = new Map(currentFiles.map((file) => [file.path, file]));
+    const files = currentFiles.filter((file) => wanted.has(file.path));
+    for (const path of uniquePaths) {
+      if (!currentByPath.has(path)) {
+        await this.deleteFile(path);
+      }
+    }
     this.queue.enqueueMany(files);
     this.syncQueueState();
     await this.drainQueue();
@@ -227,11 +235,17 @@ export class SourceIndexer {
               await this.indexSnapshot(item, currentFingerprint, previous);
               return;
             }
-            if (shouldSkipSourceFile(previous, item, currentFingerprint)) {
+            const liveFile = this.options.source?.statFile(item.path) ?? null;
+            if (!liveFile) {
+              await this.deleteFile(item.path);
+              this.trace("indexer", "skip.missing", { path: item.path });
+              return;
+            }
+            if (shouldSkipSourceFile(previous, liveFile, currentFingerprint)) {
               this.trace("indexer", "skip.stat", { path: item.path });
               return;
             }
-            const snapshot = await this.toSnapshot(item);
+            const snapshot = await this.toSnapshot(liveFile);
             const hash = await stableHash(markdownSnapshotIndexInput(snapshot));
             await this.indexSnapshot(snapshot, currentFingerprint, previous, hash);
           } catch (error) {

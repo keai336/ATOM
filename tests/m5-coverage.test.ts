@@ -343,6 +343,7 @@ aliases: [Wellness]
     assert.equal(snapshot.content, "");
     assert.deepEqual(snapshot.frontmatter, {});
     assert.deepEqual(snapshot.markdownMetadata?.listItems, []);
+    assert.equal(adapter.statFile("01 日记/Untitled.md"), null);
   });
 });
 

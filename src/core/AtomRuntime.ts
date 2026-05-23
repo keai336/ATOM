@@ -676,19 +676,24 @@ export class AtomRuntime {
       const paths = entries.map((entry) => entry.file.path);
       const startedAt = perfNow();
       this.recordTrace({ scope: "dirty", event: "flush.start", details: { reason, files: paths.length, mode: "foreground" } });
-      for (const path of paths) {
-        const snapshot = await this.source.readFile(path);
+      const liveFiles = this.resolveExistingDirtyFiles(paths);
+      for (const path of liveFiles.missingPaths) {
+        await this.indexer.deleteFile(path);
+      }
+      for (const file of liveFiles.files) {
+        const snapshot = await this.source.readFile(file.path);
         await this.indexer.reindexSnapshot(snapshot);
       }
       for (const path of paths) this.dirtySourceFiles.delete(path);
       this.telemetry["index.dirtyFiles"] = this.dirtySourceFiles.size;
       this.invalidateQueryCache(`dirty:${reason}`);
       this.telemetry["index.lazyFlushFiles"] = paths.length;
+      this.telemetry["index.lazyFlushDeletedFiles"] = liveFiles.missingPaths.length;
       this.telemetry["index.lazyFlushMs"] = elapsedMs(startedAt);
       this.telemetry["index.lazyFlushReason"] = reason;
       this.telemetry["index.lazyFlushCompletedAt"] = Date.now();
       this.scheduleIndexSnapshotWrite(`dirty:${reason}`);
-      this.recordTrace({ scope: "dirty", event: "flush.end", durationMs: elapsedMs(startedAt), details: { reason, files: paths.length, mode: "foreground" } });
+      this.recordTrace({ scope: "dirty", event: "flush.end", durationMs: elapsedMs(startedAt), details: { reason, files: paths.length, deleted: liveFiles.missingPaths.length, mode: "foreground" } });
       return;
     }
     if (this.lazyFlushTask) {
@@ -729,6 +734,17 @@ export class AtomRuntime {
     if (!scopePath) return [...this.dirtySourceFiles.values()].map((entry) => entry.file.path);
     const scoped = this.dirtySourceFiles.get(scopePath);
     return scoped ? [scoped.file.path] : [];
+  }
+
+  private resolveExistingDirtyFiles(paths: string[]): { files: SourceFileInfo[]; missingPaths: string[] } {
+    const files: SourceFileInfo[] = [];
+    const missingPaths: string[] = [];
+    for (const path of paths) {
+      const file = this.source.statFile(path);
+      if (file) files.push(file);
+      else missingPaths.push(path);
+    }
+    return { files, missingPaths };
   }
 
   private async handleDeletedFile(path: string, enqueueAfter: SourceFileInfo | null = null): Promise<void> {

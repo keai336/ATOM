@@ -14,7 +14,20 @@ export class ObsidianSourceAdapter implements SourceAdapter {
 
   async readFile(path: string): Promise<MarkdownFileSnapshot> {
     const file = this.findMarkdownFile(path);
-    if (!file) throw new Error(`Markdown file not found: ${path}`);
+    if (!file) {
+      const basename = path.split("/").pop()?.replace(/\.md$/i, "") ?? path;
+      return {
+        path,
+        basename,
+        stat: {
+          mtime: 0,
+          size: 0
+        },
+        content: "",
+        frontmatter: {},
+        markdownMetadata: emptyMetadataSnapshot()
+      };
+    }
     const content = await this.app.vault.cachedRead(file);
     const parsed = parseFrontmatter(content);
     const cache = this.app.metadataCache.getFileCache(file);

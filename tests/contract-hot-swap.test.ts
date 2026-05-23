@@ -168,6 +168,33 @@ describe("Contract hot-swap", () => {
     assert.equal(traceEvents.includes("indexer.debounce.flush"), true);
   });
 
+  it("deletes a stale queued source path instead of indexing an empty missing-file snapshot", async () => {
+    const store = new MemoryIndexStore();
+    await store.open();
+    const snapshot = snapshotFromMarkdown("journal/queued.md", "- Review MOOD:good\n  - 1, 1\n");
+    const source = new MissingTolerantSourceAdapter([snapshot]);
+    const indexer = new SourceIndexer({
+      source,
+      store,
+      parser: new MarkdownParserRuntime(),
+      contracts: new ContractRegistry(),
+      batchSize: 10,
+      getDiagnosticsBase: diagnosticsBase
+    });
+
+    await indexer.scanVault();
+    assert.equal((await store.getSourceFile(snapshot.path))?.status, "indexed");
+
+    const staleFile = source.listMarkdownFiles()[0];
+    source.removeSnapshot(snapshot.path);
+    source.readCount = 0;
+    indexer.enqueueFile(staleFile, 0);
+
+    await waitFor(async () => (await store.getSourceFile(snapshot.path))?.status === "deleted");
+    assert.equal(source.readCount, 0);
+    assert.equal((await store.queryAtoms({ sourcePath: snapshot.path })).length, 0);
+  });
+
   it("marks vault writes dirty and refreshes them lazily when background indexing is disabled", async () => {
     const snapshot = snapshotFromMarkdown("journal/2026-05-13.md", "- Review MOOD:good\n  - 1, 1\n");
     const source = new EventSourceAdapter([snapshot]);
@@ -192,6 +219,37 @@ describe("Contract hot-swap", () => {
     await runtime.ensureFresh("test-query");
     assert.equal((await runtime.store.getSourceFile(snapshot.path))?.status, "indexed");
     assert.equal(source.readCount, 1);
+
+    await runtime.stop();
+  });
+
+  it("deletes a dirty source file when it disappears before foreground refresh", async () => {
+    const snapshot = snapshotFromMarkdown("journal/disappears.md", "- [[钱包A]] 测试 #记账\n  - -1\n");
+    const source = new EventSourceAdapter([snapshot]);
+    const runtime = new AtomRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId: `dirty-disappears-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: "lifeos-apps"
+    });
+    runtime.source = source;
+
+    await runtime.start();
+    await runtime.rebuildAll();
+    assert.equal((await runtime.store.getSourceFile(snapshot.path))?.status, "indexed");
+
+    const file = source.listMarkdownFiles()[0];
+    source.emit({ type: "modify", file });
+    source.removeSnapshot(snapshot.path);
+    const readsBeforeRefresh = source.readCount;
+
+    await runtime.ensureFresh("dirty-missing-query");
+
+    assert.equal(source.readCount, readsBeforeRefresh);
+    assert.equal((await runtime.store.getSourceFile(snapshot.path))?.status, "deleted");
+    assert.equal((await runtime.store.queryAtoms({ sourcePath: snapshot.path })).length, 0);
 
     await runtime.stop();
   });
@@ -221,6 +279,35 @@ describe("Contract hot-swap", () => {
     await runtime.ensureFresh("wallet-view");
     assert.equal((await runtime.store.getSourceFile(billSnapshot.path))?.status, "indexed");
     assert.equal(source.readCount, 1);
+
+    await runtime.stop();
+  });
+
+  it("treats rename as old path deleted and new path indexed", async () => {
+    const oldSnapshot = snapshotFromMarkdown("journal/old-name.md", "- [[钱包A]] 旧路径 #记账\n  - -1\n");
+    const source = new EventSourceAdapter([oldSnapshot]);
+    const runtime = new AtomRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId: `rename-semantics-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: "lifeos-apps"
+    });
+    runtime.source = source;
+
+    await runtime.start();
+    await runtime.rebuildAll();
+
+    const renamedFile = source.renameSnapshot(oldSnapshot.path, "journal/new-name.md");
+    source.emit({ type: "rename", file: renamedFile, oldPath: oldSnapshot.path });
+    await waitFor(async () => runtime.debugSnapshot().dirtyPaths.includes(renamedFile.path));
+    await runtime.ensureFresh("rename-query");
+
+    assert.equal((await runtime.store.getSourceFile(oldSnapshot.path))?.status, "deleted");
+    assert.equal((await runtime.store.getSourceFile(renamedFile.path))?.status, "indexed");
+    assert.equal((await runtime.store.queryAtoms({ sourcePath: oldSnapshot.path })).length, 0);
+    assert.equal((await runtime.store.queryAtoms({ sourcePath: renamedFile.path })).length, 1);
 
     await runtime.stop();
   });
@@ -265,6 +352,41 @@ describe("Contract hot-swap", () => {
     const fresh = (await secondRuntime.store.queryAtoms({ atomType: "bill" }))[0];
     assert.equal(fresh?.value.amount, -10);
     assert.equal(secondSource.readCount, 1);
+
+    await secondRuntime.stop();
+  });
+
+  it("marks stored source files deleted during startup recovery when they no longer exist", async () => {
+    const vaultIndexId = `startup-delete-${Date.now()}`;
+    const initial = snapshotFromMarkdown("journal/removed-before-start.md", "- [[钱包A]] 测试 #记账\n  - -1\n");
+    const firstRuntime = new AtomRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: "lifeos-apps"
+    });
+    firstRuntime.source = new EventSourceAdapter([initial]);
+    await firstRuntime.start();
+    await firstRuntime.rebuildAll();
+    await firstRuntime.stop();
+
+    const secondRuntime = new AtomRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: "lifeos-apps"
+    });
+    secondRuntime.source = new EventSourceAdapter([]);
+
+    await secondRuntime.start();
+
+    assert.equal((await secondRuntime.store.getSourceFile(initial.path))?.status, "deleted");
+    assert.equal(secondRuntime.debugSnapshot().telemetry["index.startupRecoveredDeletedFiles"], 1);
+    assert.equal((await secondRuntime.store.queryAtoms({ sourcePath: initial.path })).length, 0);
 
     await secondRuntime.stop();
   });
@@ -658,6 +780,45 @@ class MemorySnapshotAdapter {
   }
 }
 
+class MissingTolerantSourceAdapter implements SourceAdapter {
+  private readonly snapshots: Map<string, MarkdownFileSnapshot>;
+  readCount = 0;
+
+  constructor(snapshots: MarkdownFileSnapshot[]) {
+    this.snapshots = new Map(snapshots.map((snapshot) => [snapshot.path, snapshot]));
+  }
+
+  removeSnapshot(path: string): void {
+    this.snapshots.delete(path);
+  }
+
+  listMarkdownFiles(): SourceFileInfo[] {
+    return [...this.snapshots.values()].map((snapshot) => ({
+      path: snapshot.path,
+      basename: snapshot.basename,
+      extension: "md",
+      stat: snapshot.stat
+    }));
+  }
+
+  async readFile(path: string): Promise<MarkdownFileSnapshot> {
+    this.readCount += 1;
+    return this.snapshots.get(path) ?? snapshotFromMarkdown(path, "");
+  }
+
+  statFile(path: string): SourceFileInfo | null {
+    return this.listMarkdownFiles().find((file) => file.path === path) ?? null;
+  }
+
+  getCurrentFile(): SourceFileInfo | null {
+    return this.listMarkdownFiles()[0] ?? null;
+  }
+
+  onVaultEvent(_callback: (event: VaultEvent) => void): () => void {
+    return () => {};
+  }
+}
+
 class EventSourceAdapter implements SourceAdapter {
   private readonly snapshots: Map<string, MarkdownFileSnapshot>;
   private callback: ((event: VaultEvent) => void) | null = null;
@@ -670,6 +831,27 @@ class EventSourceAdapter implements SourceAdapter {
 
   emit(event: VaultEvent): void {
     this.callback?.(event);
+  }
+
+  removeSnapshot(path: string): void {
+    this.snapshots.delete(path);
+  }
+
+  renameSnapshot(path: string, newPath: string): SourceFileInfo {
+    const snapshot = this.snapshots.get(path);
+    if (!snapshot) throw new Error(`Missing test snapshot: ${path}`);
+    const renamed = snapshotFromMarkdown(newPath, snapshot.content);
+    this.snapshots.delete(path);
+    this.snapshots.set(newPath, {
+      ...renamed,
+      stat: {
+        mtime: snapshot.stat.mtime + 1,
+        size: renamed.stat.size
+      }
+    });
+    const file = this.statFile(newPath);
+    if (!file) throw new Error(`Missing renamed test snapshot: ${newPath}`);
+    return file;
   }
 
   listMarkdownFiles(): SourceFileInfo[] {

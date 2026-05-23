@@ -9,7 +9,7 @@ import { RuntimeTraceBuffer } from "../debug/runtime-trace";
 import { diagnosticsSnapshot } from "../diagnostics";
 import type { IndexStore } from "../index/index-store";
 import { CachedIndexStore } from "../index/cached-index-store";
-import { INDEX_SNAPSHOT_MANIFEST_PATH, IndexSnapshotService, snapshotAdapterFromDataAdapter, type IndexSnapshotComparison, type IndexSnapshotDiagnostics } from "../index/index-snapshot";
+import { INDEX_SNAPSHOT_MANIFEST_PATH, IndexSnapshotService, snapshotAdapterFromDataAdapter, type IndexSnapshotDiagnostics } from "../index/index-snapshot";
 import { SourceIndexer, type IndexerQueueState, type IndexStatusListener } from "../index/source-indexer";
 import { MarkdownParserRuntime } from "../parser/markdown-parser";
 import { createDefaultAtomRegistry, createDefaultObjectRegistry, type AtomTypeDefinition, type ObjectTypeDefinition } from "../parser/registries";
@@ -17,6 +17,7 @@ import { createIndexStore } from "../index/store-factory";
 import { createDefaultProjectionRegistry } from "../projection/builtin-projections";
 import { ProjectionEngine, type ProjectionDefinition, type ProjectionRegistry } from "../projection/projection-engine";
 import { DirtySourceTracker, type DirtySourceSelectionOptions } from "./runtime/DirtySourceTracker";
+import { IndexSnapshotManager } from "./runtime/IndexSnapshotManager";
 import { ObsidianSourceAdapter } from "../source/ObsidianSourceAdapter";
 import type { SourceAdapter, SourceFileInfo, VaultEvent } from "../source/SourceAdapter";
 import type { DiagnosticTraceEvent, DiagnosticsSnapshot, SourceFileRecord } from "../types";
@@ -69,11 +70,7 @@ export class AtomRuntime {
   private readonly dirtySources = new DirtySourceTracker(AtomRuntime.LAZY_BACKGROUND_FLUSH_MS);
   private lazyFlushTask: Promise<void> | null = null;
   private projectionMaintenanceTask: Promise<void> | null = null;
-  private snapshotService!: IndexSnapshotService;
-  private latestSnapshotDiagnostics: IndexSnapshotDiagnostics | null = null;
-  private latestSnapshotComparison: IndexSnapshotComparison | null = null;
-  private snapshotWriteTimer: ReturnType<typeof setTimeout> | null = null;
-  private snapshotWriteTask: Promise<void> | null = null;
+  private snapshotManager: IndexSnapshotManager | null = null;
 
   constructor(
     private readonly app: App,
@@ -97,11 +94,17 @@ export class AtomRuntime {
     this.store = created.store;
     this.storeBackend = created.backend;
     this.cachedStore = new CachedIndexStore(this.store, () => this.queryGeneration);
-    this.snapshotService = new IndexSnapshotService(
-      snapshotAdapterFromDataAdapter(this.app.vault?.adapter),
-      this.settings.vaultIndexId,
-      () => this.contractRegistry.fingerprint()
-    );
+    this.snapshotManager = new IndexSnapshotManager({
+      service: new IndexSnapshotService(
+        snapshotAdapterFromDataAdapter(this.app.vault?.adapter),
+        this.settings.vaultIndexId,
+        () => this.contractRegistry.fingerprint()
+      ),
+      getStore: () => this.store,
+      listCurrentFiles: () => this.source.listMarkdownFiles(),
+      telemetry: this.telemetry,
+      trace: (entry) => this.recordTrace(entry)
+    });
     this.consumers = new LifeOSConsumers(this.cachedStore);
     this.projectionEngine = new ProjectionEngine(this.store, this.projectionRegistry);
     this.indexer = new SourceIndexer({
@@ -181,13 +184,10 @@ export class AtomRuntime {
     this.unregisterContractChanges?.();
     this.unregisterContractChanges = null;
     this.dirtySources.cancelLazyFlush();
-    if (this.snapshotWriteTimer) {
-      clearTimeout(this.snapshotWriteTimer);
-      this.snapshotWriteTimer = null;
-    }
+    this.snapshotManager?.cancelScheduledWrite();
     await Promise.allSettled([...this.contractChangeTasks, ...this.registryRebuildTasks]);
     if (this.lazyFlushTask) await this.lazyFlushTask.catch(() => undefined);
-    if (this.snapshotWriteTask) await this.snapshotWriteTask.catch(() => undefined);
+    await this.snapshotManager?.waitForPendingWrite();
     await this.store?.close();
     this.started = false;
   }
@@ -258,21 +258,7 @@ export class AtomRuntime {
 
   async exportIndexSnapshotManifest(reason = "manual"): Promise<boolean> {
     if (!this.started) await this.start();
-    const manifest = await this.snapshotService.exportManifest(this.store, reason);
-    this.latestSnapshotDiagnostics = await this.snapshotService.diagnostics();
-    this.latestSnapshotComparison = this.snapshotService.compare(manifest, this.source.listMarkdownFiles());
-    this.telemetry["index.snapshotExists"] = !!manifest;
-    this.telemetry["index.snapshotLastWriteAt"] = Date.now();
-    this.telemetry["index.snapshotFileCount"] = manifest?.files.length ?? 0;
-    this.recordTrace({
-      scope: "snapshot",
-      event: "export",
-      details: {
-        reason,
-        files: manifest?.files.length ?? 0
-      }
-    });
-    return !!manifest;
+    return this.snapshotManager?.exportManifest(reason) ?? false;
   }
 
   async ensureFresh(reason = "query", options: DirtySourceSelectionOptions = {}): Promise<void> {
@@ -327,14 +313,14 @@ export class AtomRuntime {
       applicationPackages: this.appPackages.diagnostics(),
       storeBackend: this.storeBackend,
       indexSnapshot: await this.indexSnapshotDiagnostics(),
-      indexSnapshotComparison: this.latestSnapshotComparison ?? undefined,
+      indexSnapshotComparison: this.snapshotManager?.latestComparison() ?? undefined,
       telemetry: { ...this.telemetry },
       debugTrace: this.trace.snapshot(80)
     });
   }
 
   async indexSnapshotDiagnostics(): Promise<IndexSnapshotDiagnostics> {
-    if (!this.snapshotService) {
+    if (!this.snapshotManager) {
       return {
         path: INDEX_SNAPSHOT_MANIFEST_PATH,
         exists: false,
@@ -342,8 +328,7 @@ export class AtomRuntime {
         reason: "runtime-not-started"
       };
     }
-    this.latestSnapshotDiagnostics = await this.snapshotService.diagnostics();
-    return this.latestSnapshotDiagnostics;
+    return this.snapshotManager.diagnostics();
   }
 
   async compareLegacy() {
@@ -471,7 +456,7 @@ export class AtomRuntime {
     const hasIndexedFiles = storedFiles.some((file) => file.status === "indexed");
     await this.refreshIndexSnapshotState(currentFiles);
     if (!hasIndexedFiles) {
-      if (this.latestSnapshotDiagnostics?.exists) {
+      if (this.snapshotManager?.latestDiagnostics()?.exists) {
         for (const file of currentFiles) this.markSourceDirty(file, "startup-snapshot-db-empty");
         this.telemetry["index.startupRecoveredDirtyFiles"] = currentFiles.length;
         this.telemetry["index.startupRecoveredDeletedFiles"] = 0;
@@ -577,65 +562,11 @@ export class AtomRuntime {
   }
 
   private scheduleIndexSnapshotWrite(reason: string): void {
-    if (!this.snapshotService) return;
-    if (this.snapshotWriteTimer) clearTimeout(this.snapshotWriteTimer);
-    this.snapshotWriteTimer = setTimeout(() => {
-      this.snapshotWriteTimer = null;
-      this.snapshotWriteTask = (async () => {
-        const startedAt = perfNow();
-        try {
-          const manifest = await this.snapshotService.exportManifest(this.store, reason);
-          this.latestSnapshotDiagnostics = await this.snapshotService.diagnostics();
-          this.latestSnapshotComparison = this.snapshotService.compare(manifest, this.source.listMarkdownFiles());
-          this.telemetry["index.snapshotExists"] = !!manifest;
-          this.telemetry["index.snapshotFileCount"] = manifest?.files.length ?? 0;
-          this.telemetry["index.snapshotWriteMs"] = elapsedMs(startedAt);
-          this.telemetry["index.snapshotLastWriteAt"] = Date.now();
-          this.telemetry["index.snapshotLastReason"] = reason;
-          this.recordTrace({
-            scope: "snapshot",
-            event: "write.end",
-            durationMs: elapsedMs(startedAt),
-            details: { reason, files: manifest?.files.length ?? 0 }
-          });
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          this.telemetry["index.snapshotWriteError"] = message;
-          this.recordTrace({ scope: "snapshot", event: "write.error", details: { reason, message } });
-        }
-      })().finally(() => {
-        this.snapshotWriteTask = null;
-      });
-    }, 1500);
-    this.recordTrace({ scope: "snapshot", event: "write.scheduled", details: { reason, delayMs: 1500 } });
+    this.snapshotManager?.scheduleWrite(reason);
   }
 
   private async refreshIndexSnapshotState(currentFiles = this.source.listMarkdownFiles()): Promise<void> {
-    if (!this.snapshotService) return;
-    const manifest = await this.snapshotService.readManifest().catch((error) => {
-      this.telemetry["index.snapshotReadError"] = error instanceof Error ? error.message : String(error);
-      return null;
-    });
-    this.latestSnapshotDiagnostics = await this.snapshotService.diagnostics();
-    this.latestSnapshotComparison = this.snapshotService.compare(manifest, currentFiles);
-    this.telemetry["index.snapshotExists"] = this.latestSnapshotDiagnostics.exists;
-    this.telemetry["index.snapshotCompatible"] = this.latestSnapshotDiagnostics.compatible;
-    this.telemetry["index.snapshotChangedFiles"] = this.latestSnapshotComparison.changed;
-    this.telemetry["index.snapshotDeletedFiles"] = this.latestSnapshotComparison.deleted;
-    this.telemetry["index.snapshotAddedFiles"] = this.latestSnapshotComparison.added;
-    this.telemetry["index.snapshotChangedRatio"] = this.latestSnapshotComparison.changedRatio;
-    this.recordTrace({
-      scope: "snapshot",
-      event: "compare",
-      details: {
-        exists: this.latestSnapshotDiagnostics.exists,
-        compatible: this.latestSnapshotDiagnostics.compatible,
-        changed: this.latestSnapshotComparison.changed,
-        deleted: this.latestSnapshotComparison.deleted,
-        added: this.latestSnapshotComparison.added,
-        changedRatio: this.latestSnapshotComparison.changedRatio
-      }
-    });
+    await this.snapshotManager?.refreshState(currentFiles);
   }
 
   private clearDirtySourceFile(path: string): void {

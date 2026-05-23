@@ -1,3 +1,30 @@
+:root {
+  /* HSL 颜色设计变量系统 */
+  --atom-cyan-h: 190;
+  --atom-cyan-s: 90%;
+  --atom-cyan-l: 45%;
+  
+  --atom-green-h: 134;
+  --atom-green-s: 60%;
+  --atom-green-l: 40%;
+  
+  --atom-orange-h: 32;
+  --atom-orange-s: 85%;
+  --atom-orange-l: 50%;
+  
+  --atom-purple-h: 270;
+  --atom-purple-s: 75%;
+  --atom-purple-l: 50%;
+
+  --atom-color-cyan: hsl(var(--atom-cyan-h), var(--atom-cyan-s), var(--atom-cyan-l));
+  --atom-color-green: hsl(var(--atom-green-h), var(--atom-green-s), var(--atom-green-l));
+  --atom-color-orange: hsl(var(--atom-orange-h), var(--atom-orange-s), var(--atom-orange-l));
+  --atom-color-purple: hsl(var(--atom-purple-h), var(--atom-purple-s), var(--atom-purple-l));
+
+  /* 通用过渡变量 */
+  --atom-transition-bezier: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .atom-diagnostics {
   display: grid;
   gap: 12px;
@@ -3679,8 +3706,8 @@
   gap: 10px;
 }
 
-.atom-quick-action-back-btn:hover {
-  color: var(--interactive-accent) !important;
+.atom-topology-viewport .atom-quick-action-back-btn:hover {
+  color: var(--interactive-accent);
   text-shadow: 0 0 4px rgba(var(--interactive-accent-rgb), 0.3);
 }
 
@@ -3726,7 +3753,7 @@
   font-size: 0.85em;
   font-weight: 600;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  transition: all 0.3s var(--atom-transition-bezier);
   backdrop-filter: blur(8px);
 }
 
@@ -3794,9 +3821,9 @@
 }
 
 /* 雷达拓扑卡片 - 默认绝对定位、折叠态与超凡 Expo out 飞移 */
-.atom-topology-card {
-  position: absolute !important;
-  transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1) !important;
+.atom-topology-viewport .atom-topology-card {
+  position: absolute;
+  transition: all 0.6s var(--atom-transition-bezier);
   transform-origin: center center;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04), 0 2px 4px rgba(0, 0, 0, 0.02);
   border-radius: 8px;
@@ -3804,6 +3831,9 @@
   overflow: hidden;
   backdrop-filter: blur(8px);
   will-change: left, top, transform, opacity, max-height, padding;
+  opacity: 1;
+  transform: scale(1);
+  z-index: 2;
 }
 
 /* 卡片内部的细节容器 - 默认高度折合隐藏 */
@@ -3811,18 +3841,18 @@
   max-height: 0;
   opacity: 0;
   overflow: hidden;
-  transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.5s var(--atom-transition-bezier);
   margin-top: 0;
   border-top: 1px dashed transparent;
   padding-top: 0;
 }
 
 /* === 悬浮随动抽屉展开效果 (Hover to Expand Details) === */
-.atom-topology-card:hover:not(.is-minimised) {
+.atom-topology-viewport .atom-topology-card:hover:not(.is-minimised) {
   padding: 12px 14px 14px;
 }
 
-.atom-topology-card:hover:not(.is-minimised) .atom-topology-card-details {
+.atom-topology-viewport .atom-topology-card:hover:not(.is-minimised) .atom-topology-card-details {
   max-height: 300px;
   opacity: 1;
   margin-top: 10px;
@@ -3831,51 +3861,51 @@
 }
 
 /* === 聚焦态：中心卡片完全展开并高亮发光 === */
-.atom-topology-card.is-focused-center {
-  opacity: 1 !important;
-  filter: none !important;
-  z-index: 50 !important;
-  transform: scale(1.06) !important;
-  padding: 14px !important;
+.atom-topology-viewport .atom-topology-card.is-focused-center {
+  opacity: 1;
+  filter: none;
+  z-index: 50;
+  transform: scale(1.06);
+  padding: 14px;
 }
 
-.atom-topology-card.is-focused-center .atom-topology-card-details {
-  max-height: 320px !important;
-  opacity: 1 !important;
-  margin-top: 12px !important;
-  border-top-color: var(--background-modifier-border) !important;
-  padding-top: 10px !important;
+.atom-topology-viewport .atom-topology-card.is-focused-center .atom-topology-card-details {
+  max-height: 320px;
+  opacity: 1;
+  margin-top: 12px;
+  border-top-color: var(--background-modifier-border);
+  padding-top: 10px;
 }
 
 /* === 关联高亮态：关联卡片依然保持高亮，支持悬停展开 === */
-.atom-topology-card.is-linked-highlight {
-  opacity: 1 !important;
-  filter: none !important;
-  z-index: 40 !important;
+.atom-topology-viewport .atom-topology-card.is-linked-highlight {
+  opacity: 1;
+  filter: none;
+  z-index: 40;
 }
 
 /* === 微缩态：其余卡片 Dock 微缩 === */
-.atom-topology-card.is-minimised {
-  opacity: 0.2 !important;
-  filter: blur(0.5px) grayscale(30%) !important;
-  z-index: 15 !important;
-  transform: scale(0.8) !important;
-  pointer-events: auto !important;
+.atom-topology-viewport .atom-topology-card.is-minimised {
+  opacity: 0.2;
+  filter: blur(0.5px) grayscale(30%);
+  z-index: 15;
+  transform: scale(0.8);
+  pointer-events: auto;
 }
 
 /* 微缩卡片悬停时顺滑浮起展示，不展开详情以维持清爽 */
-.atom-topology-card.is-minimised:hover {
-  opacity: 0.85 !important;
-  filter: none !important;
-  z-index: 45 !important;
-  transform: translateY(-12px) scale(0.96) !important;
+.atom-topology-viewport .atom-topology-card.is-minimised:hover {
+  opacity: 0.85;
+  filter: none;
+  z-index: 45;
+  transform: translateY(-12px) scale(0.96);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
 }
 
 /* === 景深模糊：聚焦态下非关联元素进行深度消噪 === */
 .atom-topology-viewport.has-active-link .atom-topology-card:not(.is-linked-highlight):not(.is-focused-center) {
-  opacity: 0.12 !important;
-  filter: blur(2px) grayscale(50%) !important;
+  opacity: 0.12;
+  filter: blur(2px) grayscale(50%);
   pointer-events: none;
 }
 
@@ -3884,87 +3914,87 @@
    ========================================================================== */
 
 /* 1. 原子类型 (Atom) - 冰蓝色系 (Cyan) */
-.atom-topology-card.is-atom {
+.atom-topology-viewport .atom-topology-card.is-atom {
   width: 220px;
   border: 1px solid rgba(0, 180, 216, 0.35);
   background: color-mix(in srgb, var(--background-primary-alt) 93%, rgba(0, 180, 216, 0.07));
 }
 
-.atom-topology-card.is-atom .atom-topology-card-header {
-  color: #00b4d8;
+.atom-topology-viewport .atom-topology-card.is-atom .atom-topology-card-header {
+  color: var(--atom-color-cyan);
 }
 
-.atom-topology-card.is-atom:hover:not(.is-minimised) {
-  border-color: #00b4d8;
+.atom-topology-viewport .atom-topology-card.is-atom:hover:not(.is-minimised) {
+  border-color: var(--atom-color-cyan);
   box-shadow: 0 8px 24px rgba(0, 180, 216, 0.18);
 }
 
-.atom-topology-card.is-atom.is-focused-center {
-  border-color: #00b4d8 !important;
-  box-shadow: 0 20px 45px rgba(0, 100, 200, 0.18), 0 0 28px rgba(0, 180, 216, 0.32) !important;
+.atom-topology-viewport .atom-topology-card.is-atom.is-focused-center {
+  border-color: var(--atom-color-cyan);
+  box-shadow: 0 20px 45px rgba(0, 100, 200, 0.18), 0 0 28px rgba(0, 180, 216, 0.32);
 }
 
 /* 2. 实体类型 (Object) - 翡翠绿系 (Emerald Green) */
-.atom-topology-card.is-object {
+.atom-topology-viewport .atom-topology-card.is-object {
   width: 220px;
   border: 1px solid rgba(40, 167, 69, 0.35);
   background: color-mix(in srgb, var(--background-primary-alt) 93%, rgba(40, 167, 69, 0.07));
 }
 
-.atom-topology-card.is-object .atom-topology-card-header {
-  color: #28a745;
+.atom-topology-viewport .atom-topology-card.is-object .atom-topology-card-header {
+  color: var(--atom-color-green);
 }
 
-.atom-topology-card.is-object:hover:not(.is-minimised) {
-  border-color: #28a745;
+.atom-topology-viewport .atom-topology-card.is-object:hover:not(.is-minimised) {
+  border-color: var(--atom-color-green);
   box-shadow: 0 8px 24px rgba(40, 167, 69, 0.18);
 }
 
-.atom-topology-card.is-object.is-focused-center {
-  border-color: #28a745 !important;
-  box-shadow: 0 20px 45px rgba(20, 120, 50, 0.18), 0 0 28px rgba(40, 167, 69, 0.32) !important;
+.atom-topology-viewport .atom-topology-card.is-object.is-focused-center {
+  border-color: var(--atom-color-green);
+  box-shadow: 0 20px 45px rgba(20, 120, 50, 0.18), 0 0 28px rgba(40, 167, 69, 0.32);
 }
 
 /* 3. 架构契约 (Contract) - 琥珀橙系 (Amber/Orange) */
-.atom-topology-card.is-contract {
+.atom-topology-viewport .atom-topology-card.is-contract {
   width: 280px;
   border: 1px solid rgba(229, 138, 35, 0.4);
   background: color-mix(in srgb, var(--background-primary-alt) 91%, rgba(229, 138, 35, 0.09));
 }
 
-.atom-topology-card.is-contract .atom-topology-card-header {
-  color: #e58a23;
+.atom-topology-viewport .atom-topology-card.is-contract .atom-topology-card-header {
+  color: var(--atom-color-orange);
 }
 
-.atom-topology-card.is-contract:hover:not(.is-minimised) {
-  border-color: #e58a23;
+.atom-topology-viewport .atom-topology-card.is-contract:hover:not(.is-minimised) {
+  border-color: var(--atom-color-orange);
   box-shadow: 0 8px 24px rgba(229, 138, 35, 0.2);
 }
 
-.atom-topology-card.is-contract.is-focused-center {
-  border-color: #e58a23 !important;
-  box-shadow: 0 20px 45px rgba(150, 80, 10, 0.18), 0 0 28px rgba(229, 138, 35, 0.35) !important;
+.atom-topology-viewport .atom-topology-card.is-contract.is-focused-center {
+  border-color: var(--atom-color-orange);
+  box-shadow: 0 20px 45px rgba(150, 80, 10, 0.18), 0 0 28px rgba(229, 138, 35, 0.35);
 }
 
 /* 4. 交付应用 (App) - 科幻紫系 (Purple) */
-.atom-topology-card.is-app {
+.atom-topology-viewport .atom-topology-card.is-app {
   width: 220px;
   border: 1px solid rgba(138, 43, 226, 0.35);
   background: color-mix(in srgb, var(--background-primary-alt) 93%, rgba(138, 43, 226, 0.07));
 }
 
-.atom-topology-card.is-app .atom-topology-card-header {
-  color: #8a2be2;
+.atom-topology-viewport .atom-topology-card.is-app .atom-topology-card-header {
+  color: var(--atom-color-purple);
 }
 
-.atom-topology-card.is-app:hover:not(.is-minimised) {
-  border-color: #8a2be2;
+.atom-topology-viewport .atom-topology-card.is-app:hover:not(.is-minimised) {
+  border-color: var(--atom-color-purple);
   box-shadow: 0 8px 24px rgba(138, 43, 226, 0.18);
 }
 
-.atom-topology-card.is-app.is-focused-center {
-  border-color: #8a2be2 !important;
-  box-shadow: 0 20px 45px rgba(80, 20, 150, 0.18), 0 0 28px rgba(138, 43, 226, 0.32) !important;
+.atom-topology-viewport .atom-topology-card.is-app.is-focused-center {
+  border-color: var(--atom-color-purple);
+  box-shadow: 0 20px 45px rgba(80, 20, 150, 0.18), 0 0 28px rgba(138, 43, 226, 0.32);
 }
 
 /* === SVG 跑马灯粒子流光连线动效 === */
@@ -3990,7 +4020,7 @@
   }
   50% {
     box-shadow: 0 20px 45px rgba(229, 138, 35, 0.22), 0 0 28px 8px rgba(229, 138, 35, 0.42);
-    border-color: #e58a23;
+    border-color: var(--atom-color-orange);
   }
   100% {
     box-shadow: 0 4px 12px rgba(229, 138, 35, 0.08), 0 0 0 0px rgba(229, 138, 35, 0.2);
@@ -3998,19 +4028,19 @@
 }
 
 /* 钱包契约的专属大呼吸灯 */
-.atom-topology-card.is-highlighted-wallet {
-  border-color: #e58a23 !important;
+.atom-topology-viewport .atom-topology-card.is-highlighted-wallet {
+  border-color: var(--atom-color-orange);
 }
 
-.atom-topology-card.is-focused-center.is-highlighted-wallet {
-  border-color: #e58a23 !important;
-  animation: orange-pulse-premium 2.2s infinite ease-in-out !important;
-  transform: scale(1.08) !important;
+.atom-topology-viewport .atom-topology-card.is-focused-center.is-highlighted-wallet {
+  border-color: var(--atom-color-orange);
+  animation: orange-pulse-premium 2.2s infinite ease-in-out;
+  transform: scale(1.08);
 }
 
-.atom-topology-card.is-linked-highlight.is-highlighted-wallet {
-  border-color: #e58a23 !important;
-  animation: orange-pulse-premium 2.8s infinite ease-in-out !important;
+.atom-topology-viewport .atom-topology-card.is-linked-highlight.is-highlighted-wallet {
+  border-color: var(--atom-color-orange);
+  animation: orange-pulse-premium 2.8s infinite ease-in-out;
 }
 
 

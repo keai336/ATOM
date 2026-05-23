@@ -8,6 +8,7 @@ import {
 import { renderAppGraphExplorer, renderAppGraphOverview } from "../src/apps/app-graph-renderer";
 import { createDefaultApplicationContractRegistry } from "../src/contracts/application-contracts";
 import { createDefaultAtomRegistry, createDefaultObjectRegistry } from "../src/parser/registries";
+import { FakeElement, findByAttr, findByTag } from "./test-utils";
 
 describe("app graph renderer", () => {
   it("renders app overview cards and opens the selected app", () => {
@@ -154,103 +155,3 @@ describe("app graph renderer", () => {
   });
 });
 
-function findByAttr(root: FakeElement, name: string, value: string): FakeElement | null {
-  if (root.attrs[name] === value) return root;
-  for (const child of root.children) {
-    const match = findByAttr(child, name, value);
-    if (match) return match;
-  }
-  return null;
-}
-
-function findByTag(root: FakeElement, tag: string): FakeElement | null {
-  if (root.tag === tag) return root;
-  for (const child of root.children) {
-    const match = findByTag(child, tag);
-    if (match) return match;
-  }
-  return null;
-}
-
-class FakeElement {
-  readonly children: FakeElement[] = [];
-  readonly attrs: Record<string, string> = {};
-  readonly classes = new Set<string>();
-  readonly style: Record<string, string> = {};
-  readonly options: string[] = [];
-  value = "";
-  private listeners = new Map<string, Array<() => void>>();
-  private textValue = "";
-
-  constructor(readonly tag: string) {}
-
-  createDiv(options?: string | { cls?: string; text?: string }): FakeElement {
-    return this.createEl("div", typeof options === "string" ? { cls: options } : options);
-  }
-
-  createEl(tag: string, options?: { cls?: string; text?: string; attr?: Record<string, string> }): FakeElement {
-    const child = new FakeElement(tag);
-    if (options?.cls) child.addClass(options.cls);
-    if (options?.text) child.setText(options.text);
-    if (options?.attr) {
-      for (const [key, value] of Object.entries(options.attr)) child.setAttribute(key, value);
-    }
-    this.children.push(child);
-    if (tag === "option" && options?.text) this.options.push(options.text);
-    return child;
-  }
-
-  appendChild(child: FakeElement): FakeElement {
-    this.children.push(child);
-    return child;
-  }
-
-  empty(): void {
-    this.children.length = 0;
-    this.textValue = "";
-  }
-
-  addClass(cls: string): void {
-    for (const item of cls.split(/\s+/).filter(Boolean)) this.classes.add(item);
-  }
-
-  toggleClass(cls: string, active: boolean): void {
-    if (active) this.addClass(cls);
-    else this.classes.delete(cls);
-  }
-
-  setAttribute(name: string, value: string): void {
-    this.attrs[name] = value;
-    if (name === "value") this.value = value;
-  }
-
-  getAttribute(name: string): string | null {
-    return this.attrs[name] ?? null;
-  }
-
-  addEventListener(event: string, listener: () => void): void {
-    this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener]);
-  }
-
-  dispatch(event: string): void {
-    for (const listener of this.listeners.get(event) ?? []) listener();
-  }
-
-  click(): void {
-    for (const listener of this.listeners.get("click") ?? []) listener();
-  }
-
-  setText(text: string): void {
-    this.textValue = text;
-  }
-
-  text(): string {
-    return [
-      this.tag,
-      ...this.classes,
-      ...Object.entries(this.attrs).flatMap(([key, value]) => [key, value]),
-      this.textValue,
-      ...this.children.map((child) => child.text())
-    ].join(" ");
-  }
-}

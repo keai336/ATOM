@@ -11,6 +11,7 @@ import { LifeOSConsumers } from "../src/consumer/consumers";
 import { registerDefaultViews } from "../src/view/views";
 import { ViewRegistry } from "../src/view/view-registry";
 import { INDEX_SCHEMA_VERSION } from "../src/constants";
+import { FakeElement, findByAttr } from "./test-utils";
 
 Object.defineProperty(globalThis, "indexedDB", {
   value: indexedDB,
@@ -408,132 +409,7 @@ tags: [钱包]
   });
 });
 
-class FakeElement {
-  readonly children: FakeElement[] = [];
-  readonly classes = new Set<string>();
-  readonly style: Record<string, string> = {};
-  readonly attributes = new Map<string, string>();
-  readonly dataset: Record<string, string> = {};
-  parentElement: FakeElement | null = null;
-  value = "";
-  private textValue = "";
-  private listeners = new Map<string, Array<(event: FakeEvent) => void>>();
 
-  constructor(readonly tagName = "div") {}
-
-  get textContent(): string {
-    return this.textValue + this.children.map((child) => child.textContent).join("");
-  }
-
-  set textContent(value: string) {
-    this.textValue = String(value ?? "");
-    this.children.length = 0;
-  }
-
-  empty(): void {
-    this.textValue = "";
-    this.children.length = 0;
-  }
-
-  addClass(cls: string): void {
-    for (const token of cls.split(/\s+/).filter(Boolean)) this.classes.add(token);
-  }
-
-  toggleClass(cls: string, active: boolean): void {
-    if (active) this.classes.add(cls);
-    else this.classes.delete(cls);
-  }
-
-  appendText(text: string): void {
-    this.textValue += text;
-  }
-
-  createDiv(options: FakeElementOptions = {}): FakeElement {
-    return this.createEl("div", options);
-  }
-
-  createEl(tagName: string, options: FakeElementOptions = {}): FakeElement {
-    const child = new FakeElement(tagName);
-    child.parentElement = this;
-    if (options.cls) child.addClass(options.cls);
-    if (options.text !== undefined) child.appendText(String(options.text));
-    if (options.type) child.setAttribute("type", options.type);
-    for (const [key, value] of Object.entries(options.attr ?? {})) child.setAttribute(key, value);
-    this.children.push(child);
-    return child;
-  }
-
-  appendChild(child: FakeElement): FakeElement {
-    child.parentElement = this;
-    this.children.push(child);
-    return child;
-  }
-
-  addEventListener(type: string, listener: (event: FakeEvent) => void): void {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-  }
-
-  click(): void {
-    const event: FakeEvent = {
-      preventDefault: () => undefined,
-      stopPropagation: () => undefined
-    };
-    for (const listener of this.listeners.get("click") ?? []) listener(event);
-  }
-
-  removeChild(child: FakeElement): FakeElement {
-    const index = this.children.indexOf(child);
-    if (index >= 0) this.children.splice(index, 1);
-    return child;
-  }
-
-  remove(): void {
-    this.parentElement?.removeChild(this);
-  }
-
-  setAttribute(key: string, value: string): void {
-    this.attributes.set(key, value);
-    if (key.startsWith("data-")) {
-      const datasetKey = key.slice(5).replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
-      this.dataset[datasetKey] = value;
-    }
-  }
-
-  querySelectorAll(): FakeElement[] {
-    return this.children;
-  }
-
-  text(): string {
-    return [
-      this.tagName,
-      ...this.classes,
-      ...[...this.attributes.entries()].flatMap(([key, value]) => [key, value]),
-      this.textValue,
-      ...this.children.map((child) => child.text())
-    ].join(" ");
-  }
-}
-
-interface FakeElementOptions {
-  cls?: string;
-  text?: string | number;
-  type?: string;
-  attr?: Record<string, string>;
-}
-
-interface FakeEvent {
-  preventDefault: () => void;
-  stopPropagation: () => void;
-}
-
-function findByAttr(root: FakeElement, key: string, value: string): FakeElement | null {
-  if (root.attributes.get(key) === value) return root;
-  for (const child of root.children) {
-    const match = findByAttr(child, key, value);
-    if (match) return match;
-  }
-  return null;
-}
 
 function dateKeyFromToday(offsetDays: number): string {
   const date = new Date();

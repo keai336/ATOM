@@ -8,6 +8,7 @@ import type { ScriptContext } from "../src/script/script-context";
 import type { AtomRecord, ProjectionRecord } from "../src/types";
 import { ChartAdapter } from "../src/view/chart-adapter";
 import { LifeOSUICore } from "../src/view/uicore";
+import { FakeElement } from "./test-utils";
 
 describe("lifeos-script runner", () => {
   it("executes query.atoms and renders a roster", async () => {
@@ -243,98 +244,4 @@ function projection(overrides: Partial<ProjectionRecord>): ProjectionRecord {
   };
 }
 
-interface FakeElementOptions {
-  cls?: string;
-  text?: string;
-  attr?: Record<string, string>;
-  type?: string;
-  placeholder?: string;
-}
 
-class FakeElement {
-  readonly children: FakeElement[] = [];
-  readonly classes = new Set<string>();
-  readonly style: Record<string, string> = {};
-  readonly attributes = new Map<string, string>();
-  parentElement: FakeElement | null = null;
-  tagName: string;
-  value = "";
-  private text = "";
-  private listeners = new Map<string, Array<() => void>>();
-
-  constructor(tagName = "div") {
-    this.tagName = tagName.toLowerCase();
-  }
-
-  get textContent(): string {
-    return this.text + this.children.map((child) => child.textContent).join("");
-  }
-
-  set textContent(value: string) {
-    this.text = value;
-    this.children.length = 0;
-  }
-
-  empty(): void {
-    this.text = "";
-    this.children.length = 0;
-  }
-
-  addClass(cls: string): void {
-    for (const token of cls.split(/\s+/).filter(Boolean)) this.classes.add(token);
-  }
-
-  toggleClass(cls: string, active: boolean): void {
-    if (active) this.classes.add(cls);
-    else this.classes.delete(cls);
-  }
-
-  appendText(text: string): void {
-    this.text += text;
-  }
-
-  createDiv(options: FakeElementOptions = {}): FakeElement {
-    return this.createEl("div", options);
-  }
-
-  createEl(tagName: string, options: FakeElementOptions = {}): FakeElement {
-    const child = new FakeElement(tagName);
-    child.parentElement = this;
-    if (options.cls) child.addClass(options.cls);
-    if (options.text !== undefined) child.appendText(String(options.text));
-    if (options.type) child.attributes.set("type", options.type);
-    if (options.placeholder) child.attributes.set("placeholder", options.placeholder);
-    for (const [key, value] of Object.entries(options.attr ?? {})) child.attributes.set(key, value);
-    this.children.push(child);
-    return child;
-  }
-
-  addEventListener(event: string, callback: () => void): void {
-    this.listeners.set(event, [...(this.listeners.get(event) ?? []), callback]);
-  }
-
-  remove(): void {
-    if (!this.parentElement) return;
-    const index = this.parentElement.children.indexOf(this);
-    if (index >= 0) this.parentElement.children.splice(index, 1);
-  }
-
-  querySelectorAll(selector: string): FakeElement[] {
-    const tags = new Set(selector.split(",").map((item) => item.trim().toLowerCase()));
-    return this.descendants().filter((item) => tags.has(item.tagName));
-  }
-
-  findByClass(cls: string): FakeElement | null {
-    return this.descendants(true).find((item) => item.classes.has(cls)) ?? null;
-  }
-
-  findByTag(tagName: string): FakeElement | null {
-    return this.descendants(true).find((item) => item.tagName === tagName.toLowerCase()) ?? null;
-  }
-
-  private descendants(includeSelf = false): FakeElement[] {
-    const result: FakeElement[] = includeSelf ? [this] : [];
-    for (const child of this.children) result.push(child, ...child.descendants());
-    return result;
-  }
-}

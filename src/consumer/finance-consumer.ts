@@ -10,6 +10,7 @@ import {
   normalizeDateString,
   dateFromTimestamp
 } from "./consumer-utils";
+import { linkedAtomsForObject } from "./query-services";
 
 export interface FinanceRow {
   atomId: string;
@@ -135,15 +136,40 @@ export class FinanceConsumer {
   }
 
   private async nonTransferWalletExtensions(): Promise<ExtensionRecord[]> {
-    const walletExtensions = await this.store.queryExtensions({ namespace: "wallet" });
+    const wallets = await this.store.queryObjects({ objectType: "wallet" });
+    if (!wallets.length) return [];
+
+    const validAtomIds = new Set<string>();
+    for (const wallet of wallets) {
+      const atoms = await linkedAtomsForObject(this.store, wallet);
+      for (const atom of atoms) validAtomIds.add(atom.atomId);
+    }
+    if (!validAtomIds.size) return [];
+
+    const walletExtensions = await this.store.queryExtensions({
+      namespace: "wallet",
+      ownerIds: [...validAtomIds]
+    });
     if (!walletExtensions.length) return [];
+
     const tags = await this.store.queryTags({ atomIds: walletExtensions.map((extension) => extension.ownerId) });
     const transferAtomIds = new Set(tags.filter((tag) => tag.tag === "转账").map((tag) => tag.atomId));
     return walletExtensions.filter((extension) => !transferAtomIds.has(extension.ownerId));
   }
 
   private async financeRows(): Promise<FinanceRow[]> {
-    const walletExtensions = await this.store.queryExtensions({ namespace: "wallet" });
+    const wallets = await this.store.queryObjects({ objectType: "wallet" });
+    if (!wallets.length) return [];
+
+    const validAtomIds = new Set<string>();
+    for (const wallet of wallets) {
+      const atoms = await linkedAtomsForObject(this.store, wallet);
+      for (const atom of atoms) validAtomIds.add(atom.atomId);
+    }
+    if (!validAtomIds.size) return [];
+
+    const ownerIds = [...validAtomIds];
+    const walletExtensions = await this.store.queryExtensions({ namespace: "wallet", ownerIds });
     const atoms = walletExtensions.length ? await this.store.queryAtoms({ atomIds: walletExtensions.map((extension) => extension.ownerId) }) : [];
     const tags = atoms.length ? await this.store.queryTags({ atomIds: atoms.map((atom) => atom.atomId) }) : [];
     const links = atoms.length ? await this.store.queryLinks({ atomIds: atoms.map((atom) => atom.atomId) }) : [];

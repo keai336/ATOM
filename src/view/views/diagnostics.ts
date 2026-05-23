@@ -691,9 +691,6 @@ function renderContractOverview(
             card.classList.remove("is-focused-center");
             card.classList.remove("is-minimised");
             card.classList.remove("is-linked-highlight");
-            card.style.opacity = "1";
-            card.style.transform = "none";
-            card.style.zIndex = "2";
             card.style.width = `${cardWidth}px`;
             
             const gap = count > 1 ? (totalHeight - 160) / (count - 1) : 0;
@@ -779,9 +776,6 @@ function renderContractOverview(
         focusCard.style.width = ""; // 恢复最完美的 CSS 默认宽度限制
         focusCard.style.left = `calc(50% - ${focusCard.offsetWidth / 2}px)`;
         focusCard.style.top = `calc(50% - ${focusCard.offsetHeight / 2}px)`;
-        focusCard.style.zIndex = "15";
-        focusCard.style.opacity = "1";
-        focusCard.style.transform = "scale(1.05)";
 
         // 收集上游与下游关联节点
         const linkedUpstream = allCards.filter(c => {
@@ -810,9 +804,6 @@ function renderContractOverview(
             card.classList.remove("is-focused-center");
             card.classList.remove("is-minimised");
             card.classList.add("is-linked-highlight");
-            card.style.opacity = "1";
-            card.style.zIndex = "10";
-            card.style.transform = "none";
             card.style.width = ""; // 恢复最完美的 CSS 默认宽度限制
             
             const startAngle = count > 1 ? -Math.PI / 4 : 0;
@@ -838,9 +829,6 @@ function renderContractOverview(
           card.classList.remove("is-focused-center");
           card.classList.remove("is-minimised");
           card.classList.add("is-linked-highlight");
-          card.style.opacity = "1";
-          card.style.zIndex = "10";
-          card.style.transform = "none";
           card.style.width = ""; // 恢复最完美的 CSS 默认宽度限制
           
           const offsetCount = linkedContracts.length;
@@ -877,9 +865,6 @@ function renderContractOverview(
           card.classList.remove("is-focused-center");
           card.classList.remove("is-linked-highlight");
           card.classList.add("is-minimised");
-          card.style.opacity = "0.22";
-          card.style.zIndex = "1";
-          card.style.transform = "scale(0.85)";
           
           const gap = minCount > 1 ? 40 / (minCount - 1) : 0;
           const startPct = minCount > 1 ? 30 : 50;

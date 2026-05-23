@@ -1,0 +1,281 @@
+import { Modal, Setting } from "obsidian";
+import {
+  type AppActionMode,
+  type AppActionTemplate
+} from "../apps/app-actions";
+import {
+  actionMatchesInsertCategory,
+  describeTemplateInsertFlow,
+  isDirectCreateAction
+} from "../apps/app-action-workflow";
+import {
+  type TemplateInsertMode,
+  resolvedTemplate
+} from "../apps/template-constants";
+import {
+  type IWizardModal,
+  renderWizard,
+  renderAppModeTabs,
+  renderAppActionWizard,
+  renderDirectActionFlow,
+  renderAppTemplateAdvanced,
+  renderUnifiedInsertWizard,
+  renderTemplateInfo
+} from "../apps/template-wizard-renderer";
+import { renderTemplateFields } from "../apps/template-form-fields";
+import {
+  renderPreviewAndAction,
+  updatePreview,
+  updateActionPreview
+} from "../apps/template-preview";
+import type AtomPlugin from "../main";
+
+export class TemplateInsertModal extends Modal implements IWizardModal {
+  public selectedAppId = "";
+  public selectedContractId = "";
+  public selectedTemplateId = "";
+  public selectedActionId = "";
+  public actionMode: AppActionMode = "simple";
+  public params: Record<string, unknown> = {};
+  public selectedWizardAppId = "";
+  public selectedInsertCategory: "fact" | "view" | "" = "";
+
+  constructor(
+    public readonly plugin: AtomPlugin,
+    public mode: TemplateInsertMode,
+    public target?: "editor" | "new-note" | "clipboard",
+    public kind?: "atom" | "object" | "view" | "example" | "migration",
+    initialActionId?: string,
+    initialAppId?: string
+  ) {
+    super(plugin.app);
+    this.selectedActionId = initialActionId ?? "";
+    this.selectedAppId = initialAppId ?? "";
+    if (initialAppId) {
+      this.selectedWizardAppId = initialAppId;
+      this.selectedContractId = initialAppId;
+    }
+    if (initialActionId) {
+      this.selectedInsertCategory = (initialActionId.includes("view") || initialActionId.includes("profile")) ? "view" : "fact";
+    }
+  }
+
+  onOpen(): void {
+    this.render();
+  }
+
+  public matchesTemplate(template: { kind: string; target: string }): boolean {
+    if (this.kind && template.kind !== this.kind) return false;
+    if (this.target === "new-note") return template.target === "new-note";
+    if (this.target === "editor") return template.target === "editor";
+    if (this.target === "clipboard") return template.target === "clipboard";
+    return true;
+  }
+
+  public matchesAction(action: AppActionTemplate): boolean {
+    if (this.kind === "object" && action.category !== "object") return false;
+    if (this.kind === "view" && action.category !== "view") return false;
+    if (this.kind === "atom" && action.category !== "record") return false;
+    if (this.target && action.target !== this.target) return false;
+    return true;
+  }
+
+  async updatePreview(templateId: string): Promise<void> {
+    await updatePreview(this, templateId);
+  }
+
+  updateActionPreview(action: AppActionTemplate): void {
+    updateActionPreview(this, action);
+  }
+
+  public render(): void {
+    const { contentEl } = this;
+    contentEl.empty();
+
+    const isCreate = this.target === "new-note";
+    const flow = contentEl.createDiv({ cls: "atom-template-insert-flow" });
+
+    if (isCreate && !this.selectedContractId && !(this.mode === "app" && this.selectedActionId)) {
+      renderWizard(this, flow);
+      return;
+    }
+
+    if (!isCreate && !this.selectedInsertCategory) {
+      renderWizard(this, flow);
+      return;
+    }
+
+    if (!isCreate && this.selectedInsertCategory && !this.selectedActionId) {
+      const insertCategory = this.selectedInsertCategory;
+      const defaultAction = this.plugin.runtime.appPackages.actions()
+        .find((action) => actionMatchesInsertCategory(action, insertCategory) && action.target === "editor");
+      this.selectedActionId = defaultAction?.id ?? "";
+      this.mode = "app";
+      this.params = {};
+    }
+
+    if (this.mode === "app" && !this.selectedActionId) {
+      renderWizard(this, flow);
+      return;
+    }
+
+    const flowPlan = describeTemplateInsertFlow({
+      isCreate,
+      mode: this.mode,
+      actionMode: this.actionMode,
+      selectedActionId: this.selectedActionId,
+      selectedInsertCategory: this.selectedInsertCategory
+    });
+    const header = flow.createDiv({ cls: "atom-template-insert-header" });
+    const titleRow = header.createDiv({ cls: "atom-template-insert-title-row" });
+    titleRow.createEl("h2", { text: flowPlan.title });
+
+    if (isCreate && this.selectedContractId) {
+      const backBtn = titleRow.createEl("button", {
+        cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
+        text: "返回选择",
+        attr: { type: "button" }
+      });
+      backBtn.addEventListener("click", () => {
+        this.selectedContractId = "";
+        this.selectedTemplateId = "";
+        this.selectedInsertCategory = "";
+        this.params = {};
+        this.render();
+      });
+      const contract = this.plugin.runtime.applicationContracts.list().find(c => c.id === this.selectedContractId);
+      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: contract ? `配置与创建：${contract.label}` : "配置与创建" });
+    } else if (isCreate && this.mode === "app" && this.selectedActionId) {
+      const backBtn = titleRow.createEl("button", {
+        cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
+        text: "返回选择",
+        attr: { type: "button" }
+      });
+      backBtn.addEventListener("click", () => {
+        this.selectedActionId = "";
+        this.selectedAppId = "";
+        this.selectedContractId = "";
+        this.selectedTemplateId = "";
+        this.selectedInsertCategory = "";
+        this.params = {};
+        this.render();
+      });
+      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: "配置与创建" });
+    } else if (!isCreate && this.selectedInsertCategory) {
+      const backBtn = titleRow.createEl("button", {
+        cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
+        text: "返回向导",
+        attr: { type: "button" }
+      });
+      backBtn.addEventListener("click", () => {
+        this.selectedInsertCategory = "";
+        this.selectedActionId = "";
+        this.selectedAppId = "";
+        this.mode = "app";
+        this.params = {};
+        this.render();
+      });
+      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: this.selectedInsertCategory === "fact" ? "配置与插入原子事实" : "配置与插入共享视图" });
+    } else if (this.mode === "app" && this.selectedActionId) {
+      const backBtn = titleRow.createEl("button", {
+        cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
+        text: "返回",
+        attr: { type: "button" }
+      });
+      backBtn.addEventListener("click", () => {
+        this.selectedActionId = "";
+        this.selectedContractId = "";
+        this.selectedTemplateId = "";
+        this.selectedInsertCategory = "";
+        this.render();
+      });
+      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: isCreate ? "配置与创建" : "配置与插入" });
+    }
+
+    const selectedRegistryAction = this.selectedActionId ? this.plugin.runtime.appPackages.findAction(this.selectedActionId) : null;
+    const directCreateSelected = isCreate && isDirectCreateAction(selectedRegistryAction);
+    if (directCreateSelected) {
+      const action = selectedRegistryAction;
+      if (!action) {
+        flow.createDiv({ text: "没有匹配的动作。" });
+        return;
+      }
+      this.selectedAppId = action.appId;
+      renderAppModeTabs(this, flow);
+      renderDirectActionFlow(this, flow, action);
+      return;
+    }
+
+    if (!isCreate && this.selectedInsertCategory) {
+      renderAppModeTabs(this, flow);
+      if (this.actionMode === "simple") {
+        renderUnifiedInsertWizard(this, flow);
+      } else {
+        renderAppTemplateAdvanced(this, flow);
+      }
+      return;
+    }
+
+    if (this.mode === "app") {
+      renderAppModeTabs(this, flow);
+      if (this.actionMode === "simple") {
+        renderAppActionWizard(this, flow);
+      } else {
+        renderAppTemplateAdvanced(this, flow);
+      }
+      return;
+    }
+
+    const contracts = this.plugin.runtime.applicationContracts.list().filter((contract) =>
+      contract.templates.some((template) => this.matchesTemplate(template))
+    );
+    if (!contracts.length) {
+      flow.createDiv({ text: "没有匹配的契约模板。" });
+      return;
+    }
+    if (!this.selectedContractId || !contracts.some((contract) => contract.id === this.selectedContractId)) {
+      this.selectedContractId = contracts[0].id;
+    }
+    const selectedContract = contracts.find((contract) => contract.id === this.selectedContractId) ?? contracts[0];
+    const templates = selectedContract.templates.filter((template) => this.matchesTemplate(template));
+    if (!this.selectedTemplateId || !templates.some((template) => template.id === this.selectedTemplateId)) {
+      this.selectedTemplateId = templates[0]?.id ?? "";
+      this.params = {};
+    }
+    const selectedTemplate = templates.find((template) => template.id === this.selectedTemplateId) ?? templates[0];
+    if (!selectedTemplate) return;
+    const selectedResolvedTemplate = resolvedTemplate(selectedContract.id, selectedTemplate);
+    selectedResolvedTemplate.contractLabel = selectedContract.label;
+
+    if (!isCreate) {
+      new Setting(flow)
+        .setName("Contract")
+        .addDropdown((dropdown) => {
+          for (const contract of contracts) dropdown.addOption(contract.id, contract.label);
+          dropdown.setValue(selectedContract.id);
+          dropdown.onChange((value) => {
+            this.selectedContractId = value;
+            this.selectedTemplateId = "";
+            this.params = {};
+            this.render();
+          });
+        });
+
+      new Setting(flow)
+        .setName("Template")
+        .addDropdown((dropdown) => {
+          for (const template of templates) dropdown.addOption(template.id, `${template.label} (${template.kind})`);
+          dropdown.setValue(selectedTemplate.id);
+          dropdown.onChange((value) => {
+            this.selectedTemplateId = value;
+            this.params = {};
+            this.render();
+          });
+        });
+    }
+
+    renderTemplateInfo(this, flow, selectedResolvedTemplate, this.actionMode === "developer");
+    renderTemplateFields(this, flow, selectedTemplate, selectedResolvedTemplate.id);
+    renderPreviewAndAction(this, flow, selectedResolvedTemplate);
+  }
+}

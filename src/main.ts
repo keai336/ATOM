@@ -6,7 +6,6 @@ import { AtomRuntime } from "./core/AtomRuntime";
 import { registerCodeBlockProcessors } from "./plugin/code-block-processors";
 import { registerPluginCommands } from "./plugin/commands";
 import { loadConfiguredExternalAppPackages } from "./plugin/external-app-packages";
-import { runSelfHealingMigration } from "./plugin/migration";
 import { makeVaultIndexId, normalizeSettings } from "./plugin/settings-state";
 import { TemplateInsertModal } from "./plugin/template-insert-modal";
 import {
@@ -17,7 +16,7 @@ import {
 import { DEFAULT_SETTINGS } from "./settings/defaults";
 import { AtomSettingTab } from "./settings/SettingsTab";
 import type { LifeOSSettings } from "./settings/types";
-import { type LifeOSViewExtension, type LifeOSViewExtensionOptions } from "./view/view-registry";
+import { type AtomViewExtension, type AtomViewExtensionOptions } from "./view/view-registry";
 
 export default class AtomPlugin extends Plugin {
   settings: LifeOSSettings = DEFAULT_SETTINGS;
@@ -25,7 +24,6 @@ export default class AtomPlugin extends Plugin {
   contractExplorerFocusAppId: string | null = null;
 
   async onload(): Promise<void> {
-    await runSelfHealingMigration(this.app.vault.adapter);
     await this.loadSettings();
     this.addSettingTab(new AtomSettingTab(this.app, this));
     this.runtime = new AtomRuntime(this.app, this.settings);
@@ -62,12 +60,8 @@ export default class AtomPlugin extends Plugin {
     await loadConfiguredExternalAppPackages(this);
   }
 
-  registerAtomView(name: string, renderer: LifeOSViewExtension, options?: LifeOSViewExtensionOptions): () => void {
+  registerAtomView(name: string, renderer: AtomViewExtension, options?: AtomViewExtensionOptions): () => void {
     return this.runtime.registerViewExtension(name, renderer, options);
-  }
-
-  registerLifeOSView(name: string, renderer: LifeOSViewExtension, options?: LifeOSViewExtensionOptions): () => void {
-    return this.registerAtomView(name, renderer, options);
   }
 
   getAPI(): AtomExtensionAPI {

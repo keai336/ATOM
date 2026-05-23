@@ -5,7 +5,7 @@ import { loadExternalAppPackages, type ExternalAppAdapter } from "../src/apps/ex
 describe("external app package loader", () => {
   it("loads app package manifests from vault folders without compiling them into main", async () => {
     const adapter = memoryAdapter({
-      "lifeos-apps/sample/manifest.json": JSON.stringify({
+      ".obsidian/plugins/atom/apps/sample/manifest.json": JSON.stringify({
         id: "sample",
         title: "Sample App",
         version: "1",
@@ -21,11 +21,11 @@ describe("external app package loader", () => {
         docs: ["README.md"],
         relationGraph: "event -> sample"
       }),
-      "lifeos-apps/sample/README.md": "# Sample App",
-      "lifeos-apps/sample/scripts/register.js": "export function register(api, manifest) { return api.registerAppPackage(manifest); }"
+      ".obsidian/plugins/atom/apps/sample/README.md": "# Sample App",
+      ".obsidian/plugins/atom/apps/sample/scripts/register.js": "export function register(api, manifest) { return api.registerAppPackage(manifest); }"
     });
 
-    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/atom/apps");
 
     assert.deepEqual(result.warnings, []);
     assert.equal(result.loaded.length, 1);
@@ -34,7 +34,7 @@ describe("external app package loader", () => {
 
   it("loads external action declarations without executing runtime scripts", async () => {
     const adapter = memoryAdapter({
-      "lifeos-apps/sample/manifest.json": JSON.stringify({
+      ".obsidian/plugins/atom/apps/sample/manifest.json": JSON.stringify({
         id: "sample",
         title: "Sample App",
         version: "1",
@@ -51,11 +51,11 @@ describe("external app package loader", () => {
         docs: ["README.md"],
         relationGraph: "event -> sample"
       }),
-      "lifeos-apps/sample/README.md": "# Sample App",
-      "lifeos-apps/sample/scripts/register.js": "throw new Error('loader must not execute this file');"
+      ".obsidian/plugins/atom/apps/sample/README.md": "# Sample App",
+      ".obsidian/plugins/atom/apps/sample/scripts/register.js": "throw new Error('loader must not execute this file');"
     });
 
-    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/atom/apps");
 
     assert.deepEqual(result.warnings, []);
     assert.equal(result.loaded.length, 1);
@@ -64,7 +64,7 @@ describe("external app package loader", () => {
 
   it("loads nested app package manifests from collection folders", async () => {
     const adapter = memoryAdapter({
-      "lifeos-apps/collections/finance/wallet/manifest.json": JSON.stringify({
+      ".obsidian/plugins/atom/apps/collections/finance/wallet/manifest.json": JSON.stringify({
         id: "wallet",
         title: "Wallet",
         version: "1",
@@ -80,10 +80,10 @@ describe("external app package loader", () => {
         docs: ["README.md"],
         relationGraph: "bill -> wallet"
       }),
-      "lifeos-apps/collections/finance/wallet/README.md": "# Wallet"
+      ".obsidian/plugins/atom/apps/collections/finance/wallet/README.md": "# Wallet"
     });
 
-    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/atom/apps");
 
     assert.deepEqual(result.warnings, []);
     assert.equal(result.loaded.length, 1);
@@ -120,7 +120,7 @@ describe("external app package loader", () => {
 
   it("reports missing declared files in an external app manifest", async () => {
     const adapter = memoryAdapter({
-      "lifeos-apps/sample/manifest.json": JSON.stringify({
+      ".obsidian/plugins/atom/apps/sample/manifest.json": JSON.stringify({
         id: "sample",
         title: "Sample App",
         version: "1",
@@ -136,11 +136,11 @@ describe("external app package loader", () => {
         docs: ["README.md", "docs/guide.md"],
         relationGraph: "event -> sample"
       }),
-      "lifeos-apps/sample/README.md": "# Sample App",
-      "lifeos-apps/sample/scripts/register.js": "export function register(api, manifest) { return api.registerAppPackage(manifest); }"
+      ".obsidian/plugins/atom/apps/sample/README.md": "# Sample App",
+      ".obsidian/plugins/atom/apps/sample/scripts/register.js": "export function register(api, manifest) { return api.registerAppPackage(manifest); }"
     });
 
-    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/atom/apps");
 
     assert.equal(result.loaded.length, 1);
     assert.match(result.warnings.join("\n"), /missing doc docs\/guide\.md/i);
@@ -148,7 +148,7 @@ describe("external app package loader", () => {
 
   it("rejects unsafe manifest-relative file paths", async () => {
     const adapter = memoryAdapter({
-      "lifeos-apps/sample/manifest.json": JSON.stringify({
+      ".obsidian/plugins/atom/apps/sample/manifest.json": JSON.stringify({
         id: "sample",
         title: "Sample App",
         version: "1",
@@ -164,10 +164,10 @@ describe("external app package loader", () => {
         docs: ["../README.md"],
         relationGraph: "event -> sample"
       }),
-      "lifeos-apps/sample/README.md": "# Sample App"
+      ".obsidian/plugins/atom/apps/sample/README.md": "# Sample App"
     });
 
-    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/atom/apps");
 
     assert.equal(result.loaded.length, 1);
     assert.match(result.warnings.join("\n"), /invalid script path|invalid doc path/i);
@@ -175,10 +175,10 @@ describe("external app package loader", () => {
 
   it("reports invalid external manifests as warnings", async () => {
     const adapter = memoryAdapter({
-      "lifeos-apps/bad/manifest.json": JSON.stringify({ id: "bad" })
+      ".obsidian/plugins/atom/apps/bad/manifest.json": JSON.stringify({ id: "bad" })
     });
 
-    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/atom/apps");
 
     assert.equal(result.loaded.length, 0);
     assert.match(result.warnings.join("\n"), /invalid/i);
@@ -186,7 +186,7 @@ describe("external app package loader", () => {
 
   it("validates external manifest schema and reports semantic warnings", async () => {
     const adapter = memoryAdapter({
-      "lifeos-apps/sample/manifest.json": JSON.stringify({
+      ".obsidian/plugins/atom/apps/sample/manifest.json": JSON.stringify({
         id: "sample",
         title: "Sample App",
         version: "1",
@@ -202,11 +202,11 @@ describe("external app package loader", () => {
         docs: ["README.md"],
         relationGraph: "event -> sample"
       }),
-      "lifeos-apps/sample/README.md": "# Sample App",
-      "lifeos-apps/sample/scripts/register.js": "export function register() {}"
+      ".obsidian/plugins/atom/apps/sample/README.md": "# Sample App",
+      ".obsidian/plugins/atom/apps/sample/scripts/register.js": "export function register() {}"
     });
 
-    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/atom/apps");
 
     assert.equal(result.loaded.length, 1);
     assert.match(result.warnings.join("\n"), /duplicate value event/);
@@ -217,7 +217,7 @@ describe("external app package loader", () => {
 
   it("validates external action ids as lowercase dot notation", async () => {
     const adapter = memoryAdapter({
-      "lifeos-apps/sample/manifest.json": JSON.stringify({
+      ".obsidian/plugins/atom/apps/sample/manifest.json": JSON.stringify({
         id: "sample",
         title: "Sample App",
         version: "1",
@@ -234,10 +234,10 @@ describe("external app package loader", () => {
         docs: ["README.md"],
         relationGraph: "event -> sample"
       }),
-      "lifeos-apps/sample/README.md": "# Sample App"
+      ".obsidian/plugins/atom/apps/sample/README.md": "# Sample App"
     });
 
-    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/atom/apps");
 
     assert.equal(result.loaded.length, 1);
     assert.match(result.warnings.join("\n"), /invalid action id Bad Action/);
@@ -245,7 +245,7 @@ describe("external app package loader", () => {
 
   it("rejects manifests with invalid ids and malformed arrays", async () => {
     const adapter = memoryAdapter({
-      "lifeos-apps/bad/manifest.json": JSON.stringify({
+      ".obsidian/plugins/atom/apps/bad/manifest.json": JSON.stringify({
         id: "Bad App",
         title: "Bad App",
         version: "1",
@@ -262,7 +262,7 @@ describe("external app package loader", () => {
       })
     });
 
-    const result = await loadExternalAppPackages(adapter, "lifeos-apps");
+    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/atom/apps");
 
     assert.equal(result.loaded.length, 0);
     assert.match(result.warnings.join("\n"), /id must use lowercase kebab-case|atomRefs must be an array/);

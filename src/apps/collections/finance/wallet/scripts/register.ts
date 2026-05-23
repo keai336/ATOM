@@ -1,9 +1,9 @@
-import type { LifeOSExtensionAPI } from "../../../../../api";
+import type { AtomExtensionAPI } from "../../../../../api";
 import { createWalletApplicationContract } from "../contract";
 import { walletAppPackage } from "../manifest";
 import { walletRuntimeContracts } from "../contracts/runtime";
 
-export function registerWalletApp(api: LifeOSExtensionAPI): () => void {
+export function registerWalletApp(api: AtomExtensionAPI): () => void {
   const disposers = [
     api.registerAppPackage(walletAppPackage),
     api.registerApplicationContract(createWalletApplicationContract()),

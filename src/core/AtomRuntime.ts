@@ -22,7 +22,7 @@ import { VaultEventController } from "./runtime/VaultEventController";
 import { ObsidianSourceAdapter } from "../source/ObsidianSourceAdapter";
 import type { SourceAdapter, SourceFileInfo } from "../source/SourceAdapter";
 import type { DiagnosticTraceEvent, DiagnosticsSnapshot, SourceFileRecord } from "../types";
-import { LifeOSViewExtensionRegistry, type LifeOSViewExtension, type LifeOSViewExtensionOptions, ViewRegistry } from "../view/view-registry";
+import { AtomViewExtensionRegistry, type AtomViewExtension, type AtomViewExtensionOptions, ViewRegistry } from "../view/view-registry";
 import { registerDefaultViews } from "../view/views";
 import type { LifeOSSettings } from "../settings/types";
 import { compareLegacyAndIndexed } from "../debug/legacy-compare";
@@ -41,7 +41,7 @@ export class AtomRuntime {
   projectionEngine!: ProjectionEngine;
   consumers!: LifeOSConsumers;
   views = new ViewRegistry();
-  extensions = new LifeOSViewExtensionRegistry(this.views);
+  extensions = new AtomViewExtensionRegistry(this.views);
   source: SourceAdapter;
   private readonly contractRegistry = createDefaultContractRegistry();
   private readonly projectionRegistry: ProjectionRegistry = createDefaultProjectionRegistry();
@@ -347,7 +347,7 @@ export class AtomRuntime {
     return compareLegacyAndIndexed(this.store, this.consumers);
   }
 
-  registerViewExtension(name: string, renderer: LifeOSViewExtension, options?: LifeOSViewExtensionOptions): () => void {
+  registerViewExtension(name: string, renderer: AtomViewExtension, options?: AtomViewExtensionOptions): () => void {
     return this.extensions.register(name, renderer, options);
   }
 

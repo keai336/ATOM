@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, LEGACY_EXTERNAL_APP_PACKAGES_PATHS } from "../settings/defaults";
+import { DEFAULT_SETTINGS } from "../settings/defaults";
 import type { LifeOSSettings } from "../settings/types";
 
 export function normalizeSettings(loaded: Partial<LifeOSSettings> | null | undefined): LifeOSSettings {
@@ -19,6 +19,6 @@ export function makeVaultIndexId(vaultName: string): string {
 function normalizeExternalAppPackagesPath(value: unknown): string {
   if (typeof value !== "string") return DEFAULT_SETTINGS.externalAppPackagesPath;
   const trimmed = value.trim();
-  if (!trimmed || (LEGACY_EXTERNAL_APP_PACKAGES_PATHS as readonly string[]).includes(trimmed)) return DEFAULT_SETTINGS.externalAppPackagesPath;
+  if (!trimmed) return DEFAULT_SETTINGS.externalAppPackagesPath;
   return trimmed;
 }

@@ -6,11 +6,11 @@ Markdown, frontmatter, wikilinks, and list items remain the only source of truth
 
 ## Install
 
-Copy `manifest.json`, `main.js`, and `styles.css` into `.obsidian/plugins/atom/`, then enable the plugin. Startup migration copies `data.json` and legacy `.lifeos` snapshots from `.obsidian/plugins/lifeos-indexeddb-runtime/` when that folder exists. The plugin is mobile-capable because `manifest.json` sets `isDesktopOnly` to `false`.
+Copy `manifest.json`, `main.js`, and `styles.css` into `.obsidian/plugins/atom/`, then enable the plugin. The plugin is mobile-capable because `manifest.json` sets `isDesktopOnly` to `false`.
 
 ## Index lifecycle
 
-`onload()` registers commands, settings, views, file listeners, and the `atom-view` code block. The older `lifeos-view` block remains a compatibility alias for existing vault content. Indexing starts after `workspace.onLayoutReady()`.
+`onload()` registers commands, settings, views, file listeners, and the `atom-view`, `atom-query`, and `atom-script` code blocks. Indexing starts after `workspace.onLayoutReady()`.
 
 Commands:
 

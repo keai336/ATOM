@@ -1,9 +1,9 @@
-import type { LifeOSExtensionAPI } from "../../../api";
+import type { AtomExtensionAPI } from "../../../api";
 import { createTaskApplicationContract } from "../contract";
 import { taskRuntimeContracts } from "../contracts/runtime";
 import { taskAppPackage } from "../manifest";
 
-export function registerTaskApp(api: LifeOSExtensionAPI): () => void {
+export function registerTaskApp(api: AtomExtensionAPI): () => void {
   const disposers = [
     api.registerAppPackage(taskAppPackage),
     api.registerApplicationContract(createTaskApplicationContract()),

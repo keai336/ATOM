@@ -32,7 +32,7 @@ Important modules:
 
 ## Extension API
 
-`AtomPlugin.getAPI()` returns the current SDK. The old `LifeOSExtensionAPI` type alias remains available for compatibility:
+`AtomPlugin.getAPI()` returns the current SDK:
 
 - `consumers`: wallet/person/project/task/object/finance/livingCost/activity consumers.
 - `store`: read-only index store.
@@ -58,7 +58,8 @@ When defining a new atom type, you can implement custom parsing logic directly w
 For example:
 
 ```ts
-const unregister = lifeos.registerAtomType({
+const atom = plugin.getAPI();
+const unregister = atom.registerAtomType({
   type: "reading",
   matches: (text) => /\bREAD\s*:/i.test(text),
   parseValue: (text) => ({
@@ -91,7 +92,8 @@ Use projections for expensive collection summaries and consumers for query assem
 Register views with:
 
 ```ts
-lifeos.registerView("weekly-digest", async (ctx) => {
+const atom = plugin.getAPI();
+atom.registerView("weekly-digest", async (ctx) => {
   const data = await ctx.consumers.activity.all();
   ctx.ui.renderBoundedList(ctx.container, {
     title: "Weekly digest",
@@ -150,7 +152,7 @@ In a normal vault this resolves to:
 .obsidian/plugins/atom/apps
 ```
 
-Do not place maintained app packages in the vault root. The legacy `lifeos-apps` root is normalized to `<plugin-dir>/apps` and should only be treated as an old migration source.
+Do not place maintained app packages in the vault root. The current runtime loads maintained app packages from `<plugin-dir>/apps` by default and does not normalize old root app package paths.
 
 Recommended package layout:
 

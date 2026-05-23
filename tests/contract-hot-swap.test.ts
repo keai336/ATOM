@@ -204,7 +204,7 @@ describe("Contract hot-swap", () => {
       debugMode: false,
       vaultIndexId: `live-sync-${Date.now()}`,
       enableExternalAppPackages: false,
-      externalAppPackagesPath: "lifeos-apps"
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
     });
     runtime.source = source;
 
@@ -232,7 +232,7 @@ describe("Contract hot-swap", () => {
       debugMode: false,
       vaultIndexId: `dirty-disappears-${Date.now()}`,
       enableExternalAppPackages: false,
-      externalAppPackagesPath: "lifeos-apps"
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
     });
     runtime.source = source;
 
@@ -264,7 +264,7 @@ describe("Contract hot-swap", () => {
       debugMode: false,
       vaultIndexId: `dirty-query-${Date.now()}`,
       enableExternalAppPackages: false,
-      externalAppPackagesPath: "lifeos-apps"
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
     });
     runtime.source = source;
 
@@ -292,7 +292,7 @@ describe("Contract hot-swap", () => {
       debugMode: false,
       vaultIndexId: `rename-semantics-${Date.now()}`,
       enableExternalAppPackages: false,
-      externalAppPackagesPath: "lifeos-apps"
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
     });
     runtime.source = source;
 
@@ -322,7 +322,7 @@ describe("Contract hot-swap", () => {
       debugMode: false,
       vaultIndexId,
       enableExternalAppPackages: false,
-      externalAppPackagesPath: "lifeos-apps"
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
     });
     firstRuntime.source = firstSource;
     await firstRuntime.start();
@@ -337,7 +337,7 @@ describe("Contract hot-swap", () => {
       debugMode: false,
       vaultIndexId,
       enableExternalAppPackages: false,
-      externalAppPackagesPath: "lifeos-apps"
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
     });
     secondRuntime.source = secondSource;
 
@@ -365,7 +365,7 @@ describe("Contract hot-swap", () => {
       debugMode: false,
       vaultIndexId,
       enableExternalAppPackages: false,
-      externalAppPackagesPath: "lifeos-apps"
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
     });
     firstRuntime.source = new EventSourceAdapter([initial]);
     await firstRuntime.start();
@@ -378,7 +378,7 @@ describe("Contract hot-swap", () => {
       debugMode: false,
       vaultIndexId,
       enableExternalAppPackages: false,
-      externalAppPackagesPath: "lifeos-apps"
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
     });
     secondRuntime.source = new EventSourceAdapter([]);
 
@@ -400,7 +400,7 @@ describe("Contract hot-swap", () => {
       debugMode: false,
       vaultIndexId: `snapshot-export-${Date.now()}`,
       enableExternalAppPackages: false,
-      externalAppPackagesPath: "lifeos-apps"
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
     });
     runtime.source = new SnapshotSourceAdapter([snapshot]);
 
@@ -414,7 +414,7 @@ describe("Contract hot-swap", () => {
     const manifest = JSON.parse(raw) as { files: Array<{ path: string }>; stats: { sourceFiles: number }; pluginVersion: string };
     assert.equal(manifest.files[0]?.path, snapshot.path);
     assert.equal(manifest.stats.sourceFiles, 1);
-    assert.match(manifest.pluginVersion, /^1\.1\.0-alpha\./);
+    assert.match(manifest.pluginVersion, /^1\.1\.0-(alpha|beta)\./);
 
     const diagnostics = await runtime.diagnostics();
     assert.equal(diagnostics.indexSnapshot?.exists, true);
@@ -432,7 +432,7 @@ describe("Contract hot-swap", () => {
       debugMode: false,
       vaultIndexId: `snapshot-legacy-${Date.now()}`,
       enableExternalAppPackages: false,
-      externalAppPackagesPath: "lifeos-apps"
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
     });
     runtime.source = new SnapshotSourceAdapter([snapshot]);
 
@@ -462,7 +462,7 @@ describe("Contract hot-swap", () => {
       debugMode: false,
       vaultIndexId: `snapshot-source-${Date.now()}`,
       enableExternalAppPackages: false,
-      externalAppPackagesPath: "lifeos-apps"
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
     });
     firstRuntime.source = new SnapshotSourceAdapter([initial]);
     await firstRuntime.start();
@@ -478,7 +478,7 @@ describe("Contract hot-swap", () => {
       debugMode: false,
       vaultIndexId: `snapshot-empty-db-${Date.now()}`,
       enableExternalAppPackages: false,
-      externalAppPackagesPath: "lifeos-apps"
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
     });
     secondRuntime.source = secondSource;
 
@@ -508,7 +508,7 @@ describe("Contract hot-swap", () => {
       debugMode: false,
       vaultIndexId: `concurrent-start-${Date.now()}`,
       enableExternalAppPackages: false,
-      externalAppPackagesPath: "lifeos-apps"
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
     });
     runtime.source = source;
 
@@ -556,7 +556,7 @@ describe("Contract hot-swap", () => {
       debugMode: false,
       vaultIndexId: `contract-hot-swap-${Date.now()}`,
       enableExternalAppPackages: false,
-      externalAppPackagesPath: "lifeos-apps"
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
     });
     runtime.source = new SnapshotSourceAdapter([snapshot]);
 
@@ -586,7 +586,7 @@ tags: [reading-area]
       debugMode: false,
       vaultIndexId: `extension-sdk-${Date.now()}`,
       enableExternalAppPackages: false,
-      externalAppPackagesPath: "lifeos-apps"
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
     });
     runtime.source = new SnapshotSourceAdapter([snapshot]);
     const api = createAtomExtensionAPI(runtime);

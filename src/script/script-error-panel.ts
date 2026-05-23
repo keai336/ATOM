@@ -22,7 +22,7 @@ export interface ScriptErrorPanelOptions {
 
 export function renderScriptErrorPanel(container: HTMLElement, options: ScriptErrorPanelOptions): void {
   container.empty();
-  addClasses(container, "lifeos-script", "atom-script", "is-error");
+  addClasses(container, "atom-script", "is-error");
   const normalized = normalizeScriptError(options.error, options.code, options.elapsedMs);
   const panel = container.createDiv({ cls: "atom-script-error-panel" });
   panel.createDiv({ cls: "atom-script-error-title", text: normalized.title });
@@ -47,10 +47,10 @@ export function renderScriptErrorPanel(container: HTMLElement, options: ScriptEr
 
 export function renderScriptEmptyState(container: HTMLElement): void {
   container.empty();
-  addClasses(container, "lifeos-script", "atom-script", "is-empty");
+  addClasses(container, "atom-script", "is-empty");
   const panel = container.createDiv({ cls: "atom-script-empty" });
   panel.createDiv({ cls: "atom-script-empty-title", text: "空脚本" });
-  panel.createDiv({ cls: "atom-script-empty-detail", text: "请在 lifeos-script 代码块中编写要执行的 JavaScript。" });
+  panel.createDiv({ cls: "atom-script-empty-detail", text: "请在 atom-script 代码块中编写要执行的 JavaScript。" });
 }
 
 function normalizeScriptError(error: unknown, code: string, elapsedMs?: number): {

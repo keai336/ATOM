@@ -1,9 +1,9 @@
-import type { LifeOSExtensionAPI } from "../../../api";
+import type { AtomExtensionAPI } from "../../../api";
 import { createProjectApplicationContract } from "../contract";
 import { projectRuntimeContracts } from "../contracts/runtime";
 import { projectAppPackage } from "../manifest";
 
-export function registerProjectApp(api: LifeOSExtensionAPI): () => void {
+export function registerProjectApp(api: AtomExtensionAPI): () => void {
   const disposers = [
     api.registerAppPackage(projectAppPackage),
     api.registerApplicationContract(createProjectApplicationContract()),

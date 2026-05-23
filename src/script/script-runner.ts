@@ -14,7 +14,7 @@ export class ScriptBlockRunner {
 
   async execute(code: string, context: ScriptContext): Promise<void> {
     context.container.empty();
-    context.container.addClass("lifeos-script"); context.container.addClass("atom-script");
+    context.container.addClass("atom-script");
     if (!code.trim()) {
       renderScriptEmptyState(context.container);
       return;
@@ -53,7 +53,7 @@ export function precheckScript(code: string): void {
     { rule: "navigator.sendBeacon", pattern: /\bnavigator\.sendBeacon\s*\(/ }
   ]);
   if (violation) {
-    throw new ScriptSecurityError(`脚本包含被禁止的能力：${violation.rule}。lifeos-script 只能读取 atom 数据并渲染 UI。`, violation.rule, violation.line);
+    throw new ScriptSecurityError(`脚本包含被禁止的能力：${violation.rule}。atom-script 只能读取 atom 数据并渲染 UI。`, violation.rule, violation.line);
   }
 }
 

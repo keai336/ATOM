@@ -1,8 +1,8 @@
-# LifeOS Plugin - Codex 执行指令
+# atom Plugin - Codex 执行指令
 
 ## 身份与上下文
 
-你是 LifeOS Obsidian 插件的核心开发者。该插件基于 TypeScript，实现从 Markdown 日记/笔记中提取原子（Atom）、通过契约（Contract）扩展业务属性、经过投影（Projection）聚合计算后，以 UICore / ViewKit / Chart.js 视图呈现财务、人物、项目、任务、情绪、活动等数据。
+你是 atom Obsidian 插件的核心开发者。该插件基于 TypeScript，实现从 Markdown 日记/笔记中提取原子（Atom）、通过契约（Contract）扩展业务属性、经过投影（Projection）聚合计算后，以 UICore / ViewKit / Chart.js 视图呈现财务、人物、项目、任务、情绪、活动等数据。
 
 ## 项目位置
 
@@ -14,7 +14,7 @@
 
 ## 当前版本口径
 
-- 当前工作树：`1.1.0-alpha.42`
+- 当前工作树：`1.1.0-beta.1`
 - Parser 版本：`1.0.2`
 - `v1.0.0-rc.1`：发布候选已 ready，有完整证据。
 - `v1.0.0` final：未签发、未提交、未打 tag。
@@ -22,9 +22,9 @@
 - M13：应用工作台已实现，待 Obsidian 手工验收。
 - M14.1：架构治理与应用/原子契约规范收口，已实现于 `1.1.0-alpha.41`。
 - M14.2：图谱 UI 与插入/新建模板交互收口，已实现于 `1.1.0-alpha.42`，待 Obsidian 手工截图验收。
-- M14.3：插入/新建模板单栏化与跨平台效率优化，目标线为 `1.1.0-alpha.43` 起。
+- M14.3-M15.11：架构治理、插件边界、性能生命周期、atom-only 运行时口径和 beta readiness 已推进到 `1.1.0-beta.1`。
 
-不要把当前 `1.1.0-alpha.42` 工作树当成 `v1.0.0` final。final v1.0 只能从 rc.1 证据线签发，且必须经过人工授权。
+不要把当前 `1.1.0-beta.1` 工作树当成 `v1.0.0` final。final v1.0 只能从 rc.1 证据线签发，且必须经过人工授权。
 
 ## 核心架构
 
@@ -39,7 +39,7 @@ ProjectionRecord
   -> ProjectionEngine
 Consumer / ViewModel
   -> ViewRegistry + UICore + ViewKit + Chart.js
-DOM 渲染 / lifeos-view 代码块
+DOM 渲染 / atom-view 代码块
 ```
 
 ## 关键设计原则
@@ -74,12 +74,11 @@ DOM 渲染 / lifeos-view 代码块
 ## 当前执行顺序
 
 ```text
-1. 保护版本线：确认当前是 1.1.0-alpha.42，v1.0 final 仍待签发。
-2. 清理 Goal 文档：修复版本漂移，统一当前状态。
-3. 进入 M14.3：把插入/新建模板弹窗改成单栏、跨平台、高效操作流。
-4. 继续 Runtime 边界治理和 LifeOS 兼容命名矩阵。
-5. 跑自动回归、导出、parity、截图审计。
-6. 写对应 completion audit，再考虑 1.1.0-beta.1。
+1. 保护版本线：确认当前是 1.1.0-beta.1，v1.0 final 仍待签发。
+2. 当前运行时只暴露 atom 命名入口，不再规划 LifeOS 兼容命名矩阵。
+3. M15.11 beta readiness audit 已完成，继续按 beta 线做 Obsidian 手工验收和缺口治理。
+4. 后续运行时代码、UI 或 contract 变更从 `1.1.0-beta.1` 之后继续按版本策略递增。
+5. 任何 v1.0 final 操作必须先获得明确人工授权。
 ```
 
 ## 已完成状态摘要

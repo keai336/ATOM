@@ -1,17 +1,17 @@
 import type { App, Plugin } from "obsidian";
-import type { LifeOSExtensionAPI } from "../../src/api";
+import type { AtomExtensionAPI } from "../../src/api";
 
 export function registerReadingExtension(plugin: Plugin, app: App): void {
-  const lifeos = (app as unknown as {
-    plugins: { getPlugin(id: string): { getAPI?: () => LifeOSExtensionAPI } | undefined };
+  const atom = (app as unknown as {
+    plugins: { getPlugin(id: string): { getAPI?: () => AtomExtensionAPI } | undefined };
   }).plugins.getPlugin("atom")?.getAPI?.();
 
-  if (!lifeos) {
+  if (!atom) {
     console.warn("atom is not enabled.");
     return;
   }
 
-  const unregisterAtom = lifeos.registerAtomType({
+  const unregisterAtom = atom.registerAtomType({
     type: "reading",
     matches: (text) => /\bREAD\s*:/i.test(text),
     parseValue: (text) => ({
@@ -19,7 +19,7 @@ export function registerReadingExtension(plugin: Plugin, app: App): void {
     })
   });
 
-  const unregisterView = lifeos.registerView("reading-summary", async (ctx) => {
+  const unregisterView = atom.registerView("reading-summary", async (ctx) => {
     const atoms = await ctx.consumers.activity.all();
     const readings = atoms.items.filter((item) => item.atomType === "reading");
     ctx.ui.renderBoundedList(ctx.container, {

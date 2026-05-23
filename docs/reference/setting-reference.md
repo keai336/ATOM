@@ -12,5 +12,5 @@
 
 - 设置项：`externalAppPackagesPath`
 - 默认值：`<plugin-dir>/apps`
-- 旧默认值：`lifeos-apps`
-- 迁移规则：旧值为 `lifeos-apps` 时自动使用新默认值。
+- 当前默认值：`<plugin-dir>/apps`
+- 旧 root app package path 不再自动归一化；需要使用当前目录。

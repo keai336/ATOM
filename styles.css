@@ -3322,13 +3322,6 @@
   }
 }
 
-/* 历史兼容：支持历史生命周期中的 lifeos-view 选择器 */
-.lifeos-view {
-  display: grid;
-  gap: 14px;
-  container-type: inline-size;
-}
-
 /* 仿真卡片相关高级拟物化与磨砂样式 */
 .atom-card-simulator-container {
   display: flex;

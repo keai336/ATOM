@@ -7,17 +7,6 @@ import { ScriptBlockRunner } from "../script/script-runner";
 import type AtomPlugin from "../main";
 
 export function registerCodeBlockProcessors(plugin: AtomPlugin): void {
-  plugin.registerMarkdownCodeBlockProcessor("lifeos-view", async (source, el) => {
-    if (!plugin.runtime.status().started) await plugin.runtime.start();
-    el.addClass("lifeos-view");
-    el.addClass("atom-view");
-    const block = parseViewBlock(source);
-    await plugin.runtime.views.render(block.name, el, {
-      app: plugin.app,
-      consumers: plugin.runtime.consumers,
-      refreshCurrentFile: () => plugin.runtime.ensureFresh("view")
-    }, block.params);
-  });
   plugin.registerMarkdownCodeBlockProcessor("atom-view", async (source, el) => {
     if (!plugin.runtime.status().started) await plugin.runtime.start();
     el.addClass("atom-view");
@@ -41,7 +30,7 @@ export function registerCodeBlockProcessors(plugin: AtomPlugin): void {
     }
   });
 
-  plugin.registerMarkdownCodeBlockProcessor("lifeos-script", async (source, el) => {
+  plugin.registerMarkdownCodeBlockProcessor("atom-script", async (source, el) => {
     if (!plugin.runtime.status().started) await plugin.runtime.start();
     await plugin.runtime.ensureFresh("script");
     const context = createScriptContext({

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.0-beta.1
+
+### M15 Beta Readiness
+
+- Promoted the post-v1 atom line from `1.1.0-alpha.58` to `1.1.0-beta.1` after atom-only boundary review, automated regression, export, parity, screenshot inventory audit, and release packaging passed.
+- Synced the acceptance vault active plugin to the beta artifact and updated acceptance vault Markdown fixtures to use `atom-view`.
+- Kept `PARSER_VERSION` at `1.0.2`; no Markdown parser output, atom id, or index schema semantics changed.
+
+## 1.1.0-alpha.58
+
+### Atom-Only Runtime Surface
+
+- Removed old `lifeos-view` and `lifeos-script` Markdown code block registrations; use `atom-view`, `atom-query`, and `atom-script`.
+- Removed startup migration from the old plugin id folder and stopped special-casing old root app package settings.
+- Removed public `LifeOSExtensionAPI` / `createLifeOSExtensionAPI` aliases and the `registerLifeOSView` plugin method.
+- Updated user and developer documentation for the atom-only surface.
+
 ## 1.1.0-alpha.48
 
 ### Wallet App Field Cleanup
@@ -46,8 +63,8 @@
 
 ### M12 Atom Contract Closure
 
-- Unified the plugin id and default install/app package folder around `atom`, while keeping startup migration from the legacy `lifeos-indexeddb-runtime` data and snapshot folders.
-- Changed built-in templates and application contract docs to emit `atom-view` by default; `lifeos-view` remains a runtime compatibility alias.
+- Unified the plugin id and default install/app package folder around `atom`; at this stage startup migration from the legacy `lifeos-indexeddb-runtime` data and snapshot folders still existed.
+- Changed built-in templates and application contract docs to emit `atom-view` by default; at this stage `lifeos-view` still existed as a runtime compatibility alias.
 - Removed `task` from shared atom declarations and app package atom refs; task state now belongs to task objects, task config extensions, and `taskSummary`.
 - Added external app package schema validation with focused warnings for duplicate refs, invalid consume bindings, invalid script metadata, and malformed manifest fields.
 - Added the new app PR checklist and atom contract RFC template to lock in file layout, registration points, version bump rules, tests, and acceptance evidence.
@@ -110,7 +127,7 @@
 ### Earlier v1.0 Path
 
 - M2.1 introduced `lifeos-query`.
-- M2.2 introduced guarded `lifeos-script`.
+- M2.2 introduced guarded `lifeos-script`, which is superseded by `atom-script` in `1.1.0-alpha.58`.
 - M2.3 stabilized the Extension SDK.
 - M3.1 restored cashflow prediction.
 - M3.2 aligned wallet credit, loan, and available-credit semantics.

@@ -30,6 +30,6 @@ export function createFinanceApplicationContract(input: ContractRegistryInput = 
       appDocField("tags", "string", false, "Comma-separated tag filters. Prefix with ! or - to exclude, for example 零食,!转账."),
       appDocField("link", "string", false, "Linked page/object filter, for example 04 项目/FSWB.md."),
       appDocField("measure", "auto | amount | time | count", false, "Heatmap value mode. auto/default follows kind.")
-    ], ["Parameterized finance views should cover common heatmap needs before falling back to lifeos-script.", "UICore calendar heatmap emits its active mode so app-owned source lists can follow 净值/专注 switches."])
+    ], ["Parameterized finance views should cover common heatmap needs before falling back to atom-script.", "UICore calendar heatmap emits its active mode so app-owned source lists can follow 净值/专注 switches."])
   };
 }

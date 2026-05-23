@@ -1,7 +1,7 @@
 export type {
-  LifeOSExtensionAPI,
-  LifeOSApplicationContractAPI,
-  LifeOSAppPackageAPI,
+  AtomExtensionAPI,
+  AtomApplicationContractAPI,
+  AtomAppPackageAPI,
   ReadonlyIndexStore
 } from "./api";
 
@@ -43,8 +43,8 @@ export type {
 } from "./projection/projection-engine";
 
 export type {
-  LifeOSViewExtension,
-  LifeOSViewExtensionOptions
+  AtomViewExtension,
+  AtomViewExtensionOptions
 } from "./view/view-registry";
 
 export type {

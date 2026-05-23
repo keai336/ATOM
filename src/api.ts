@@ -19,7 +19,7 @@ import type { IndexStore } from "./index/index-store";
 import type { ProjectionDefinition } from "./projection/projection-engine";
 import type { AtomTypeDefinition, ObjectTypeDefinition } from "./parser/registries";
 import type { DiagnosticsSnapshot } from "./types";
-import type { LifeOSViewExtension, LifeOSViewExtensionOptions } from "./view/view-registry";
+import type { AtomViewExtension, AtomViewExtensionOptions } from "./view/view-registry";
 
 export type ReadonlyIndexStore = Pick<IndexStore,
   | "getMeta"
@@ -46,7 +46,7 @@ export interface AtomExtensionAPI {
   registerAppPackage(definition: AppPackageManifest): () => void;
   registerAppActions(appId: string, actions: AppActionTemplate[]): () => void;
   registerProjection(definition: ProjectionDefinition): () => void;
-  registerView(name: string, renderer: LifeOSViewExtension, options?: LifeOSViewExtensionOptions): () => void;
+  registerView(name: string, renderer: AtomViewExtension, options?: AtomViewExtensionOptions): () => void;
   rebuildIndex(): Promise<void>;
   diagnostics(): Promise<DiagnosticsSnapshot>;
 }
@@ -151,11 +151,3 @@ function createReadonlyStore(store: IndexStore): ReadonlyIndexStore {
     stats: () => store.stats()
   };
 }
-
-// ==========================================
-// 向下兼容别名 (Backward-Compatibility Aliases)
-// ==========================================
-export type LifeOSExtensionAPI = AtomExtensionAPI;
-export type LifeOSApplicationContractAPI = AtomApplicationContractAPI;
-export type LifeOSAppPackageAPI = AtomAppPackageAPI;
-export const createLifeOSExtensionAPI = createAtomExtensionAPI;

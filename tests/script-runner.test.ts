@@ -10,7 +10,7 @@ import { ChartAdapter } from "../src/view/chart-adapter";
 import { LifeOSUICore } from "../src/view/uicore";
 import { FakeElement } from "./test-utils";
 
-describe("lifeos-script runner", () => {
+describe("atom-script runner", () => {
   it("executes query.atoms and renders a roster", async () => {
     const store = await seededStore();
     const container = new FakeElement();
@@ -243,5 +243,4 @@ function projection(overrides: Partial<ProjectionRecord>): ProjectionRecord {
     ...overrides
   };
 }
-
 

@@ -1,11 +1,11 @@
 # atom User Guide
 
-This guide describes the atom runtime as implemented in the `1.1.0-alpha.42` line.
+This guide describes the atom runtime as implemented in the `1.1.0-beta.1` line.
 
 ## Quick Start
 
 1. Copy `main.js`, `manifest.json`, and `styles.css` into `.obsidian/plugins/atom/`.
-2. Enable **atom** in Obsidian community plugins. Startup migration copies legacy `atom` data when present.
+2. Enable **atom** in Obsidian community plugins.
 3. Run **atom: rebuild index** once.
 4. Insert a view block:
 
@@ -210,7 +210,7 @@ Finance tag convention:
 
 ## Script Blocks
 
-`lifeos-script` exposes a restricted read-only runtime for custom rendering. It gets `query`, `consumers`, `ui`, `viewKit`, `chart`, `container`, formatting helpers, and `openSource`, but not a raw `app` object. Prefer built-in views and `atom-query` for normal use. Use scripts only when a view is not expressive enough.
+`atom-script` exposes a restricted read-only runtime for custom rendering. It gets `query`, `consumers`, `ui`, `viewKit`, `chart`, `container`, formatting helpers, and `openSource`, but not a raw `app` object. Prefer built-in views and `atom-query` for normal use. Use scripts only when a view is not expressive enough.
 
 ## Settings and Commands
 
@@ -246,7 +246,7 @@ External app packages are maintenance assets, not user notes. Keep them under th
       finance-suite/
 ```
 
-Do not create a new root-level `lifeos-apps/` folder for normal use. The old `lifeos-apps` setting value is automatically normalized to `<plugin-dir>/apps`. Markdown files inside `.obsidian/` are excluded from atom business indexing, so app package README files and templates do not become bill/event atoms.
+Do not create root-level app package folders for normal use. atom does not migrate or normalize old root app package paths; keep maintained packages under `<plugin-dir>/apps`. Markdown files inside `.obsidian/` are excluded from atom business indexing, so app package README files and templates do not become bill/event atoms.
 
 ## Troubleshooting
 

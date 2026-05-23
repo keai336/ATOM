@@ -10,15 +10,15 @@ export interface ViewContext {
 }
 
 export type ViewRenderer = (container: HTMLElement, context: ViewContext, params: Record<string, string>) => Promise<void> | void;
-export type LifeOSViewExtension = (context: ViewExtensionContext) => Promise<void> | void;
+export type AtomViewExtension = (context: ViewExtensionContext) => Promise<void> | void;
 
-export interface LifeOSViewExtensionRegistration {
+export interface AtomViewExtensionRegistration {
   id: string;
   description?: string;
   source: "extension";
 }
 
-export interface LifeOSViewExtensionOptions {
+export interface AtomViewExtensionOptions {
   description?: string;
 }
 
@@ -56,15 +56,15 @@ export class ViewRegistry {
   }
 }
 
-export class LifeOSViewExtensionRegistry {
-  private readonly registrations = new Map<string, LifeOSViewExtensionRegistration>();
+export class AtomViewExtensionRegistry {
+  private readonly registrations = new Map<string, AtomViewExtensionRegistration>();
 
   constructor(private readonly registry: ViewRegistry) {}
 
-  register(name: string, renderer: LifeOSViewExtension, options: LifeOSViewExtensionOptions = {}): () => void {
+  register(name: string, renderer: AtomViewExtension, options: AtomViewExtensionOptions = {}): () => void {
     const id = normalizeViewName(name);
     if (!id) throw new Error("atom view extension id is required.");
-    registerLifeOSView(this.registry, id, renderer);
+    registerAtomView(this.registry, id, renderer);
     this.registrations.set(id, {
       id,
       description: options.description,
@@ -79,7 +79,7 @@ export class LifeOSViewExtensionRegistry {
     this.registry.unregister(id);
   }
 
-  list(): LifeOSViewExtensionRegistration[] {
+  list(): AtomViewExtensionRegistration[] {
     return [...this.registrations.values()].sort((left, right) => left.id.localeCompare(right.id));
   }
 
@@ -88,7 +88,7 @@ export class LifeOSViewExtensionRegistry {
   }
 }
 
-export function registerLifeOSView(registry: ViewRegistry, name: string, renderer: LifeOSViewExtension): void {
+export function registerAtomView(registry: ViewRegistry, name: string, renderer: AtomViewExtension): void {
   registry.register(name, async (container, context, params) => {
     await renderer({
       app: context.app,

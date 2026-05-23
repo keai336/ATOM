@@ -373,6 +373,76 @@ tags: [钱包]
     assert.equal(summary.availableCredit, 13000);
   });
 
+  it("keeps wallet debt semantics aligned between projection and profile consumer", async () => {
+    const walletSnapshot = snapshotFromMarkdown("03 人物/钱包/信用卡.md", `---
+tags: [钱包]
+类型: credit-card
+信用额度: 12000
+还款日: [15, 14, 15]
+初始余额: 0
+---
+
+# 信用卡
+`);
+    const billSnapshot = snapshotFromMarkdown("01 日记/2099-05-20 钱包.md", `- [[03 人物/钱包/信用卡|信用卡]] 普通消费 #记账
+  - -5000
+  - BILL:2099-05-20
+- [[03 人物/钱包/信用卡|信用卡]] 借款 #记账 #贷款
+  - -1000
+  - BILL:2099-05-20
+- [[03 人物/钱包/信用卡|信用卡]] 还款 #记账 #贷款
+  - 500
+  - BILL:2099-05-21
+- [[03 人物/钱包/信用卡|信用卡]] 普通分期 #记账
+  - -1200
+  - BILL:2099-06-15; MULTI:12
+- [[03 人物/钱包/信用卡|信用卡]] 贷款分期 #记账 #贷款
+  - -600
+  - BILL:2099-06-15; MULTI:3
+`);
+
+    for (const snapshot of [walletSnapshot, billSnapshot]) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+    await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
+
+    const projections = await store.queryProjections({ namespace: "walletSummary" });
+    const walletSummary = projections.find((projection) => projection.payload.sourcePath === walletSnapshot.path)?.payload;
+    assert.equal(walletSummary?.creditLimit, 12000);
+    assert.equal(walletSummary?.positiveBalance, -6200);
+    assert.equal(walletSummary?.debt, -1100);
+    assert.equal(walletSummary?.liabilities, 1100);
+    assert.equal(walletSummary?.currentBalance, -7300);
+    assert.equal(walletSummary?.availableCredit, 4700);
+
+    const consumers = new LifeOSConsumers(store);
+    const profile = await consumers.wallet.profile({ path: walletSnapshot.path });
+    const summary = (profile.items[0] as Record<string, unknown>).summary as Record<string, unknown>;
+    assert.equal(summary.creditLimit, 12000);
+    assert.equal(summary.positiveBalance, -6200);
+    assert.equal(summary.debt, -1100);
+    assert.equal(summary.liabilities, 1100);
+    assert.equal(summary.currentBalance, -7300);
+    assert.equal(summary.availableCredit, 4700);
+    assert.equal(summary.futureOutflow, -1600);
+
+    const repaymentBills = (profile.items[0] as Record<string, unknown>).repaymentBills as Array<Record<string, unknown>>;
+    const plainLoanBill = repaymentBills.find((bill) => bill.type === "repayment" && bill.value === -1000);
+    assert.equal(plainLoanBill?.date, "2099-06-15");
+    assert.equal(plainLoanBill?.sourcePath, billSnapshot.path);
+    const repaymentBill = repaymentBills.find((bill) => bill.type === "repayment" && bill.value === 500);
+    assert.equal(repaymentBill?.date, "2099-05-21");
+    assert.equal(repaymentBills.filter((bill) => bill.type === "installment").length, 3);
+    assert.equal(repaymentBills.some((bill) => bill.description === "普通分期"), false);
+
+    const collection = await consumers.wallet.collection();
+    const collectionLoanBill = collection.futureBills.find((bill) => bill.type === "repayment" && bill.value === -1000);
+    assert.equal(collectionLoanBill?.date, "2099-06-15");
+    assert.equal(collectionLoanBill?.walletPath, walletSnapshot.path);
+  });
+
   it("queries dirty projections without using invalid IndexedDB keys", async () => {
     const store = new IndexedDbIndexStore(`runtime-test-${Date.now()}`);
     await store.open();

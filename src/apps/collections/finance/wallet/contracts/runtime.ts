@@ -14,7 +14,7 @@ export function walletRuntimeContracts(): ContractDefinition[] {
         const atom = record as AtomRecord;
         const amount = typeof atom.value.amount === "number" ? atom.value.amount : null;
         const billingDate = typeof atom.value.billDate === "string" ? atom.value.billDate : null;
-        const multiRule = atom.rawText.match(/\bMULTI\s*:\s*([^\s;,，]+)/i)?.[1] ?? null;
+        const multiRule = atom.rawText.match(/\bMULTI\s*:\s*[^\s,，]+/i)?.[0]?.replace(/[;,，]+$/, "") ?? null;
         const walletTarget = atom.rawText.match(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/)?.[1] ?? null;
         const repaymentRecords = parseRepaymentRecords(atom.rawText);
         return {
@@ -33,10 +33,7 @@ export function walletRuntimeContracts(): ContractDefinition[] {
       }
     },
     objectConfigContract("walletConfig", "wallet", CONTRACT_VERSIONS.walletConfig, (object) => ({
-      walletKind: readProp(object, ["类型", "walletType", "type"]),
-      creditLimit: numberProp(object, ["信用", "creditLimit"]),
-      billingDay: numberProp(object, ["账单日", "billingDay"]),
-      repaymentDay: numberProp(object, ["还款日", "repaymentDay"]),
+      creditLimit: numberProp(object, ["信用", "信用额度", "creditLimit"]),
       repaymentTerms: repaymentTermsProp(object),
       initialBalance: numberProp(object, ["初始余额", "initialBalance"])
     }))
@@ -44,20 +41,27 @@ export function walletRuntimeContracts(): ContractDefinition[] {
 }
 
 function parseRepaymentRecords(text: string): string[] {
-  const matches = text.match(/\b(?:REPAY|还款)\s*:\s*[^\s;,，]+/gi) ?? [];
-  return matches.map((item) => item.replace(/^\b(?:REPAY|还款)\s*:\s*/i, ""));
+  const legacyRecords = text.match(/\d{4}(?:[-/]?\d{2}){2}@[-+]?\d+(?:\.\d+)?/g) ?? [];
+  const prefixedRecords = text.match(/\b(?:REPAY|还款)\s*:\s*[^\s;,，]+/gi) ?? [];
+  return [
+    ...legacyRecords,
+    ...prefixedRecords.map((item) => item.replace(/^\b(?:REPAY|还款)\s*:\s*/i, ""))
+  ];
 }
 
 function repaymentTermsProp(object: ObjectRecord): number[] | null {
-  const value = readProp(object, ["还款日", "repaymentTerms"]);
+  const value = readProp(object, ["还款日", "repaymentTerms", "repaymentDay"]);
   const numbers = Array.isArray(value)
     ? value.map(Number).filter(Number.isFinite)
     : typeof value === "string"
-      ? value.split(/[,，\s]+/).map(Number).filter(Number.isFinite)
+      ? value.replace(/^\s*\[|\]\s*$/g, "").split(/[,，\s]+/).map(Number).filter(Number.isFinite)
       : Number.isFinite(Number(value))
         ? [Number(value)]
         : [];
   if (numbers.length >= 3) return numbers.slice(0, 3);
-  if (numbers.length === 1) return [15, 14, numbers[0]];
+  if (numbers.length === 1) {
+    const billingDay = Number(readProp(object, ["账单日", "billingDay"]));
+    return [15, Number.isFinite(billingDay) ? billingDay : 14, numbers[0]];
+  }
   return null;
 }

@@ -7,4 +7,4 @@ export {
   contractFingerprint
 } from "../constants";
 
-export const PLUGIN_VERSION = "1.1.0-alpha.44";
+export const PLUGIN_VERSION = "1.1.0-alpha.48";

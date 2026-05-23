@@ -13,11 +13,8 @@ type: wallet-profile
 
 ## 字段说明
 
-- \`类型\` / \`walletType\` / \`type\`: 钱包类型，用于分类和展示。
 - \`信用\` / \`creditLimit\`: 授信额度，钱包画像和集合会使用。
-- \`还款日\` / \`repaymentDay\` / \`repaymentTerms\`: 还款规则，推荐使用三段式数组 \`[15, 14, 15]\`。
-- \`账单日\` / \`billingDay\`: 旧式兼容字段，只有在保留简写规则时才需要。
-- \`初始余额\` / \`initialBalance\`: 建档时的起始余额。
+- \`还款日\` / \`repaymentTerms\`: 还款规则，推荐使用三段式数组 \`[15, 14, 15]\`。
 
 ## 说明
 

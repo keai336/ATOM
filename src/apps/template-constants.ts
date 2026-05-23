@@ -40,7 +40,7 @@ export const CREATE_GROUPS: QuickActionAppGroup[] = [
         type: "custom",
         label: "新建钱包",
         kindBadge: "新建页面",
-        description: "在库中新建一个钱包配置实体（如信用卡、现金账户），设定初始余额与强还款日约定规则。"
+        description: "在库中新建一个钱包配置实体，设定授信额度与三段式还款规则。"
       }
     ]
   },

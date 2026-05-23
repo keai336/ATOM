@@ -57,19 +57,17 @@ describe("app action templates", () => {
     assert.ok(action);
     const markdown = action.render({
       name: "支付宝0991",
-      walletType: "credit",
-      initialBalance: 1000,
       creditLimit: 12000,
-      billingDay: 14,
-      repaymentDay: 15,
+      repaymentTerms: "[15, 14, 15]",
       includeProfile: true
     }, { currentDate: "2026-05-18" });
     assert.match(markdown, /tags: \[钱包\]/);
-    assert.match(markdown, /type: credit/);
     assert.match(markdown, /信用: 12000/);
     assert.match(markdown, /还款日: \[15, 14, 15\]/);
-    assert.match(markdown, /初始余额: 1000/);
     assert.match(markdown, /type: wallet-profile/);
+    assert.doesNotMatch(markdown, /^type: credit$/m);
+    assert.doesNotMatch(markdown, /^账单日:/m);
+    assert.doesNotMatch(markdown, /^初始余额:/m);
   });
 
   it("renders object creation actions for person, project, and task", () => {

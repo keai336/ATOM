@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.1.0-alpha.48
+
+### Wallet App Field Cleanup
+
+- Removed nonessential wallet creation fields from the public app action and wallet object template: wallet type, standalone billing day, and initial balance are no longer emitted by default.
+- Kept wallet object creation focused on `tags: [钱包]`, `信用`, and three-part `还款日` while preserving runtime compatibility for existing vault pages.
+- Trimmed wallet docs, template notes, field facets, and sample acceptance wallet pages to match the reduced wallet app surface.
+
+## 1.1.0-alpha.47
+
+### Legacy Wallet Repayment Parity
+
+- Realigned wallet debt granularity with the legacy JS `FinanceCore.js` logic: only `#贷款` movements create repayment records and enter the debt bucket.
+- Kept ordinary `MULTI` spending in cash/balance movement unless it is also marked `#贷款`.
+- Matched legacy repayment date, installment rounding, manual `YYYYMMDD@value` record parsing, and signed `futureOutflow` semantics.
+
+## 1.1.0-alpha.46
+
+### Wallet Repayment Plans
+
+- Added default repayment bill generation for plain negative `#贷款` wallet movements when no manual repayment record or `MULTI` installment rule is present.
+- Reused wallet `还款日` / `repaymentTerms` config to place generated repayment bills on the next due date, with a 30-day fallback when no due-day config exists.
+- Carried source atom metadata into generated repayment bills so wallet profile and wallet collection repayment surfaces render the same plan.
+
+## 1.1.0-alpha.45
+
+### Wallet Debt Contract
+
+- Restored the M3.2 wallet contract so ordinary credit-card spending stays in balance movement unless the bill explicitly carries `#贷款`, `#还款`, `MULTI`, or `REPAY/还款` syntax.
+- Made repayment movements reduce the debt balance instead of being ignored by the liability summary.
+- Aligned wallet profile consumer output with wallet summary projections for `creditLimit`, `liabilities`, `debt`, `currentBalance`, and `availableCredit`.
+- Added wallet config compatibility for `信用额度` and `credit-card` / `card` type aliases.
+
 ## 1.1.0-alpha.40
 
 ### M13 Application Workbench

@@ -9,7 +9,6 @@
 
 Per-wallet projection built from wallet-linked bill atoms and wallet object config:
 
-- `initialBalance`
 - `positiveBalance`
 - `debt`
 - `currentBalance`
@@ -20,9 +19,8 @@ Per-wallet projection built from wallet-linked bill atoms and wallet object conf
 
 JS-era rules:
 
-- `initialBalance` seeds `positiveBalance` and `currentBalance`.
 - ordinary credit-card spending is balance movement.
-- only explicit `#贷款` / repayment protocol enters liabilities.
+- only explicit `#贷款` enters liabilities and repayment planning.
 
 ## `walletLedger`
 

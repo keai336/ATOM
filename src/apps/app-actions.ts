@@ -250,35 +250,21 @@ export function getDefaultAppActionTemplates(): AppActionTemplate[] {
       templateId: "wallet:wallet.object",
       fields: [
         field("name", "钱包名称", "text", true, "新钱包", "用于页面标题和钱包链接。"),
-        selectField("walletType", "类型", [
-          ["现金", "cash"],
-          ["借记卡", "debit"],
-          ["信用卡", "credit"],
-          ["贷款", "loan"]
-        ], "cash"),
-        field("initialBalance", "初始余额", "number", false, 0),
-        field("creditLimit", "信用额度", "number", false, 0, "信用卡或贷款钱包可填写。"),
-        field("billingDay", "账单日", "number", false, 14),
-        field("repaymentDay", "还款日", "number", false, 15),
+        field("creditLimit", "信用额度", "number", false, 0, "用于计算可用额度。"),
+        field("repaymentTerms", "还款日", "text", false, "[15, 14, 15]", "三段式规则：[账单起算日, 账单日, 还款日]。"),
         field("includeProfile", "插入钱包画像", "checkbox", false, true)
       ],
       impactPath: ["wallet object", "walletSummary", "wallet-profile", "wallet-collection"],
       render: (values) => {
         const name = textValue(values.name, "新钱包");
-        const type = textValue(values.walletType, "cash");
         const creditLimit = numberValue(values.creditLimit, 0);
-        const billingDay = numberValue(values.billingDay, 14);
-        const repaymentDay = numberValue(values.repaymentDay, 15);
-        const initialBalance = numberValue(values.initialBalance, 0);
+        const repaymentTerms = textValue(values.repaymentTerms, "[15, 14, 15]");
         const includeProfile = booleanValue(values.includeProfile, true);
         const lines = [
           "---",
           "tags: [钱包]",
-          `type: ${type}`,
           `信用: ${creditLimit}`,
-          `账单日: ${billingDay}`,
-          `还款日: [15, ${billingDay}, ${repaymentDay}]`,
-          `初始余额: ${initialBalance}`,
+          `还款日: ${repaymentTerms}`,
           "---",
           "",
           `# ${name}`,
@@ -287,7 +273,7 @@ export function getDefaultAppActionTemplates(): AppActionTemplate[] {
         if (includeProfile) {
           lines.push("```atom-view", "type: wallet-profile", "```", "");
         }
-        lines.push("## 说明", "", "- 这里记录这个钱包的用途、还款规则和别名。", "- 账单请使用“记一笔账”动作插入。", "");
+        lines.push("## 说明", "", "- 这里记录这个钱包的用途、授信额度和还款规则。", "- 账单请使用“记一笔账”动作插入。", "");
         return lines.join("\n");
       }
     },

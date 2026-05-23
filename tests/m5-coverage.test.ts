@@ -6,7 +6,7 @@ import { MemoryIndexStore } from "../src/index/memory-index-store";
 import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markdown-parser";
 import { AtomTypeRegistry, ObjectTypeRegistry, frontmatterTags } from "../src/parser/registries";
 import { AtomQueryService, linkedAtomsForTargets } from "../src/consumer/query-services";
-import { walletRepaymentBills } from "../src/consumer/consumer-utils";
+import { walletRepaymentBills, walletSummaryFromExtensions } from "../src/consumer/consumer-utils";
 import type { AtomRecord, ObjectRecord, ExtensionRecord } from "../src/types";
 
 describe("M5.1 focused coverage", () => {
@@ -72,6 +72,12 @@ aliases: [Wellness]
     assert.deepEqual(wallet?.payload.repaymentRecords, []);
     assert.equal(walletConfig?.payload.creditLimit, null);
     assert.equal(walletConfig?.payload.repaymentTerms, null);
+
+    const compatObject = fakeObject({ objectType: "wallet", props: { "账单日": 20, "还款日": 9 } });
+    const compatConfig = createDefaultContractRegistry().apply([], [compatObject]).find((extension) => extension.namespace === "walletConfig");
+    assert.deepEqual(compatConfig?.payload.repaymentTerms, [15, 20, 9]);
+    assert.equal("billingDay" in (compatConfig?.payload ?? {}), false);
+    assert.equal("repaymentDay" in (compatConfig?.payload ?? {}), false);
   });
 
   it("query services handle empty targets, source links, aliases, and missing tags", async () => {
@@ -110,7 +116,7 @@ aliases: [Wellness]
         ownerId: "atom:1",
         payload: {
           amount: -12000,
-          installment: "12",
+          installment: "MULTI:12",
           billDate: "2026-06-15",
           walletTarget: "招商信用卡"
         },
@@ -131,28 +137,212 @@ aliases: [Wellness]
     ] as any[] as ExtensionRecord[];
 
     const atoms = new Map<string, AtomRecord>([
-      ["atom:1", fakeAtom({ atomId: "atom:1", value: { amount: -12000 } })],
-      ["atom:2", fakeAtom({ atomId: "atom:2", value: { amount: -1000 } })]
+      ["atom:1", fakeAtom({ atomId: "atom:1", value: { amount: -12000 }, rawText: "#贷款 MULTI:12" })],
+      ["atom:2", fakeAtom({ atomId: "atom:2", value: { amount: -1000 }, rawText: "#贷款 2026-07-20@500#2026-08-20@600" })]
     ]);
 
-    const tags = new Map<string, Array<{ tag: string }>>();
+    const tags = new Map<string, Array<{ tag: string }>>([
+      ["atom:1", [{ tag: "贷款" }]],
+      ["atom:2", [{ tag: "贷款" }]]
+    ]);
     const config = {
-      walletKind: "credit",
-      creditLimit: 20000
+      creditLimit: 20000,
+      repaymentTerms: [15, 14, 15]
     };
 
     const bills = walletRepaymentBills(extensions, atoms, tags, config);
 
     const manualBills = bills.filter((b) => b.type === "manual");
     assert.equal(manualBills.length, 2);
-    assert.deepEqual(manualBills[0], { date: "2026-07-20", value: 500, type: "manual" });
-    assert.deepEqual(manualBills[1], { date: "2026-08-20", value: 600, type: "manual" });
+    assert.equal(manualBills[0]?.date, "2026-07-20");
+    assert.equal(manualBills[0]?.value, 500);
+    assert.equal(manualBills[0]?.atomId, "atom:2");
+    assert.equal(manualBills[1]?.date, "2026-08-20");
+    assert.equal(manualBills[1]?.value, 600);
 
     const installmentBills = bills.filter((b) => b.type === "installment");
     assert.equal(installmentBills.length, 12);
     assert.equal(installmentBills[0]?.value, -1000);
-    assert.equal(installmentBills[0]?.date, "2026-06-15");
-    assert.equal(installmentBills[11]?.date, "2027-05-15");
+    assert.equal(installmentBills[0]?.date, "2026-07-15");
+    assert.equal(installmentBills[11]?.date, "2027-06-15");
+  });
+
+  it("walletRepaymentBills creates a default repayment plan for plain loan movements", () => {
+    const extensions = [
+      {
+        id: "ext:loan",
+        namespace: "wallet",
+        ownerType: "atom" as const,
+        ownerId: "atom:loan",
+        payload: {
+          amount: -12,
+          billDate: "2026-05-23",
+          walletTarget: "新钱包 2"
+        },
+        updatedAt: 123
+      }
+    ] as any[] as ExtensionRecord[];
+
+    const atoms = new Map<string, AtomRecord>([
+      ["atom:loan", fakeAtom({
+        atomId: "atom:loan",
+        atomType: "bill",
+        value: { amount: -12, billDate: "2026-05-23" },
+        rawText: "[[新钱包 2]] 测试 #记账 #贷款\n  - -12\n  - BILL:2026-05-23"
+      })]
+    ]);
+    const tags = new Map<string, Array<{ tag: string }>>([
+      ["atom:loan", [{ tag: "贷款" }]]
+    ]);
+
+    const bills = walletRepaymentBills(extensions, atoms, tags, { repaymentTerms: [15, 14, 15] });
+    assert.equal(bills.length, 1);
+    assert.equal(bills[0]?.type, "repayment");
+    assert.equal(bills[0]?.date, "2026-06-15");
+    assert.equal(bills[0]?.value, -12);
+    assert.equal(bills[0]?.atomId, "atom:loan");
+    assert.equal(bills[0]?.sourcePath, "Daily.md");
+    const summary = walletSummaryFromExtensions(extensions, { creditLimit: 1000, repaymentTerms: [15, 14, 15] }, Date.parse("2026-05-23"), bills, atoms, tags);
+    assert.equal(summary.currentBalance, -12);
+    assert.equal(summary.positiveBalance, 0);
+    assert.equal(summary.debt, -12);
+    assert.equal(summary.availableCredit, 988);
+    assert.equal(summary.futureOutflow, -12);
+
+    const fallbackBills = walletRepaymentBills(extensions, atoms, tags, {});
+    assert.equal(fallbackBills[0]?.type, "repayment");
+    assert.equal(fallbackBills[0]?.date, "2026-06-15");
+  });
+
+  it("walletSummaryFromExtensions keeps ordinary credit spending out of debt", () => {
+    const extensions = [
+      {
+        id: "ext:1",
+        namespace: "wallet",
+        ownerType: "atom" as const,
+        ownerId: "atom:1",
+        payload: {
+          amount: -12.00, // 支出交易 12.00
+          walletTarget: "新钱包 2"
+        },
+        updatedAt: 123
+      }
+    ] as any[] as ExtensionRecord[];
+
+    const atoms = new Map<string, AtomRecord>([
+      ["atom:1", fakeAtom({ atomId: "atom:1", value: { amount: -12.00 } })]
+    ]);
+
+    const tags = new Map<string, Array<{ tag: string }>>();
+
+    // 测试场景 A：钱包 config 中指定了 type: "cash"，应当落入现金累加中
+    const configCash = {
+      type: "cash",
+      initialBalance: 100
+    };
+    const summaryCash = walletSummaryFromExtensions(extensions, configCash, Date.now(), [], atoms, tags);
+    // cash = initialBalance(100) + (-12) = 88.00
+    assert.equal(summaryCash.currentBalance, 88.00);
+    assert.equal(summaryCash.positiveBalance, 88.00);
+    assert.equal(summaryCash.debt, 0);
+
+    // 测试场景 B：钱包 config 属性完全缺省任何类型标识，应该鲁棒地默认兜底为 "cash"
+    const configDefault = {
+      initialBalance: 0
+    };
+    const summaryDefault = walletSummaryFromExtensions(extensions, configDefault, Date.now(), [], atoms, tags);
+    // 默认兜底为 cash: cash = 0 + (-12) = -12.00
+    assert.equal(summaryDefault.currentBalance, -12.00);
+    assert.equal(summaryDefault.positiveBalance, -12.00);
+    assert.equal(summaryDefault.debt, 0);
+
+    const configCredit = { creditLimit: 5000 };
+    const summaryCredit = walletSummaryFromExtensions(extensions, configCredit, Date.now(), [], atoms, tags);
+    assert.equal(summaryCredit.currentBalance, -12.00);
+    assert.equal(summaryCredit.positiveBalance, -12.00);
+    assert.equal(summaryCredit.debt, 0);
+    assert.equal(summaryCredit.availableCredit, 4988.00);
+  });
+
+  it("walletSummaryFromExtensions applies loan, repayment, and installment movements to debt", () => {
+    const extensions = [
+      {
+        id: "ext:loan",
+        namespace: "wallet",
+        ownerType: "atom" as const,
+        ownerId: "atom:loan",
+        payload: { amount: -1000 },
+        updatedAt: 123
+      },
+      {
+        id: "ext:repay",
+        namespace: "wallet",
+        ownerType: "atom" as const,
+        ownerId: "atom:repay",
+        payload: { amount: 500 },
+        updatedAt: 123
+      },
+      {
+        id: "ext:multi",
+        namespace: "wallet",
+        ownerType: "atom" as const,
+        ownerId: "atom:multi",
+        payload: { amount: -1200, installment: "MULTI:12", billDate: "2026-06-15" },
+        updatedAt: 123
+      },
+      {
+        id: "ext:ordinary-multi",
+        namespace: "wallet",
+        ownerType: "atom" as const,
+        ownerId: "atom:ordinary-multi",
+        payload: { amount: -300, installment: "MULTI:3", billDate: "2026-06-15" },
+        updatedAt: 123
+      }
+    ] as any[] as ExtensionRecord[];
+    const atoms = new Map<string, AtomRecord>([
+      ["atom:loan", fakeAtom({ atomId: "atom:loan", atomType: "bill", value: { amount: -1000 }, rawText: "#贷款" })],
+      ["atom:repay", fakeAtom({ atomId: "atom:repay", atomType: "bill", value: { amount: 500 }, rawText: "还款 #贷款" })],
+      ["atom:multi", fakeAtom({ atomId: "atom:multi", atomType: "bill", value: { amount: -1200 }, rawText: "#贷款 MULTI:12" })],
+      ["atom:ordinary-multi", fakeAtom({ atomId: "atom:ordinary-multi", atomType: "bill", value: { amount: -300 }, rawText: "MULTI:3" })]
+    ]);
+    const tags = new Map<string, Array<{ tag: string }>>([
+      ["atom:loan", [{ tag: "贷款" }]],
+      ["atom:repay", [{ tag: "贷款" }]],
+      ["atom:multi", [{ tag: "贷款" }]]
+    ]);
+
+    const summary = walletSummaryFromExtensions(extensions, { creditLimit: 5000 }, Date.now(), [], atoms, tags);
+    assert.equal(summary.currentBalance, -2000);
+    assert.equal(summary.positiveBalance, -300);
+    assert.equal(summary.debt, -1700);
+    assert.equal(summary.availableCredit, 3000);
+
+    const bills = walletRepaymentBills(extensions, atoms, tags, { creditLimit: 5000 });
+    const installmentBills = bills.filter((bill) => bill.type === "installment");
+    assert.equal(installmentBills.length, 12);
+    assert.equal(installmentBills[0]?.value, -100);
+  });
+
+  it("ObsidianSourceAdapter gracefully returns empty snapshot on missing or unsaved files instead of throwing error", async () => {
+    // 模拟一个 findMarkdownFile 永远返回 null 的 source adapter
+    const mockApp = {
+      vault: {
+        getMarkdownFiles: () => [],
+        getAbstractFileByPath: () => null
+      },
+      metadataCache: {
+        getFileCache: () => null
+      }
+    } as any;
+    const { ObsidianSourceAdapter } = await import("../src/source/ObsidianSourceAdapter");
+    const adapter = new ObsidianSourceAdapter(mockApp);
+    const snapshot = await adapter.readFile("01 日记/Untitled.md");
+
+    assert.equal(snapshot.path, "01 日记/Untitled.md");
+    assert.equal(snapshot.basename, "Untitled");
+    assert.equal(snapshot.content, "");
+    assert.deepEqual(snapshot.frontmatter, {});
+    assert.deepEqual(snapshot.markdownMetadata?.listItems, []);
   });
 });
 

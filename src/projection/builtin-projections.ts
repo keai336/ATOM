@@ -1,5 +1,6 @@
 import type { IndexStore } from "../index/index-store";
 import type { AtomRecord, ExtensionRecord, ObjectRecord, ProjectionRecord } from "../types";
+import { isWalletLiabilityMovement } from "../consumer/consumer-utils";
 import { profileAtomsForObject } from "../consumer/query-services";
 import { ProjectionRegistry, projectionId, projectionVersion } from "./projection-engine";
 
@@ -170,23 +171,28 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
   const rawInitialBalance = Number(config.initialBalance ?? 0);
   const initialBalance = Number.isFinite(rawInitialBalance) ? rawInitialBalance : 0;
   let positiveBalance = initialBalance;
-  let liabilities = 0;
+  let liabilityBalance = 0;
+
   for (const extension of walletExtensions) {
     const atom = atomById.get(extension.ownerId);
     if (!atom) continue;
     const amount = Number(extension.payload.amount ?? 0);
-    const hasLoanTag = (tagsByAtom.get(atom.atomId) ?? new Set()).has("贷款");
-    if (hasLoanTag) liabilities += amount;
-    else positiveBalance += amount;
+    const tagNames = tagsByAtom.get(atom.atomId) ?? new Set<string>();
+    if (isWalletLiabilityMovement(extension.payload ?? {}, atom, tagNames)) {
+      liabilityBalance += amount;
+    } else {
+      positiveBalance += amount;
+    }
   }
 
-  const currentBalance = positiveBalance + liabilities;
+  const currentBalance = positiveBalance + liabilityBalance;
   const eventAtoms = atoms.filter((atom) => atom.atomType === "event");
   const billAtoms = atoms.filter((atom) => atom.atomType === "bill");
   const totalTime = eventAtoms.reduce((sum, atom) => sum + Number(atom.value.time ?? 0), 0);
   const emotionValues = eventAtoms.map((atom) => Number(atom.value.emotion ?? 0)).filter((value) => value !== 0);
   const averageEmotion = emotionValues.length ? emotionValues.reduce((sum, value) => sum + value, 0) / emotionValues.length : 0;
-  const creditLimit = Number(config.creditLimit ?? 0);
+  const debt = liabilityBalance || 0;
+  const creditLimit = Number(config.creditLimit ?? config["信用"] ?? config["信用额度"] ?? 0);
   const availableCredit = creditLimit + currentBalance;
 
   return {
@@ -209,10 +215,10 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
       balance: currentBalance,
       initialBalance,
       positiveBalance,
-      debt: liabilities,
+      debt,
       currentBalance,
       netWorth: currentBalance,
-      liabilities: Math.abs(liabilities),
+      liabilities: Math.abs(debt),
       creditLimit,
       availableCredit,
       futureBillCount: walletExtensions.filter((extension) => {
@@ -239,7 +245,6 @@ function objectFieldFacets(object: ObjectRecord, config: Record<string, unknown>
   const candidates = [
     ...OBJECT_FIELD_FACET_KEYS.map((key) => props[key]),
     ...OBJECT_FIELD_FACET_KEYS.map((key) => config[key]),
-    object.objectType === "wallet" ? config.walletKind : null,
     object.objectType === "person" ? config.relation : null,
     object.objectType === "person" ? config.birthdayType : null
   ];
@@ -250,7 +255,6 @@ const OBJECT_FIELD_FACET_KEYS = [
   "\u7c7b\u578b",
   "type",
   "Type",
-  "walletType",
   "status",
   "\u72b6\u6001",
   "relation",

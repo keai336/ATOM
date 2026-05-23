@@ -50,12 +50,16 @@ describe("application contract metadata registry", () => {
     });
     assert.match(objectMarkdown, /type: wallet-profile/);
     assert.match(objectMarkdown, /还款日: \[15, 14, 15\]/);
+    assert.doesNotMatch(objectMarkdown, /^type: cash$/m);
+    assert.doesNotMatch(objectMarkdown, /^账单日:/m);
+    assert.doesNotMatch(objectMarkdown, /^初始余额:/m);
 
     const contentMarkdown = await registry.renderTemplate("wallet:wallet.object.content", {
       name: "样例钱包"
     });
     assert.match(contentMarkdown, /# 样例钱包/);
     assert.match(contentMarkdown, /wallet-profile/);
+    assert.doesNotMatch(contentMarkdown, /walletType|billingDay|repaymentDay/);
 
     const diaryMarkdown = await registry.renderTemplate("activity:activity.diary-profile.view", {});
     assert.equal(diaryMarkdown, "```atom-view\ntype: diary-profile\n```\n");

@@ -59,6 +59,7 @@ export interface FilterBarRenderOptions {
   facets?: boolean;
   collapsible?: boolean;
   collapsedByDefault?: boolean;
+  searchDebounceMs?: number;
   maxFacetChips?: number;
   facetPolicy?: {
     tags?: boolean | { maxVisible?: number; excludeValues?: string[]; excludePathLike?: boolean };
@@ -714,6 +715,12 @@ export class ViewKit {
       text: "清除",
       attr: { type: "button" }
     });
+    let searchDebounce: ReturnType<typeof setTimeout> | null = null;
+    const clearSearchDebounce = () => {
+      if (!searchDebounce) return;
+      clearTimeout(searchDebounce);
+      searchDebounce = null;
+    };
     const setCollapsed = () => {
       bar.toggleClass("is-collapsed", collapsed);
       content.style.display = collapsed ? "none" : "";
@@ -726,6 +733,7 @@ export class ViewKit {
     setCollapsed();
 
     const emit = () => {
+      clearSearchDebounce();
       if (options.storageKey) saveFilterState(storage, options.storageKey, currentState);
       if (typeof itemsOrInput === "function") {
         itemsOrInput(input.value);
@@ -735,6 +743,18 @@ export class ViewKit {
       const visible = applyFilterBar(itemsOrInput, currentState);
       count.textContent = `${visible.length} / ${itemsOrInput.length}`;
       onChange?.(visible, { ...currentState });
+    };
+    const emitSearch = () => {
+      clearSearchDebounce();
+      const delay = options.searchDebounceMs ?? 120;
+      if (delay <= 0) {
+        emit();
+        return;
+      }
+      searchDebounce = setTimeout(() => {
+        searchDebounce = null;
+        emit();
+      }, delay);
     };
 
     const rerenderFacets = () => {
@@ -760,7 +780,7 @@ export class ViewKit {
 
     input.addEventListener("input", () => {
       currentState.search = input.value;
-      emit();
+      emitSearch();
     });
 
     matchModeButton?.addEventListener("click", () => {

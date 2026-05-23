@@ -51,13 +51,13 @@ export class WalletConsumer {
     const ledger = await walletCollectionLedger(this.store);
     const ledgerMs = elapsedMs(ledgerStartedAt);
     const items = applyWalletCollectionBillMetrics(dataset.items, ledger.futureBills);
-    const totalBalance = items.reduce((sum: number, item: any) => sum + Number(item.currentBalance ?? item.balance ?? item.totalAmount ?? 0), 0);
-    const cashBalance = items.reduce((sum: number, item: any) => sum + Number(item.positiveBalance ?? Math.max(0, Number(item.currentBalance ?? item.balance ?? item.totalAmount ?? 0))), 0);
-    const liabilities = items.reduce((sum: number, item: any) => sum + Math.abs(Number(item.debt ?? item.liabilities ?? 0)), 0);
-    const availableCredit = items.reduce((sum: number, item: any) => sum + Number(item.availableCredit ?? 0), 0);
+    const totalBalance = items.reduce((sum, item) => sum + walletMetricNumber(item, ["currentBalance", "balance", "totalAmount"]), 0);
+    const cashBalance = items.reduce((sum, item) => sum + walletMetricNumber(item, ["positiveBalance"], Math.max(0, walletMetricNumber(item, ["currentBalance", "balance", "totalAmount"]))), 0);
+    const liabilities = items.reduce((sum, item) => sum + Math.abs(walletMetricNumber(item, ["debt", "liabilities"])), 0);
+    const availableCredit = items.reduce((sum, item) => sum + walletMetricNumber(item, ["availableCredit"]), 0);
     const futureBills = ledger.futureBills;
-    const futureInflow = futureBills.filter((bill: any) => bill.value > 0).reduce((sum: number, bill: any) => sum + bill.value, 0);
-    const futureOutflow = futureBills.filter((bill: any) => bill.value < 0).reduce((sum: number, bill: any) => sum + bill.value, 0);
+    const futureInflow = futureBills.filter((bill) => bill.value > 0).reduce((sum, bill) => sum + bill.value, 0);
+    const futureOutflow = futureBills.filter((bill) => bill.value < 0).reduce((sum, bill) => sum + bill.value, 0);
     return {
       ...dataset,
       items,
@@ -134,4 +134,12 @@ export class WalletConsumer {
       source: projection ? "projection" : "query"
     };
   }
+}
+
+function walletMetricNumber(item: ProjectionRecord["payload"], keys: string[], fallback = 0): number {
+  for (const key of keys) {
+    const value = Number(item[key] ?? Number.NaN);
+    if (Number.isFinite(value)) return value;
+  }
+  return fallback;
 }

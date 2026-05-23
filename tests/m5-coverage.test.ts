@@ -7,6 +7,7 @@ import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markd
 import { AtomTypeRegistry, ObjectTypeRegistry, frontmatterTags } from "../src/parser/registries";
 import { AtomQueryService, linkedAtomsForTargets } from "../src/consumer/query-services";
 import { walletRepaymentBills, walletSummaryFromExtensions } from "../src/apps/collections/finance/wallet/domain";
+import { applyFilterBar } from "../src/view/filter-bar";
 import type { AtomRecord, ObjectRecord, ExtensionRecord } from "../src/types";
 
 describe("M5.1 focused coverage", () => {
@@ -93,6 +94,16 @@ aliases: [Wellness]
     assert.equal((await linkedAtomsForTargets(store, ["Project/Alias Target"])).length, 1);
     assert.equal((await linkedAtomsForTargets(store, ["Alias"])).length, 1);
     assert.equal((await linkedAtomsForTargets(store, ["Evidence"])).length, 0);
+  });
+
+  it("filter bar search uses precomputed search text without JSON stringifying nested payloads", () => {
+    const items = [
+      { name: "Wallet Alpha", searchText: "wallet alpha cash", payload: { hidden: "needle" } },
+      { name: "Wallet Beta", payload: { hidden: "needle" } }
+    ];
+
+    assert.deepEqual(applyFilterBar(items, { search: "cash" }).map((item) => item.name), ["Wallet Alpha"]);
+    assert.deepEqual(applyFilterBar(items, { search: "needle" }).map((item) => item.name), []);
   });
 
   it("parses single-line bill atoms containing amount, date, wallet link and tag directly", async () => {

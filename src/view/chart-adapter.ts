@@ -79,7 +79,8 @@ type ManagedChart = { destroy(): void; update(mode?: "none"): void; canvas?: HTM
 
 const charts = new WeakMap<HTMLElement, ManagedChart>();
 const liveCharts = new Set<ManagedChart>();
-let observerStarted = false;
+let themeObserver: MutationObserver | null = null;
+let gcTimer: ReturnType<typeof setTimeout> | null = null;
 
 export class ChartAdapter {
   static cleanOrphanedCharts(): void {
@@ -93,6 +94,8 @@ export class ChartAdapter {
         liveCharts.delete(chart);
       }
     }
+    stopLifecycleWatchersIfIdle();
+    scheduleGc();
   }
 
   static createChart<TType extends keyof ChartTypeRegistry>(
@@ -114,7 +117,7 @@ export class ChartAdapter {
     charts.set(container, chart);
     liveCharts.add(chart);
     startThemeObserver();
-    startGcInterval();
+    scheduleGc();
     return chart;
   }
 
@@ -124,6 +127,7 @@ export class ChartAdapter {
     existing.destroy();
     charts.delete(container);
     liveCharts.delete(existing);
+    stopLifecycleWatchersIfIdle();
     return true;
   }
 
@@ -206,9 +210,8 @@ function applyTheme<TType extends keyof ChartTypeRegistry>(config: ChartConfigur
 }
 
 function startThemeObserver(): void {
-  if (observerStarted || typeof MutationObserver === "undefined") return;
-  observerStarted = true;
-  const observer = new MutationObserver(() => {
+  if (themeObserver || typeof MutationObserver === "undefined" || typeof document === "undefined" || !liveCharts.size) return;
+  themeObserver = new MutationObserver(() => {
     for (const chart of liveCharts) {
       if (chart.canvas && !document.contains(chart.canvas)) {
         chart.destroy();
@@ -217,8 +220,19 @@ function startThemeObserver(): void {
       }
       chart.update("none");
     }
+    stopLifecycleWatchersIfIdle();
   });
-  observer.observe(document.body, { attributes: true, attributeFilter: ["class", "style"] });
+  themeObserver.observe(document.body, { attributes: true, attributeFilter: ["class", "style"] });
+}
+
+function stopLifecycleWatchersIfIdle(): void {
+  if (liveCharts.size) return;
+  themeObserver?.disconnect();
+  themeObserver = null;
+  if (gcTimer) {
+    clearTimeout(gcTimer);
+    gcTimer = null;
+  }
 }
 
 export function colorWithAlpha(color: string, alpha: number): string {
@@ -237,11 +251,11 @@ export function colorWithAlpha(color: string, alpha: number): string {
   return value;
 }
 
-let gcIntervalStarted = false;
-function startGcInterval(): void {
-  if (gcIntervalStarted || typeof setInterval === "undefined") return;
-  gcIntervalStarted = true;
-  setInterval(() => {
+function scheduleGc(): void {
+  if (!liveCharts.size || gcTimer || typeof setTimeout === "undefined") return;
+  gcTimer = setTimeout(() => {
+    gcTimer = null;
     ChartAdapter.cleanOrphanedCharts();
+    scheduleGc();
   }, 10000);
 }

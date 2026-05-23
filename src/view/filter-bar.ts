@@ -19,6 +19,7 @@ export interface FilterBarState {
 }
 
 export interface FilterableItem {
+  searchText?: string;
   text?: string;
   cleanText?: string;
   displayText?: string;
@@ -74,12 +75,46 @@ export function clearFilterState(storage: FilterStorage | undefined, key: string
 function searchPredicate<T extends FilterableItem>(search?: string): ((item: T) => boolean) | null {
   const needle = search?.trim().toLowerCase();
   if (!needle) return null;
-  return (item) => [
+  return (item) => filterSearchText(item).includes(needle);
+}
+
+const searchTextCache = new WeakMap<object, string>();
+
+function filterSearchText(item: FilterableItem): string {
+  if (typeof item.searchText === "string") return item.searchText.toLowerCase();
+  const cached = searchTextCache.get(item);
+  if (cached !== undefined) return cached;
+  const parts: string[] = [];
+  for (const value of [
     item.text,
     item.cleanText,
     item.displayText,
-    JSON.stringify(item)
-  ].some((value) => String(value ?? "").toLowerCase().includes(needle));
+    item.name,
+    item.title,
+    item.description,
+    item.wallet,
+    item.sourcePath,
+    item.tags,
+    item.links
+  ]) appendSearchValue(parts, value);
+  for (const [key, value] of Object.entries(item)) {
+    if (["displayParts", "payload", "object", "projection", "extensions"].includes(key)) continue;
+    appendSearchValue(parts, value);
+  }
+  const text = parts.join(" ").toLowerCase();
+  searchTextCache.set(item, text);
+  return text;
+}
+
+function appendSearchValue(parts: string[], value: unknown): void {
+  if (value === null || value === undefined) return;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    parts.push(String(value));
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) appendSearchValue(parts, item);
+  }
 }
 
 function chipsPredicate<T extends FilterableItem>(

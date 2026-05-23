@@ -1,5 +1,5 @@
 import type { IndexStore } from "../../../../../index/index-store";
-import { linkedAtomsForObject } from "../../../../../consumer/query-services";
+import { linkMatchesTargetSet, objectTargetValues, targetCandidates } from "../../../../../consumer/query-services";
 import { dateFromTimestamp, normalizeDateString, startOfDay } from "./wallet-dates";
 import { walletRepaymentBills } from "./wallet-repayment";
 import { isWalletLiabilityMovement } from "./wallet-summary";
@@ -12,24 +12,38 @@ export async function walletCollectionLedger(store: IndexStore): Promise<WalletL
     ? await store.queryExtensions({ ownerType: "object", ownerIds: objects.map((object) => object.objectId), namespace: "walletConfig" })
     : [];
   const configByObjectId = new Map(objectConfigExtensions.map((extension) => [extension.ownerId, extension.payload]));
+  const allLinks = await store.queryLinks({});
+  const atomIdsByObjectId = new Map<string, string[]>();
+  const allAtomIds = new Set<string>();
+  for (const object of objects) {
+    const targets = targetCandidates(objectTargetValues(object));
+    const atomIds = Array.from(new Set(allLinks
+      .filter((link) => link.role !== "source" && linkMatchesTargetSet(link, targets))
+      .map((link) => link.atomId)));
+    atomIdsByObjectId.set(object.objectId, atomIds);
+    for (const atomId of atomIds) allAtomIds.add(atomId);
+  }
+  const allAtoms = allAtomIds.size ? await store.queryAtoms({ atomIds: [...allAtomIds] }) : [];
+  const allExtensions = allAtomIds.size ? await store.queryExtensions({ ownerType: "atom", ownerIds: [...allAtomIds], namespace: "wallet" }) : [];
+  const allTags = allAtomIds.size ? await store.queryTags({ atomIds: [...allAtomIds] }) : [];
+  const atomsById = new Map(allAtoms.map((atom) => [atom.atomId, atom]));
+  const extensionsByAtomId = groupBy(allExtensions, (extension) => extension.ownerId);
+  const tagsByAtomId = groupBy(allTags, (tag) => tag.atomId);
 
   const bills: WalletCollectionBill[] = [];
   const transactions: WalletCollectionTransaction[] = [];
   for (const object of objects) {
-    const atoms = await linkedAtomsForObject(store, object);
+    const atomIds = atomIdsByObjectId.get(object.objectId) ?? [];
+    const atoms = atomIds.map((atomId) => atomsById.get(atomId)).filter((atom): atom is NonNullable<typeof atom> => !!atom);
     if (!atoms.length) continue;
-    const atomIds = atoms.map((atom) => atom.atomId);
-    const [extensions, tags] = await Promise.all([
-      store.queryExtensions({ ownerType: "atom", ownerIds: atomIds, namespace: "wallet" }),
-      store.queryTags({ atomIds })
-    ]);
+    const extensions = atomIds.flatMap((atomId) => extensionsByAtomId.get(atomId) ?? []);
     if (!extensions.length) continue;
 
     const walletPath = object.sourcePath;
     const walletName = object.name || basenameWithoutMd(walletPath);
     const config = configByObjectId.get(object.objectId) ?? {};
     const atomById = new Map(atoms.map((atom) => [atom.atomId, atom]));
-    const tagsByAtom = groupBy(tags, (tag) => tag.atomId);
+    const tagsByAtom = new Map(atomIds.map((atomId) => [atomId, tagsByAtomId.get(atomId) ?? []]));
 
     for (const extension of extensions) {
       const atom = atomById.get(extension.ownerId);

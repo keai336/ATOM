@@ -18,8 +18,9 @@ import { createDefaultProjectionRegistry } from "../projection/builtin-projectio
 import { ProjectionEngine, type ProjectionDefinition, type ProjectionRegistry } from "../projection/projection-engine";
 import { DirtySourceTracker, type DirtySourceSelectionOptions } from "./runtime/DirtySourceTracker";
 import { IndexSnapshotManager } from "./runtime/IndexSnapshotManager";
+import { VaultEventController } from "./runtime/VaultEventController";
 import { ObsidianSourceAdapter } from "../source/ObsidianSourceAdapter";
-import type { SourceAdapter, SourceFileInfo, VaultEvent } from "../source/SourceAdapter";
+import type { SourceAdapter, SourceFileInfo } from "../source/SourceAdapter";
 import type { DiagnosticTraceEvent, DiagnosticsSnapshot, SourceFileRecord } from "../types";
 import { LifeOSViewExtensionRegistry, type LifeOSViewExtension, type LifeOSViewExtensionOptions, ViewRegistry } from "../view/view-registry";
 import { registerDefaultViews } from "../view/views";
@@ -58,7 +59,6 @@ export class AtomRuntime {
   });
   private started = false;
   private initialScanStarted = false;
-  private unregisterVaultEvents: (() => void) | null = null;
   private unregisterContractChanges: (() => void) | null = null;
   private readonly contractChangeTasks = new Set<Promise<void>>();
   private readonly registryRebuildTasks = new Set<Promise<void>>();
@@ -71,6 +71,7 @@ export class AtomRuntime {
   private lazyFlushTask: Promise<void> | null = null;
   private projectionMaintenanceTask: Promise<void> | null = null;
   private snapshotManager: IndexSnapshotManager | null = null;
+  private vaultEvents: VaultEventController | null = null;
 
   constructor(
     private readonly app: App,
@@ -104,6 +105,17 @@ export class AtomRuntime {
       listCurrentFiles: () => this.source.listMarkdownFiles(),
       telemetry: this.telemetry,
       trace: (entry) => this.recordTrace(entry)
+    });
+    this.vaultEvents = new VaultEventController({
+      source: this.source,
+      telemetry: this.telemetry,
+      trace: (entry) => this.recordTrace(entry),
+      clearDirtySourceFile: (path) => this.clearDirtySourceFile(path),
+      markSourceDirty: (file, reason) => this.markSourceDirty(file, reason),
+      deleteFileIndex: (path) => this.indexer.deleteFile(path),
+      refreshDirtyProjections: (reason) => this.refreshDirtyProjections(reason),
+      scheduleIndexSnapshotWrite: (reason) => this.scheduleIndexSnapshotWrite(reason),
+      onDeleteError: (error) => console.error("LifeOS delete index update failed", error)
     });
     this.consumers = new LifeOSConsumers(this.cachedStore);
     this.projectionEngine = new ProjectionEngine(this.store, this.projectionRegistry);
@@ -160,7 +172,7 @@ export class AtomRuntime {
         })))
       })
     });
-    this.unregisterVaultEvents = this.source.onVaultEvent((event) => this.handleVaultEvent(event));
+    this.vaultEvents.start();
     this.unregisterContractChanges = this.contractRegistry.onChange((change) => {
       if (!this.started) return;
       const task = this.handleContractChange(change)
@@ -179,8 +191,8 @@ export class AtomRuntime {
   }
 
   async stop(): Promise<void> {
-    this.unregisterVaultEvents?.();
-    this.unregisterVaultEvents = null;
+    this.vaultEvents?.stop();
+    this.vaultEvents = null;
     this.unregisterContractChanges?.();
     this.unregisterContractChanges = null;
     this.dirtySources.cancelLazyFlush();
@@ -644,20 +656,6 @@ export class AtomRuntime {
     return this.dirtySources.selectPaths(options);
   }
 
-  private async handleDeletedFile(path: string, enqueueAfter: SourceFileInfo | null = null): Promise<void> {
-    try {
-      this.clearDirtySourceFile(path);
-      this.recordTrace({ scope: "runtime", event: "deleteFile", path });
-      await this.indexer.deleteFile(path);
-      await this.refreshDirtyProjections("vault-delete");
-      this.scheduleIndexSnapshotWrite("vault-delete");
-      if (enqueueAfter) this.markSourceDirty(enqueueAfter, "vault.rename");
-    } catch (error) {
-      this.telemetry["index.vaultDeleteError"] = String(error instanceof Error ? error.message : error);
-      console.error("LifeOS delete index update failed", error);
-    }
-  }
-
   private async affectedContractSourcePaths(namespace: string): Promise<string[]> {
     const paths = new Set<string>();
     for (const extension of await this.store.queryExtensions({ namespace })) {
@@ -665,19 +663,6 @@ export class AtomRuntime {
       if (typeof sourcePath === "string" && sourcePath.length > 0) paths.add(sourcePath);
     }
     return [...paths];
-  }
-
-  private handleVaultEvent(event: VaultEvent): void {
-    this.recordTrace({ scope: "vault", event: event.type, path: event.file.path, details: event.type === "rename" ? { oldPath: event.oldPath } : undefined });
-    if (event.type === "delete") {
-      void this.handleDeletedFile(event.file.path);
-      return;
-    }
-    if (event.type === "rename") {
-      void this.handleDeletedFile(event.oldPath, event.file);
-      return;
-    }
-    this.markSourceDirty(event.file, `vault.${event.type}`);
   }
 
   private recordTrace(entry: Omit<DiagnosticTraceEvent, "time"> & { time?: number }): void {

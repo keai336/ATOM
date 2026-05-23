@@ -817,16 +817,21 @@ export function walletRepaymentBills(
   let bills: Array<{ date: string; value: number; type: "manual" | "installment" }> = [];
   for (const extension of extensions) {
     const payload = extension.payload ?? {};
-    const kind = String(payload.walletKind ?? "");
-    const terms = repaymentTerms(payload);
+    const kind = String(config.walletKind ?? payload.walletKind ?? "");
+    const terms = repaymentTerms(payload, config);
     const atom = atoms.get(extension.ownerId);
-    const manualBills = parseManualRepaymentRecords(String(payload.repaymentHistory ?? ""));
+    const historyText = Array.isArray(payload.repaymentRecords)
+      ? payload.repaymentRecords.join(";")
+      : String(payload.repaymentRecords ?? payload.repaymentHistory ?? "");
+    const manualBills = parseManualRepaymentRecords(historyText);
     bills = [...bills, ...manualBills];
     if (kind === "credit" && terms[0] > 0 && terms[1] > 0 && atom && atom.value?.amount !== undefined) {
       const amount = Number(atom.value.amount);
       const isManual = manualBills.length > 0;
       if (amount < 0 && !isManual) {
-        const installments = parseInstallmentRecords(String(payload.repaymentRule ?? ""), String(payload.repaymentDate ?? ""), Math.abs(amount));
+        const ruleText = String(payload.repaymentRule ?? payload.installment ?? payload.multiRule ?? "");
+        const firstRepaymentDateText = String(payload.repaymentDate ?? payload.billDate ?? payload.billingDate ?? (atom ? dateFromTimestamp(atom.occurredAt) : "") ?? "");
+        const installments = parseInstallmentRecords(ruleText, firstRepaymentDateText, Math.abs(amount));
         bills = [...bills, ...installments];
       }
     }
@@ -834,9 +839,10 @@ export function walletRepaymentBills(
   return bills;
 }
 
-export function repaymentTerms(config: Record<string, unknown>): [number, number, number] {
-  const rule = String(config.repaymentRule ?? "");
-  const first = Number(config.repaymentDate ? Date.parse(String(config.repaymentDate)) : 0);
+export function repaymentTerms(payload: Record<string, unknown>, config: Record<string, unknown> = {}): [number, number, number] {
+  const rule = String(payload.repaymentRule ?? payload.installment ?? payload.multiRule ?? config.repaymentRule ?? "");
+  const firstVal = payload.repaymentDate ?? payload.billDate ?? payload.billingDate ?? config.repaymentDate ?? "";
+  const first = Number(firstVal ? Date.parse(String(firstVal)) : 0);
   return [rule ? 1 : 0, first, 0];
 }
 

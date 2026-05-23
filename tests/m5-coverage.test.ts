@@ -6,7 +6,8 @@ import { MemoryIndexStore } from "../src/index/memory-index-store";
 import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markdown-parser";
 import { AtomTypeRegistry, ObjectTypeRegistry, frontmatterTags } from "../src/parser/registries";
 import { AtomQueryService, linkedAtomsForTargets } from "../src/consumer/query-services";
-import type { AtomRecord, ObjectRecord } from "../src/types";
+import { walletRepaymentBills } from "../src/consumer/consumer-utils";
+import type { AtomRecord, ObjectRecord, ExtensionRecord } from "../src/types";
 
 describe("M5.1 focused coverage", () => {
   it("parser registries support custom atom and object definitions", async () => {
@@ -98,6 +99,60 @@ aliases: [Wellness]
     const atom = parsed.atoms[0];
     assert.equal(atom.atomType, "bill");
     assert.deepEqual(atom.value, { amount: -10, billDate: "2026-05-15" });
+  });
+
+  it("walletRepaymentBills generates installment and manual bills using aligned payload properties", () => {
+    const extensions = [
+      {
+        id: "ext:1",
+        namespace: "wallet",
+        ownerType: "atom" as const,
+        ownerId: "atom:1",
+        payload: {
+          amount: -12000,
+          installment: "12",
+          billDate: "2026-06-15",
+          walletTarget: "招商信用卡"
+        },
+        updatedAt: 123
+      },
+      {
+        id: "ext:2",
+        namespace: "wallet",
+        ownerType: "atom" as const,
+        ownerId: "atom:2",
+        payload: {
+          amount: -1000,
+          repaymentRecords: ["2026-07-20:500", "2026-08-20:600"],
+          walletTarget: "招商信用卡"
+        },
+        updatedAt: 123
+      }
+    ] as any[] as ExtensionRecord[];
+
+    const atoms = new Map<string, AtomRecord>([
+      ["atom:1", fakeAtom({ atomId: "atom:1", value: { amount: -12000 } })],
+      ["atom:2", fakeAtom({ atomId: "atom:2", value: { amount: -1000 } })]
+    ]);
+
+    const tags = new Map<string, Array<{ tag: string }>>();
+    const config = {
+      walletKind: "credit",
+      creditLimit: 20000
+    };
+
+    const bills = walletRepaymentBills(extensions, atoms, tags, config);
+
+    const manualBills = bills.filter((b) => b.type === "manual");
+    assert.equal(manualBills.length, 2);
+    assert.deepEqual(manualBills[0], { date: "2026-07-20", value: 500, type: "manual" });
+    assert.deepEqual(manualBills[1], { date: "2026-08-20", value: 600, type: "manual" });
+
+    const installmentBills = bills.filter((b) => b.type === "installment");
+    assert.equal(installmentBills.length, 12);
+    assert.equal(installmentBills[0]?.value, -1000);
+    assert.equal(installmentBills[0]?.date, "2026-06-15");
+    assert.equal(installmentBills[11]?.date, "2027-05-15");
   });
 });
 

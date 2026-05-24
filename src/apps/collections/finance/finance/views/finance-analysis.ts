@@ -90,16 +90,21 @@ export function registerFinanceAnalysisView(
     const state = createFinanceAnalysisState(params);
     const rerender = async () => {
       container.empty();
-      const analysis = await context.consumers.finance.analysisWindow({
+      const activeWindow = {
         startDate: state.startDate,
         endDate: state.endDate
-      });
+      };
+      const comparisonWindow = previousFinanceWindow(activeWindow);
+      const [analysis, comparison] = await Promise.all([
+        context.consumers.finance.analysisWindow(activeWindow),
+        comparisonWindow ? context.consumers.finance.analysisWindow(comparisonWindow) : Promise.resolve(undefined)
+      ]);
       await LifeOSUICore.renderPageStack(container, {
         modules: [
           {
             className: "atom-finance-analysis-shell",
             render: async (host) => {
-              renderFinanceAnalysisPage(host, context, analysis, state, rerender);
+              renderFinanceAnalysisPage(host, context, analysis, comparison, comparisonWindow, state, rerender);
             }
           }
         ]
@@ -113,6 +118,8 @@ function renderFinanceAnalysisPage(
   container: HTMLElement,
   context: { app: App },
   analysis: FinanceAnalysisWindow,
+  comparison: FinanceAnalysisWindow | undefined,
+  comparisonWindow: FinanceWindow | undefined,
   state: FinanceAnalysisState,
   rerender: () => Promise<void>
 ): void {
@@ -146,7 +153,7 @@ function renderFinanceAnalysisPage(
   };
   renderDrillRegion();
 
-  renderFinanceDashboard(container, context, analysis, state, window);
+  renderFinanceDashboard(container, context, analysis, comparison, state, window, comparisonWindow);
 }
 
 function renderDateRangeControls(container: HTMLElement, state: FinanceAnalysisState, rerender: () => Promise<void>): void {
@@ -335,6 +342,24 @@ interface FinanceDrillBucket {
   path: string[];
 }
 
+interface FinanceCategoryRankRow extends RankListRow {
+  label: string;
+  sign: "expense" | "income";
+  amount: number;
+  count: number;
+  money: number;
+  value: number;
+}
+
+interface FinanceCategoryComparisonRow extends RankListRow {
+  label: string;
+  sign: "expense" | "income";
+  current: number;
+  previous: number;
+  delta: number;
+  value: number;
+}
+
 function financeBusinessTags(tags: string[]): string[] {
   return tags.map((tag) => String(tag).trim()).filter((tag) => tag && !FINANCE_PROTOCOL_TAGS.has(tag));
 }
@@ -368,12 +393,83 @@ function filterFinanceRows(rows: FinanceRow[], sign: "expense" | "income", path:
   });
 }
 
+function buildFinanceCategoryRankRows(rows: Array<Record<string, unknown>>, sign: "expense" | "income"): FinanceCategoryRankRow[] {
+  const buckets = new Map<string, { amount: number; count: number }>();
+  for (const row of rows) {
+    const amount = Number(row.amount ?? 0);
+    if (sign === "expense" && amount >= 0) continue;
+    if (sign === "income" && amount <= 0) continue;
+    const category = String(row.category ?? "未分类") || "未分类";
+    const bucket = buckets.get(category) ?? { amount: 0, count: 0 };
+    bucket.amount += amount;
+    bucket.count += 1;
+    buckets.set(category, bucket);
+  }
+  return [...buckets.entries()]
+    .map(([label, bucket]) => ({
+      label,
+      sign,
+      amount: bucket.amount,
+      count: bucket.count,
+      money: bucket.amount,
+      value: Math.abs(bucket.amount),
+      meta: `${bucket.count} 笔`
+    }))
+    .sort((left, right) => right.value - left.value || left.label.localeCompare(right.label, "zh-CN"));
+}
+
+function buildFinanceCategoryComparisonRows(
+  currentExpense: FinanceCategoryRankRow[],
+  currentIncome: FinanceCategoryRankRow[],
+  previousExpense: FinanceCategoryRankRow[],
+  previousIncome: FinanceCategoryRankRow[]
+): FinanceCategoryComparisonRow[] {
+  const current = financeCategoryRankMap([...currentExpense, ...currentIncome]);
+  const previous = financeCategoryRankMap([...previousExpense, ...previousIncome]);
+  const keys = new Set([...current.keys(), ...previous.keys()]);
+  return [...keys]
+    .map((key) => {
+      const currentRow = current.get(key);
+      const previousRow = previous.get(key);
+      const sign = currentRow?.sign ?? previousRow?.sign ?? "expense";
+      const label = currentRow?.label ?? previousRow?.label ?? "未分类";
+      const currentValue = Math.abs(currentRow?.amount ?? 0);
+      const previousValue = Math.abs(previousRow?.amount ?? 0);
+      const delta = currentValue - previousValue;
+      return {
+        label: `${sign === "expense" ? "支出" : "收入"} · ${label}`,
+        sign,
+        current: currentValue,
+        previous: previousValue,
+        delta,
+        value: delta,
+        meta: `本期 ${formatMoney(currentValue)} · 上期 ${formatMoney(previousValue)}`
+      };
+    })
+    .filter((row) => row.current !== 0 || row.previous !== 0)
+    .sort((left, right) => Math.abs(right.delta) - Math.abs(left.delta) || left.label.localeCompare(right.label, "zh-CN"));
+}
+
+function financeCategoryRankMap(rows: FinanceCategoryRankRow[]): Map<string, FinanceCategoryRankRow> {
+  return new Map(rows.map((row) => [`${row.sign}:${row.label}`, row]));
+}
+
+function sumRankAbs(rows: FinanceCategoryRankRow[]): number {
+  return rows.reduce((sum, row) => sum + Math.abs(row.amount), 0);
+}
+
+function formatSignedMoney(value: number): string {
+  return `${value >= 0 ? "+" : ""}${formatMoney(value)}`;
+}
+
 function renderFinanceDashboard(
   container: HTMLElement,
   context: { app: App },
   analysis: { trend: LifeOSDataset; category: LifeOSDataset; account: LifeOSDataset; transactions: LifeOSDataset },
+  comparison: { category: LifeOSDataset; transactions: LifeOSDataset } | undefined,
   state: FinanceAnalysisState,
-  window: FinanceWindow
+  window: FinanceWindow,
+  comparisonWindow?: FinanceWindow
 ): void {
   const host = container.createDiv({ cls: "atom-finance-dashboard-tabs" });
   const tabHost = host.createDiv({ cls: "atom-finance-dashboard-tabbar" });
@@ -381,6 +477,8 @@ function renderFinanceDashboard(
   const categoryRows = analysis.category.items as Array<Record<string, unknown>>;
   const accountRows = analysis.account.items as Array<Record<string, unknown>>;
   const transactionRows = analysis.transactions.items as Array<Record<string, unknown>>;
+  const comparisonRows = (comparison?.transactions.items ?? []) as Array<Record<string, unknown>>;
+  const rankCount = buildFinanceCategoryRankRows(transactionRows, "expense").length + buildFinanceCategoryRankRows(transactionRows, "income").length;
   const render = () => {
     ViewKit.renderSegmentedControl(tabHost, {
       value: state.dashboardTab,
@@ -389,8 +487,8 @@ function renderFinanceDashboard(
         { key: "trend", label: "趋势", count: (analysis.trend.items as Array<Record<string, unknown>>).length },
         { key: "category", label: "分类图", count: categoryRows.length },
         { key: "account", label: "钱包", count: accountRows.length },
-        { key: "top", label: "TOP", count: Math.min(10, transactionRows.length) },
-        { key: "rank", label: "分类排行", count: categoryRows.length }
+        { key: "top", label: "TOP", count: Math.min(20, transactionRows.length) },
+        { key: "rank", label: "分类排行", count: rankCount }
       ],
       onChange: (next) => {
         state.dashboardTab = financeDashboardTab(next);
@@ -402,7 +500,7 @@ function renderFinanceDashboard(
     if (state.dashboardTab === "category") renderFinanceCategoryChart(body, context, categoryRows);
     if (state.dashboardTab === "account") renderFinanceAccountChart(body, context, accountRows);
     if (state.dashboardTab === "top") renderFinanceTopTransactions(body, context, transactionRows);
-    if (state.dashboardTab === "rank") renderFinanceCategoryRank(body, context, categoryRows, window);
+    if (state.dashboardTab === "rank") renderFinanceCategoryRank(body, context, transactionRows, comparisonRows, window, comparisonWindow);
   };
   render();
 }
@@ -437,40 +535,117 @@ function renderFinanceAccountChart(container: HTMLElement, context: { app: App }
 }
 
 function renderFinanceTopTransactions(container: HTMLElement, context: { app: App }, rows: Array<Record<string, unknown>>): void {
-  const topRows = rows
-    .slice(0, 10)
-    .map((item) => ({
-      label: String(item.displayText ?? item.cleanText ?? item.day ?? "交易"),
-      value: Number(item.amount ?? 0),
-      meta: `${String(item.day ?? "")} · ${String(item.method ?? "")}`,
-      target: String(item.sourcePath ?? ""),
-      line: typeof item.line === "number" ? item.line : undefined,
-      occurredAt: typeof item.occurredAt === "number" ? item.occurredAt : undefined
-    }));
-  renderBarChartModule(container, context, {
-    title: "TOP 交易",
-    detail: "点击打开来源记录",
-    rows: topRows,
-    valueLabel: formatMoney,
-    className: "atom-finance-chart is-top"
+  const grid = container.createDiv({ cls: "atom-rank-grid atom-finance-top-grid" });
+  renderFinanceTopTransactionColumn(grid, context, "支出 Top 10", rows
+    .filter((item) => Number(item.amount ?? 0) < 0)
+    .sort((left, right) => Math.abs(Number(right.amount ?? 0)) - Math.abs(Number(left.amount ?? 0)))
+    .slice(0, 10), "按支出金额绝对值排序");
+  renderFinanceTopTransactionColumn(grid, context, "收入 Top 10", rows
+    .filter((item) => Number(item.amount ?? 0) > 0)
+    .sort((left, right) => Number(right.amount ?? 0) - Number(left.amount ?? 0))
+    .slice(0, 10), "按收入金额排序");
+}
+
+function renderFinanceTopTransactionColumn(
+  container: HTMLElement,
+  context: { app: App },
+  title: string,
+  rows: Array<Record<string, unknown>>,
+  detail: string
+): void {
+  LifeOSUICore.renderRecordList(container, {
+    app: context.app,
+    title,
+    items: rows,
+    count: rows.length,
+    detail,
+    className: "atom-finance-top-list",
+    pageSize: 10,
+    emptyTitle: `暂无${title}`,
+    emptyDetail: "当前窗口内没有对应方向的交易。",
+    displayText: (item) => String(item.displayText ?? item.cleanText ?? item.day ?? "交易"),
+    date: (item) => String(item.day ?? ""),
+    tags: (item) => Array.isArray(item.tags) ? item.tags.map(String) : [],
+    amount: (item) => Number(item.amount ?? 0),
+    source: (item) => ({
+      sourcePath: String(item.sourcePath ?? ""),
+      line: Number.isFinite(Number(item.line)) ? Number(item.line) : undefined,
+      occurredAt: Number.isFinite(Number(item.occurredAt)) ? Number(item.occurredAt) : undefined
+    })
   });
 }
 
-function renderFinanceCategoryRank(container: HTMLElement, context: { app: App }, rows: Array<Record<string, unknown>>, window: FinanceWindow): void {
-  const visible = [...rows].sort((left, right) => Math.abs(Number(right.amount ?? 0)) - Math.abs(Number(left.amount ?? 0)));
-  const total = visible.reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
+function renderFinanceCategoryRank(
+  container: HTMLElement,
+  context: { app: App },
+  rows: Array<Record<string, unknown>>,
+  previousRows: Array<Record<string, unknown>>,
+  window: FinanceWindow,
+  previousWindow?: FinanceWindow
+): void {
+  const expenseRows = buildFinanceCategoryRankRows(rows, "expense");
+  const incomeRows = buildFinanceCategoryRankRows(rows, "income");
+  const comparisonRows = buildFinanceCategoryComparisonRows(
+    expenseRows,
+    incomeRows,
+    buildFinanceCategoryRankRows(previousRows, "expense"),
+    buildFinanceCategoryRankRows(previousRows, "income")
+  );
+  const grid = container.createDiv({ cls: "atom-rank-grid atom-finance-category-rank-grid" });
+  renderFinanceCategoryRankColumn(grid, context, "支出分类排行", expenseRows, `${window.startDate} ~ ${window.endDate} · 支出 ${formatMoney(-sumRankAbs(expenseRows))}`);
+  renderFinanceCategoryRankColumn(grid, context, "收入分类排行", incomeRows, `${window.startDate} ~ ${window.endDate} · 收入 ${formatMoney(sumRankAbs(incomeRows))}`);
+  renderFinanceComparisonRankColumn(grid, context, comparisonRows, previousWindow
+    ? `本期 ${window.startDate} ~ ${window.endDate} · 上期 ${previousWindow.startDate} ~ ${previousWindow.endDate}`
+    : "当前窗口没有可对比的上期范围");
+}
+
+function renderFinanceCategoryRankColumn(
+  container: HTMLElement,
+  context: { app: App },
+  title: string,
+  rows: FinanceCategoryRankRow[],
+  detail: string
+): void {
   const body = ViewKit.renderModuleShell(container, {
-    title: "分类排行",
-    count: visible.length,
-    detail: `${window.startDate} ~ ${window.endDate} · 合计 ${formatMoney(total)}`
+    title,
+    count: rows.length,
+    detail
   });
-  const rankRows = visible.map((item) => ({
-    label: String(item.category ?? "未分类"),
-    value: Math.abs(Number(item.amount ?? 0)),
-    money: Number(item.amount ?? 0),
-    meta: Number(item.amount ?? 0) >= 0 ? "收入分类" : "支出分类"
-  } satisfies RankListRow));
-  ViewKit.renderRankList(body, { app: context.app, rows: rankRows });
+  ViewKit.renderRankList(body, {
+    app: context.app,
+    rows,
+    label: title,
+    pageSize: 10,
+    emptyText: `暂无${title}`,
+    formatMeta: (row) => `${row.count ?? 0} 笔`,
+    formatValue: (_value, row) => formatMoney(row.money ?? 0)
+  });
+}
+
+function renderFinanceComparisonRankColumn(
+  container: HTMLElement,
+  context: { app: App },
+  rows: FinanceCategoryComparisonRow[],
+  detail: string
+): void {
+  const body = ViewKit.renderModuleShell(container, {
+    title: "对比上期",
+    count: rows.length,
+    detail
+  });
+  ViewKit.renderRankList(body, {
+    app: context.app,
+    rows,
+    label: "对比上期",
+    pageSize: 10,
+    emptyText: "暂无对比",
+    emptyDetail: "当前窗口和上期窗口都没有可对比的分类。",
+    formatMeta: (row) => {
+      const compare = row as FinanceCategoryComparisonRow;
+      return `本期 ${formatMoney(compare.current)} · 上期 ${formatMoney(compare.previous)} · ${compare.delta >= 0 ? "增加" : "减少"}`;
+    },
+    formatValue: (_value, row) => formatSignedMoney((row as FinanceCategoryComparisonRow).delta)
+  });
 }
 
 function renderFinanceTrendChart(container: HTMLElement, rows: Array<Record<string, unknown>>): void {
@@ -520,6 +695,16 @@ function defaultFinanceWindow(today = new Date()): FinanceWindow {
   const start = new Date(end);
   start.setDate(start.getDate() - 30);
   return { startDate: dateInputValue(start), endDate: dateInputValue(end) };
+}
+
+function previousFinanceWindow(window: FinanceWindow): FinanceWindow | undefined {
+  const start = parseDayKey(window.startDate);
+  const end = parseDayKey(window.endDate);
+  if (!start || !end || end.getTime() < start.getTime()) return undefined;
+  const spanDays = Math.max(1, Math.round((startOfLocalDay(end).getTime() - startOfLocalDay(start).getTime()) / 86400000) + 1);
+  const previousEnd = addDays(startOfLocalDay(start), -1);
+  const previousStart = addDays(previousEnd, -(spanDays - 1));
+  return { startDate: dateInputValue(previousStart), endDate: dateInputValue(previousEnd) };
 }
 
 function dateInputValue(date: Date): string {

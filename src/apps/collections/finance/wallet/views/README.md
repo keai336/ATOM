@@ -25,7 +25,7 @@ The view resolves the current file as the wallet object when possible.
 
 ```atom-view
 type: wallet-collection
-dailySpend: 30
+dailySpend: 20
 forecastDays: 30
 safetyLevel: 20
 ```
@@ -34,7 +34,7 @@ Shows all wallet objects and wallet summaries:
 
 - wallet count and aggregate balance
 - cash flow, debt, and available credit
-- forecast controls
+- cash-flow forecast controls
 - upcoming bills
 - transaction details
 

@@ -47,7 +47,7 @@ type: wallet-profile
 
 ```atom-view
 type: wallet-collection
-dailySpend: 30
+dailySpend: 20
 forecastDays: 30
 safetyLevel: 20
 ```

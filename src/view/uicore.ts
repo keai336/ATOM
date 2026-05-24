@@ -530,51 +530,21 @@ export class LifeOSUICore {
 
   static renderRankList(container: HTMLElement, options: RankListOptions): void {
     const rows = Array.isArray(options.rows) ? options.rows : [];
+    addClasses(container, "atom-uicore-bounded-list", options.className);
     if (!rows.length) {
-      ViewKit.renderEmptyState(container, options.emptyText ?? "暂无排行", "当前数据集中没有可排行的记录。");
+      ViewKit.renderEmptyState(container, options.emptyText ?? "暂无排行", options.emptyDetail ?? "当前数据集中没有可排行的记录。");
       return;
     }
-    const list = container.createDiv({ cls: "atom-rank-list" });
     const maxAbsValue = Math.max(1, ...rows.map((row) => Math.abs(rankValue(row))));
-    rows.forEach((row, index) => {
-      const target = row.target ?? row.path ?? "";
-      const label = row.label ?? row.name ?? (target || "未命名");
-      const value = rankValue(row);
-      const item = list.createDiv({ cls: "atom-rank-row" });
-      item.createDiv({ cls: "atom-rank-index", text: String(index + 1) });
-      const main = item.createDiv({ cls: "atom-rank-main" });
-      if (target) {
-        const link = main.createEl("a", {
-          cls: "internal-link atom-rank-name",
-          text: label,
-          attr: { "data-href": target, href: target }
-        });
-        link.addEventListener("click", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          void options.app?.workspace.openLinkText(target, target, false);
-        });
-      } else {
-        main.createDiv({ cls: "atom-rank-name", text: label });
-      }
-      main.createDiv({ cls: "atom-rank-meta", text: options.formatMeta?.(row) ?? defaultRankMeta(row) });
-      const track = main.createDiv({
-        cls: "atom-microbar-track atom-rank-bar",
-        attr: { "aria-label": `${label} ${options.formatValue?.(value, row) ?? defaultRankValue(row)}` }
-      });
-      const fill = track.createDiv({ cls: `atom-microbar-fill ${microbarClassName({ label, value })}`.trim() });
-      fill.style.width = `${Math.max(3, Math.min(100, Math.round(Math.abs(value) / maxAbsValue * 100)))}%`;
-      fill.setAttribute("data-value", String(value));
-      const side = item.createDiv({ cls: "atom-rank-side" });
-      side.createDiv({ cls: "atom-rank-value", text: options.formatValue?.(value, row) ?? defaultRankValue(row) });
-      const evidence = options.showEvidence === true
-        ? (row.evidence ?? []).slice(0, Math.max(1, options.maxEvidence ?? 2))
-        : [];
-      if (evidence.length && options.app) {
-        const evidenceHost = side.createDiv({ cls: "atom-rank-evidence" });
-        for (const evidenceItem of evidence) {
-          ViewKit.renderSourceRef(options.app, evidenceHost, typeof evidenceItem === "string" ? { sourcePath: evidenceItem } : evidenceItem);
-        }
+    const list = container.createDiv({ cls: options.listClass ?? "atom-rank-list" });
+    ViewKit.renderProgressiveList(container, {
+      items: rows,
+      pageSize: options.pageSize ?? 20,
+      label: options.label ?? "排行",
+      list,
+      autoLoad: options.autoLoad ?? true,
+      renderItem: (target, row, index) => {
+        renderRankListRow(target, row, index, options, maxAbsValue);
       }
     });
   }
@@ -2011,6 +1981,48 @@ function shortAxisDate(value: string): string {
 
 function rankValue(row: RankListRow): number {
   return Number(row.value ?? row.count ?? row.money ?? row.time ?? 0) || 0;
+}
+
+function renderRankListRow(container: HTMLElement, row: RankListRow, index: number, options: RankListOptions, maxAbsValue: number): void {
+  const target = row.target ?? row.path ?? "";
+  const label = row.label ?? row.name ?? (target || "未命名");
+  const value = rankValue(row);
+  const item = container.createDiv({ cls: "atom-rank-row" });
+  item.createDiv({ cls: "atom-rank-index", text: String(index + 1) });
+  const main = item.createDiv({ cls: "atom-rank-main" });
+  if (target) {
+    const link = main.createEl("a", {
+      cls: "internal-link atom-rank-name",
+      text: label,
+      attr: { "data-href": target, href: target }
+    });
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      void options.app?.workspace.openLinkText(target, target, false);
+    });
+  } else {
+    main.createDiv({ cls: "atom-rank-name", text: label });
+  }
+  main.createDiv({ cls: "atom-rank-meta", text: options.formatMeta?.(row) ?? defaultRankMeta(row) });
+  const track = main.createDiv({
+    cls: "atom-microbar-track atom-rank-bar",
+    attr: { "aria-label": `${label} ${options.formatValue?.(value, row) ?? defaultRankValue(row)}` }
+  });
+  const fill = track.createDiv({ cls: `atom-microbar-fill ${microbarClassName({ label, value })}`.trim() });
+  fill.style.width = `${Math.max(3, Math.min(100, Math.round(Math.abs(value) / Math.max(1, maxAbsValue) * 100)))}%`;
+  fill.setAttribute("data-value", String(value));
+  const side = item.createDiv({ cls: "atom-rank-side" });
+  side.createDiv({ cls: "atom-rank-value", text: options.formatValue?.(value, row) ?? defaultRankValue(row) });
+  const evidence = options.showEvidence === true
+    ? (row.evidence ?? []).slice(0, Math.max(1, options.maxEvidence ?? 2))
+    : [];
+  if (evidence.length && options.app) {
+    const evidenceHost = side.createDiv({ cls: "atom-rank-evidence" });
+    for (const evidenceItem of evidence) {
+      ViewKit.renderSourceRef(options.app, evidenceHost, typeof evidenceItem === "string" ? { sourcePath: evidenceItem } : evidenceItem);
+    }
+  }
 }
 
 function defaultRankMeta(row: RankListRow): string {

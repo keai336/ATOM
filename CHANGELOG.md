@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0-beta.2
+
+### Finance View and Wallet Forecast Polish
+
+- Moved rank lists onto the Core progressive list path so category ranks render in bounded scroll containers with load-more/auto-load behavior.
+- Split finance TOP transactions into expense Top 10 and income Top 10 columns.
+- Reworked finance category rank into expense rank, income rank, and previous-period comparison columns.
+- Renamed wallet collection prediction to cash-flow forecast and changed the default daily spend to `20`.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom id semantics, and index schema semantics are unchanged.
+
 ## 1.2.0-beta.1
 
 ### M16 Beta Readiness

@@ -143,6 +143,29 @@ describe("UICore view specs", () => {
     assert.match(container.textContent, /学习/);
   });
 
+  it("renders rank lists as bounded progressive core lists", () => {
+    const container = new FakeElement();
+
+    LifeOSUICore.renderRankList(container as never, {
+      label: "分类排行",
+      rows: [
+        { label: "餐饮", value: 120, money: -120, count: 3 },
+        { label: "交通", value: 80, money: -80, count: 2 },
+        { label: "收入", value: 50, money: 50, count: 1 }
+      ],
+      pageSize: 2,
+      autoLoad: false
+    });
+
+    assert.ok(container.findByClass("atom-uicore-bounded-list"));
+    assert.ok(container.findByClass("atom-rank-list"));
+    assert.equal(allByClass(container, "atom-rank-row").length, 2);
+    assert.match(container.textContent, /分类排行 2 \/ 3/);
+    container.findByClass("atom-progressive-button")?.click();
+    assert.equal(allByClass(container, "atom-rank-row").length, 3);
+    assert.match(container.textContent, /收入/);
+  });
+
   it("renders empty states inside bounded modules", () => {
     const container = new FakeElement();
 

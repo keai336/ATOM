@@ -15,7 +15,8 @@ Shows global financial summaries:
 
 - daily income/expense/net summaries
 - category summaries
-- recent bill timeline
+- expense and income Top 10 columns
+- bounded progressive category rank lists with previous-period comparison
 - transfer-excluded analysis totals
 
 ## `bill-heatmap`

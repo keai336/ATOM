@@ -87,7 +87,13 @@ export interface RankListRow {
 export interface RankListOptions {
   app?: App;
   rows: RankListRow[];
+  label?: string;
+  pageSize?: number;
+  autoLoad?: boolean;
+  listClass?: string;
+  className?: string;
   emptyText?: string;
+  emptyDetail?: string;
   maxEvidence?: number;
   showEvidence?: boolean;
   formatMeta?: (row: RankListRow) => string;

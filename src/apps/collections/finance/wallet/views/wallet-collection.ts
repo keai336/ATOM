@@ -78,6 +78,7 @@ function renderPredictionHeader(
   options: PredictionOptions
 ): void {
   const host = container.createDiv({ cls: "atom-wallet-prediction" });
+  host.createDiv({ cls: "atom-wallet-prediction-title", text: "现金流预测" });
   const controls = host.createDiv({ cls: "atom-wallet-prediction-controls" });
   const dailyInput = renderNumberInput(controls, "日消费", options.dailyConsumption, 0, 1);
   const daysInput = renderNumberInput(controls, "预测天数", options.predictionDays, 1, 1);
@@ -121,7 +122,7 @@ function renderPredictionChart(
 ): void {
   const points = walletProjectionPoints(metrics, bills, options);
   LifeOSUICore.renderLineChart(container, {
-    title: "余额预测",
+    title: "现金流预测",
     count: points.length,
     detail: `日消费 ${formatMoney(options.dailyConsumption)} · 预测 ${options.predictionDays} 天`,
     height: 230,
@@ -371,8 +372,8 @@ function walletOverviewTags(item: Record<string, unknown>): string {
 
 function predictionOptions(params: Record<string, string>): PredictionOptions {
   return {
-    dailyConsumption: numberParam(params, ["dailyConsumption", "daily", "dayCost", "costPerDay", "日消费"], 0),
-    predictionDays: Math.max(1, Math.round(numberParam(params, ["predictionDays", "days", "predictDays", "预测天数"], 30))),
+    dailyConsumption: numberParam(params, ["dailyConsumption", "dailySpend", "daily", "dayCost", "costPerDay", "日消费"], 20),
+    predictionDays: Math.max(1, Math.round(numberParam(params, ["predictionDays", "forecastDays", "days", "predictDays", "预测天数"], 30))),
     safetyLevel: numberParam(params, ["safetyLevel", "safety", "安全水位"], 0)
   };
 }

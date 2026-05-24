@@ -367,6 +367,12 @@
   background: var(--background-secondary);
 }
 
+.atom-wallet-prediction-title {
+  color: var(--text-normal);
+  font-size: 0.98em;
+  font-weight: 750;
+}
+
 .atom-wallet-prediction-controls {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));

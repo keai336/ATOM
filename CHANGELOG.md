@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0-beta.5
+
+### Script Timeline Facade
+
+- Added `views.timeline()` to the `atom-script` context as a Dataview-like stable facade over UICore timeline rendering.
+- Kept raw Obsidian app access unavailable to scripts while preserving source-open behavior through the facade.
+- Kept parser, index schema, and contract versions unchanged.
+
 ## 1.1.0-beta.4
 
 ### Query Timeline Core Convergence

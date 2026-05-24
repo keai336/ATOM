@@ -65,6 +65,22 @@ views.list(bills, { title: "脚本账单", pageSize: 1 });
     assert.match(container.textContent, /Coffee/);
   });
 
+  it("exposes script views timeline facade backed by UICore", async () => {
+    const store = await seededStore();
+    const container = new FakeElement();
+    const context = testContext(store, container);
+
+    await new ScriptBlockRunner().execute(`
+const bills = await query.atoms({ where: { atomType: "bill" }, sort: { field: "occurredAt", order: "desc" } });
+views.timeline(bills, { title: "脚本流水", pageSize: 1 });
+`, context);
+
+    assert.ok(container.findByClass("atom-uicore-timeline"));
+    assert.ok(container.findByClass("atom-script-timeline"));
+    assert.match(container.textContent, /脚本流水/);
+    assert.match(container.textContent, /Coffee/);
+  });
+
   it("exposes ChartAdapter for script charts", async () => {
     const store = await seededStore();
     const container = new FakeElement();

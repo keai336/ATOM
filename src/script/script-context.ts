@@ -2,7 +2,7 @@ import { LifeOSConsumers } from "../consumer/consumers";
 import type { IndexStore } from "../index/index-store";
 import type { AtomRecord, ExtensionRecord, ObjectRecord, ProjectionRecord } from "../types";
 import { ChartAdapter } from "../view/chart-adapter";
-import { LifeOSUICore, type ListItemView } from "../view/uicore";
+import { LifeOSUICore, type ListItemView, type TimelineItemView } from "../view/uicore";
 import { formatSignedNumber, ViewKit } from "../view/view-kit";
 import { readQueryField, type QueryRecord } from "../query/query-executor";
 
@@ -49,6 +49,7 @@ export interface ScriptContext {
 
 export interface ScriptViewFacade {
   list<T extends Record<string, unknown>>(items: T[], spec?: ScriptListViewSpec<T>): void;
+  timeline<T extends Record<string, unknown>>(items: T[], spec?: ScriptTimelineViewSpec<T>): void;
 }
 
 export interface ScriptListViewSpec<T extends Record<string, unknown>> {
@@ -57,6 +58,14 @@ export interface ScriptListViewSpec<T extends Record<string, unknown>> {
   pageSize?: number;
   className?: string;
   item?: (item: T, index: number) => ListItemView;
+}
+
+export interface ScriptTimelineViewSpec<T extends Record<string, unknown>> {
+  title?: string;
+  detail?: string;
+  pageSize?: number;
+  className?: string;
+  item?: (item: T) => TimelineItemView;
 }
 
 export interface CreateScriptContextOptions {
@@ -96,6 +105,20 @@ export function createScriptViews(options: CreateScriptContextOptions): ScriptVi
         emptyTitle: "暂无脚本数据",
         emptyDetail: "当前脚本没有返回可展示的记录。",
         item: spec.item ?? defaultScriptListItem
+      });
+    },
+    timeline: (items, spec = {}) => {
+      LifeOSUICore.renderTimeline(options.container, {
+        app: options.app as never,
+        title: spec.title ?? "脚本时间线",
+        items,
+        detail: spec.detail,
+        pageSize: spec.pageSize,
+        className: spec.className,
+        listClass: "atom-timeline atom-script-timeline",
+        emptyTitle: "暂无脚本时间线",
+        emptyDetail: "当前脚本没有返回可展示的时间线记录。",
+        item: (item) => spec.item?.(item) ?? defaultScriptTimelineItem(item)
       });
     }
   };
@@ -296,6 +319,31 @@ function defaultScriptListItem(item: Record<string, unknown>): ListItemView {
     sourcePath: typeof sourcePath === "string" ? sourcePath : undefined,
     line: typeof line === "number" ? line : undefined
   };
+}
+
+function defaultScriptTimelineItem(item: Record<string, unknown>): TimelineItemView {
+  const record = item as unknown as QueryRecord;
+  const sourcePath = readQueryField(record, "sourcePath");
+  const line = readQueryField(record, "line");
+  return {
+    title: String(readQueryField(record, "displayText")
+      ?? readQueryField(record, "name")
+      ?? readQueryField(record, "key")
+      ?? readQueryField(record, "sourcePath")
+      ?? "未命名记录"),
+    date: readQueryField(record, "date") as string | number | Date | undefined,
+    occurredAt: numberOrUndefined(readQueryField(record, "occurredAt")),
+    amount: numberOrUndefined(readQueryField(record, "amount")),
+    time: numberOrUndefined(readQueryField(record, "time")),
+    emotion: numberOrUndefined(readQueryField(record, "emotion")),
+    sourcePath: typeof sourcePath === "string" ? sourcePath : undefined,
+    line: typeof line === "number" ? line : undefined
+  };
+}
+
+function numberOrUndefined(value: unknown): number | undefined {
+  const number = Number(value ?? 0);
+  return Number.isFinite(number) && number !== 0 ? number : undefined;
 }
 
 function formatScriptMoney(value: number): string {

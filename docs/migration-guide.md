@@ -18,7 +18,7 @@ New runtime:
 - Contracts attach business extensions.
 - Projections cache aggregate summaries.
 - Consumers assemble view datasets.
-- UICore and ViewKit render the UI.
+- UICore renders shared UI surfaces; ViewKit remains an internal low-level DOM utility.
 
 ## View Mapping
 

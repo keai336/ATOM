@@ -11,7 +11,7 @@ import {
   type ListItemView,
   type TimelineItemView
 } from "../view/uicore";
-import { formatSignedNumber, ViewKit } from "../view/view-kit";
+import { formatSignedNumber } from "../view/view-kit";
 import { readQueryField, type QueryRecord } from "../query/query-executor";
 
 export interface ScriptQueryFilter {
@@ -46,7 +46,6 @@ export interface ScriptContext {
   views: ScriptViewFacade;
   consumers: LifeOSConsumers;
   ui: typeof LifeOSUICore;
-  viewKit: typeof ViewKit;
   chart: typeof ChartAdapter;
   container: HTMLElement;
   formatMoney: (n: number) => string;
@@ -133,7 +132,6 @@ export function createScriptContext(options: CreateScriptContextOptions): Script
     views: createScriptViews(options),
     consumers: options.consumers,
     ui: LifeOSUICore,
-    viewKit: ViewKit,
     chart: ChartAdapter,
     container: options.container,
     formatMoney: formatScriptMoney,

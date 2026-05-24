@@ -1,6 +1,6 @@
 # atom User Guide
 
-This guide describes the atom runtime as implemented in the `1.1.0-beta.9` line.
+This guide describes the atom runtime as implemented in the `1.2.0-alpha.2` line.
 
 ## Quick Start
 
@@ -210,7 +210,7 @@ Finance tag convention:
 
 ## Script Blocks
 
-`atom-script` exposes a restricted read-only runtime for custom rendering. It gets `query`, `consumers`, `views`, `ui`, `viewKit`, `chart`, `container`, formatting helpers, and `openSource`, but not a raw `app` object. Prefer built-in views and `atom-query` for normal use. Use scripts only when a view is not expressive enough. Use `views.list(items, { title })`, `views.timeline(items, { title })`, `views.heatmap(days, { title })`, `views.chart.line(points, spec)`, and `views.chart.doughnut(rows, spec)` for Dataview-like custom views that still inherit shared UICore progressive loading, source links, charts, and mobile behavior.
+`atom-script` exposes a restricted read-only runtime for custom rendering. It gets `query`, `consumers`, `views`, `ui`, `chart`, `container`, formatting helpers, and `openSource`, but not a raw `app` object or low-level DOM utility object. Prefer built-in views and `atom-query` for normal use. Use scripts only when a view is not expressive enough. Use `views.list(items, { title })`, `views.timeline(items, { title })`, `views.heatmap(days, { title })`, `views.chart.line(points, spec)`, and `views.chart.doughnut(rows, spec)` for Dataview-like custom views that still inherit shared UICore progressive loading, source links, charts, and mobile behavior.
 
 ## Settings and Commands
 

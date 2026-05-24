@@ -250,6 +250,20 @@ container.createDiv({ cls: "script-app-state", text: typeof app });
 
     assert.match(container.textContent, /undefined/);
   });
+
+  it("does not expose low-level ViewKit directly to scripts", async () => {
+    const store = await seededStore();
+    const container = new FakeElement();
+    const context = testContext(store, container);
+
+    assert.equal("viewKit" in context, false);
+
+    await new ScriptBlockRunner().execute(`
+container.createDiv({ cls: "script-viewkit-state", text: typeof viewKit });
+`, context);
+
+    assert.match(container.textContent, /undefined/);
+  });
 });
 
 async function seededStore(): Promise<MemoryIndexStore> {

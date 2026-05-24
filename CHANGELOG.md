@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0-alpha.2
+
+### Script Facade Boundary
+
+- Removed direct `viewKit` injection from `atom-script`; scripts should use the stable `views.*` facade first, with `ui` and `chart` retained for advanced rendering.
+- Added regression coverage that confirms scripts do not receive raw `app` or low-level `viewKit` objects.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom id semantics, and index schema semantics are unchanged.
+
 ## 1.2.0-alpha.1
 
 ### M16 Parser and Type Safety Baseline

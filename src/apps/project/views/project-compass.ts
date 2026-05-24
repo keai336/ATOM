@@ -1,4 +1,4 @@
-﻿import type { App } from "obsidian";
+import type { App } from "obsidian";
 import type { ViewRegistry } from "../../../view/view-registry";
 import * as Shared from "../../../view/views/shared";
 
@@ -67,36 +67,64 @@ export function registerProjectCompassView(
   registry.register("project-compass", async (container, context) => {
       const dataset = await context.consumers.project.collection();
       const items = dataset.items as Array<Record<string, unknown>>;
-      ViewKit.renderMetricCards(container, {
-        项目数: items.length,
-        关联原子: sum(items, "atomCount"),
-        项目收支: formatMoney(sum(items, "totalAmount"))
-      });
-      renderProjectDistributions(container, items);
-      renderProjectRankLists(container, context, items);
-      const rosterItems = items.map(objectSummaryFilterItem);
-      LifeOSUICore.renderRoster(container, {
-        title: "项目详情",
-        items: rosterItems,
-        columns: projectRosterColumns(),
-        app: context.app,
-        sourcePath: (item) => String(item.sourcePath ?? ""),
-        sourceLine: (item) => Number.isFinite(Number(item.line)) ? Number(item.line) : undefined,
-        mobileCard: {
-          title: (item) => String(item.name ?? "未命名项目"),
-          subtitle: (item) => projectRosterSubtitle(item),
-          stats: [
-            { label: "状态", value: (item) => String(item.status ?? "未设置") },
-            { label: "进度", value: (item) => formatProjectProgress(item.progress) },
-            { label: "关联原子", value: (item) => String(item.atomCount ?? 0) },
-            { label: "收支", value: (item) => formatMoney(item.totalAmount) }
-          ]
-        },
-        filters: { links: false, tags: { maxVisible: 8, excludePathLike: true } },
-        sort: objectSummarySortFields(),
-        pageSize: 20,
-        storageKey: "project-compass",
-        placeholder: "筛选项目、状态或业务标签"
+      await LifeOSUICore.renderPageStack(container, {
+        modules: [
+          {
+            key: "project-metrics",
+            priority: "primary",
+            render: (host) => {
+              ViewKit.renderMetricCards(host, {
+                项目数: items.length,
+                关联原子: sum(items, "atomCount"),
+                项目收支: formatMoney(sum(items, "totalAmount"))
+              });
+            }
+          },
+          {
+            key: "project-distributions",
+            priority: "secondary",
+            render: (host) => {
+              renderProjectDistributions(host, items);
+            }
+          },
+          {
+            key: "project-ranks",
+            priority: "secondary",
+            render: (host) => {
+              renderProjectRankLists(host, context, items);
+            }
+          },
+          {
+            key: "project-roster",
+            priority: "secondary",
+            render: (host) => {
+              const rosterItems = items.map(objectSummaryFilterItem);
+              LifeOSUICore.renderRoster(host, {
+                title: "项目详情",
+                items: rosterItems,
+                columns: projectRosterColumns(),
+                app: context.app,
+                sourcePath: (item) => String(item.sourcePath ?? ""),
+                sourceLine: (item) => Number.isFinite(Number(item.line)) ? Number(item.line) : undefined,
+                mobileCard: {
+                  title: (item) => String(item.name ?? "未命名项目"),
+                  subtitle: (item) => projectRosterSubtitle(item),
+                  stats: [
+                    { label: "状态", value: (item) => String(item.status ?? "未设置") },
+                    { label: "进度", value: (item) => formatProjectProgress(item.progress) },
+                    { label: "关联原子", value: (item) => String(item.atomCount ?? 0) },
+                    { label: "收支", value: (item) => formatMoney(item.totalAmount) }
+                  ]
+                },
+                filters: { links: false, tags: { maxVisible: 8, excludePathLike: true } },
+                sort: objectSummarySortFields(),
+                pageSize: 20,
+                storageKey: "project-compass",
+                placeholder: "筛选项目、状态或业务标签"
+              });
+            }
+          }
+        ]
       });
     });
 }

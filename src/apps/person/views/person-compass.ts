@@ -1,4 +1,4 @@
-﻿import type { App } from "obsidian";
+import type { App } from "obsidian";
 import type { ViewRegistry } from "../../../view/view-registry";
 import * as Shared from "../../../view/views/shared";
 
@@ -68,36 +68,64 @@ export function registerPersonCompassView(
   registry.register("person-compass", async (container, context) => {
       const dataset = await context.consumers.person.collection();
       const items = dataset.items as Array<Record<string, unknown>>;
-      ViewKit.renderMetricCards(container, {
-        人物数: items.length,
-        互动原子: sum(items, "atomCount"),
-        总时长: formatSignedNumber(sum(items, "totalTime"))
-      });
-      renderBirthdayRadar(container, context, items);
-      renderPersonRankLists(container, context, items);
-      const rosterItems = items.map(objectSummaryFilterItem);
-      LifeOSUICore.renderRoster(container, {
-        title: "人物详情",
-        items: rosterItems,
-        columns: personRosterColumns(),
-        app: context.app,
-        sourcePath: (item) => String(item.sourcePath ?? ""),
-        sourceLine: (item) => Number.isFinite(Number(item.line)) ? Number(item.line) : undefined,
-        mobileCard: {
-          title: (item) => String(item.name ?? "未命名人物"),
-          subtitle: (item) => personRosterSubtitle(item),
-          stats: [
-            { label: "互动", value: (item) => String(item.atomCount ?? 0) },
-            { label: "时长", value: (item) => formatSignedNumber(item.totalTime) },
-            { label: "情感", value: (item) => formatSignedNumber(item.averageEmotion) },
-            { label: "最近", value: (item) => formatTimestamp(item.lastActivityAt) }
-          ]
-        },
-        filters: { links: false, tags: { maxVisible: 8, excludePathLike: true } },
-        sort: objectSummarySortFields(),
-        pageSize: 20,
-        storageKey: "person-compass",
-        placeholder: "筛选人物或业务标签"
+      await LifeOSUICore.renderPageStack(container, {
+        modules: [
+          {
+            key: "person-metrics",
+            priority: "primary",
+            render: (host) => {
+              ViewKit.renderMetricCards(host, {
+                人物数: items.length,
+                互动原子: sum(items, "atomCount"),
+                总时长: formatSignedNumber(sum(items, "totalTime"))
+              });
+            }
+          },
+          {
+            key: "person-birthday",
+            priority: "secondary",
+            render: (host) => {
+              renderBirthdayRadar(host, context, items);
+            }
+          },
+          {
+            key: "person-ranks",
+            priority: "secondary",
+            render: (host) => {
+              renderPersonRankLists(host, context, items);
+            }
+          },
+          {
+            key: "person-roster",
+            priority: "secondary",
+            render: (host) => {
+              const rosterItems = items.map(objectSummaryFilterItem);
+              LifeOSUICore.renderRoster(host, {
+                title: "人物详情",
+                items: rosterItems,
+                columns: personRosterColumns(),
+                app: context.app,
+                sourcePath: (item) => String(item.sourcePath ?? ""),
+                sourceLine: (item) => Number.isFinite(Number(item.line)) ? Number(item.line) : undefined,
+                mobileCard: {
+                  title: (item) => String(item.name ?? "未命名人物"),
+                  subtitle: (item) => personRosterSubtitle(item),
+                  stats: [
+                    { label: "互动", value: (item) => String(item.atomCount ?? 0) },
+                    { label: "时长", value: (item) => formatSignedNumber(item.totalTime) },
+                    { label: "情感", value: (item) => formatSignedNumber(item.averageEmotion) },
+                    { label: "最近", value: (item) => formatTimestamp(item.lastActivityAt) }
+                  ]
+                },
+                filters: { links: false, tags: { maxVisible: 8, excludePathLike: true } },
+                sort: objectSummarySortFields(),
+                pageSize: 20,
+                storageKey: "person-compass",
+                placeholder: "筛选人物或业务标签"
+              });
+            }
+          }
+        ]
       });
     });
 }

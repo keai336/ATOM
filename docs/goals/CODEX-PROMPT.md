@@ -14,7 +14,7 @@
 
 ## 当前版本口径
 
-- 当前工作树：`1.2.0-beta.5`
+- 当前工作树：`1.2.0-beta.6`
 - Parser 版本：`1.0.2`
 - `v1.0.0-rc.1`：发布候选已 ready，有完整证据。
 - `v1.0.0` final：未签发、未提交、未打 tag。
@@ -23,9 +23,9 @@
 - M14.1：架构治理与应用/原子契约规范收口，已实现于 `1.1.0-alpha.41`。
 - M14.2：图谱 UI 与插入/新建模板交互收口，已实现于 `1.1.0-alpha.42`，待 Obsidian 手工截图验收。
 - M14.3-M15.11：架构治理、插件边界、性能生命周期、atom-only 运行时口径和 beta readiness 已推进到 `1.1.0-beta.1`；钱包账单列表渐进加载、脚本友好的 Core List/Timeline/Heatmap/Chart 视图面、query timeline Core 收敛、钱包 app-owned 列表 Core 收敛和 shared transaction list 收敛已推进到 `1.1.0-beta.9`。
-- M16：下一阶段大版本推进已启动，M16.2 parser/type safety baseline 已推进到 `1.2.0-alpha.1`，M16.3 script facade boundary 已推进到 `1.2.0-alpha.2`，M16.4 project metadata and compass Core boundary 已推进到 `1.2.0-alpha.3`，M16.5 mobile settings and bundle budget 已推进到 `1.2.0-alpha.4`，M16.6 beta readiness 已推进到 `1.2.0-beta.1`，M16.7 finance UI polish 已推进到 `1.2.0-beta.2`，M16.8 finance analysis information architecture 已推进到 `1.2.0-beta.3`，M16.9 status bar index signal 已推进到 `1.2.0-beta.4`，M16.10 status bar dirty-state follow-up 已推进到 `1.2.0-beta.5`；`1.1.0-beta.10+` 仅用于 1.1 beta 收尾修补。
+- M16：下一阶段大版本推进已启动，M16.2 parser/type safety baseline 已推进到 `1.2.0-alpha.1`，M16.3 script facade boundary 已推进到 `1.2.0-alpha.2`，M16.4 project metadata and compass Core boundary 已推进到 `1.2.0-alpha.3`，M16.5 mobile settings and bundle budget 已推进到 `1.2.0-alpha.4`，M16.6 beta readiness 已推进到 `1.2.0-beta.1`，M16.7 finance UI polish 已推进到 `1.2.0-beta.2`，M16.8 finance analysis information architecture 已推进到 `1.2.0-beta.3`，M16.9 status bar index signal 已推进到 `1.2.0-beta.4`，M16.10 status bar dirty-state follow-up 已推进到 `1.2.0-beta.5`，M16.11 settings/recipe/status hardening 已推进到 `1.2.0-beta.6`；`1.1.0-beta.10+` 仅用于 1.1 beta 收尾修补。
 
-不要把当前 `1.2.0-beta.5` 工作树当成 `v1.0.0` final。final v1.0 只能从 rc.1 证据线签发，且必须经过人工授权。
+不要把当前 `1.2.0-beta.6` 工作树当成 `v1.0.0` final。final v1.0 只能从 rc.1 证据线签发，且必须经过人工授权。
 
 ## 核心架构
 
@@ -75,15 +75,15 @@ DOM 渲染 / atom-view 代码块
 ## 当前执行顺序
 
 ```text
-1. 保护版本线：确认当前是 1.2.0-beta.5，v1.0 final 仍待签发。
+1. 保护版本线：确认当前是 1.2.0-beta.6，v1.0 final 仍待签发。
 2. 当前运行时只暴露 atom 命名入口，不再规划 LifeOS 兼容命名矩阵。
 3. M15.11 beta readiness audit 已完成，继续按 beta 线做 Obsidian 手工验收和缺口治理。
 4. M16.1 文档事实收口已完成；M16.2 parser/type safety baseline 已完成到 `1.2.0-alpha.1`。
 5. M16.3 UICore view spec 测试基线已补齐，且 `atom-script` 已移除低层 `viewKit` 注入。
 6. M16.4 已把 `projectConfig@2`、`projectSummary@11` 与 `LifeOSUICore.renderCompassList()` 落地，项目标签智能识别修正为跳过身份标签且不把 `类型/type` 当项目业务标签。
 7. M16.5 已补设置页移动端 CSS、bundle/performance/mobile audit，并确认 Chart.js chunk splitting 需独立 Obsidian 加载验证。
-8. M16.6 beta readiness 已完成；M16.7 已完成财务分类排行 Core 渐进加载、支出/收入 Top 10 双栏、对比上期和钱包现金流预测默认值修正；M16.8 已完成财务分析页信息架构重组；M16.9 已完成右下角索引状态栏入口；M16.10 已完成 dirty 状态通知修复和状态栏符号化。
-9. 后续用户可见 runtime、UI、script API 或 app contract 修补从 `1.2.0-beta.6` 继续递增；测试/文档-only 切片不提升运行时版本。
+8. M16.6 beta readiness 已完成；M16.7 已完成财务分类排行 Core 渐进加载、支出/收入 Top 10 双栏、对比上期和钱包现金流预测默认值修正；M16.8 已完成财务分析页信息架构重组；M16.9 已完成右下角索引状态栏入口；M16.10 已完成 dirty 状态通知修复和状态栏符号化；M16.11 已完成状态广播合并、设置页响应式契约卡片、插入/新建快捷指令表现层和可见旧命名收敛。
+9. 后续用户可见 runtime、UI、script API 或 app contract 修补从 `1.2.0-beta.7` 继续递增；测试/文档-only 切片不提升运行时版本。
 10. 任何 v1.0 final 操作必须先获得明确人工授权。
 ```
 

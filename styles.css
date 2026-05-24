@@ -2694,6 +2694,23 @@
   margin-top: 16px;
 }
 
+.atom-settings-health-strip {
+  margin: 0 0 14px;
+}
+
+.atom-settings-health-strip.is-idle {
+  border-color: color-mix(in srgb, var(--color-green) 34%, var(--background-modifier-border));
+}
+
+.atom-settings-health-strip.is-indexing,
+.atom-settings-health-strip.is-dirty {
+  border-color: color-mix(in srgb, var(--color-orange) 40%, var(--background-modifier-border));
+}
+
+.atom-settings-health-strip.is-failed {
+  border-color: color-mix(in srgb, var(--text-error) 45%, var(--background-modifier-border));
+}
+
 .atom-settings-contract-note {
   color: var(--text-muted);
   font-size: 0.92em;
@@ -2702,6 +2719,98 @@
 .atom-settings-contract-actions {
   display: grid;
   gap: 8px;
+}
+
+.atom-settings-contract-cards {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.atom-settings-contract-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.atom-settings-contract-card-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.atom-settings-contract-card-title {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.atom-settings-contract-label {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.atom-settings-contract-namespace {
+  color: var(--text-muted);
+  font-size: 0.82em;
+  overflow-wrap: anywhere;
+}
+
+.atom-settings-contract-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.atom-settings-contract-chip {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  padding: 3px 8px;
+  color: var(--text-muted);
+  font-size: 0.8em;
+  line-height: 1.2;
+  background: var(--background-primary);
+  white-space: nowrap;
+}
+
+.atom-settings-contract-chip strong {
+  color: var(--text-normal);
+}
+
+.atom-settings-contract-card-body {
+  display: grid;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.atom-settings-contract-field {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.atom-settings-contract-field-label {
+  color: var(--text-muted);
+  font-size: 0.82em;
+  font-weight: 650;
+}
+
+.atom-settings-contract-field-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-normal);
 }
 
 .atom-settings-advanced {
@@ -3544,6 +3653,20 @@
   .atom-settings-tab-btn {
     width: 100%;
     min-height: 44px;
+  }
+
+  .atom-settings-contract-card-summary {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .atom-settings-contract-chips {
+    justify-content: flex-start;
+  }
+
+  .atom-settings-contract-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
   }
 
   .atom-settings-app-surface .atom-app-overview-toolbar,

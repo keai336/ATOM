@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0-beta.6
+
+### Settings, Recipes, and Status Hardening
+
+- Added 100ms runtime status notification coalescing for bursty index queue updates while keeping dirty-to-idle clears immediate.
+- Reworked the settings page to show a shared runtime health strip in every mode and replaced the developer contract table with responsive collapsible cards.
+- Introduced a shortcut recipe presentation layer for insert/create flows, so users see 快捷指令 first while developer template controls remain available in advanced modes.
+- Cleaned visible runtime log/debug naming and DOM/chart identifiers from old LifeOS labels where they are not compatibility sentinels.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom id semantics, and index schema semantics are unchanged.
+
 ## 1.2.0-beta.5
 
 ### Status Bar Dirty-State Follow-up

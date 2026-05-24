@@ -1,6 +1,6 @@
 # 应用包
 
-最后更新：2026-05-17
+最后更新：2026-05-24
 
 ## 关注点
 
@@ -10,7 +10,7 @@
 - views。
 - docs。
 - relation graph。
-- action catalog。
+- shortcut recipe catalog。
 - workflow graph。
 
 ## 目录组织
@@ -25,8 +25,8 @@
 
 应用工作台由 app package manifest、application contract、`AppActionTemplate` 和图谱渲染器共同驱动。
 
-- 普通模式展示 workflow：来源事实/对象 -> 应用 -> 动作 -> 输出视图/资源。
+- 普通模式展示 workflow：来源事实/对象 -> 应用 -> 快捷指令 -> 输出视图/资源。
 - 开发者模式展示原始 app package graph，包括 contract、resource、template、script 和 doc。
 - 高频用户操作应先落到 `src/apps/app-actions.ts`，再由图谱和插入向导共同消费。
-- `AppActionTemplate.templateId` 指向真实 app/contract template，用于保持动作、模板和文档的追踪关系。
-- `AppActionTemplate.impactPath` 描述动作影响路径，用于 inspector 和插入弹窗说明。
+- `AppActionTemplate.templateId` 指向真实 app/contract template，用于保持快捷指令、模板和文档的追踪关系。
+- `AppActionTemplate.impactPath` 描述快捷指令影响路径，用于 inspector 和插入弹窗说明。

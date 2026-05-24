@@ -224,6 +224,42 @@ describe("Contract hot-swap", () => {
     await runtime.stop();
   });
 
+  it("coalesces bursty runtime status notifications and flushes dirty-to-idle immediately", async () => {
+    const snapshot = snapshotFromMarkdown("journal/status-burst.md", "- [[钱包A]] 状态测试 #记账\n  - -1\n");
+    const source = new EventSourceAdapter([snapshot]);
+    const runtime = new AtomRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId: `status-burst-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
+    });
+    runtime.source = source;
+
+    await runtime.start();
+    const statuses: Array<ReturnType<typeof runtime.status>> = [];
+    const unsubscribe = runtime.subscribeStatus((status) => statuses.push(status));
+    statuses.length = 0;
+
+    const file = source.listMarkdownFiles()[0];
+    source.emit({ type: "modify", file });
+    source.emit({ type: "modify", file });
+    source.emit({ type: "modify", file });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    assert.equal(statuses[0]?.dirtyFiles, 1);
+    assert.ok(statuses.length <= 1, `expected burst to coalesce before throttle window, got ${statuses.length}`);
+
+    await runtime.ensureFresh("status-burst");
+    assert.equal(statuses.at(-1)?.dirtyFiles, 0);
+    await new Promise((resolve) => setTimeout(resolve, 130));
+    assert.equal(statuses.at(-1)?.dirtyFiles, 0);
+
+    unsubscribe();
+    await runtime.stop();
+  });
+
   it("deletes a dirty source file when it disappears before foreground refresh", async () => {
     const snapshot = snapshotFromMarkdown("journal/disappears.md", "- [[钱包A]] 测试 #记账\n  - -1\n");
     const source = new EventSourceAdapter([snapshot]);

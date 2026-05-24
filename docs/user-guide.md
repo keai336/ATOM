@@ -1,6 +1,6 @@
 # atom User Guide
 
-This guide describes the atom runtime as implemented in the `1.2.0-beta.5` line.
+This guide describes the atom runtime as implemented in the `1.2.0-beta.6` line.
 
 ## Quick Start
 
@@ -220,17 +220,17 @@ Commands:
 - **atom: clear index**
 - **atom: reindex current file**
 - **atom: open diagnostics**
-- **atom: insert action**
-- **atom: insert contract view**
+- **atom: insert content (插入内容/脚本)**
+- **atom: system maintenance**
 
 Settings:
 
-- Quick actions: open the atom action wizard, create a wallet, insert the current diary profile, or open the app center.
-- App center: shows app capabilities and action buttons before low-level diagnostics.
-- Status overview: shows whether the runtime is active, pending index work, and warning counts.
-- Advanced settings: contains batch size, background indexing, debug mode, external app packages, diagnostics, and contract/template tables.
+- App center: shows app capabilities and shortcut buttons before low-level diagnostics.
+- Status overview: shows index state, pending work, dirty files, and warning counts.
+- Advanced settings: contains batch size, background indexing, debug mode, and external app packages.
+- Developer settings: keeps diagnostics and contract/template delivery cards for maintainers.
 
-Use **atom: insert action** or the settings button **插入 atom 动作** for common work. The default wizard shows actions such as 新建钱包, 记一笔账, 记录订阅/生活成本, 记录事件, 插入生活成本视图, and 插入日记画像. The shared insert/create modal uses the same single-column responsive flow on desktop and mobile. Advanced and developer tabs keep the original template insertion surface available.
+Use **atom: insert content** for common work. The default wizard presents shortcut recipes such as 新建钱包, 记一笔账, 记录订阅/生活成本, 记录事件, 插入生活成本视图, and 插入日记画像. The shared insert/create modal uses the same single-column responsive flow on desktop and mobile. Advanced and developer tabs keep the template insertion surface available.
 
 ## External App Packages
 

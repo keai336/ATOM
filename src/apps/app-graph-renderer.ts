@@ -70,7 +70,7 @@ export function renderAppGraphOverview(container: HTMLElement, registry: AppPack
     renderGraphMetric(metrics, "原子", diagnostics.atomDefinitionCount);
     renderGraphMetric(metrics, "对象", diagnostics.objectDefinitionCount);
   } else {
-    renderGraphMetric(metrics, "动作", registry.actions().length);
+    renderGraphMetric(metrics, "快捷指令", registry.actions().length);
   }
   renderGraphMetric(metrics, "警告", diagnostics.warningCount);
 
@@ -317,7 +317,7 @@ function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selec
       ? [registry?.findAction(node.id.slice("action:".length))].filter((action): action is AppActionTemplate => Boolean(action))
       : registry?.actions(appId) ?? [];
     if (actions.length) {
-      container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "可用动作" });
+      container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "可用快捷指令" });
       const actionBar = container.createDiv({ cls: "atom-app-graph-action-list" });
       for (const action of actions) {
         actionBar.createEl("button", {
@@ -625,7 +625,7 @@ function nodeKindLabel(kind: AppPackageGraphNode["kind"], mode: AppGraphRenderer
   if (mode === "developer") return kind;
   const labels: Record<AppPackageGraphNode["kind"], string> = {
     app: "应用",
-    action: "动作",
+    action: "快捷指令",
     atom: "原子",
     object: "对象",
     contract: "契约",
@@ -650,7 +650,7 @@ function edgeKindLabel(kind: AppPackageGraphEdge["kind"], mode: AppGraphRenderer
     "references-atom": "引用原子",
     "references-object": "引用对象",
     consumes: "读取",
-    "offers-action": "提供动作",
+    "offers-action": "提供快捷指令",
     "generates-template": "使用模板",
     "renders-view": "打开视图",
     "backed-by-resource": "更新资源",
@@ -664,7 +664,7 @@ function renderActionWorkflowSummary(container: HTMLElement, action: AppActionTe
   const summary = summarizeAppActionWorkflow(action, includeIds);
   container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "执行摘要" });
   const grid = container.createDiv({ cls: "atom-app-graph-workflow-summary" });
-  renderWorkflowSummaryItem(grid, "动作类型", summary.categoryLabel);
+  renderWorkflowSummaryItem(grid, "指令类型", summary.categoryLabel);
   renderWorkflowSummaryItem(grid, "写入位置", summary.targetLabel);
   renderWorkflowSummaryItem(grid, "模板来源", summary.templateLabel);
 }

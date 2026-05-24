@@ -46,13 +46,13 @@ export class AtomSettingTab extends PluginSettingTab {
       this.display();
     });
 
+    renderStatusOverview(containerEl, this.plugin);
+
     if (this.activeTab === "ordinary") {
       renderAppPackageSurface(containerEl, this.plugin);
     } else if (this.activeTab === "advanced") {
-      renderStatusOverview(containerEl, this.plugin);
       renderRuntimeSettings(containerEl, this.plugin);
     } else {
-      renderStatusOverview(containerEl, this.plugin);
       renderRuntimeSettings(containerEl, this.plugin);
       renderContractDeliverySurface(containerEl, this.plugin);
     }
@@ -128,7 +128,7 @@ function renderAppPackageSurface(containerEl: HTMLElement, plugin: AtomPlugin): 
 
   const metrics = panel.createDiv({ cls: "atom-metrics" });
   renderMetric(metrics, "已安装应用", diagnostics.appCount);
-  renderMetric(metrics, "可用动作", registry.actions().length);
+  renderMetric(metrics, "快捷指令", registry.actions().length);
   renderMetric(metrics, "诊断警告", diagnostics.warningCount);
 
   renderAppGraphOverview(panel, registry, {
@@ -142,14 +142,29 @@ function renderAppPackageSurface(containerEl: HTMLElement, plugin: AtomPlugin): 
 }
 
 function renderStatusOverview(containerEl: HTMLElement, plugin: AtomPlugin): void {
-  const panel = containerEl.createDiv({ cls: "atom-panel atom-settings-status" });
-  panel.createDiv({ cls: "atom-section-title", text: "系统运行状态" });
   const runtimeStatus = plugin.runtime.status();
+  const queue = runtimeStatus.queue;
+  const failed = queue?.failed ?? 0;
+  const pending = queue?.pending ?? 0;
+  const dirty = runtimeStatus.dirtyFiles;
+  const running = !!queue?.running;
+  const state = failed > 0
+    ? "failed"
+    : running || pending > 0
+      ? "indexing"
+      : dirty > 0
+        ? "dirty"
+        : runtimeStatus.started
+          ? "idle"
+          : "starting";
+  const panel = containerEl.createDiv({ cls: `atom-panel atom-settings-status atom-settings-health-strip is-${state}` });
+  panel.createDiv({ cls: "atom-section-title", text: "运行状态" });
   const appDiagnostics = plugin.runtime.appPackages.diagnostics();
   const contractDiagnostics = plugin.runtime.applicationContracts.diagnostics();
   const metrics = panel.createDiv({ cls: "atom-metrics" });
-  renderMetric(metrics, "索引服务", runtimeStatus.started ? "已就绪" : "未启动");
-  renderMetric(metrics, "待处理任务", runtimeStatus.queue?.pending ?? 0);
+  renderMetric(metrics, "索引状态", settingsStatusLabel(state));
+  renderMetric(metrics, "待处理任务", pending);
+  renderMetric(metrics, "待刷新文件", dirty);
   renderMetric(metrics, "警告/错误", appDiagnostics.warningCount + contractDiagnostics.warningCount);
 }
 
@@ -184,28 +199,62 @@ function renderContractDeliverySurface(containerEl: HTMLElement, plugin: AtomPlu
       .setButtonText("打开诊断")
       .onClick(() => void plugin.openDiagnostics()));
 
-  const tableShell = panel.createDiv({ cls: "atom-table-scroll" });
-  const table = tableShell.createEl("table", { cls: "atom-table" });
-  const head = table.createEl("thead").createEl("tr");
-  for (const label of ["契约", "绑定元素", "依赖资源", "系统视图", "预设模板", "参考文档"]) {
-    head.createEl("th", { text: label });
-  }
-  const body = table.createEl("tbody");
-  for (const contract of contracts) {
-    const row = body.createEl("tr");
-    row.createEl("td", { text: `${contract.label} (${contract.namespace})` });
-    row.createEl("td", { text: contractBindingSummary(contract) });
-    row.createEl("td", { text: contractResourceSummary(contract) });
-    row.createEl("td", { text: contractViewSummary(contract) });
-    row.createEl("td", { text: contract.templates.map((template) => template.id).join(", ") || "-" });
-    row.createEl("td", { text: contract.docs.summary });
-  }
+  const list = panel.createDiv({ cls: "atom-settings-contract-cards" });
+  contracts.forEach((contract, index) => {
+    const card = list.createEl("details", {
+      cls: "atom-settings-contract-card",
+      attr: index < 2 ? { open: "true" } : undefined
+    });
+    const summary = card.createEl("summary", { cls: "atom-settings-contract-card-summary" });
+    const title = summary.createDiv({ cls: "atom-settings-contract-card-title" });
+    title.createEl("span", { cls: "atom-settings-contract-label", text: contract.label });
+    title.createEl("span", { cls: "atom-settings-contract-namespace", text: contract.namespace });
+    const chips = summary.createDiv({ cls: "atom-settings-contract-chips" });
+    renderContractChip(chips, "绑定", bindingLabels(contract).length);
+    renderContractChip(chips, "资源", contractResourceCount(contract));
+    renderContractChip(chips, "视图", contract.views.length);
+    renderContractChip(chips, "模板", contract.templates.length);
+
+    const body = card.createDiv({ cls: "atom-settings-contract-card-body" });
+    renderContractCardField(body, "绑定元素", contractBindingSummary(contract));
+    renderContractCardField(body, "依赖资源", contractResourceSummary(contract));
+    renderContractCardField(body, "系统视图", contractViewSummary(contract));
+    renderContractCardField(body, "预设模板", contract.templates.map((template) => template.id).join(", ") || "-");
+    renderContractCardField(body, "参考文档", contract.docs.summary);
+  });
 }
 
 function renderMetric(container: HTMLElement, label: string, value: number | string): void {
   const card = container.createDiv({ cls: "atom-metric-card" });
   card.createDiv({ cls: "atom-metric-label", text: label });
   card.createDiv({ cls: "atom-metric-value", text: String(value) });
+}
+
+function settingsStatusLabel(state: string): string {
+  if (state === "failed") return "⚛ ! 异常";
+  if (state === "indexing") return "⚛ ⟳ 索引中";
+  if (state === "dirty") return "⚛ ◆ 待刷新";
+  if (state === "starting") return "⚛ … 启动中";
+  return "⚛ ✓ 空闲";
+}
+
+function renderContractChip(container: HTMLElement, label: string, value: number): void {
+  const chip = container.createDiv({ cls: "atom-settings-contract-chip" });
+  chip.createEl("span", { text: label });
+  chip.createEl("strong", { text: String(value) });
+}
+
+function renderContractCardField(container: HTMLElement, label: string, value: string): void {
+  const field = container.createDiv({ cls: "atom-settings-contract-field" });
+  field.createDiv({ cls: "atom-settings-contract-field-label", text: label });
+  field.createDiv({ cls: "atom-settings-contract-field-value", text: value });
+}
+
+function contractResourceCount(contract: LifeOSApplicationContractDefinition): number {
+  return (contract.resources.projections?.length ?? 0)
+    + (contract.resources.caches?.length ?? 0)
+    + (contract.resources.indexes?.length ?? 0)
+    + (contract.resources.metrics?.length ?? 0);
 }
 
 function contractBindingSummary(contract: LifeOSApplicationContractDefinition): string {

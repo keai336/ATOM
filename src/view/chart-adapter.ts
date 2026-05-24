@@ -5,7 +5,7 @@ import type {
 } from "chart.js";
 
 const thresholdLinePlugin = {
-  id: "lifeosThresholds",
+  id: "atomThresholds",
   afterDatasetsDraw(chart: any, _args: unknown, options: { thresholds?: Array<{ value: number; label?: string; color?: string }> } = {}) {
     const yScale = chart.scales.y;
     if (!yScale || !options.thresholds?.length) return;

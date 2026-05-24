@@ -1,6 +1,6 @@
 # 文件布局
 
-最后更新：2026-05-17
+最后更新：2026-05-24
 
 ## 当前布局
 
@@ -19,4 +19,4 @@
 - 外部应用包默认在 `<plugin-dir>/apps`。
 - 普通 vault 中通常是 `.obsidian/plugins/atom/apps`。
 - app 集合可以放在 `<plugin-dir>/apps/collections/<collection-id>/`。
-- vault 根目录不应再新建 `lifeos-apps/` 作为默认维护目录。
+- vault 根目录不应再新建旧命名的 `lifeos-apps/` 作为默认维护目录。

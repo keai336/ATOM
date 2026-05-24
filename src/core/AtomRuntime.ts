@@ -39,6 +39,7 @@ export type RuntimeStatusListener = (status: RuntimeStatus) => void;
 
 export class AtomRuntime {
   private static readonly LAZY_BACKGROUND_FLUSH_MS = 5000;
+  private static readonly STATUS_NOTIFY_THROTTLE_MS = 100;
   store!: IndexStore;
   storeBackend: "indexeddb" | "memory" = "memory";
   indexer!: SourceIndexer;
@@ -78,6 +79,8 @@ export class AtomRuntime {
   private vaultEvents: VaultEventController | null = null;
   private unsubscribeIndexerStatus: (() => void) | null = null;
   private readonly statusListeners = new Set<RuntimeStatusListener>();
+  private statusNotifyTimer: ReturnType<typeof setTimeout> | null = null;
+  private statusNotifyPending = false;
 
   constructor(
     private readonly app: App,
@@ -121,7 +124,7 @@ export class AtomRuntime {
       deleteFileIndex: (path) => this.indexer.deleteFile(path),
       refreshDirtyProjections: (reason) => this.refreshDirtyProjections(reason),
       scheduleIndexSnapshotWrite: (reason) => this.scheduleIndexSnapshotWrite(reason),
-      onDeleteError: (error) => console.error("LifeOS delete index update failed", error)
+      onDeleteError: (error) => console.error("atom delete index update failed", error)
     });
     this.consumers = new LifeOSConsumers(this.cachedStore);
     this.projectionEngine = new ProjectionEngine(this.store, this.projectionRegistry);
@@ -183,7 +186,7 @@ export class AtomRuntime {
     this.unregisterContractChanges = this.contractRegistry.onChange((change) => {
       if (!this.started) return;
       const task = this.handleContractChange(change)
-        .catch((error) => console.error("LifeOS contract hot-swap failed", error))
+        .catch((error) => console.error("atom contract hot-swap failed", error))
         .finally(() => this.contractChangeTasks.delete(task));
       this.contractChangeTasks.add(task);
     });
@@ -191,7 +194,7 @@ export class AtomRuntime {
     this.telemetry["runtime.startMs"] = elapsedMs(startedAt);
     this.telemetry["runtime.startedAt"] = Date.now();
     this.recordTrace({ scope: "runtime", event: "start", durationMs: elapsedMs(startedAt), details: { backend: this.storeBackend } });
-    this.notifyStatusListeners();
+    this.notifyStatusListeners({ immediate: true });
     this.scheduleProjectionMaintenance();
     if (this.settings.enableBackgroundIndex && !needsRebuild) {
       this.scheduleInitialScan();
@@ -207,6 +210,7 @@ export class AtomRuntime {
     this.unregisterContractChanges = null;
     this.dirtySources.cancelLazyFlush();
     this.snapshotManager?.cancelScheduledWrite();
+    this.clearStatusNotifyTimer();
     await Promise.allSettled([...this.contractChangeTasks, ...this.registryRebuildTasks]);
     if (this.lazyFlushTask) await this.lazyFlushTask.catch(() => undefined);
     await this.snapshotManager?.waitForPendingWrite();
@@ -249,7 +253,10 @@ export class AtomRuntime {
   subscribeStatus(listener: RuntimeStatusListener): () => void {
     this.statusListeners.add(listener);
     listener(this.status());
-    return () => this.statusListeners.delete(listener);
+    return () => {
+      this.statusListeners.delete(listener);
+      if (!this.statusListeners.size) this.clearStatusNotifyTimer();
+    };
   }
 
   async rebuildAll(): Promise<void> {
@@ -266,14 +273,14 @@ export class AtomRuntime {
     await this.store.setMeta("storeBackend", this.storeBackend);
     this.scheduleIndexSnapshotWrite("rebuild-all");
     this.recordTrace({ scope: "runtime", event: "rebuildAll.end", durationMs: elapsedMs(startedAt) });
-    this.notifyStatusListeners();
+    this.notifyStatusListeners({ immediate: true });
   }
 
   async clearIndex(): Promise<void> {
     this.recordTrace({ scope: "runtime", event: "clearIndex" });
     await this.store.reset();
     this.invalidateQueryCache("clear");
-    this.notifyStatusListeners();
+    this.notifyStatusListeners({ immediate: true });
   }
 
   async reindexCurrentFile(): Promise<boolean> {
@@ -285,7 +292,7 @@ export class AtomRuntime {
     await this.indexer.reindexSnapshot(snapshot);
     await this.refreshDirtyProjections("reindex-current-file");
     this.scheduleIndexSnapshotWrite("reindex-current-file");
-    this.notifyStatusListeners();
+    this.notifyStatusListeners({ immediate: true });
     return true;
   }
 
@@ -322,7 +329,7 @@ export class AtomRuntime {
         .catch((error) => {
           this.telemetry["index.backgroundScanError"] = String(error instanceof Error ? error.message : error);
           this.recordTrace({ scope: "runtime", event: "backgroundScan.error", details: { message: error instanceof Error ? error.message : String(error) } });
-          console.error("LifeOS background index failed", error);
+          console.error("atom background index failed", error);
         })
         .finally(() => {
           this.telemetry["index.backgroundScanRunning"] = false;
@@ -443,7 +450,7 @@ export class AtomRuntime {
     if (!this.started) return;
     this.recordTrace({ scope: "runtime", event: "registryRebuild.schedule" });
     const task = this.rebuildAll()
-      .catch((error) => console.error("LifeOS parser registry rebuild failed", error))
+      .catch((error) => console.error("atom parser registry rebuild failed", error))
       .finally(() => this.registryRebuildTasks.delete(task));
     this.registryRebuildTasks.add(task);
   }
@@ -605,7 +612,7 @@ export class AtomRuntime {
 
   private clearDirtySourceFile(path: string): void {
     this.telemetry["index.dirtyFiles"] = this.dirtySources.clear(path);
-    this.notifyStatusListeners();
+    this.notifyStatusListeners({ immediate: true });
   }
 
   private scheduleLazyFlush(): void {
@@ -636,7 +643,7 @@ export class AtomRuntime {
         await this.indexer.reindexSnapshot(snapshot);
       }
       this.telemetry["index.dirtyFiles"] = this.dirtySources.clearMany(paths);
-      this.notifyStatusListeners();
+      this.notifyStatusListeners({ immediate: true });
       this.invalidateQueryCache(`dirty:${reason}`);
       this.telemetry["index.lazyFlushFiles"] = paths.length;
       this.telemetry["index.lazyFlushDeletedFiles"] = liveFiles.missingPaths.length;
@@ -660,7 +667,7 @@ export class AtomRuntime {
       this.recordTrace({ scope: "dirty", event: "flush.start", details: { reason, files: paths.length } });
       await this.indexer.reindexSourcePaths(paths);
       this.telemetry["index.dirtyFiles"] = this.dirtySources.clearMany(paths);
-      this.notifyStatusListeners();
+      this.notifyStatusListeners({ immediate: true });
       this.invalidateQueryCache(`dirty:${reason}`);
       this.telemetry["index.lazyFlushFiles"] = paths.length;
       this.telemetry["index.lazyFlushMs"] = elapsedMs(startedAt);
@@ -698,14 +705,44 @@ export class AtomRuntime {
       this.telemetry[`trace.${recorded.scope}.${recorded.event}.lastMs`] = recorded.durationMs;
     }
     if (this.settings.debugMode) {
-      console.debug(`[LifeOS:${recorded.scope}] ${recorded.event}`, recorded);
+      console.debug(`[atom:${recorded.scope}] ${recorded.event}`, recorded);
     }
   }
 
-  private notifyStatusListeners(): void {
-    if (!this.statusListeners.size) return;
+  private notifyStatusListeners(options: { immediate?: boolean } = {}): void {
+    if (!this.statusListeners.size) {
+      this.clearStatusNotifyTimer();
+      return;
+    }
+    if (options.immediate) {
+      this.clearStatusNotifyTimer();
+      this.emitStatusListeners();
+      return;
+    }
+    if (!this.statusNotifyTimer) {
+      this.emitStatusListeners();
+      this.statusNotifyTimer = setTimeout(() => {
+        this.statusNotifyTimer = null;
+        if (!this.statusNotifyPending) return;
+        this.statusNotifyPending = false;
+        this.emitStatusListeners();
+      }, AtomRuntime.STATUS_NOTIFY_THROTTLE_MS);
+      return;
+    }
+    this.statusNotifyPending = true;
+  }
+
+  private emitStatusListeners(): void {
     const snapshot = this.status();
     for (const listener of this.statusListeners) listener(snapshot);
+  }
+
+  private clearStatusNotifyTimer(): void {
+    if (this.statusNotifyTimer) {
+      clearTimeout(this.statusNotifyTimer);
+      this.statusNotifyTimer = null;
+    }
+    this.statusNotifyPending = false;
   }
 }
 

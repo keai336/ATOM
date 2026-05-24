@@ -1,4 +1,5 @@
 import type { AppActionCategory, AppActionEndpoint, AppActionMode, AppActionTarget, AppActionTemplate } from "./app-actions";
+import { recipeSummaryLabel } from "./app-recipes";
 
 export interface AppActionWorkflowSummary {
   categoryLabel: string;
@@ -80,15 +81,15 @@ export function describeTemplateInsertFlow(options: {
   const hasSelection = Boolean(options.selectedActionId || options.selectedInsertCategory);
   const title = options.isCreate
     ? hasSelection
-      ? "配置与创建"
-      : "atom 创建页面向导"
+      ? "配置创建快捷指令"
+      : "atom 创建快捷指令"
     : hasSelection
       ? options.selectedInsertCategory === "fact"
-        ? "配置与插入原子事实"
+        ? "配置原子事实快捷指令"
         : options.selectedInsertCategory === "view"
-          ? "配置与插入共享视图"
-          : "配置与插入"
-      : "atom 插入内容向导";
+          ? "配置共享视图快捷指令"
+          : "配置快捷指令"
+      : "atom 插入快捷指令";
 
   const backLabel = hasSelection
     ? options.isCreate
@@ -100,7 +101,7 @@ export function describeTemplateInsertFlow(options: {
 
   const sections: TemplateInsertFlowSection[] = [
     { id: "selection", label: hasSelection ? "选择与切换" : "选择入口" },
-    { id: "summary", label: "动作摘要" },
+    { id: "summary", label: recipeSummaryLabel() },
     { id: "fields", label: "参数填写" },
     { id: "preview", label: "预览确认" },
     { id: "cta", label: "执行" }

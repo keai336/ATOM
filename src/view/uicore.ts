@@ -396,7 +396,7 @@ export class LifeOSUICore {
       const priority = module.priority ?? "secondary";
       const classes = ["atom-uicore-layout-module", `is-${priority}`, module.className].filter(Boolean).join(" ");
       const host = stack.createDiv({ cls: classes });
-      if (module.key) host.dataset.lifeosModule = module.key;
+      if (module.key) host.dataset.atomModule = module.key;
       if (module.title) host.createDiv({ cls: "atom-uicore-layout-title", text: module.title });
       await module.render(host);
     }
@@ -1036,7 +1036,7 @@ export class LifeOSUICore {
         interaction: { mode: "index", intersect: false },
         plugins: {
           legend: { display: spec.legend !== false },
-          lifeosThresholds: {
+          atomThresholds: {
             thresholds: (spec.thresholds ?? []).map((threshold) => ({ ...threshold, color: theme.red }))
           },
           tooltip: {

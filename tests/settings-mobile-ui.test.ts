@@ -17,8 +17,13 @@ describe("settings mobile UI", () => {
 
   it("keeps the settings app graph inside mobile viewport constraints", () => {
     assert.match(styles, /\.atom-settings-app-surface,[\s\S]*\.atom-settings-contract-surface[\s\S]*overflow: hidden/);
+    assert.match(settingsSource, /atom-settings-health-strip/);
+    assert.match(settingsSource, /atom-settings-contract-cards/);
+    assert.doesNotMatch(settingsSource, /createEl\("table"/);
     assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-settings-app-surface \.atom-app-overview-toolbar input\[type="search"\][\s\S]*width: 100%/);
     assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-settings-app-surface \.atom-app-graph-metrics[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
     assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-app-graph-inspector[\s\S]*position: static/);
+    assert.match(styles, /\.atom-settings-contract-card-summary[\s\S]*grid-template-columns: minmax\(0, 1fr\) auto/);
+    assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-settings-contract-card-summary[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
   });
 });

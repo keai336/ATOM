@@ -146,7 +146,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
         this.render();
       });
       const contract = this.plugin.runtime.applicationContracts.list().find(c => c.id === this.selectedContractId);
-      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: contract ? `配置与创建：${contract.label}` : "配置与创建" });
+      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: contract ? `创建快捷指令：${contract.label}` : "创建快捷指令" });
     } else if (isCreate && this.mode === "app" && this.selectedActionId) {
       const backBtn = titleRow.createEl("button", {
         cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
@@ -162,7 +162,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
         this.params = {};
         this.render();
       });
-      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: "配置与创建" });
+      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: "创建快捷指令" });
     } else if (!isCreate && this.selectedInsertCategory) {
       const backBtn = titleRow.createEl("button", {
         cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
@@ -177,7 +177,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
         this.params = {};
         this.render();
       });
-      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: this.selectedInsertCategory === "fact" ? "配置与插入原子事实" : "配置与插入共享视图" });
+      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: this.selectedInsertCategory === "fact" ? "原子事实快捷指令" : "共享视图快捷指令" });
     } else if (this.mode === "app" && this.selectedActionId) {
       const backBtn = titleRow.createEl("button", {
         cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
@@ -191,7 +191,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
         this.selectedInsertCategory = "";
         this.render();
       });
-      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: isCreate ? "配置与创建" : "配置与插入" });
+      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: isCreate ? "创建快捷指令" : "插入快捷指令" });
     }
 
     const selectedRegistryAction = this.selectedActionId ? this.plugin.runtime.appPackages.findAction(this.selectedActionId) : null;
@@ -199,7 +199,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
     if (directCreateSelected) {
       const action = selectedRegistryAction;
       if (!action) {
-        flow.createDiv({ text: "没有匹配的动作。" });
+        flow.createDiv({ text: "没有匹配的快捷指令。" });
         return;
       }
       this.selectedAppId = action.appId;

@@ -9,11 +9,10 @@ export async function createIndexStore(vaultIndexId: string): Promise<{ store: I
       await store.open();
       return { store, backend: "indexeddb" };
     } catch (error) {
-      console.warn("LifeOS IndexedDB unavailable, falling back to memory store", error);
+      console.warn("atom IndexedDB unavailable, falling back to memory store", error);
     }
   }
   const store = new MemoryIndexStore();
   await store.open();
   return { store, backend: "memory" };
 }
-

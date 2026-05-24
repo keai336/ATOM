@@ -12,7 +12,7 @@ describe("template insert flow", () => {
       selectedInsertCategory: ""
     });
 
-    assert.equal(plan.title, "配置与插入");
+    assert.equal(plan.title, "配置快捷指令");
     assert.equal(plan.backLabel, "返回");
     assert.equal(plan.showDeveloperMeta, false);
     assert.deepEqual(plan.sections.map((section) => section.id), ["selection", "summary", "fields", "preview", "cta"]);
@@ -27,10 +27,10 @@ describe("template insert flow", () => {
       selectedInsertCategory: ""
     });
 
-    assert.equal(plan.title, "配置与创建");
+    assert.equal(plan.title, "配置创建快捷指令");
     assert.equal(plan.backLabel, "返回选择");
     assert.equal(plan.showDeveloperMeta, true);
-    assert.deepEqual(plan.sections.map((section) => section.label), ["选择与切换", "动作摘要", "参数填写", "预览确认", "执行"]);
+    assert.deepEqual(plan.sections.map((section) => section.label), ["选择与切换", "快捷指令摘要", "参数填写", "预览确认", "执行"]);
   });
 
   it("labels contract insert flows by category", () => {
@@ -42,7 +42,7 @@ describe("template insert flow", () => {
       selectedInsertCategory: "view"
     });
 
-    assert.equal(plan.title, "配置与插入共享视图");
+    assert.equal(plan.title, "配置共享视图快捷指令");
     assert.equal(plan.backLabel, "返回向导");
     assert.equal(plan.showDeveloperMeta, false);
   });

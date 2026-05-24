@@ -55,7 +55,7 @@ describe("app graph renderer", () => {
     assert.match(host.text(), /atom-app-graph-lanes/);
     assert.match(host.text(), /来源/);
     assert.match(host.text(), /原子/);
-    assert.match(host.text(), /动作/);
+    assert.match(host.text(), /快捷指令/);
     assert.match(host.text(), /walletSummary/);
     assert.match(host.text(), /相关模板/);
     assert.match(host.text(), /文档入口/);

@@ -454,7 +454,7 @@ export function renderTransactionModule(
 ): void {
   const ordered = sortActivityByRecent(atoms);
   const total = ordered.reduce((sum, atom) => sum + Number(atom.value.amount ?? 0), 0);
-  LifeOSUICore.renderBoundedList(container, {
+  LifeOSUICore.renderRecordList(container, {
     title,
     items: ordered,
     detail: `合计 ${formatMoney(total)}`,
@@ -464,23 +464,17 @@ export function renderTransactionModule(
     pageSize: 50,
     emptyTitle: "暂无交易",
     emptyDetail: "当前对象还没有关联交易。",
-    renderItem: (list, atom) => ViewKit.renderRecordList(list, {
-      app: context.app,
-      items: [atom],
-      pageSize: 50,
-      label: title,
-      emptyTitle: "暂无交易",
-      emptyDetail: "当前对象还没有关联交易。",
-      displayParts: (item) => item.displayParts,
-      displayText: (item) => item.displayText || item.cleanText || item.text,
-      date: (item) => formatTimestamp(item.occurredAt),
-      tags: billDisplayTags,
-      amount: (item) => Number(item.value?.amount ?? item.amount ?? 0),
-      source: (item) => ({
-        sourcePath: item.sourcePath,
-        line: item.line,
-        occurredAt: item.occurredAt
-      })
+    app: context.app,
+    displayParts: (item) => item.displayParts,
+    displayText: (item) => item.displayText || item.cleanText || item.text,
+    date: (item) => formatTimestamp(item.occurredAt),
+    tags: billDisplayTags,
+    amount: (item) => Number(item.value?.amount ?? item.amount ?? 0),
+    amountLabel: (value) => formatMoney(value),
+    source: (item) => ({
+      sourcePath: item.sourcePath,
+      line: item.line,
+      occurredAt: item.occurredAt
     })
   });
 }

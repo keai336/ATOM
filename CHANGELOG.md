@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0-beta.9
+
+### Shared Transaction List Core Convergence
+
+- Added `LifeOSUICore.renderRecordList()` as the shared Core transaction/record list primitive.
+- Moved the shared transaction module off nested `ViewKit.renderRecordList()` calls while preserving row classes, source links, tags, amount labels, export action, and bounded progressive loading.
+- Kept parser, index schema, and contract versions unchanged.
+
 ## 1.1.0-beta.8
 
 ### Wallet List Core Convergence

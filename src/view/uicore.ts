@@ -140,6 +140,29 @@ export interface ListViewSpec<T> {
   item: (item: T, index: number) => ListItemView;
 }
 
+export interface RecordListSpec<T> {
+  app?: App;
+  title: string;
+  items: T[];
+  count?: number;
+  detail?: string;
+  className?: string;
+  listClass?: string;
+  pageSize?: number;
+  emptyTitle?: string;
+  emptyDetail?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  displayParts?: (item: T) => DisplayPart[] | undefined;
+  displayText: (item: T) => string;
+  date?: (item: T) => string;
+  tags?: (item: T) => string[];
+  amount?: (item: T) => number | undefined;
+  amountLabel?: (value: number, item: T) => string;
+  amountClass?: (value: number, item: T) => string;
+  source?: (item: T) => Pick<AtomRecord, "sourcePath" | "line" | "occurredAt"> | undefined;
+}
+
 export interface ChartSpec {
   title: string;
   count?: number;
@@ -393,6 +416,23 @@ export class LifeOSUICore {
       autoLoad: spec.autoLoad ?? true,
       listClass: spec.listClass ?? "atom-uicore-list",
       renderItem: (list, item, index) => renderListViewItem(list, spec, item, index)
+    });
+  }
+
+  static renderRecordList<T>(container: HTMLElement, spec: RecordListSpec<T>): void {
+    LifeOSUICore.renderBoundedList(container, {
+      title: spec.title,
+      items: spec.items,
+      count: spec.count,
+      detail: spec.detail,
+      className: spec.className,
+      listClass: ["atom-record-list", "atom-transaction-list", spec.listClass].filter(Boolean).join(" "),
+      pageSize: spec.pageSize ?? 50,
+      emptyTitle: spec.emptyTitle ?? "暂无记录",
+      emptyDetail: spec.emptyDetail ?? "当前没有可显示的记录。",
+      actionLabel: spec.actionLabel,
+      onAction: spec.onAction,
+      renderItem: (list, item) => renderRecordListItem(list, spec, item)
     });
   }
 
@@ -977,6 +1017,70 @@ function renderListViewItem<T>(container: HTMLElement, spec: ListViewSpec<T>, it
   const meta = Array.isArray(view.meta) ? view.meta.filter(Boolean).join(" · ") : view.meta;
   if (meta) main.createDiv({ cls: "atom-uicore-list-meta", text: meta });
   if (view.value) row.createDiv({ cls: "atom-uicore-list-value", text: view.value });
+}
+
+function renderRecordListItem<T>(container: HTMLElement, spec: RecordListSpec<T>, item: T): void {
+  const amount = spec.amount?.(item);
+  const amountClass = amount === undefined
+    ? ""
+    : spec.amountClass?.(amount, item) ?? (amount > 0 ? "is-income" : amount < 0 ? "is-expense" : "");
+  const row = container.createDiv({
+    cls: ["atom-record-row", "atom-transaction-row", amountClass].filter(Boolean).join(" ")
+  });
+  const source = spec.source?.(item);
+  if (spec.app && source?.sourcePath) ViewKit.bindSourceOpen(spec.app, row, source);
+  const main = row.createDiv({ cls: "atom-record-main atom-transaction-main" });
+  const text = main.createDiv({ cls: "atom-record-text atom-transaction-text" });
+  ViewKit.renderDisplayParts(spec.app ?? null, text, spec.displayParts?.(item) ?? [], spec.displayText(item));
+  const meta = main.createDiv({ cls: "atom-record-meta atom-transaction-meta" });
+  const date = spec.date?.(item);
+  if (date) meta.createEl("span", { cls: "atom-record-date atom-transaction-date", text: date });
+  const tags = [...new Set((spec.tags?.(item) ?? []).map((tag) => String(tag).replace(/^#/, "").trim()).filter(Boolean))];
+  if (tags.length) {
+    const tagHost = meta.createDiv({ cls: "atom-record-tags atom-transaction-tags" });
+    for (const tag of tags) renderRecordTag(tagHost, tag, spec.app);
+  }
+  if (spec.app && source) ViewKit.renderSourceRef(spec.app, meta, source);
+  if (amount !== undefined) {
+    row.createDiv({
+      cls: "atom-record-amount atom-transaction-amount",
+      text: spec.amountLabel?.(amount, item) ?? formatTimelineMoney(amount)
+    });
+  }
+}
+
+function renderRecordTag(container: HTMLElement, tag: string, app?: App): void {
+  const parsed = parseWikiTag(tag);
+  if (parsed && app) {
+    const link = container.createEl("a", {
+      cls: "internal-link atom-record-tag atom-transaction-tag",
+      text: parsed.label,
+      attr: {
+        href: parsed.target,
+        "data-href": parsed.target,
+        title: parsed.target
+      }
+    });
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      void app.workspace.openLinkText(parsed.target, parsed.target, false);
+    });
+    return;
+  }
+  container.createEl("span", { cls: "atom-record-tag atom-transaction-tag", text: parsed?.label ?? tag });
+}
+
+function parseWikiTag(tag: string): { target: string; label: string } | null {
+  const match = tag.trim().match(/^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/);
+  if (!match) return null;
+  const target = match[1]?.trim() ?? "";
+  if (!target) return null;
+  const fileLabel = target.split(/[\\/]/).pop()?.replace(/\.md$/i, "") ?? target;
+  return {
+    target,
+    label: match[2]?.trim() || fileLabel
+  };
 }
 
 function renderTimelineItem(container: HTMLElement, app: App, item: TimelineItemView): void {

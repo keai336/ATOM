@@ -181,15 +181,50 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
   const todayStart = startOfDay(new Date()).getTime();
   const futureBillCount = repaymentBills.filter((bill) => Date.parse(String(bill.date)) >= todayStart).length;
 
-  const rawTags = config["项目标签"] ?? config["标签"] ?? config.projectTag ?? config.classification ?? config.label ?? config.tags ?? config.tag;
+  const tagKeywords = ["标签", "分类", "类型", "分组", "板块", "领域", "tag", "category", "classification", "group", "label", "type"];
   let customTag = "";
-  if (Array.isArray(rawTags)) {
-    const filtered = rawTags.map(t => String(t).trim()).filter(t => !["项目", "project", "人物", "person", "任务", "task"].includes(t));
-    customTag = filtered[0] ?? "";
-  } else if (rawTags) {
-    const text = String(rawTags).trim();
-    if (!["项目", "project", "人物", "person", "任务", "task"].includes(text)) {
-      customTag = text;
+  const candidates: Array<{ key: string; value: unknown; score: number }> = [];
+
+  for (const [key, val] of Object.entries(config)) {
+    const keyLower = key.toLowerCase();
+    
+    if (keyLower === "tags" || keyLower === "tag") {
+      let finalVal: string | null = null;
+      if (Array.isArray(val)) {
+        const filtered = val.map(t => String(t).trim()).filter(t => !["项目", "project", "人物", "person", "任务", "task"].includes(t));
+        if (filtered.length > 0) finalVal = filtered[0];
+      } else {
+        const text = String(val).trim();
+        if (!["项目", "project", "人物", "person", "任务", "task"].includes(text)) finalVal = text;
+      }
+      if (finalVal) {
+        candidates.push({ key, value: finalVal, score: 50 });
+      }
+      continue;
+    }
+
+    if (["项目标签", "标签", "项目分类", "分类", "projecttag", "classification", "category", "group"].includes(keyLower)) {
+      candidates.push({ key, value: val, score: 100 });
+      continue;
+    }
+
+    const matchesKeyword = tagKeywords.some(kw => keyLower.includes(kw));
+    if (matchesKeyword) {
+      if (!keyLower.includes("supertag") && !keyLower.includes("status") && !keyLower.includes("state")) {
+        candidates.push({ key, value: val, score: 80 });
+      }
+    }
+  }
+
+  if (candidates.length > 0) {
+    candidates.sort((left, right) => right.score - left.score);
+    const best = candidates[0].value;
+    if (best !== undefined && best !== null) {
+      if (Array.isArray(best)) {
+        customTag = String(best[0] ?? "").trim();
+      } else {
+        customTag = String(best).trim();
+      }
     }
   }
 

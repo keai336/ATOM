@@ -488,6 +488,7 @@ export class ViewKit {
       pageSize,
       label: "时间线",
       list: timeline,
+      autoLoad: true,
       emptyText: "暂无事件",
       emptyDetail: "当前筛选条件下没有可展示的事件。",
       renderItem: (list, atom) => {
@@ -540,6 +541,7 @@ export class ViewKit {
       pageSize: options.pageSize ?? DEFAULT_PROGRESSIVE_PAGE_SIZE,
       label: options.label ?? "记录",
       list,
+      autoLoad: true,
       renderItem: (target, item) => {
         const amount = options.amount?.(item);
         const amountClass = amount === undefined

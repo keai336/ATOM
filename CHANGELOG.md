@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0-beta.4
+
+### Query Timeline Core Convergence
+
+- Changed `atom-query display: timeline` to render through UICore timeline instead of the legacy ViewKit-only path.
+- Added auto-load-on-scroll defaults to legacy ViewKit timeline and record list helpers so remaining wrappers keep the unified list behavior.
+- Kept parser, index schema, and contract versions unchanged.
+
 ## 1.1.0-beta.3
 
 ### Script-Friendly Core List Surface

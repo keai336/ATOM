@@ -84,7 +84,13 @@ columns: name
   it("renders list output through UICore list view", async () => {
     const store = new MemoryIndexStore();
     await store.open();
-    store.atoms.set("a1", atom({ atomId: "a1", displayText: "Coffee", value: { amount: -50 }, occurredAt: 3 }));
+    store.atoms.set("a1", atom({
+      atomId: "a1",
+      displayText: "Coffee",
+      displayParts: [{ type: "text", text: "Coffee" }],
+      value: { amount: -50 },
+      occurredAt: 3
+    }));
     const result = await executeQuery(store, parseQueryBlock(`
 from: atoms
 where: atomType = "bill"
@@ -97,6 +103,34 @@ columns: displayText, amount, sourcePath
 
     assert.ok(container.findByClass("atom-uicore-list-view"));
     assert.ok(container.findByClass("atom-query-list"));
+    assert.match(container.textContent, /Coffee/);
+  });
+
+  it("renders timeline output through UICore timeline", async () => {
+    const store = new MemoryIndexStore();
+    await store.open();
+    store.atoms.set("a1", atom({
+      atomId: "a1",
+      displayText: "Coffee",
+      displayParts: [{ type: "text", text: "Coffee" }],
+      value: { amount: -50 },
+      occurredAt: 3
+    }));
+    const result = await executeQuery(store, parseQueryBlock(`
+from: atoms
+where: atomType = "bill"
+display: timeline
+columns: displayText, amount, sourcePath
+`));
+    const container = new FakeElement();
+
+    renderQueryResult(container as never, result, {
+      app: { workspace: { openLinkText: async () => undefined } } as never,
+      display: "timeline"
+    });
+
+    assert.ok(container.findByClass("atom-uicore-timeline"));
+    assert.match(container.textContent, /查询时间线/);
     assert.match(container.textContent, /Coffee/);
   });
 

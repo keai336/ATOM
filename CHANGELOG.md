@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0-beta.7
+
+### Script Chart Facades
+
+- Added `views.chart.line()` and `views.chart.doughnut()` to the `atom-script` context as stable facades over UICore chart rendering.
+- Kept raw `chart.createChart()` available for power users while documenting the UICore facade as the preferred script surface.
+- Kept parser, index schema, and contract versions unchanged.
+
 ## 1.1.0-beta.6
 
 ### Script Heatmap Facade

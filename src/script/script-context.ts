@@ -2,7 +2,15 @@ import { LifeOSConsumers } from "../consumer/consumers";
 import type { IndexStore } from "../index/index-store";
 import type { AtomRecord, ExtensionRecord, ObjectRecord, ProjectionRecord } from "../types";
 import { ChartAdapter } from "../view/chart-adapter";
-import { LifeOSUICore, type CalendarHeatmapDay, type ListItemView, type TimelineItemView } from "../view/uicore";
+import {
+  LifeOSUICore,
+  type CalendarHeatmapDay,
+  type DoughnutChartDatum,
+  type LineChartPoint,
+  type LineChartSeries,
+  type ListItemView,
+  type TimelineItemView
+} from "../view/uicore";
 import { formatSignedNumber, ViewKit } from "../view/view-kit";
 import { readQueryField, type QueryRecord } from "../query/query-executor";
 
@@ -51,6 +59,7 @@ export interface ScriptViewFacade {
   list<T extends Record<string, unknown>>(items: T[], spec?: ScriptListViewSpec<T>): void;
   timeline<T extends Record<string, unknown>>(items: T[], spec?: ScriptTimelineViewSpec<T>): void;
   heatmap(days: ScriptHeatmapDay[], spec?: ScriptHeatmapViewSpec): void;
+  chart: ScriptChartFacade;
 }
 
 export interface ScriptListViewSpec<T extends Record<string, unknown>> {
@@ -84,6 +93,31 @@ export interface ScriptHeatmapViewSpec {
   initialScope?: "month" | "week" | "year";
   initialGrain?: "day" | "week" | "month";
   initialMode?: "all" | "net" | "time";
+}
+
+export interface ScriptChartFacade {
+  line(points: LineChartPoint[], spec: ScriptLineChartSpec): void;
+  doughnut(rows: DoughnutChartDatum[], spec: ScriptDoughnutChartSpec): void;
+}
+
+export interface ScriptLineChartSpec {
+  title: string;
+  detail?: string;
+  className?: string;
+  height?: number;
+  series: LineChartSeries[];
+  valueLabel?: (value: number) => string;
+  legend?: boolean;
+  scale?: "diverging" | "positive";
+}
+
+export interface ScriptDoughnutChartSpec {
+  title: string;
+  detail?: string;
+  className?: string;
+  height?: number;
+  valueLabel?: (value: number) => string;
+  legend?: boolean;
 }
 
 export interface CreateScriptContextOptions {
@@ -152,6 +186,36 @@ export function createScriptViews(options: CreateScriptContextOptions): ScriptVi
         emptyTitle: "暂无脚本热力数据",
         emptyDetail: "当前脚本没有返回可展示的按日数据。"
       });
+    },
+    chart: {
+      line: (points, spec) => {
+        LifeOSUICore.renderLineChart(options.container, {
+          title: spec.title,
+          detail: spec.detail,
+          className: spec.className,
+          height: spec.height,
+          points,
+          series: spec.series,
+          valueLabel: spec.valueLabel ?? ((value) => formatSignedNumber(value)),
+          legend: spec.legend,
+          scale: spec.scale,
+          emptyTitle: "暂无脚本趋势数据",
+          emptyDetail: "当前脚本没有返回可绘制的趋势记录。"
+        });
+      },
+      doughnut: (rows, spec) => {
+        LifeOSUICore.renderDoughnutChart(options.container, {
+          title: spec.title,
+          detail: spec.detail,
+          className: spec.className,
+          height: spec.height,
+          rows,
+          valueLabel: spec.valueLabel ?? ((value) => formatSignedNumber(value)),
+          legend: spec.legend,
+          emptyTitle: "暂无脚本占比数据",
+          emptyDetail: "当前脚本没有返回可切分的记录。"
+        });
+      }
     }
   };
 }

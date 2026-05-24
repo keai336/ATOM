@@ -99,6 +99,43 @@ views.heatmap([
     assert.match(container.textContent, /净值热力图/);
   });
 
+  it("exposes script views chart line facade backed by UICore", async () => {
+    const store = await seededStore();
+    const container = new FakeElement();
+    const context = testContext(store, container);
+
+    await new ScriptBlockRunner().execute(`
+views.chart.line([
+  { key: "2026-05-23", values: { net: 20 } },
+  { key: "2026-05-24", values: { net: -50 } }
+], {
+  title: "脚本趋势",
+  series: [{ key: "net", label: "净值" }]
+});
+`, context);
+
+    assert.ok(container.findByClass("atom-uicore-chart-shell"));
+    assert.ok(container.findByClass("atom-chart-host"));
+    assert.match(container.textContent, /脚本趋势/);
+  });
+
+  it("exposes script views chart doughnut facade backed by UICore", async () => {
+    const store = await seededStore();
+    const container = new FakeElement();
+    const context = testContext(store, container);
+
+    await new ScriptBlockRunner().execute(`
+views.chart.doughnut([
+  { label: "食物", value: -50 },
+  { label: "交通", value: -20 }
+], { title: "脚本占比" });
+`, context);
+
+    assert.ok(container.findByClass("atom-uicore-chart-shell"));
+    assert.ok(container.findByClass("atom-chart-host"));
+    assert.match(container.textContent, /脚本占比/);
+  });
+
   it("exposes ChartAdapter for script charts", async () => {
     const store = await seededStore();
     const container = new FakeElement();

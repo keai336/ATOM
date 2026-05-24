@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0-beta.3
+
+### Finance Analysis Information Architecture
+
+- Reworked `finance-analysis` into task-focused tabs: overview, category, compare, transactions, and accounts.
+- Moved previous-period comparison out of the category rank tail into a dedicated comparison page with metric deltas and bounded progressive rows.
+- Kept category analysis focused on drilldown charts plus expense/income rank lists, all on Core bounded progressive list behavior.
+- Added an all-transactions Core record list under the expense/income Top 10 page so long financial lists use the same scroll/load pattern as bill detail views.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom id semantics, and index schema semantics are unchanged.
+
 ## 1.2.0-beta.2
 
 ### Finance View and Wallet Forecast Polish

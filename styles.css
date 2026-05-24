@@ -204,6 +204,69 @@
   min-width: 0;
 }
 
+.atom-finance-overview-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.atom-finance-category-snapshot,
+.atom-finance-category-rank-grid,
+.atom-finance-top-grid {
+  align-items: start;
+}
+
+.atom-finance-compare-list {
+  display: grid;
+  gap: 8px;
+}
+
+.atom-finance-compare-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+}
+
+.atom-finance-compare-main,
+.atom-finance-compare-values {
+  min-width: 0;
+}
+
+.atom-finance-compare-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.atom-finance-compare-meta,
+.atom-finance-compare-value {
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-finance-compare-values {
+  display: grid;
+  gap: 3px;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.atom-finance-compare-delta {
+  font-weight: 800;
+}
+
+.atom-finance-compare-delta.is-up {
+  color: var(--color-red);
+}
+
+.atom-finance-compare-delta.is-down {
+  color: var(--color-green);
+}
+
 .atom-doughnut-fallback {
   display: grid;
   gap: 6px;
@@ -922,6 +985,15 @@
 }
 
 @container (max-width: 520px) {
+  .atom-finance-compare-row {
+    grid-template-columns: 1fr;
+  }
+
+  .atom-finance-compare-values {
+    justify-items: start;
+    white-space: normal;
+  }
+
   .atom-filterbar input,
   .atom-filterbar select,
   .atom-filterbar-chip,

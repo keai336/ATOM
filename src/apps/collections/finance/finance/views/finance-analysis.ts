@@ -143,16 +143,6 @@ function renderFinanceAnalysisPage(
   });
   renderDateRangeControls(controls, state, rerender);
 
-  const drillRegion = container.createDiv({ cls: "atom-finance-drill-region" });
-  const renderDrillRegion = () => {
-    drillRegion.empty();
-    const chartGrid = drillRegion.createDiv({ cls: "atom-finance-pie-grid" });
-    renderFinanceDrillPanel(chartGrid, context, "expense", "支出分析", state, rows, renderDrillRegion);
-    renderFinanceDrillPanel(chartGrid, context, "income", "收入分析", state, rows, renderDrillRegion);
-    renderFinanceSelectedDetail(drillRegion, context, state, rows);
-  };
-  renderDrillRegion();
-
   renderFinanceDashboard(container, context, analysis, comparison, state, window, comparisonWindow);
 }
 
@@ -329,10 +319,14 @@ interface FinanceAnalysisState {
   incomePath: string[];
 }
 
-type FinanceDashboardTab = "trend" | "category" | "account" | "top" | "rank";
+type FinanceDashboardTab = "overview" | "category" | "compare" | "transactions" | "accounts";
 
 function financeDashboardTab(value?: string): FinanceDashboardTab {
-  return value === "category" || value === "account" || value === "top" || value === "rank" ? value : "trend";
+  if (value === "category") return "category";
+  if (value === "compare" || value === "rank") return "compare";
+  if (value === "transactions" || value === "top") return "transactions";
+  if (value === "accounts" || value === "account") return "accounts";
+  return "overview";
 }
 
 interface FinanceDrillBucket {
@@ -450,6 +444,18 @@ function buildFinanceCategoryComparisonRows(
     .sort((left, right) => Math.abs(right.delta) - Math.abs(left.delta) || left.label.localeCompare(right.label, "zh-CN"));
 }
 
+function buildFinanceComparisonRows(
+  currentRows: Array<Record<string, unknown>>,
+  previousRows: Array<Record<string, unknown>>
+): FinanceCategoryComparisonRow[] {
+  return buildFinanceCategoryComparisonRows(
+    buildFinanceCategoryRankRows(currentRows, "expense"),
+    buildFinanceCategoryRankRows(currentRows, "income"),
+    buildFinanceCategoryRankRows(previousRows, "expense"),
+    buildFinanceCategoryRankRows(previousRows, "income")
+  );
+}
+
 function financeCategoryRankMap(rows: FinanceCategoryRankRow[]): Map<string, FinanceCategoryRankRow> {
   return new Map(rows.map((row) => [`${row.sign}:${row.label}`, row]));
 }
@@ -465,7 +471,7 @@ function formatSignedMoney(value: number): string {
 function renderFinanceDashboard(
   container: HTMLElement,
   context: { app: App },
-  analysis: { trend: LifeOSDataset; category: LifeOSDataset; account: LifeOSDataset; transactions: LifeOSDataset },
+  analysis: { overview: LifeOSDataset; trend: LifeOSDataset; category: LifeOSDataset; account: LifeOSDataset; transactions: LifeOSDataset },
   comparison: { category: LifeOSDataset; transactions: LifeOSDataset } | undefined,
   state: FinanceAnalysisState,
   window: FinanceWindow,
@@ -478,17 +484,17 @@ function renderFinanceDashboard(
   const accountRows = analysis.account.items as Array<Record<string, unknown>>;
   const transactionRows = analysis.transactions.items as Array<Record<string, unknown>>;
   const comparisonRows = (comparison?.transactions.items ?? []) as Array<Record<string, unknown>>;
-  const rankCount = buildFinanceCategoryRankRows(transactionRows, "expense").length + buildFinanceCategoryRankRows(transactionRows, "income").length;
+  const compareCount = buildFinanceComparisonRows(transactionRows, comparisonRows).length;
   const render = () => {
     ViewKit.renderSegmentedControl(tabHost, {
       value: state.dashboardTab,
       ariaLabel: "财务分析视图切换",
       options: [
-        { key: "trend", label: "趋势", count: (analysis.trend.items as Array<Record<string, unknown>>).length },
-        { key: "category", label: "分类图", count: categoryRows.length },
-        { key: "account", label: "钱包", count: accountRows.length },
-        { key: "top", label: "TOP", count: Math.min(20, transactionRows.length) },
-        { key: "rank", label: "分类排行", count: rankCount }
+        { key: "overview", label: "总览", count: Number(analysis.overview.metrics?.count ?? transactionRows.length) },
+        { key: "category", label: "分类", count: categoryRows.length },
+        { key: "compare", label: "对比", count: compareCount },
+        { key: "transactions", label: "交易", count: transactionRows.length },
+        { key: "accounts", label: "钱包", count: accountRows.length }
       ],
       onChange: (next) => {
         state.dashboardTab = financeDashboardTab(next);
@@ -496,13 +502,47 @@ function renderFinanceDashboard(
       }
     });
     body.empty();
-    if (state.dashboardTab === "trend") renderFinanceTrendChart(body, analysis.trend.items as Array<Record<string, unknown>>);
-    if (state.dashboardTab === "category") renderFinanceCategoryChart(body, context, categoryRows);
-    if (state.dashboardTab === "account") renderFinanceAccountChart(body, context, accountRows);
-    if (state.dashboardTab === "top") renderFinanceTopTransactions(body, context, transactionRows);
-    if (state.dashboardTab === "rank") renderFinanceCategoryRank(body, context, transactionRows, comparisonRows, window, comparisonWindow);
+    if (state.dashboardTab === "overview") renderFinanceOverview(body, context, analysis, window);
+    if (state.dashboardTab === "category") renderFinanceCategoryPage(body, context, state, transactionRows as FinanceRow[], window, render);
+    if (state.dashboardTab === "compare") renderFinanceComparePage(body, context, transactionRows, comparisonRows, window, comparisonWindow);
+    if (state.dashboardTab === "transactions") renderFinanceTransactionsPage(body, context, transactionRows);
+    if (state.dashboardTab === "accounts") renderFinanceAccountChart(body, context, accountRows);
   };
   render();
+}
+
+function renderFinanceOverview(
+  container: HTMLElement,
+  context: { app: App },
+  analysis: { trend: LifeOSDataset; category: LifeOSDataset; account: LifeOSDataset; transactions: LifeOSDataset },
+  window: FinanceWindow
+): void {
+  const grid = container.createDiv({ cls: "atom-finance-overview-grid" });
+  renderFinanceTrendChart(grid, analysis.trend.items as Array<Record<string, unknown>>);
+  renderFinanceCategorySnapshot(grid, context, analysis.transactions.items as Array<Record<string, unknown>>, window);
+}
+
+function renderFinanceCategorySnapshot(container: HTMLElement, context: { app: App }, rows: Array<Record<string, unknown>>, window: FinanceWindow): void {
+  const expenseRows = buildFinanceCategoryRankRows(rows, "expense").slice(0, 8);
+  const incomeRows = buildFinanceCategoryRankRows(rows, "income").slice(0, 8);
+  const grid = container.createDiv({ cls: "atom-rank-grid atom-finance-category-snapshot" });
+  renderFinanceCategoryRankColumn(grid, context, "支出快照", expenseRows, `${window.startDate} ~ ${window.endDate}`);
+  renderFinanceCategoryRankColumn(grid, context, "收入快照", incomeRows, `${window.startDate} ~ ${window.endDate}`);
+}
+
+function renderFinanceCategoryPage(
+  container: HTMLElement,
+  context: { app: App },
+  state: FinanceAnalysisState,
+  rows: FinanceRow[],
+  window: FinanceWindow,
+  refresh: () => void
+): void {
+  const chartGrid = container.createDiv({ cls: "atom-finance-pie-grid" });
+  renderFinanceDrillPanel(chartGrid, context, "expense", "支出分类", state, rows, refresh);
+  renderFinanceDrillPanel(chartGrid, context, "income", "收入分类", state, rows, refresh);
+  renderFinanceSelectedDetail(container, context, state, rows);
+  renderFinanceCategoryRank(container, context, rows, window);
 }
 
 function renderFinanceCategoryChart(container: HTMLElement, context: { app: App }, rows: Array<Record<string, unknown>>): void {
@@ -531,6 +571,88 @@ function renderFinanceAccountChart(container: HTMLElement, context: { app: App }
     })),
     valueLabel: formatMoney,
     className: "atom-finance-chart is-account"
+  });
+}
+
+function renderFinanceComparePage(
+  container: HTMLElement,
+  _context: { app: App },
+  rows: Array<Record<string, unknown>>,
+  previousRows: Array<Record<string, unknown>>,
+  window: FinanceWindow,
+  previousWindow?: FinanceWindow
+): void {
+  const current = financeDirectionTotals(rows);
+  const previous = financeDirectionTotals(previousRows);
+  ViewKit.renderMetricCards(container, {
+    本期支出: formatMoney(-current.expense),
+    支出变化: formatSignedMoney(current.expense - previous.expense),
+    本期收入: formatMoney(current.income),
+    收入变化: formatSignedMoney(current.income - previous.income),
+    净流量变化: formatSignedMoney(current.net - previous.net)
+  });
+  LifeOSUICore.renderBoundedList(container, {
+    title: "同期对比",
+    items: buildFinanceComparisonRows(rows, previousRows),
+    detail: previousWindow
+      ? `本期 ${window.startDate} ~ ${window.endDate} · 上期 ${previousWindow.startDate} ~ ${previousWindow.endDate}`
+      : "当前窗口没有可对比的上期范围",
+    className: "atom-finance-compare-module",
+    listClass: "atom-finance-compare-list",
+    pageSize: 20,
+    emptyTitle: "暂无同期对比",
+    emptyDetail: "当前窗口和上期窗口都没有可对比的分类。当前日期范围需要同时有可识别的收支分类。",
+    renderItem: renderFinanceCompareRow
+  });
+}
+
+function financeDirectionTotals(rows: Array<Record<string, unknown>>): { income: number; expense: number; net: number; count: number } {
+  return rows.reduce<{ income: number; expense: number; net: number; count: number }>((total, row) => {
+    const amount = Number(row.amount ?? 0);
+    if (amount > 0) total.income += amount;
+    if (amount < 0) total.expense += Math.abs(amount);
+    total.net += amount;
+    total.count += 1;
+    return total;
+  }, { income: 0, expense: 0, net: 0, count: 0 });
+}
+
+function renderFinanceCompareRow(container: HTMLElement, row: FinanceCategoryComparisonRow): void {
+  const direction = row.delta >= 0 ? "is-up" : "is-down";
+  const item = container.createDiv({ cls: `atom-finance-compare-row ${direction}` });
+  const main = item.createDiv({ cls: "atom-finance-compare-main" });
+  main.createDiv({ cls: "atom-finance-compare-title", text: row.label });
+  main.createDiv({
+    cls: "atom-finance-compare-meta",
+    text: `${row.sign === "expense" ? "支出分类" : "收入分类"} · 较上期${row.delta >= 0 ? "增加" : "减少"}`
+  });
+  const values = item.createDiv({ cls: "atom-finance-compare-values" });
+  values.createDiv({ cls: "atom-finance-compare-value", text: `本期 ${formatMoney(row.current)}` });
+  values.createDiv({ cls: "atom-finance-compare-value", text: `上期 ${formatMoney(row.previous)}` });
+  values.createDiv({ cls: `atom-finance-compare-delta ${direction}`, text: `差额 ${formatSignedMoney(row.delta)}` });
+}
+
+function renderFinanceTransactionsPage(container: HTMLElement, context: { app: App }, rows: Array<Record<string, unknown>>): void {
+  renderFinanceTopTransactions(container, context, rows);
+  LifeOSUICore.renderRecordList(container, {
+    app: context.app,
+    title: "全部交易",
+    items: rows,
+    count: rows.length,
+    detail: "按当前时间窗口展示 · 下滚自动加载",
+    className: "atom-finance-all-transactions",
+    pageSize: 30,
+    emptyTitle: "暂无交易",
+    emptyDetail: "当前时间窗口没有可展示的财务记录。",
+    displayText: (item) => String(item.displayText ?? item.cleanText ?? item.day ?? "交易"),
+    date: (item) => String(item.day ?? ""),
+    tags: (item) => Array.isArray(item.tags) ? item.tags.map(String) : [],
+    amount: (item) => Number(item.amount ?? 0),
+    source: (item) => ({
+      sourcePath: String(item.sourcePath ?? ""),
+      line: Number.isFinite(Number(item.line)) ? Number(item.line) : undefined,
+      occurredAt: Number.isFinite(Number(item.occurredAt)) ? Number(item.occurredAt) : undefined
+    })
   });
 }
 
@@ -579,24 +701,13 @@ function renderFinanceCategoryRank(
   container: HTMLElement,
   context: { app: App },
   rows: Array<Record<string, unknown>>,
-  previousRows: Array<Record<string, unknown>>,
-  window: FinanceWindow,
-  previousWindow?: FinanceWindow
+  window: FinanceWindow
 ): void {
   const expenseRows = buildFinanceCategoryRankRows(rows, "expense");
   const incomeRows = buildFinanceCategoryRankRows(rows, "income");
-  const comparisonRows = buildFinanceCategoryComparisonRows(
-    expenseRows,
-    incomeRows,
-    buildFinanceCategoryRankRows(previousRows, "expense"),
-    buildFinanceCategoryRankRows(previousRows, "income")
-  );
   const grid = container.createDiv({ cls: "atom-rank-grid atom-finance-category-rank-grid" });
   renderFinanceCategoryRankColumn(grid, context, "支出分类排行", expenseRows, `${window.startDate} ~ ${window.endDate} · 支出 ${formatMoney(-sumRankAbs(expenseRows))}`);
   renderFinanceCategoryRankColumn(grid, context, "收入分类排行", incomeRows, `${window.startDate} ~ ${window.endDate} · 收入 ${formatMoney(sumRankAbs(incomeRows))}`);
-  renderFinanceComparisonRankColumn(grid, context, comparisonRows, previousWindow
-    ? `本期 ${window.startDate} ~ ${window.endDate} · 上期 ${previousWindow.startDate} ~ ${previousWindow.endDate}`
-    : "当前窗口没有可对比的上期范围");
 }
 
 function renderFinanceCategoryRankColumn(
@@ -619,32 +730,6 @@ function renderFinanceCategoryRankColumn(
     emptyText: `暂无${title}`,
     formatMeta: (row) => `${row.count ?? 0} 笔`,
     formatValue: (_value, row) => formatMoney(row.money ?? 0)
-  });
-}
-
-function renderFinanceComparisonRankColumn(
-  container: HTMLElement,
-  context: { app: App },
-  rows: FinanceCategoryComparisonRow[],
-  detail: string
-): void {
-  const body = ViewKit.renderModuleShell(container, {
-    title: "对比上期",
-    count: rows.length,
-    detail
-  });
-  ViewKit.renderRankList(body, {
-    app: context.app,
-    rows,
-    label: "对比上期",
-    pageSize: 10,
-    emptyText: "暂无对比",
-    emptyDetail: "当前窗口和上期窗口都没有可对比的分类。",
-    formatMeta: (row) => {
-      const compare = row as FinanceCategoryComparisonRow;
-      return `本期 ${formatMoney(compare.current)} · 上期 ${formatMoney(compare.previous)} · ${compare.delta >= 0 ? "增加" : "减少"}`;
-    },
-    formatValue: (_value, row) => formatSignedMoney((row as FinanceCategoryComparisonRow).delta)
   });
 }
 

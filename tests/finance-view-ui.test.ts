@@ -38,34 +38,56 @@ describe("finance app view UI", () => {
     const container = new FakeElement();
 
     await registry.render("finance-analysis", container as never, financeContext(financeRows()), {
-      tab: "top",
+      tab: "transactions",
       startDate: "2026-05-01",
       endDate: "2026-05-31"
     });
 
     assert.match(container.textContent, /支出 Top 10/);
     assert.match(container.textContent, /收入 Top 10/);
+    assert.match(container.textContent, /全部交易/);
     assert.match(container.textContent, /支出项目 12/);
     assert.match(container.textContent, /收入项目 1/);
   });
 
-  it("renders finance category rank through bounded progressive core lists with previous-period comparison", async () => {
+  it("renders finance category drilldown and rank through bounded progressive core lists", async () => {
     const registry = new ViewRegistry();
     registerFinanceAnalysisView(registry);
     const container = new FakeElement();
 
     await registry.render("finance-analysis", container as never, financeContext(financeRows()), {
-      tab: "rank",
+      tab: "category",
       startDate: "2026-05-01",
       endDate: "2026-05-31"
     });
 
+    assert.match(container.textContent, /支出分类/);
+    assert.match(container.textContent, /收入分类/);
+    assert.match(container.textContent, /下钻明细/);
     assert.match(container.textContent, /支出分类排行/);
     assert.match(container.textContent, /收入分类排行/);
-    assert.match(container.textContent, /对比上期/);
     assert.match(container.textContent, /支出分类排行 10 \/ 12/);
+    assert.ok(container.findByClass("atom-uicore-bounded-list"));
+  });
+
+  it("renders finance previous-period comparison as a dedicated responsive page", async () => {
+    const registry = new ViewRegistry();
+    registerFinanceAnalysisView(registry);
+    const container = new FakeElement();
+
+    await registry.render("finance-analysis", container as never, financeContext(financeRows()), {
+      tab: "compare",
+      startDate: "2026-05-01",
+      endDate: "2026-05-31"
+    });
+
+    assert.match(container.textContent, /同期对比/);
+    assert.match(container.textContent, /本期支出/);
+    assert.match(container.textContent, /支出 · 分类1/);
     assert.match(container.textContent, /本期 ¥/);
     assert.match(container.textContent, /上期 ¥/);
+    assert.match(container.textContent, /差额/);
+    assert.ok(container.findByClass("atom-finance-compare-row"));
     assert.ok(container.findByClass("atom-uicore-bounded-list"));
   });
 });
@@ -149,4 +171,3 @@ function fakeApp(): App {
     }
   } as unknown as App;
 }
-

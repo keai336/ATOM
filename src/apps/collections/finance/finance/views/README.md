@@ -13,11 +13,14 @@ type: finance-analysis
 
 Shows global financial summaries:
 
-- daily income/expense/net summaries
-- category summaries
-- expense and income Top 10 columns
-- bounded progressive category rank lists with previous-period comparison
+- overview trend and category snapshots
+- category drilldown charts, drilldown detail, and expense/income category rank lists
+- a dedicated previous-period comparison page with metric deltas and bounded rows
+- expense and income Top 10 columns plus a full transaction record list
+- account cash-flow summary
 - transfer-excluded analysis totals
+
+Long finance lists should use UICore bounded progressive lists or Core record lists. The finance app owns business grouping and labels; Core owns fixed-height scroll, auto-load, load-more fallback, and source-open row behavior.
 
 ## `bill-heatmap`
 

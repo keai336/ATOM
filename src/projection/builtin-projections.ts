@@ -181,11 +181,12 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
   const todayStart = startOfDay(new Date()).getTime();
   const futureBillCount = repaymentBills.filter((bill) => Date.parse(String(bill.date)) >= todayStart).length;
 
+  const mergedConfig: Record<string, unknown> = { ...(object.props ?? {}), ...config };
   const tagKeywords = ["标签", "分类", "类型", "分组", "板块", "领域", "tag", "category", "classification", "group", "label", "type"];
   let customTag = "";
   const candidates: Array<{ key: string; value: unknown; score: number }> = [];
 
-  for (const [key, val] of Object.entries(config)) {
+  for (const [key, val] of Object.entries(mergedConfig)) {
     const keyLower = key.toLowerCase();
     
     if (keyLower === "tags" || keyLower === "tag") {
@@ -259,8 +260,8 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
       futureOutflow: walletSummary.futureOutflow,
       fieldFacets: objectFieldFacets(object, config),
       pageFieldFacets: objectFieldFacets(object, config),
-      expectedEffort: Number(config["期望努力值"] ?? config.expectedEffort ?? config["努力值"] ?? 0),
-      expectedCost: Number(config["期望投入值"] ?? config.expectedCost ?? config["期望投入"] ?? 0),
+      expectedEffort: Number(mergedConfig["期望努力值"] ?? mergedConfig.expectedEffort ?? mergedConfig["努力值"] ?? 0),
+      expectedCost: Number(mergedConfig["期望投入值"] ?? mergedConfig.expectedCost ?? mergedConfig["期望投入"] ?? 0),
       projectTag: customTag,
       lastActivityAt: Math.max(0, ...atoms.map((atom) => atom.occurredAt ?? 0))
     },

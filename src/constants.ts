@@ -15,7 +15,7 @@ export const CONTRACT_VERSIONS = {
 export const PROJECTION_VERSIONS = {
   walletSummary: "9",
   personSummary: "7",
-  projectSummary: "9",
+  projectSummary: "10",
   taskSummary: "6",
   financeDailySummary: "6",
   financeCategorySummary: "2",

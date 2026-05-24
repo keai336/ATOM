@@ -1,22 +1,32 @@
 import { endpoint, field, formatNumber, numberValue, objectAction, selectField, textValue, viewAction, type AppActionTemplate } from "../app-action-helpers";
 
 export const projectActions: AppActionTemplate[] = [
-  objectAction("project.create", "project", "新建项目", "创建项目对象页，用于项目画像、项目罗盘和预算/进度汇总。", "项目", [
-    selectField("status", "状态", [["进行中", "active"], ["暂停", "paused"], ["已完成", "completed"], ["已取消", "canceled"]], "active"),
-    field("goal", "目标", "text", false, ""),
-    field("budget", "预算", "number", false, 0),
-    field("progress", "进度", "number", false, 0)
+  objectAction("project.create", "project", "新建项目", "创建项目对象页，用于项目画像、项目罗盘和投入产出汇总。", "项目", [
+    selectField("status", "状态", [["活跃/其他", "active"], ["已归档", "归档"]], "active"),
+    field("projectTag", "项目标签", "text", false, "健康"),
+    field("expectedEffort", "期望努力值", "number", false, 100),
+    field("expectedCost", "期望投入值", "number", false, 5000),
+    field("goal", "项目目标", "text", false, "")
   ], (values) => [
     "---",
     "tags: [项目]",
     `status: ${textValue(values.status, "active")}`,
+    `项目标签: ${textValue(values.projectTag, "健康")}`,
+    `期望努力值: ${formatNumber(numberValue(values.expectedEffort, 100))}`,
+    `期望投入值: ${formatNumber(numberValue(values.expectedCost, 5000))}`,
     `goal: ${textValue(values.goal, "")}`,
-    `budget: ${formatNumber(numberValue(values.budget, 0))}`,
-    `progress: ${formatNumber(numberValue(values.progress, 0))}`,
     "---",
     "",
     `# ${textValue(values.name, "新项目")}`,
-    ""
+    "",
+    "## 字段说明与使用场景",
+    "",
+    "- `tags`: 系统标签。值为 `[项目]`。标志该文件为项目实体，用于大盘视图中进行汇总，由底层核心引擎进行统一检索。",
+    "- `status`: 项目状态。标志是否为归档状态。可选值为 `active`（活跃/其他）、`归档`（已归档）。状态为“归档”时，项目会被收纳入罗盘的已归档分组中。",
+    "- `项目标签`: 项目的自定义分组/分类标签（例如：健康、学习、工作）。将在罗盘视图的下拉框中自动抽取，提供极其流畅的精细过滤功能。",
+    "- `期望努力值`: 期望投入的精力时间（小时）。可填入期望的课时数或努力指数，与项目关联的互动时间进行对比，动态得出“时间投入比”。",
+    "- `期望投入值`: 项目金钱投入的上限预算。将结合项目相关的交易数据，实时算出并展示“金钱投入比”，并在投入超标时提供警告指示。",
+    "- `goal`: 项目目标。以简短的话描述项目愿景。"
   ].join("\n"), ["project object", "projectSummary", "project-profile", "project-compass"], "project:project.object", {
     inputs: [endpoint("object", "project", "项目对象")],
     outputs: [

@@ -7,6 +7,7 @@ import { registerCodeBlockProcessors } from "./plugin/code-block-processors";
 import { registerPluginCommands } from "./plugin/commands";
 import { loadConfiguredExternalAppPackages } from "./plugin/external-app-packages";
 import { makeVaultIndexId, normalizeSettings } from "./plugin/settings-state";
+import { AtomStatusBarController } from "./plugin/status-bar";
 import { TemplateInsertModal } from "./plugin/template-insert-modal";
 import {
   CONTRACT_EXPLORER_VIEW_TYPE,
@@ -22,6 +23,7 @@ export default class AtomPlugin extends Plugin {
   settings: LifeOSSettings = DEFAULT_SETTINGS;
   runtime!: AtomRuntime;
   contractExplorerFocusAppId: string | null = null;
+  private statusBar: AtomStatusBarController | null = null;
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -31,13 +33,16 @@ export default class AtomPlugin extends Plugin {
     registerWorkspaceViews(this);
     registerPluginCommands(this);
     registerCodeBlockProcessors(this);
+    this.statusBar = new AtomStatusBarController(this.addStatusBarItem(), this.runtime, this);
 
     this.app.workspace.onLayoutReady(() => {
-      void this.runtime.start();
+      void this.runtime.start().then(() => this.statusBar?.start());
     });
   }
 
   async onunload(): Promise<void> {
+    this.statusBar?.stop();
+    this.statusBar = null;
     await this.runtime?.stop();
   }
 

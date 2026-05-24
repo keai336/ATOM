@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0-beta.4
+
+### Status Bar Index Signal
+
+- Added a lightweight Obsidian status bar item for the atom runtime index state.
+- Consolidated index state and recent-index information into one compact entry: starting, indexing, dirty, failed, or idle.
+- Added tooltip details for backend, pending/completed/failed counts, dirty files, last index duration, recent dirty path, and recent indexed files.
+- Kept the status bar click target wired to the runtime diagnostics view instead of duplicating full diagnostics in the status bar.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom id semantics, and index schema semantics are unchanged.
+
 ## 1.2.0-beta.3
 
 ### Finance Analysis Information Architecture

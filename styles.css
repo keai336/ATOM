@@ -42,6 +42,31 @@
   font-weight: 600;
 }
 
+.atom-status-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.atom-status-bar:hover {
+  color: var(--text-normal);
+}
+
+.atom-status-bar.is-indexing {
+  color: var(--text-accent);
+}
+
+.atom-status-bar.is-dirty {
+  color: var(--color-orange);
+}
+
+.atom-status-bar.is-failed {
+  color: var(--text-error);
+}
+
 .atom-section-title {
   margin: 4px 0 0;
   font-size: 1.1em;

@@ -1,6 +1,6 @@
 # atom User Guide
 
-This guide describes the atom runtime as implemented in the `1.2.0-beta.3` line.
+This guide describes the atom runtime as implemented in the `1.2.0-beta.4` line.
 
 ## Quick Start
 

@@ -110,7 +110,7 @@ atom.registerView("weekly-digest", async (ctx) => {
 });
 ```
 
-Use UICore for shared surfaces and macro charts. Use ViewKit for tables, rank lists, filters, source links, debug panels, and helper formatting.
+Use UICore for shared surfaces, bounded lists, timelines, record lists, rosters, heatmaps, and macro charts. Use ViewKit for low-level DOM utilities, tables, rank lists, filters, source links, debug panels, and helper formatting.
 
 ## ViewCore Boundary
 
@@ -119,7 +119,8 @@ ViewCore primitives must stay business-neutral. They may render common shapes su
 When an app needs special display behavior, pass it through a mapper or hook at the app layer:
 
 ```ts
-ViewKit.renderRecordList(list, {
+ctx.ui.renderRecordList(ctx.container, {
+  title: "Transactions",
   app: ctx.app,
   items: atoms,
   displayText: (atom) => atom.displayText,

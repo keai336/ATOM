@@ -1,6 +1,6 @@
 # 应用文档
 
-最后更新：2026-05-18
+最后更新：2026-05-24
 
 这里按应用和集合组织上层应用说明。
 
@@ -8,12 +8,9 @@
 
 - [财务集合](./finance/README.md)
 
-## 专题文档
-
-- [事件文档集](./events/README.md)
-
 ## 独立应用
 
+- [事件与日记](./events/README.md)
 - [人物](./person/README.md)
 - [项目](./project/README.md)
 - [任务](./task/README.md)
@@ -28,4 +25,4 @@
 - 它的视图是什么。
 - 它的入口文件在哪里。
 
-事件目前不是独立 app package，而是由 `event` atom、activity infrastructure、事件视图和对象 app 消费共同组成。写作、契约和视图规则见 [事件文档集](./events/README.md)。
+事件与日记已经是内置 `events` app package。它不定义私有 `event` atom，而是消费共享 `event` / `bill` atom，并注册事件流、日记画像、活动热力图和情绪趋势等视图。写作、契约和视图规则见 [事件文档集](./events/README.md)。

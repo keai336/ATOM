@@ -37,7 +37,7 @@
 
 ## 事件模板
 
-事件写法必须能被当前 parser 解析，不能只插入看起来像协议的文本。当前事件最佳实践基于 `atom@1.1.0-alpha.38` 和 `PARSER_VERSION = 1.0.2`。
+事件写法必须能被当前 parser 解析，不能只插入看起来像协议的文本。当前事件最佳实践已按 `atom@1.1.0-beta.9` 和 `PARSER_VERSION = 1.0.2` 复核。
 
 推荐事件模板见 [事件模板说明](../apps/events/templates.md)，覆盖：
 

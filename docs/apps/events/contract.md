@@ -1,10 +1,10 @@
 # 事件契约
 
-最后更新：2026-05-18
+最后更新：2026-05-24
 
 ## 版本基线
 
-本页基于 `atom@1.1.0-alpha.38`、`PARSER_VERSION = 1.0.2`、`INDEX_SCHEMA_VERSION = 4`。当前仍处于 M9 审计后优化延续阶段，因此本文把实现中已经稳定的行为写成最佳实践，不声明尚未落地的新 parser 能力。
+本页已按 `atom@1.1.0-beta.9`、`PARSER_VERSION = 1.0.2`、`INDEX_SCHEMA_VERSION = 4` 复核。本文把当前实现中已经稳定的行为写成最佳实践，不声明尚未落地的新 parser 能力。
 
 ## 契约一句话
 
@@ -29,7 +29,7 @@
 | `value` | 事件值对象，当前包含 `money`、`time`、`emotion`、`valueDefaulted`。 |
 | `rawText` | 用于契约和链接提取的完整原始片段。 |
 | `sourceHash` | 来源文件内容哈希。 |
-| `parserVersion` | 当前为 `1.0.1`。 |
+| `parserVersion` | 当前为 `1.0.2`。 |
 
 ## 事件值
 

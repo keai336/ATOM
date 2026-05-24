@@ -1,10 +1,10 @@
 # 事件视图说明
 
-最后更新：2026-05-18
+最后更新：2026-05-24
 
 ## 版本基线
 
-本页基于 `atom@1.1.0-alpha.38`、`PARSER_VERSION = 1.0.2`。当前事件视图是 infrastructure view 和对象 app view 的组合，不是独立 `events` app package。
+本页已按 `atom@1.1.0-beta.9`、`PARSER_VERSION = 1.0.2` 复核。当前事件视图由内置 `events` app package 注册；人物、项目、任务画像仍由各自对象 app 通过链接消费事件。
 
 ## 视图总览
 

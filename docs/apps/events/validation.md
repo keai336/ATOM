@@ -1,10 +1,10 @@
 # 事件文档验证记录
 
-最后更新：2026-05-18
+最后更新：2026-05-24
 
 ## 版本基线
 
-本页验证目标基于 `atom@1.1.0-alpha.38`、`PARSER_VERSION = 1.0.2`、`INDEX_SCHEMA_VERSION = 4`。验证范围只覆盖文档样例和只读测试库观察，不修改 parser、contract、view 或测试库文件。
+本页验证目标已按 `atom@1.1.0-beta.9`、`PARSER_VERSION = 1.0.2`、`INDEX_SCHEMA_VERSION = 4` 复核。验证范围只覆盖文档样例和只读测试库观察，不修改 parser、contract、view 或测试库文件。
 
 ## 验证范围
 

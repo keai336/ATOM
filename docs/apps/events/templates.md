@@ -1,10 +1,10 @@
 # 事件模板说明
 
-最后更新：2026-05-18
+最后更新：2026-05-24
 
 ## 版本基线
 
-本页基于 `atom@1.1.0-alpha.38` 和 `PARSER_VERSION = 1.0.2`。当前事件相关模板主要由 application contract infrastructure 提供 view block 模板；本文中的 Markdown 模板是推荐写法样例，不表示已经注册为内置插入模板。
+本页已按 `atom@1.1.0-beta.9` 和 `PARSER_VERSION = 1.0.2` 复核。当前事件相关模板由内置 `events` app package 的动作、模板和 application contract infrastructure 共同提供；本文中的 Markdown 模板是推荐写法样例，必须保持可被当前 parser 解析。
 
 ## 模板设计原则
 

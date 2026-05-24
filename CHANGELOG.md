@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0-alpha.3
+
+### Project Metadata and Compass Core Boundary
+
+- Promoted project-owned metadata into `projectConfig@2`, including `projectTag`, `expectedEffort`, and `expectedCost`.
+- Updated `projectSummary@11` so project tags ignore identity tags like `项目`, normalize `#tag`/wiki-style values, and avoid treating generic `类型/type` as a business project tag.
+- Added `LifeOSUICore.renderCompassList()` and moved person/project compass rank lists off direct app-level progressive list wiring while preserving fixed-height scroll loading.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom id semantics, and index schema semantics are unchanged.
+
 ## 1.2.0-alpha.2
 
 ### Script Facade Boundary

@@ -463,6 +463,24 @@
   overflow-wrap: anywhere;
 }
 
+.atom-rank-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.atom-rank-tag-badge {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: 0.75em;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
 .atom-rank-meta,
 .atom-rank-evidence {
   color: var(--text-muted);
@@ -725,6 +743,44 @@
   overflow: auto;
 }
 
+.atom-uicore-compass-list,
+.atom-person-compass-list,
+.atom-project-compass-list {
+  max-height: 480px;
+  padding: 10px;
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  -webkit-overflow-scrolling: touch;
+}
+
+.atom-person-compass-search-row,
+.atom-project-compass-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.atom-person-compass-search,
+.atom-project-compass-search {
+  flex: 1 1 180px;
+  min-width: 180px;
+}
+
+.atom-person-compass-sort-select,
+.atom-project-compass-sort-select {
+  flex: 0 0 auto;
+  min-width: 120px;
+}
+
+.atom-project-compass-tag-select {
+  flex: 0 0 auto;
+  min-width: 110px;
+}
+
 .atom-uicore-list {
   display: grid;
   gap: 10px;
@@ -900,6 +956,21 @@
   .atom-uicore-chart-shell canvas,
   .atom-uicore-chart-shell svg {
     min-width: 360px;
+  }
+
+  .atom-person-compass-search,
+  .atom-project-compass-search,
+  .atom-person-compass-sort-select,
+  .atom-project-compass-sort-select,
+  .atom-project-compass-tag-select {
+    flex-basis: 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .atom-person-compass-list,
+  .atom-project-compass-list {
+    max-height: 420px;
   }
 }
 

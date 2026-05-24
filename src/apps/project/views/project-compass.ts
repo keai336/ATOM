@@ -109,14 +109,12 @@ export function registerProjectCompassView(
               const controls = shell.createDiv({ cls: "atom-project-compass-controls" });
               const tabContainer = controls.createDiv({ cls: "atom-project-compass-tabs" });
               
-              const searchRow = controls.createDiv({ cls: "atom-project-compass-search-row", attr: { style: "display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;" } });
+              const searchRow = controls.createDiv({ cls: "atom-project-compass-search-row" });
               const searchInput = searchRow.createEl("input", {
                 cls: "atom-project-compass-search",
                 type: "search",
                 placeholder: "搜索项目名称..."
               }) as HTMLInputElement;
-              searchInput.style.flex = "1";
-              searchInput.style.minWidth = "180px";
 
               // 自动提取所有唯一的标签用于下拉筛选
               const uniqueTags = new Set<string>();
@@ -132,7 +130,6 @@ export function registerProjectCompassView(
               uniqueTags.forEach(tag => {
                 tagSelect.createEl("option", { value: tag, text: tag });
               });
-              tagSelect.style.minWidth = "110px";
 
               const sortSelect = searchRow.createEl("select", {
                 cls: "atom-project-compass-sort-select"
@@ -148,16 +145,8 @@ export function registerProjectCompassView(
               sortOptions.forEach(opt => {
                 sortSelect.createEl("option", { value: opt.value, text: opt.text });
               });
-              sortSelect.style.minWidth = "120px";
 
               const listContainer = shell.createDiv({ cls: "atom-module-body atom-project-compass-list" });
-              // 加上滚动框核心属性
-              listContainer.style.maxHeight = "480px";
-              listContainer.style.overflowY = "auto";
-              listContainer.style.border = "1px solid var(--background-modifier-border)";
-              listContainer.style.borderRadius = "6px";
-              listContainer.style.padding = "10px";
-              listContainer.style.backgroundColor = "var(--background-primary)";
 
               const renderList = () => {
                 listContainer.empty();
@@ -203,11 +192,6 @@ export function registerProjectCompassView(
 
                 metaEl.textContent = `共 ${filtered.length} 个项目`;
 
-                if (!filtered.length) {
-                  ViewKit.renderEmptyState(listContainer, "暂无项目", "没有匹配当前筛选条件的记录。");
-                  return;
-                }
-
                 const maxVal = Math.max(1, ...filtered.map((item) => {
                   if (boxState.dimension === "amount") return Math.abs(Number(item.totalAmount ?? 0));
                   if (boxState.dimension === "timeRatio") {
@@ -222,11 +206,13 @@ export function registerProjectCompassView(
                   return Number(item.lastActivityAt ?? 0);
                 }));
 
-                ViewKit.renderProgressiveList(listContainer, {
+                LifeOSUICore.renderCompassList(listContainer, {
                   items: filtered,
                   pageSize: 15,
                   label: "项目",
                   autoLoad: true,
+                  emptyTitle: "暂无项目",
+                  emptyDetail: "没有匹配当前筛选条件的记录。",
                   renderItem: (list, item, index) => {
                     const row = list.createDiv({ cls: "atom-rank-row atom-project-rank-row" });
                     row.createDiv({ cls: "atom-rank-index", text: String(index + 1) });
@@ -235,7 +221,7 @@ export function registerProjectCompassView(
                     const target = String(item.sourcePath ?? "");
                     const label = String(item.name ?? (target || "未命名项目"));
                     
-                    const titleRow = main.createDiv({ cls: "atom-rank-title-row", attr: { style: "display: flex; align-items: center; gap: 8px;" } });
+                    const titleRow = main.createDiv({ cls: "atom-rank-title-row" });
                     
                     if (target) {
                       const link = titleRow.createEl("a", {
@@ -257,8 +243,7 @@ export function registerProjectCompassView(
                     if (tagLabel) {
                       titleRow.createDiv({
                         cls: "atom-rank-tag-badge",
-                        text: tagLabel,
-                        attr: { style: "font-size: 0.75em; padding: 2px 6px; background-color: var(--background-secondary); border-radius: 4px; color: var(--text-muted); font-weight: normal;" }
+                        text: tagLabel
                       });
                     }
 

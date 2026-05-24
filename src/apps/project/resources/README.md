@@ -2,10 +2,10 @@
 
 ## Owned Resources
 
-- `projectSummary`
+- `projectSummary@11`
 - `projectTimeline`
 
-## `projectSummary`
+## `projectSummary@11`
 
 Per-project object summary:
 
@@ -16,6 +16,9 @@ Per-project object summary:
 - total focus time
 - total amount
 - recent activity
+- project business tag
+- expected effort
+- expected cost
 
 ## `projectTimeline`
 

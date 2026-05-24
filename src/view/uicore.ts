@@ -156,6 +156,18 @@ export interface ListViewSpec<T> {
   item: (item: T, index: number) => ListItemView;
 }
 
+export interface CompassListSpec<T> {
+  items: T[];
+  label: string;
+  pageSize?: number;
+  autoLoad?: boolean;
+  className?: string;
+  listClass?: string;
+  emptyTitle?: string;
+  emptyDetail?: string;
+  renderItem: (list: HTMLElement, item: T, index: number) => void;
+}
+
 export interface RecordListSpec<T> {
   app?: App;
   title: string;
@@ -716,6 +728,20 @@ export class LifeOSUICore {
       autoLoad: spec.autoLoad ?? true,
       listClass: spec.listClass ?? "atom-uicore-list",
       renderItem: (list, item, index) => renderListViewItem(list, spec, item, index)
+    });
+  }
+
+  static renderCompassList<T>(container: HTMLElement, spec: CompassListSpec<T>): ProgressiveListHandle {
+    addClasses(container, "atom-uicore-compass-list", "atom-uicore-bounded-list", spec.className);
+    return ViewKit.renderProgressiveList(container, {
+      items: spec.items,
+      pageSize: spec.pageSize ?? 15,
+      label: spec.label,
+      autoLoad: spec.autoLoad ?? true,
+      listClass: spec.listClass ?? "atom-rank-list",
+      emptyText: spec.emptyTitle ?? `暂无${spec.label}`,
+      emptyDetail: spec.emptyDetail ?? "当前筛选条件下没有可展示的记录。",
+      renderItem: spec.renderItem
     });
   }
 

@@ -117,6 +117,31 @@ describe("UICore view specs", () => {
     assert.match(container.textContent, /情绪记录/);
   });
 
+  it("renders compass lists through the shared bounded progressive primitive", () => {
+    const container = new FakeElement();
+
+    LifeOSUICore.renderCompassList(container as never, {
+      label: "项目",
+      items: ["健康", "学习"],
+      pageSize: 1,
+      autoLoad: false,
+      renderItem: (list, item, index) => {
+        const row = list.createDiv({ cls: "atom-rank-row" });
+        row.createDiv({ cls: "atom-rank-index", text: String(index + 1) });
+        row.createDiv({ cls: "atom-rank-name", text: item });
+      }
+    });
+
+    assert.ok(container.findByClass("atom-uicore-compass-list"));
+    assert.ok(container.findByClass("atom-uicore-bounded-list"));
+    assert.ok(container.findByClass("atom-rank-list"));
+    assert.equal(allByClass(container, "atom-rank-row").length, 1);
+    assert.match(container.textContent, /项目 1 \/ 2/);
+    container.findByClass("atom-progressive-button")?.click();
+    assert.equal(allByClass(container, "atom-rank-row").length, 2);
+    assert.match(container.textContent, /学习/);
+  });
+
   it("renders empty states inside bounded modules", () => {
     const container = new FakeElement();
 

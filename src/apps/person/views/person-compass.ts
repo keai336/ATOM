@@ -58,14 +58,12 @@ export function registerPersonCompassView(
               const controls = shell.createDiv({ cls: "atom-person-compass-controls" });
               const tabContainer = controls.createDiv({ cls: "atom-person-compass-tabs" });
               
-              const searchRow = controls.createDiv({ cls: "atom-person-compass-search-row", attr: { style: "display: flex; gap: 8px; margin-top: 8px;" } });
+              const searchRow = controls.createDiv({ cls: "atom-person-compass-search-row" });
               const searchInput = searchRow.createEl("input", {
                 cls: "atom-person-compass-search",
                 type: "search",
                 placeholder: "搜索人物名称..."
               }) as HTMLInputElement;
-              searchInput.style.flex = "1";
-              searchInput.style.minWidth = "180px";
 
               const sortSelect = searchRow.createEl("select", {
                 cls: "atom-person-compass-sort-select"
@@ -79,15 +77,8 @@ export function registerPersonCompassView(
               sortOptions.forEach(opt => {
                 sortSelect.createEl("option", { value: opt.value, text: opt.text });
               });
-              sortSelect.style.minWidth = "120px";
 
               const listContainer = shell.createDiv({ cls: "atom-module-body atom-person-compass-list" });
-              listContainer.style.maxHeight = "480px";
-              listContainer.style.overflowY = "auto";
-              listContainer.style.border = "1px solid var(--background-modifier-border)";
-              listContainer.style.borderRadius = "6px";
-              listContainer.style.padding = "10px";
-              listContainer.style.backgroundColor = "var(--background-primary)";
 
               const renderList = () => {
                 listContainer.empty();
@@ -118,22 +109,19 @@ export function registerPersonCompassView(
 
                 metaEl.textContent = `共 ${filtered.length} 个人物`;
 
-                if (!filtered.length) {
-                  ViewKit.renderEmptyState(listContainer, "暂无人物", "没有匹配当前筛选条件的记录。");
-                  return;
-                }
-
                 const maxVal = Math.max(1, ...filtered.map((item) => {
                   if (boxState.dimension === "time") return Number(item.totalTime ?? 0);
                   if (boxState.dimension === "atoms") return Number(item.atomCount ?? 0);
                   return Math.abs(Number(item.averageEmotion ?? 0));
                 }));
 
-                ViewKit.renderProgressiveList(listContainer, {
+                LifeOSUICore.renderCompassList(listContainer, {
                   items: filtered,
                   pageSize: 15,
                   label: "人物",
                   autoLoad: true,
+                  emptyTitle: "暂无人物",
+                  emptyDetail: "没有匹配当前筛选条件的记录。",
                   renderItem: (list, item, index) => {
                     const row = list.createDiv({ cls: "atom-rank-row atom-person-rank-row" });
                     row.createDiv({ cls: "atom-rank-index", text: String(index + 1) });

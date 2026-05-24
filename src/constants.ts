@@ -7,7 +7,7 @@ export const CONTRACT_VERSIONS = {
   livingCost: "2",
   source: "1",
   walletConfig: "3",
-  projectConfig: "1",
+  projectConfig: "2",
   personConfig: "2",
   taskConfig: "1"
 } as const;
@@ -15,7 +15,7 @@ export const CONTRACT_VERSIONS = {
 export const PROJECTION_VERSIONS = {
   walletSummary: "9",
   personSummary: "7",
-  projectSummary: "10",
+  projectSummary: "11",
   taskSummary: "6",
   financeDailySummary: "6",
   financeCategorySummary: "2",

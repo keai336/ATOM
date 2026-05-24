@@ -33,6 +33,13 @@ import {
 
 export class IndexedDbIndexStore implements IndexStore {
   private db: IDBDatabase | null = null;
+  private writeQueue: Array<{
+    sourcePath: string;
+    data: FileIndexResult;
+    resolve: () => void;
+    reject: (err: any) => void;
+  }> = [];
+  private isWriteScheduled = false;
 
   constructor(private readonly vaultIndexId: string) {}
 
@@ -138,13 +145,48 @@ export class IndexedDbIndexStore implements IndexStore {
   }
 
   async replaceFileIndex(sourcePath: string, data: FileIndexResult): Promise<void> {
-    await this.transaction(["sourceFiles", "objects", "atoms", "atomLinks", "atomTags", "extensions"], "readwrite", (stores) => {
-      stores.get("sourceFiles")?.put(data.sourceFile);
-      queueReplaceBySourcePath(stores.get("objects"), sourcePath, data.objects);
-      queueReplaceBySourcePath(stores.get("atoms"), sourcePath, data.atoms);
-      queueReplaceBySourcePath(stores.get("atomLinks"), sourcePath, data.links);
-      queueReplaceBySourcePath(stores.get("atomTags"), sourcePath, data.tags);
-      queueReplaceBySourcePath(stores.get("extensions"), sourcePath, data.extensions);
+    return new Promise<void>((resolve, reject) => {
+      this.writeQueue.push({ sourcePath, data, resolve, reject });
+      this.scheduleBatchWrite();
+    });
+  }
+
+  private scheduleBatchWrite(): void {
+    if (this.isWriteScheduled) return;
+    this.isWriteScheduled = true;
+    Promise.resolve().then(async () => {
+      this.isWriteScheduled = false;
+      const batch = this.writeQueue;
+      this.writeQueue = [];
+      if (!batch.length) return;
+      try {
+        await this.executeBatchWrite(batch);
+        for (const item of batch) item.resolve();
+      } catch (err) {
+        for (const item of batch) item.reject(err);
+      }
+    });
+  }
+
+  private async executeBatchWrite(batch: Array<{ sourcePath: string; data: FileIndexResult }>): Promise<void> {
+    const db = this.requireDb();
+    const storesList = ["sourceFiles", "objects", "atoms", "atomLinks", "atomTags", "extensions"] as const;
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([...storesList], "readwrite");
+      const stores = new Map<string, IDBObjectStore>();
+      for (const name of storesList) stores.set(name, tx.objectStore(name));
+      for (const item of batch) {
+        const { sourcePath, data } = item;
+        stores.get("sourceFiles")?.put(data.sourceFile);
+        queueReplaceBySourcePath(stores.get("objects"), sourcePath, data.objects);
+        queueReplaceBySourcePath(stores.get("atoms"), sourcePath, data.atoms);
+        queueReplaceBySourcePath(stores.get("atomLinks"), sourcePath, data.links);
+        queueReplaceBySourcePath(stores.get("atomTags"), sourcePath, data.tags);
+        queueReplaceBySourcePath(stores.get("extensions"), sourcePath, data.extensions);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("IndexedDB batch write transaction failed"));
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB batch write transaction aborted"));
     });
   }
 

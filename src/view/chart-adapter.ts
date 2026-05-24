@@ -1,24 +1,12 @@
-import {
-  ArcElement,
-  BarController,
-  BarElement,
-  CategoryScale,
-  Chart,
-  DoughnutController,
-  Filler,
-  Legend,
-  LinearScale,
-  LineController,
-  LineElement,
-  PointElement,
-  Tooltip,
-  type ChartConfiguration,
-  type ChartTypeRegistry
+import type {
+  Chart as ChartType,
+  ChartConfiguration,
+  ChartTypeRegistry
 } from "chart.js";
 
 const thresholdLinePlugin = {
   id: "lifeosThresholds",
-  afterDatasetsDraw(chart: Chart, _args: unknown, options: { thresholds?: Array<{ value: number; label?: string; color?: string }> } = {}) {
+  afterDatasetsDraw(chart: any, _args: unknown, options: { thresholds?: Array<{ value: number; label?: string; color?: string }> } = {}) {
     const yScale = chart.scales.y;
     if (!yScale || !options.thresholds?.length) return;
     const { ctx, chartArea } = chart;
@@ -46,21 +34,35 @@ const thresholdLinePlugin = {
   }
 };
 
-Chart.register(
-  ArcElement,
-  BarController,
-  BarElement,
-  CategoryScale,
-  Filler,
-  DoughnutController,
-  Legend,
-  LinearScale,
-  LineController,
-  LineElement,
-  PointElement,
-  Tooltip,
-  thresholdLinePlugin
-);
+let chartEnginePromise: Promise<any> | null = null;
+let ChartClass: any = null;
+
+async function ensureChartEngine(): Promise<any> {
+  if (ChartClass) return ChartClass;
+  if (!chartEnginePromise) {
+    chartEnginePromise = (async () => {
+      const chartModule = await import("chart.js");
+      ChartClass = chartModule.Chart;
+      ChartClass.register(
+        chartModule.ArcElement,
+        chartModule.BarController,
+        chartModule.BarElement,
+        chartModule.CategoryScale,
+        chartModule.Filler,
+        chartModule.DoughnutController,
+        chartModule.Legend,
+        chartModule.LinearScale,
+        chartModule.LineController,
+        chartModule.LineElement,
+        chartModule.PointElement,
+        chartModule.Tooltip,
+        thresholdLinePlugin as any
+      );
+      return ChartClass;
+    })();
+  }
+  return chartEnginePromise;
+}
 
 export interface LifeOSChartTheme {
   text: string;
@@ -101,7 +103,7 @@ export class ChartAdapter {
   static createChart<TType extends keyof ChartTypeRegistry>(
     container: HTMLElement,
     config: ChartConfiguration<TType>
-  ): Chart<TType> | null {
+  ): ChartType<TType> | null {
     ChartAdapter.cleanOrphanedCharts();
     ChartAdapter.destroyChart(container);
     const canvas = container.createEl("canvas", { cls: "atom-chartjs-canvas" }) as HTMLCanvasElement;
@@ -111,14 +113,52 @@ export class ChartAdapter {
       else canvas.parentElement?.removeChild(canvas);
       return null;
     }
-    const theme = ChartAdapter.theme(container);
-    applyTheme(config, theme);
-    const chart = new Chart(context, config);
-    charts.set(container, chart);
-    liveCharts.add(chart);
+
+    let realChart: any = null;
+    let destroyed = false;
+
+    const proxyChart = {
+      canvas,
+      destroy() {
+        destroyed = true;
+        if (realChart) {
+          realChart.destroy();
+          liveCharts.delete(realChart);
+        }
+        liveCharts.delete(proxyChart as any);
+        stopLifecycleWatchersIfIdle();
+      },
+      update(mode?: "none") {
+        if (realChart) {
+          realChart.update(mode);
+        }
+      }
+    };
+
+    charts.set(container, proxyChart as any);
+    liveCharts.add(proxyChart as any);
+
+    ensureChartEngine().then((LoadedChartClass) => {
+      if (destroyed || !document.contains(canvas)) {
+        return;
+      }
+      try {
+        const theme = ChartAdapter.theme(container);
+        applyTheme(config, theme);
+        realChart = new LoadedChartClass(context, config);
+        liveCharts.add(realChart);
+        if (destroyed) {
+          realChart.destroy();
+          liveCharts.delete(realChart);
+        }
+      } catch (e) {
+        console.error("Failed to render async chart:", e);
+      }
+    });
+
     startThemeObserver();
     scheduleGc();
-    return chart;
+    return proxyChart as any;
   }
 
   static destroyChart(container: HTMLElement): boolean {

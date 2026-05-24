@@ -128,6 +128,54 @@ tags:
 
     assert.equal(parsed.atoms[0]?.occurredAt, Date.parse("2026-05-26"));
   });
+
+  it("handles extreme cases of empty or pure whitespace content without throwing errors", async () => {
+    const parsed = await parse("Inbox/empty.md", "   \n\n   ");
+    assert.equal(parsed.atoms.length, 0);
+    assert.equal(parsed.links.length, 0);
+    assert.equal(parsed.tags.length, 0);
+    assert.equal(parsed.sourceFile.status, "indexed");
+  });
+
+  it("gracefully falls back when neither path nor content contains date", async () => {
+    const parsed = await parse("Inbox/no-date.md", `- 任务 [[04 项目/毕业设计]]
+  - 1
+`);
+    assert.equal(parsed.atoms.length, 1);
+    assert.equal(parsed.atoms[0]?.occurredAt, undefined);
+  });
+
+  it("extracts multiple nested object links and attributes roles correctly", async () => {
+    const parsed = await parse("01 日记/2026-05-25 周一.md", `- 会面 [[05 人际/导师]] 沟通 [[04 项目/毕业设计]] #会议
+  - 2,1
+`);
+    assert.equal(parsed.atoms.length, 1);
+    const targets = parsed.links.map((link) => [link.targetName, link.role]);
+    assert.ok(targets.some(([name, role]) => name === "05 人际/导师" && role === "object"));
+    assert.ok(targets.some(([name, role]) => name === "04 项目/毕业设计" && role === "object"));
+    assert.deepEqual(parsed.tags.map(t => t.tag), ["会议"]);
+  });
+
+  it("handles malformed inline numeric value anomalies gracefully with filtering", async () => {
+    const parsed = await parse("01 日记/2026-05-25 周一.md", `- 财务超常支出 [[信用卡]] #记账
+  - invalid_number_text
+  - BILL:2026-05-25;
+`);
+    assert.equal(parsed.atoms.length, 0); // 畸变数据安全过滤，防范产生垃圾索引
+    assert.equal(parsed.links.length, 0);
+    assert.equal(parsed.tags.length, 0);
+  });
+
+  it("gracefully ignores completely broken frontmatter formats and continues parsing list", async () => {
+    const parsed = await parse("Inbox/broken-fm.md", `---
+invalid_yaml_colon_without_space:value
+---
+- [[现金钱包]] 普通收入 #记账
+  - 50
+`);
+    assert.equal(parsed.atoms.length, 1);
+    assert.equal(parsed.atoms[0]?.value.amount, 50);
+  });
 });
 
 async function parse(path: string, content: string, frontmatter?: Record<string, unknown>) {

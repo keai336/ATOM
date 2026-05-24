@@ -235,21 +235,14 @@ function renderWalletUpcomingBills(
   metrics: Record<string, unknown>
 ): void {
   const groups = groupWalletBills(bills);
-  const body = ViewKit.renderModuleShell(container, {
+  LifeOSUICore.renderBoundedList(container, {
     title: "资金雷达",
-    count: groups.length,
-    detail: `未来流入 ${formatMoney(metrics.futureInflow ?? 0)} · 未来流出 ${formatMoney(metrics.futureOutflow ?? 0)}`
-  });
-  if (!groups.length) {
-    ViewKit.renderEmptyState(body, "近期无待办账单", "当前钱包集合没有未来还款或入账提醒。");
-    return;
-  }
-  body.addClass("atom-uicore-bounded-list");
-  ViewKit.renderProgressiveList(body, {
     items: groups,
+    count: groups.length,
+    detail: `未来流入 ${formatMoney(metrics.futureInflow ?? 0)} · 未来流出 ${formatMoney(metrics.futureOutflow ?? 0)}`,
     pageSize: WALLET_COLLECTION_BILL_GROUP_PAGE_SIZE,
-    label: "账单日",
-    autoLoad: true,
+    emptyTitle: "近期无待办账单",
+    emptyDetail: "当前钱包集合没有未来还款或入账提醒。",
     listClass: "atom-bill-list atom-wallet-bill-list",
     renderItem: (list, group) => renderWalletBillGroupRow(list, context, group)
   });

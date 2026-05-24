@@ -108,21 +108,14 @@ function renderWalletProfileSections(container: HTMLElement, context: { app: App
 }
 
 function renderUpcomingBillsModule(container: HTMLElement, context: { app: App }, bills: WalletBill[]): void {
-  const body = ViewKit.renderModuleShell(container, {
+  LifeOSUICore.renderBoundedList(container, {
     title: "近期账单",
-    count: bills.length,
-    detail: "按还款日期排序"
-  });
-  if (!bills.length) {
-    ViewKit.renderEmptyState(body, "近期无待办账单", "当前钱包没有未来账单或还款提醒。");
-    return;
-  }
-  body.addClass("atom-uicore-bounded-list");
-  ViewKit.renderProgressiveList(body, {
     items: sortWalletBillsByDate(bills),
+    count: bills.length,
+    detail: "按还款日期排序",
     pageSize: WALLET_PROFILE_BILL_PAGE_SIZE,
-    label: "账单",
-    autoLoad: true,
+    emptyTitle: "近期无待办账单",
+    emptyDetail: "当前钱包没有未来账单或还款提醒。",
     listClass: "atom-bill-list",
     renderItem: (list, bill) => renderWalletBillRow(list, context, bill)
   });

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0-beta.8
+
+### Wallet List Core Convergence
+
+- Moved wallet profile upcoming bills and wallet collection funds radar bill groups onto `LifeOSUICore.renderBoundedList()`.
+- Kept wallet row renderers, page sizes, empty states, and auto-load behavior unchanged while removing app-owned direct progressive list wiring.
+- Kept parser, index schema, and contract versions unchanged.
+
 ## 1.1.0-beta.7
 
 ### Script Chart Facades

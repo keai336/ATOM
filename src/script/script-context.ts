@@ -2,7 +2,7 @@ import { LifeOSConsumers } from "../consumer/consumers";
 import type { IndexStore } from "../index/index-store";
 import type { AtomRecord, ExtensionRecord, ObjectRecord, ProjectionRecord } from "../types";
 import { ChartAdapter } from "../view/chart-adapter";
-import { LifeOSUICore } from "../view/uicore";
+import { LifeOSUICore, type ListItemView } from "../view/uicore";
 import { formatSignedNumber, ViewKit } from "../view/view-kit";
 import { readQueryField, type QueryRecord } from "../query/query-executor";
 
@@ -35,6 +35,7 @@ export interface ScriptContext {
     extensions(spec?: ScriptQueryFilter): Promise<ExtensionRecord[]>;
     projections(spec?: ScriptQueryFilter): Promise<ProjectionRecord[]>;
   };
+  views: ScriptViewFacade;
   consumers: LifeOSConsumers;
   ui: typeof LifeOSUICore;
   viewKit: typeof ViewKit;
@@ -44,6 +45,18 @@ export interface ScriptContext {
   formatDate: (d: Date | string | number) => string;
   formatSignedNumber: (n: number) => string;
   openSource: (path: string, line?: number) => void;
+}
+
+export interface ScriptViewFacade {
+  list<T extends Record<string, unknown>>(items: T[], spec?: ScriptListViewSpec<T>): void;
+}
+
+export interface ScriptListViewSpec<T extends Record<string, unknown>> {
+  title?: string;
+  detail?: string;
+  pageSize?: number;
+  className?: string;
+  item?: (item: T, index: number) => ListItemView;
 }
 
 export interface CreateScriptContextOptions {
@@ -56,6 +69,7 @@ export interface CreateScriptContextOptions {
 export function createScriptContext(options: CreateScriptContextOptions): ScriptContext {
   return {
     query: createScriptQuery(options.store),
+    views: createScriptViews(options),
     consumers: options.consumers,
     ui: LifeOSUICore,
     viewKit: ViewKit,
@@ -65,6 +79,25 @@ export function createScriptContext(options: CreateScriptContextOptions): Script
     formatDate: formatScriptDate,
     formatSignedNumber: (value: number) => formatSignedNumber(value),
     openSource: (path: string, line?: number) => openSource(options.app, path, line)
+  };
+}
+
+export function createScriptViews(options: CreateScriptContextOptions): ScriptViewFacade {
+  return {
+    list: (items, spec = {}) => {
+      LifeOSUICore.renderListView(options.container, {
+        app: options.app as never,
+        title: spec.title ?? "脚本列表",
+        items,
+        detail: spec.detail,
+        pageSize: spec.pageSize,
+        className: spec.className,
+        listClass: "atom-uicore-list atom-script-list",
+        emptyTitle: "暂无脚本数据",
+        emptyDetail: "当前脚本没有返回可展示的记录。",
+        item: spec.item ?? defaultScriptListItem
+      });
+    }
   };
 }
 
@@ -243,6 +276,26 @@ function numeric(value: unknown): number {
 
 function normalizeComparable(value: unknown): string {
   return value === null || value === undefined ? "" : String(value).toLowerCase();
+}
+
+function defaultScriptListItem(item: Record<string, unknown>): ListItemView {
+  const record = item as unknown as QueryRecord;
+  const title = String(readQueryField(record, "displayText")
+    ?? readQueryField(record, "name")
+    ?? readQueryField(record, "key")
+    ?? readQueryField(record, "sourcePath")
+    ?? "未命名记录");
+  const sourcePath = readQueryField(record, "sourcePath");
+  const line = readQueryField(record, "line");
+  return {
+    title,
+    meta: [
+      String(readQueryField(record, "atomType") ?? readQueryField(record, "objectType") ?? readQueryField(record, "namespace") ?? ""),
+      String(readQueryField(record, "sourcePath") ?? "")
+    ].filter(Boolean),
+    sourcePath: typeof sourcePath === "string" ? sourcePath : undefined,
+    line: typeof line === "number" ? line : undefined
+  };
 }
 
 function formatScriptMoney(value: number): string {

@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { MemoryIndexStore } from "../src/index/memory-index-store";
 import { executeQuery, queryRows, readQueryField } from "../src/query/query-executor";
 import { parseQueryBlock, QueryParseError } from "../src/query/query-parser";
+import { renderQueryResult } from "../src/query/query-renderer";
 import type { AtomRecord, ObjectRecord, ProjectionRecord } from "../src/types";
+import { FakeElement } from "./test-utils";
 
 describe("lifeos-query DSL", () => {
   it("parses from, repeated where, sort, limit, display, and columns", () => {
@@ -77,6 +79,25 @@ columns: name
 
     assert.deepEqual(result.columns, ["namespace", "key", "ownerId", "dirty"]);
     assert.equal(readQueryField(result.items[0], "namespace"), "walletSummary");
+  });
+
+  it("renders list output through UICore list view", async () => {
+    const store = new MemoryIndexStore();
+    await store.open();
+    store.atoms.set("a1", atom({ atomId: "a1", displayText: "Coffee", value: { amount: -50 }, occurredAt: 3 }));
+    const result = await executeQuery(store, parseQueryBlock(`
+from: atoms
+where: atomType = "bill"
+display: list
+columns: displayText, amount, sourcePath
+`));
+    const container = new FakeElement();
+
+    renderQueryResult(container as never, result, { display: "list" });
+
+    assert.ok(container.findByClass("atom-uicore-list-view"));
+    assert.ok(container.findByClass("atom-query-list"));
+    assert.match(container.textContent, /Coffee/);
   });
 
   it("reports graceful parse errors for invalid syntax", () => {

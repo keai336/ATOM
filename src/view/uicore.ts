@@ -113,6 +113,33 @@ export interface TimelineSpec<T> {
   item: (item: T) => TimelineItemView;
 }
 
+export interface ListItemView {
+  title: string;
+  meta?: string | string[];
+  value?: string;
+  sourcePath?: string;
+  line?: number;
+  className?: string;
+}
+
+export interface ListViewSpec<T> {
+  app?: App;
+  title: string;
+  items: T[];
+  count?: number;
+  detail?: string;
+  className?: string;
+  listClass?: string;
+  pageSize?: number;
+  autoLoad?: boolean;
+  bounded?: boolean;
+  emptyTitle?: string;
+  emptyDetail?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  item: (item: T, index: number) => ListItemView;
+}
+
 export interface ChartSpec {
   title: string;
   count?: number;
@@ -339,9 +366,33 @@ export class LifeOSUICore {
       pageSize: spec.pageSize ?? 50,
       label: spec.title,
       list: timeline,
+      autoLoad: true,
       emptyText: spec.emptyTitle ?? "暂无事件",
       emptyDetail: spec.emptyDetail ?? "当前筛选条件下没有可展示的事件。",
       renderItem: (list, item) => renderTimelineItem(list, spec.app, spec.item(item))
+    });
+  }
+
+  static renderListView<T>(container: HTMLElement, spec: ListViewSpec<T>): void {
+    const body = ViewKit.renderModuleShell(container, {
+      title: spec.title,
+      count: spec.count ?? spec.items.length,
+      detail: spec.detail,
+      actionLabel: spec.actionLabel,
+      onAction: spec.onAction
+    });
+    addClasses(body, "atom-uicore-list-view", spec.bounded === false ? undefined : "atom-uicore-bounded-list", spec.className);
+    if (!spec.items.length) {
+      ViewKit.renderEmptyState(body, spec.emptyTitle ?? "暂无数据", spec.emptyDetail ?? "当前没有可显示的记录。");
+      return;
+    }
+    ViewKit.renderProgressiveList(body, {
+      items: spec.items,
+      pageSize: spec.pageSize ?? 20,
+      label: spec.title,
+      autoLoad: spec.autoLoad ?? true,
+      listClass: spec.listClass ?? "atom-uicore-list",
+      renderItem: (list, item, index) => renderListViewItem(list, spec, item, index)
     });
   }
 
@@ -375,6 +426,7 @@ export class LifeOSUICore {
       items: spec.items,
       pageSize: spec.pageSize ?? 20,
       label: spec.title,
+      autoLoad: true,
       listClass: spec.listClass ?? "atom-uicore-list",
       renderItem: spec.renderItem
     });
@@ -830,6 +882,7 @@ function renderRosterRows<T extends FilterableItem & Record<string, unknown>>(co
     items: rows,
     pageSize: spec.pageSize ?? 20,
     label: spec.title,
+    autoLoad: true,
     listClass: "atom-roster-card-list",
     renderItem: (list, item) => renderMobileCard(list, item, spec.mobileCard, spec.app, rosterSource(item, spec))
   });
@@ -908,6 +961,22 @@ function addClasses(element: HTMLElement, ...values: Array<string | null | undef
       element.addClass(token);
     }
   }
+}
+
+function renderListViewItem<T>(container: HTMLElement, spec: ListViewSpec<T>, item: T, index: number): void {
+  const view = spec.item(item, index);
+  const row = container.createDiv({ cls: ["atom-uicore-list-row", view.className].filter(Boolean).join(" ") });
+  if (spec.app && view.sourcePath) ViewKit.bindSourceOpen(spec.app, row, { sourcePath: view.sourcePath, line: view.line });
+  const main = row.createDiv({ cls: "atom-uicore-list-main" });
+  LifeOSUICore.renderOpenableText(main.createDiv({ cls: "atom-uicore-list-title" }), {
+    app: spec.app,
+    text: view.title || "未命名记录",
+    sourcePath: view.sourcePath,
+    line: view.line
+  });
+  const meta = Array.isArray(view.meta) ? view.meta.filter(Boolean).join(" · ") : view.meta;
+  if (meta) main.createDiv({ cls: "atom-uicore-list-meta", text: meta });
+  if (view.value) row.createDiv({ cls: "atom-uicore-list-value", text: view.value });
 }
 
 function renderTimelineItem(container: HTMLElement, app: App, item: TimelineItemView): void {

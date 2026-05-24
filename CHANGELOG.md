@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0-beta.3
+
+### Script-Friendly Core List Surface
+
+- Added a UICore list view spec that centralizes bounded progressive list rendering for query, script, and app surfaces.
+- Changed `atom-query display: list` to render through the shared UICore list view instead of a separate ViewKit-only path.
+- Added `views.list()` to the `atom-script` context as a Dataview-like stable facade over UICore list rendering while keeping raw app access unavailable.
+- Kept parser, index schema, and contract versions unchanged.
+
 ## 1.1.0-beta.2
 
 ### Wallet List Progressive Loading

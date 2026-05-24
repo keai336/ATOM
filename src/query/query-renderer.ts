@@ -1,5 +1,6 @@
 import type { App } from "obsidian";
 import type { AtomRecord } from "../types";
+import { LifeOSUICore } from "../view/uicore";
 import { ViewKit } from "../view/view-kit";
 import type { QueryResult } from "./query-executor";
 import { queryRows } from "./query-executor";
@@ -22,10 +23,15 @@ export function renderQueryResult(container: HTMLElement, result: QueryResult, o
     return;
   }
   if (options.display === "list") {
-    ViewKit.renderProgressiveList(container, {
+    LifeOSUICore.renderListView(container, {
+      app: options.app,
+      title: "查询结果",
       items: rows,
-      label: "query",
-      renderItem: (list, row) => renderQueryListItem(list, row, result.columns)
+      detail: `${result.source} · ${result.columns.join(", ")}`,
+      listClass: "atom-uicore-list atom-query-list",
+      emptyTitle: "暂无查询结果",
+      emptyDetail: "当前查询没有匹配记录。",
+      item: (row) => queryListItem(row, result.columns)
     });
     return;
   }
@@ -38,9 +44,11 @@ export function renderQueryError(container: HTMLElement, error: unknown): void {
   ViewKit.renderEmptyState(container, "查询错误", error instanceof Error ? error.message : String(error));
 }
 
-function renderQueryListItem(container: HTMLElement, row: Record<string, unknown>, columns: string[]): void {
-  const item = container.createDiv({ cls: "atom-query-row" });
-  item.createDiv({ cls: "atom-query-row-title", text: String(row[columns[0]] ?? "Untitled") });
-  const meta = columns.slice(1).map((column) => `${column}: ${String(row[column] ?? "")}`).join(" · ");
-  if (meta) item.createDiv({ cls: "atom-query-row-meta", text: meta });
+function queryListItem(row: Record<string, unknown>, columns: string[]): { title: string; meta?: string[]; sourcePath?: string; line?: number } {
+  return {
+    title: String(row[columns[0]] ?? "Untitled"),
+    meta: columns.slice(1).map((column) => `${column}: ${String(row[column] ?? "")}`),
+    sourcePath: typeof row.sourcePath === "string" ? row.sourcePath : undefined,
+    line: typeof row.line === "number" ? row.line : undefined
+  };
 }

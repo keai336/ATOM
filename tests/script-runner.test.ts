@@ -49,6 +49,22 @@ container.createDiv({ cls: "wallet-count", text: String(dataset.items.length) })
     assert.equal(container.textContent.includes("1"), true);
   });
 
+  it("exposes script views list facade backed by UICore", async () => {
+    const store = await seededStore();
+    const container = new FakeElement();
+    const context = testContext(store, container);
+
+    await new ScriptBlockRunner().execute(`
+const bills = await query.atoms({ where: { atomType: "bill" }, sort: { field: "occurredAt", order: "desc" } });
+views.list(bills, { title: "脚本账单", pageSize: 1 });
+`, context);
+
+    assert.ok(container.findByClass("atom-uicore-list-view"));
+    assert.ok(container.findByClass("atom-script-list"));
+    assert.match(container.textContent, /脚本账单/);
+    assert.match(container.textContent, /Coffee/);
+  });
+
   it("exposes ChartAdapter for script charts", async () => {
     const store = await seededStore();
     const container = new FakeElement();

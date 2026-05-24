@@ -1,6 +1,6 @@
 # atom User Guide
 
-This guide describes the atom runtime as implemented in the `1.1.0-beta.2` line.
+This guide describes the atom runtime as implemented in the `1.1.0-beta.3` line.
 
 ## Quick Start
 
@@ -210,7 +210,7 @@ Finance tag convention:
 
 ## Script Blocks
 
-`atom-script` exposes a restricted read-only runtime for custom rendering. It gets `query`, `consumers`, `ui`, `viewKit`, `chart`, `container`, formatting helpers, and `openSource`, but not a raw `app` object. Prefer built-in views and `atom-query` for normal use. Use scripts only when a view is not expressive enough.
+`atom-script` exposes a restricted read-only runtime for custom rendering. It gets `query`, `consumers`, `views`, `ui`, `viewKit`, `chart`, `container`, formatting helpers, and `openSource`, but not a raw `app` object. Prefer built-in views and `atom-query` for normal use. Use scripts only when a view is not expressive enough. Use `views.list(items, { title })` for Dataview-like custom lists that still inherit the shared UICore progressive loading and mobile behavior.
 
 ## Settings and Commands
 

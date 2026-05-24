@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0-alpha.1
+
+### M16 Parser and Type Safety Baseline
+
+- Added focused Markdown parser contract tests for bill, event, link-only, frontmatter, LIFE, repayment, invalid-shape, date inference, parser version, and index schema behavior.
+- Moved shared timing helpers into `src/utils/time.ts` and removed duplicate runtime, snapshot, consumer, and wallet view timing implementations.
+- Tightened remaining explicit `any` usage in source code, including script pushdown query typing, consumer dataset payloads, template preview calls, atom tag aggregation, and finance trend rows.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom id semantics, and index schema semantics are unchanged.
+
 ## 1.1.0-beta.9
 
 ### Shared Transaction List Core Convergence

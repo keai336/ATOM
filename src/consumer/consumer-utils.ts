@@ -1,7 +1,8 @@
 import type { IndexStore } from "../index/index-store";
-import type { AtomLinkRecord, AtomRecord, ExtensionRecord, LifeOSDataset, ObjectRecord, ProjectionRecord } from "../types";
+import type { AtomLinkRecord, AtomRecord, AtomTagRecord, ExtensionRecord, LifeOSDataset, ObjectRecord, ProjectionRecord } from "../types";
 import { walletKpis, walletRepaymentBills, walletSummaryFromExtensions } from "../apps/collections/finance/wallet/domain";
 import { AtomQueryService, linkedAtomsForTargets, ObjectQueryService, profileAtomsForObject, objectTargetValues, targetCandidates, linkMatchesTargetSet } from "./query-services";
+import { elapsedMs, perfNow } from "../utils/time";
 
 export interface ObjectSelector {
   id?: string;
@@ -214,13 +215,13 @@ export async function liveObjectSummary(
     allLinks: AtomLinkRecord[];
     atomsMap: Map<string, AtomRecord>;
     extensionsByOwner: Map<string, ExtensionRecord[]>;
-    tagsByAtom: Map<string, any[]>;
+    tagsByAtom: Map<string, AtomTagRecord[]>;
   }
 ): Promise<ProjectionRecord["payload"]> {
   let atoms: AtomRecord[] = [];
   let extensions: ExtensionRecord[] = [];
   let config: Record<string, unknown> = {};
-  let tags: any[] = [];
+  let tags: AtomTagRecord[] = [];
 
   if (preloadedData) {
     // 纯内存高能计算，彻底消除 N+1 数据库事务
@@ -521,17 +522,11 @@ export function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[
   const map = new Map<string, T[]>();
   for (const item of items) {
     const value = key(item);
-    map.set(value, [...(map.get(value) ?? []), item]);
+    const bucket = map.get(value);
+    if (bucket) bucket.push(item);
+    else map.set(value, [item]);
   }
   return map;
-}
-
-export function perfNow(): number {
-  return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
-}
-
-export function elapsedMs(start: number): number {
-  return Math.round((perfNow() - start) * 100) / 100;
 }
 
 export function startOfDay(value: Date): Date {
@@ -763,14 +758,20 @@ export function financeCategory(tags: string[]): string {
   return tags.find((tag) => !["记账", "转账"].includes(tag)) ?? "未分类";
 }
 
-export function financeTrendItems(rows: any[], range: { startDate?: string; endDate?: string }): Array<{ day: string; income: number; expense: number; net: number; count: number }> {
+export interface FinanceTrendInputRow {
+  day?: string;
+  amount?: number;
+}
+
+export function financeTrendItems(rows: FinanceTrendInputRow[], range: { startDate?: string; endDate?: string }): Array<{ day: string; income: number; expense: number; net: number; count: number }> {
   const byDay = new Map<string, { day: string; income: number; expense: number; net: number; count: number }>();
   for (const row of rows) {
     const day = row.day || "undated";
+    const amount = Number(row.amount ?? 0);
     const bucket = byDay.get(day) ?? { day, income: 0, expense: 0, net: 0, count: 0 };
-    if (row.amount > 0) bucket.income += row.amount;
-    if (row.amount < 0) bucket.expense += row.amount;
-    bucket.net += row.amount;
+    if (amount > 0) bucket.income += amount;
+    if (amount < 0) bucket.expense += amount;
+    bucket.net += amount;
     bucket.count += 1;
     byDay.set(day, bucket);
   }

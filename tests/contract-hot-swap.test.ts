@@ -5,6 +5,7 @@ import { ContractRegistry, type ContractDefinition } from "../src/contracts/cont
 import { AtomRuntime } from "../src/core/AtomRuntime";
 import { createAtomExtensionAPI } from "../src/api";
 import { INDEX_SCHEMA_VERSION } from "../src/constants";
+import { PLUGIN_VERSION } from "../src/core/version";
 import { INDEX_SNAPSHOT_MANIFEST_PATH, LEGACY_INDEX_SNAPSHOT_MANIFEST_PATH } from "../src/index/index-snapshot";
 import { MemoryIndexStore } from "../src/index/memory-index-store";
 import { SourceIndexer } from "../src/index/source-indexer";
@@ -414,7 +415,7 @@ describe("Contract hot-swap", () => {
     const manifest = JSON.parse(raw) as { files: Array<{ path: string }>; stats: { sourceFiles: number }; pluginVersion: string };
     assert.equal(manifest.files[0]?.path, snapshot.path);
     assert.equal(manifest.stats.sourceFiles, 1);
-    assert.match(manifest.pluginVersion, /^1\.1\.0-(alpha|beta)\./);
+    assert.equal(manifest.pluginVersion, PLUGIN_VERSION);
 
     const diagnostics = await runtime.diagnostics();
     assert.equal(diagnostics.indexSnapshot?.exists, true);

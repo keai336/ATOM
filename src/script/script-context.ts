@@ -1,6 +1,6 @@
 import { LifeOSConsumers } from "../consumer/consumers";
 import type { IndexStore } from "../index/index-store";
-import type { AtomRecord, ExtensionRecord, ObjectRecord, ProjectionRecord } from "../types";
+import type { AtomQuery, AtomRecord, ExtensionQuery, ExtensionRecord, ObjectQuery, ObjectRecord, ProjectionQuery, ProjectionRecord } from "../types";
 import { ChartAdapter } from "../view/chart-adapter";
 import {
   LifeOSUICore,
@@ -239,96 +239,108 @@ function getEqValue(val: ScriptWhereValue): unknown {
   return undefined;
 }
 
-export function buildScriptPushdownQuery(spec?: ScriptQueryFilter, source?: "atoms" | "objects" | "extensions" | "projections"): any {
+type ScriptQuerySource = "atoms" | "objects" | "extensions" | "projections";
+type ScriptPushdownQuery = AtomQuery | ObjectQuery | ExtensionQuery | ProjectionQuery;
+
+export function buildScriptPushdownQuery(spec?: ScriptQueryFilter, source?: "atoms"): AtomQuery;
+export function buildScriptPushdownQuery(spec?: ScriptQueryFilter, source?: "objects"): ObjectQuery;
+export function buildScriptPushdownQuery(spec?: ScriptQueryFilter, source?: "extensions"): ExtensionQuery;
+export function buildScriptPushdownQuery(spec?: ScriptQueryFilter, source?: "projections"): ProjectionQuery;
+export function buildScriptPushdownQuery(spec?: ScriptQueryFilter, source?: ScriptQuerySource): ScriptPushdownQuery;
+export function buildScriptPushdownQuery(spec?: ScriptQueryFilter, source?: ScriptQuerySource): ScriptPushdownQuery {
   if (!spec || !spec.where) return {};
   const where = spec.where;
-  const query: any = {};
+  const query: ScriptPushdownQuery = {};
 
   if (source === "atoms") {
+    const atomQuery = query as AtomQuery;
     if ("atomType" in where) {
       const val = getEqValue(where.atomType);
-      if (typeof val === "string") query.atomType = val;
+      if (typeof val === "string") atomQuery.atomType = val;
     }
     if ("sourcePath" in where) {
       const val = getEqValue(where.sourcePath);
-      if (typeof val === "string") query.sourcePath = val;
+      if (typeof val === "string") atomQuery.sourcePath = val;
     }
     if ("atomId" in where) {
       const val = getEqValue(where.atomId);
-      if (typeof val === "string") query.atomIds = [val];
+      if (typeof val === "string") atomQuery.atomIds = [val];
     }
     if ("occurredAt" in where) {
       const val = where.occurredAt;
       if (val && typeof val === "object") {
         if ("gte" in val && typeof val.gte === "number") {
-          query.occurredAfter = val.gte;
+          atomQuery.occurredAfter = val.gte;
         } else if ("gt" in val && typeof val.gt === "number") {
-          query.occurredAfter = val.gt;
+          atomQuery.occurredAfter = val.gt;
         }
         if ("lte" in val && typeof val.lte === "number") {
-          query.occurredBefore = val.lte;
+          atomQuery.occurredBefore = val.lte;
         } else if ("lt" in val && typeof val.lt === "number") {
-          query.occurredBefore = val.lt;
+          atomQuery.occurredBefore = val.lt;
         }
       } else if (typeof val === "number") {
-        query.occurredAfter = val;
-        query.occurredBefore = val;
+        atomQuery.occurredAfter = val;
+        atomQuery.occurredBefore = val;
       }
     }
   } else if (source === "objects") {
+    const objectQuery = query as ObjectQuery;
     if ("objectType" in where) {
       const val = getEqValue(where.objectType);
-      if (typeof val === "string") query.objectType = val;
+      if (typeof val === "string") objectQuery.objectType = val;
     }
     if ("supertag" in where) {
       const val = getEqValue(where.supertag);
-      if (typeof val === "string") query.supertag = val;
+      if (typeof val === "string") objectQuery.supertag = val;
     }
     if ("sourcePath" in where) {
       const val = getEqValue(where.sourcePath);
-      if (typeof val === "string") query.sourcePath = val;
+      if (typeof val === "string") objectQuery.sourcePath = val;
     }
     if ("objectId" in where) {
       const val = getEqValue(where.objectId);
-      if (typeof val === "string") query.objectIds = [val];
+      if (typeof val === "string") objectQuery.objectIds = [val];
     }
   } else if (source === "extensions") {
+    const extensionQuery = query as ExtensionQuery;
     if ("ownerType" in where) {
       const val = getEqValue(where.ownerType);
-      if (val === "atom" || val === "object") query.ownerType = val;
+      if (val === "atom" || val === "object") extensionQuery.ownerType = val;
     }
     if ("ownerId" in where) {
       const val = getEqValue(where.ownerId);
-      if (typeof val === "string") query.ownerId = val;
+      if (typeof val === "string") extensionQuery.ownerId = val;
     }
     if ("sourcePath" in where) {
       const val = getEqValue(where.sourcePath);
-      if (typeof val === "string") query.sourcePath = val;
+      if (typeof val === "string") extensionQuery.sourcePath = val;
     }
     if ("namespace" in where) {
       const val = getEqValue(where.namespace);
-      if (typeof val === "string") query.namespace = val;
+      if (typeof val === "string") extensionQuery.namespace = val;
     }
     if ("version" in where) {
       const val = getEqValue(where.version);
-      if (typeof val === "string" || typeof val === "number") query.version = val;
+      if (typeof val === "string" || typeof val === "number") extensionQuery.version = String(val);
     }
   } else if (source === "projections") {
+    const projectionQuery = query as ProjectionQuery;
     if ("namespace" in where) {
       const val = getEqValue(where.namespace);
-      if (typeof val === "string") query.namespace = val;
+      if (typeof val === "string") projectionQuery.namespace = val;
     }
     if ("key" in where) {
       const val = getEqValue(where.key);
-      if (typeof val === "string") query.key = val;
+      if (typeof val === "string") projectionQuery.key = val;
     }
     if ("ownerId" in where) {
       const val = getEqValue(where.ownerId);
-      if (typeof val === "string") query.ownerId = val;
+      if (typeof val === "string") projectionQuery.ownerId = val;
     }
     if ("dirty" in where) {
       const val = getEqValue(where.dirty);
-      if (typeof val === "boolean") query.dirty = val;
+      if (typeof val === "boolean") projectionQuery.dirty = val;
     }
   }
 

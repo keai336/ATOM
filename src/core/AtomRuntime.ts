@@ -26,6 +26,7 @@ import { AtomViewExtensionRegistry, type AtomViewExtension, type AtomViewExtensi
 import { registerDefaultViews } from "../view/views";
 import type { LifeOSSettings } from "../settings/types";
 import { compareLegacyAndIndexed } from "../debug/legacy-compare";
+import { elapsedMs, perfNow } from "../utils/time";
 
 export interface RuntimeStatus {
   started: boolean;
@@ -676,14 +677,6 @@ export class AtomRuntime {
       console.debug(`[LifeOS:${recorded.scope}] ${recorded.event}`, recorded);
     }
   }
-}
-
-function perfNow(): number {
-  return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
-}
-
-function elapsedMs(start: number): number {
-  return Math.round((perfNow() - start) * 100) / 100;
 }
 
 function sourceStatsChanged(record: SourceFileRecord, file: SourceFileInfo, currentFingerprint: string): boolean {

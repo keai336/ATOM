@@ -1,5 +1,5 @@
 import type { IndexStore } from "../index/index-store";
-import type { LifeOSDataset } from "../types";
+import type { LifeOSDataset, ProjectionRecord } from "../types";
 import { AtomQueryService, ObjectQueryService } from "./query-services";
 import {
   type ObjectSelectorInput,
@@ -17,7 +17,7 @@ export class PersonConsumer {
     this.atoms = new AtomQueryService(store);
   }
 
-  collection(): Promise<LifeOSDataset<any>> {
+  collection(): Promise<LifeOSDataset<ProjectionRecord["payload"]>> {
     return liveObjectSummaryDataset(this.store, "personSummary", "person");
   }
 

@@ -1,6 +1,7 @@
 import { INDEX_SNAPSHOT_MANIFEST_PATH, type IndexSnapshotComparison, type IndexSnapshotDiagnostics, type IndexSnapshotService } from "../../index/index-snapshot";
 import type { IndexStore } from "../../index/index-store";
 import type { DiagnosticTraceEvent } from "../../types";
+import { elapsedMs, perfNow } from "../../utils/time";
 
 export interface IndexSnapshotManagerOptions {
   service: IndexSnapshotService;
@@ -134,12 +135,4 @@ export class IndexSnapshotManager {
       this.options.trace({ scope: "snapshot", event: "write.error", details: { reason, message } });
     }
   }
-}
-
-function perfNow(): number {
-  return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
-}
-
-function elapsedMs(start: number): number {
-  return Math.round((perfNow() - start) * 100) / 100;
 }

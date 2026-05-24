@@ -1,5 +1,5 @@
 import type { IndexStore } from "../index/index-store";
-import type { LifeOSDataset } from "../types";
+import type { LifeOSDataset, ProjectionRecord } from "../types";
 import {
   projectionDataset,
   groupBy,
@@ -10,7 +10,7 @@ import {
 export class LivingCostConsumer {
   constructor(private readonly store: IndexStore) {}
 
-  summary(): Promise<LifeOSDataset<any>> {
+  summary(): Promise<LifeOSDataset<ProjectionRecord["payload"]>> {
     return projectionDataset(this.store, "livingCostSummary");
   }
 

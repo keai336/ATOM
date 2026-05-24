@@ -2,6 +2,7 @@ import type { App } from "obsidian";
 import type { ViewRegistry } from "../../../../../view/view-registry";
 import { renderAppCollectionBar } from "../../../../collection-links";
 import * as Shared from "../../../../../view/views/shared";
+import { elapsedMs, perfNow } from "../../../../../utils/time";
 
 type WalletBill = Shared.WalletBill;
 
@@ -413,12 +414,4 @@ function normalizeDateKey(value: string): string {
 
 function recordMetric(dataset: { metrics?: Record<string, unknown> }, key: string, value: number): void {
   dataset.metrics = { ...(dataset.metrics ?? {}), [key]: value };
-}
-
-function perfNow(): number {
-  return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
-}
-
-function elapsedMs(start: number): number {
-  return Math.round((perfNow() - start) * 100) / 100;
 }

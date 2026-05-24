@@ -35,9 +35,7 @@ export function renderPreviewAndAction(modal: IWizardModal, contentEl: HTMLEleme
       .setButtonText(template.target === "new-note" || modal.target === "new-note" ? "创建页面" : "插入到当前光标")
       .setCta()
       .onClick(async () => {
-        // 调用 plugin 的真实核心方法插入
-        const runtimePlugin = modal.plugin as any;
-        await runtimePlugin.insertRenderedContractTemplate(template.id, modal.params, modal.target);
+        await modal.plugin.insertRenderedContractTemplate(template.id, modal.params, modal.target);
         modal.close();
       }));
 }
@@ -54,8 +52,7 @@ export function renderActionPreviewAndButton(modal: IWizardModal, contentEl: HTM
       .setButtonText(action.target === "new-note" ? "创建页面" : "插入到当前光标")
       .setCta()
       .onClick(async () => {
-        const runtimePlugin = modal.plugin as any;
-        await runtimePlugin.insertRenderedAppAction(action.id, modal.params);
+        await modal.plugin.insertRenderedAppAction(action.id, modal.params);
         modal.close();
       }));
 }

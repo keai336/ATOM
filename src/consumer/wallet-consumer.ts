@@ -10,10 +10,9 @@ import {
   walletSummaryFromExtensions
 } from "../apps/collections/finance/wallet/domain";
 import { AtomQueryService, ObjectQueryService, linkedAtomsForObject } from "./query-services";
+import { elapsedMs, perfNow } from "../utils/time";
 import {
   type ObjectSelectorInput,
-  perfNow,
-  elapsedMs,
   cleanObjectProjectionDataset,
   liveObjectSummaryDataset,
   resolveObject,

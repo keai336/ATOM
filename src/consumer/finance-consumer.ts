@@ -1,5 +1,5 @@
 import type { IndexStore } from "../index/index-store";
-import type { AtomRecord, ExtensionRecord, LifeOSDataset } from "../types";
+import type { AtomRecord, ExtensionRecord, LifeOSDataset, ProjectionRecord } from "../types";
 import {
   projectionDataset,
   groupBy,
@@ -41,11 +41,11 @@ export interface FinanceAnalysisWindow {
 export class FinanceConsumer {
   constructor(private readonly store: IndexStore) {}
 
-  dailySummary(): Promise<LifeOSDataset<any>> {
+  dailySummary(): Promise<LifeOSDataset<ProjectionRecord["payload"]>> {
     return projectionDataset(this.store, "financeDailySummary");
   }
 
-  categoryBreakdown(): Promise<LifeOSDataset<any>> {
+  categoryBreakdown(): Promise<LifeOSDataset<ProjectionRecord["payload"]>> {
     return projectionDataset(this.store, "financeCategorySummary");
   }
 

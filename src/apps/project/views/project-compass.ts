@@ -88,40 +88,176 @@ export function registerProjectCompassView(
             }
           },
           {
-            key: "project-ranks",
+            key: "project-compass-box",
             priority: "secondary",
-            render: (host) => {
-              renderProjectRankLists(host, context, items);
-            }
-          },
-          {
-            key: "project-roster",
-            priority: "secondary",
-            render: (host) => {
-              const rosterItems = items.map(objectSummaryFilterItem);
-              LifeOSUICore.renderRoster(host, {
-                title: "项目详情",
-                items: rosterItems,
-                columns: projectRosterColumns(),
-                app: context.app,
-                sourcePath: (item) => String(item.sourcePath ?? ""),
-                sourceLine: (item) => Number.isFinite(Number(item.line)) ? Number(item.line) : undefined,
-                mobileCard: {
-                  title: (item) => String(item.name ?? "未命名项目"),
-                  subtitle: (item) => projectRosterSubtitle(item),
-                  stats: [
-                    { label: "状态", value: (item) => String(item.status ?? "未设置") },
-                    { label: "进度", value: (item) => formatProjectProgress(item.progress) },
-                    { label: "关联原子", value: (item) => String(item.atomCount ?? 0) },
-                    { label: "收支", value: (item) => formatMoney(item.totalAmount) }
-                  ]
-                },
-                filters: { links: false, tags: { maxVisible: 8, excludePathLike: true } },
-                sort: objectSummarySortFields(),
-                pageSize: 20,
-                storageKey: "project-compass",
-                placeholder: "筛选项目、状态或业务标签"
+            render: async (host) => {
+              const boxState = {
+                status: "all",
+                dimension: "amount",
+                search: ""
+              };
+              
+              const shell = host.createDiv({ cls: "atom-module atom-uicore-layout-module" });
+              const header = shell.createDiv({ cls: "atom-module-header" });
+              const titleEl = header.createDiv({ cls: "atom-module-title-wrap" });
+              titleEl.createDiv({ cls: "atom-module-title", text: "项目大一统罗盘" });
+              const metaEl = titleEl.createDiv({ cls: "atom-module-meta" });
+              
+              const controls = shell.createDiv({ cls: "atom-project-compass-controls" });
+              const tabContainer = controls.createDiv({ cls: "atom-project-compass-tabs" });
+              const dimContainer = controls.createDiv({ cls: "atom-project-compass-dims" });
+              
+              const searchInputHost = controls.createDiv({ cls: "atom-project-compass-search-wrap" });
+              const searchInput = searchInputHost.createEl("input", {
+                cls: "atom-project-compass-search",
+                type: "search",
+                placeholder: "搜索项目名称..."
+              }) as HTMLInputElement;
+
+              const listContainer = shell.createDiv({ cls: "atom-module-body atom-project-compass-list" });
+
+              const renderList = () => {
+                listContainer.empty();
+                
+                let filtered = items.filter((item) => {
+                  const status = String(item.status ?? "").trim();
+                  const name = String(item.name ?? "").toLowerCase();
+                  
+                  if (boxState.search && !name.includes(boxState.search.toLowerCase())) return false;
+                  
+                  const cls = statusClassName(status);
+                  if (boxState.status === "active" && cls !== "is-active") return false;
+                  if (boxState.status === "done" && cls !== "is-done") return false;
+                  if (boxState.status === "planned" && cls !== "is-planned") return false;
+                  
+                  return true;
+                });
+
+                if (boxState.dimension === "amount") {
+                  filtered.sort((left, right) => Math.abs(Number(right.totalAmount ?? 0)) - Math.abs(Number(left.totalAmount ?? 0)));
+                } else if (boxState.dimension === "atoms") {
+                  filtered.sort((left, right) => Number(right.atomCount ?? 0) - Number(left.atomCount ?? 0));
+                } else {
+                  filtered.sort((left, right) => Number(right.lastActivityAt ?? 0) - Number(left.lastActivityAt ?? 0));
+                }
+
+                metaEl.textContent = `共 ${filtered.length} 个项目`;
+
+                if (!filtered.length) {
+                  ViewKit.renderEmptyState(listContainer, "暂无项目", "没有匹配当前筛选条件的记录。");
+                  return;
+                }
+
+                const maxVal = Math.max(1, ...filtered.map((item) => {
+                  if (boxState.dimension === "amount") return Math.abs(Number(item.totalAmount ?? 0));
+                  if (boxState.dimension === "atoms") return Number(item.atomCount ?? 0);
+                  return Number(item.lastActivityAt ?? 0);
+                }));
+
+                ViewKit.renderProgressiveList(listContainer, {
+                  items: filtered,
+                  pageSize: 15,
+                  label: "项目",
+                  autoLoad: true,
+                  renderItem: (list, item, index) => {
+                    const row = list.createDiv({ cls: "atom-rank-row atom-project-rank-row" });
+                    row.createDiv({ cls: "atom-rank-index", text: String(index + 1) });
+                    const main = row.createDiv({ cls: "atom-rank-main" });
+                    
+                    const target = String(item.sourcePath ?? "");
+                    const label = String(item.name ?? (target || "未命名项目"));
+                    
+                    if (target) {
+                      const link = main.createEl("a", {
+                        cls: "internal-link atom-rank-name",
+                        text: label,
+                        attr: { "data-href": target, href: target }
+                      });
+                      link.addEventListener("click", (event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        void context.app.workspace.openLinkText(target, target, false);
+                      });
+                    } else {
+                      main.createDiv({ cls: "atom-rank-name", text: label });
+                    }
+
+                    let currentValue = 0;
+                    let displayValue = "";
+                    if (boxState.dimension === "amount") {
+                      currentValue = Math.abs(Number(item.totalAmount ?? 0));
+                      displayValue = formatMoney(item.totalAmount);
+                    } else if (boxState.dimension === "atoms") {
+                      currentValue = Number(item.atomCount ?? 0);
+                      displayValue = `${currentValue} 个原子`;
+                    } else {
+                      currentValue = Number(item.lastActivityAt ?? 0);
+                      displayValue = formatTimestamp(currentValue);
+                    }
+
+                    const track = main.createDiv({
+                      cls: "atom-microbar-track atom-rank-bar",
+                      attr: { "aria-label": `${label} ${displayValue}` }
+                    });
+                    const statusClass = statusClassName(String(item.status ?? ""));
+                    const fill = track.createDiv({ cls: `atom-microbar-fill ${statusClass}` });
+                    
+                    const ratio = maxVal > 0 ? (currentValue / maxVal * 100) : 0;
+                    fill.style.width = `${Math.max(3, Math.min(100, Math.round(ratio)))}%`;
+                    
+                    const side = row.createDiv({ cls: "atom-rank-side" });
+                    side.createDiv({ cls: "atom-rank-value", text: displayValue });
+                    
+                    const statusLabel = String(item.status ?? "未设置");
+                    const progressLabel = formatProjectProgress(item.progress);
+                    main.createDiv({ cls: "atom-rank-meta", text: `状态: ${statusLabel} · 进度: ${progressLabel}` });
+                  }
+                });
+              };
+
+              const updateTabs = () => {
+                ViewKit.renderSegmentedControl(tabContainer, {
+                  value: boxState.status,
+                  ariaLabel: "项目罗盘状态筛选",
+                  options: [
+                    { key: "all", label: "全部", count: items.length },
+                    { key: "active", label: "在役", count: items.filter(i => statusClassName(String(i.status ?? "")) === "is-active").length },
+                    { key: "done", label: "已完成", count: items.filter(i => statusClassName(String(i.status ?? "")) === "is-done").length },
+                    { key: "planned", label: "未开始", count: items.filter(i => statusClassName(String(i.status ?? "")) === "is-planned").length }
+                  ],
+                  onChange: (val) => {
+                    boxState.status = val;
+                    updateTabs();
+                    renderList();
+                  }
+                });
+              };
+
+              const updateDims = () => {
+                ViewKit.renderSegmentedControl(dimContainer, {
+                  value: boxState.dimension,
+                  ariaLabel: "项目罗盘指标选择",
+                  options: [
+                    { key: "amount", label: "按收支排行" },
+                    { key: "atoms", label: "按原子排行" },
+                    { key: "recent", label: "最近活动" }
+                  ],
+                  onChange: (val) => {
+                    boxState.dimension = val;
+                    updateDims();
+                    renderList();
+                  }
+                });
+              };
+
+              searchInput.addEventListener("input", () => {
+                boxState.search = searchInput.value;
+                renderList();
               });
+
+              updateTabs();
+              updateDims();
+              renderList();
             }
           }
         ]

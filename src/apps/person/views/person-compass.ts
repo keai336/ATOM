@@ -2,64 +2,15 @@ import type { App } from "obsidian";
 import type { ViewRegistry } from "../../../view/view-registry";
 import * as Shared from "../../../view/views/shared";
 
-type ActivityAtom = Shared.ActivityAtom;
-type ActivityFilterAtom = Shared.ActivityFilterAtom;
-type ChartRow = Shared.ChartRow;
-type ProfileActivityModel = Shared.ProfileActivityModel;
-type WalletBill = Shared.WalletBill;
-type WalletProfileModel = Shared.WalletProfileModel;
 type LifeOSDataset = Shared.LifeOSDataset;
-type DiagnosticsSnapshot = Shared.DiagnosticsSnapshot;
-type FilterSortOption = Shared.FilterSortOption;
-type RankListRow = Shared.RankListRow;
-type ActivityDayBucket = Shared.ActivityDayBucket;
 
 const {
   ViewKit,
   LifeOSUICore,
-  formatMoney,
   formatSignedNumber,
   formatTimestamp,
-  atomsToViewItems,
-  financeCategoryToViewItem,
-  financeDailyToViewItem,
-  livingCostToViewItem,
-  objectToViewItem,
-  activityFilterAtoms,
-  averageNonZero,
-  addDays,
-  compactSubtitle,
-  currentFilePath,
-  dateToTime,
-  dayKey,
-  exportFileName,
   formatBirthday,
-  formatConfigValue,
-  formatShortDate,
-  groupActivityByDay,
-  isDebugEnabled,
-  objectSummaryFilterItem,
-  objectSummarySortFields,
-  objectTypeLabel,
-  parseDayKey,
-  pathBaseName,
-  rankRows,
-  renderBarChartModule,
-  renderConfigModule,
-  renderDebugPanelIfRequested,
-  renderDistributionRows,
-  renderFilterableAggregate,
-  renderFilterableTimelineSection,
-  renderFilterableTransactionSection,
-  renderObjectIdentityModule,
-  renderProfileActivitySections,
-  renderRankModule,
-  renderTimelineModule,
-  renderTransactionModule,
-  selectorFromParams,
-  startOfLocalDay,
-  sum,
-  renderProjectRankLists
+  sum
 } = Shared;
 
 export function registerPersonCompassView(
@@ -89,75 +40,197 @@ export function registerPersonCompassView(
             }
           },
           {
-            key: "person-ranks",
+            key: "person-compass-box",
             priority: "secondary",
-            render: (host) => {
-              renderPersonRankLists(host, context, items);
-            }
-          },
-          {
-            key: "person-roster",
-            priority: "secondary",
-            render: (host) => {
-              const rosterItems = items.map(objectSummaryFilterItem);
-              LifeOSUICore.renderRoster(host, {
-                title: "人物详情",
-                items: rosterItems,
-                columns: personRosterColumns(),
-                app: context.app,
-                sourcePath: (item) => String(item.sourcePath ?? ""),
-                sourceLine: (item) => Number.isFinite(Number(item.line)) ? Number(item.line) : undefined,
-                mobileCard: {
-                  title: (item) => String(item.name ?? "未命名人物"),
-                  subtitle: (item) => personRosterSubtitle(item),
-                  stats: [
-                    { label: "互动", value: (item) => String(item.atomCount ?? 0) },
-                    { label: "时长", value: (item) => formatSignedNumber(item.totalTime) },
-                    { label: "情感", value: (item) => formatSignedNumber(item.averageEmotion) },
-                    { label: "最近", value: (item) => formatTimestamp(item.lastActivityAt) }
-                  ]
-                },
-                filters: { links: false, tags: { maxVisible: 8, excludePathLike: true } },
-                sort: objectSummarySortFields(),
-                pageSize: 20,
-                storageKey: "person-compass",
-                placeholder: "筛选人物或业务标签"
+            render: async (host) => {
+              const boxState = {
+                status: "all",
+                dimension: "time",
+                search: ""
+              };
+              
+              const shell = host.createDiv({ cls: "atom-module atom-uicore-layout-module" });
+              const header = shell.createDiv({ cls: "atom-module-header" });
+              const titleEl = header.createDiv({ cls: "atom-module-title-wrap" });
+              titleEl.createDiv({ cls: "atom-module-title", text: "人物大一统罗盘" });
+              const metaEl = titleEl.createDiv({ cls: "atom-module-meta" });
+              
+              const controls = shell.createDiv({ cls: "atom-person-compass-controls" });
+              const tabContainer = controls.createDiv({ cls: "atom-person-compass-tabs" });
+              const dimContainer = controls.createDiv({ cls: "atom-person-compass-dims" });
+              
+              const searchInputHost = controls.createDiv({ cls: "atom-person-compass-search-wrap" });
+              const searchInput = searchInputHost.createEl("input", {
+                cls: "atom-person-compass-search",
+                type: "search",
+                placeholder: "搜索人物名称..."
+              }) as HTMLInputElement;
+
+              const listContainer = shell.createDiv({ cls: "atom-module-body atom-person-compass-list" });
+
+              const renderList = () => {
+                listContainer.empty();
+                
+                let filtered = items.filter((item) => {
+                  const name = String(item.name ?? "").toLowerCase();
+                  if (boxState.search && !name.includes(boxState.search.toLowerCase())) return false;
+                  
+                  if (boxState.status === "active") {
+                    if (Number(item.atomCount ?? 0) <= 0) return false;
+                  } else if (boxState.status === "birthday") {
+                    const birthday = item.birthday && typeof item.birthday === "object" ? item.birthday as Record<string, unknown> : null;
+                    const days = Number(birthday?.days);
+                    const isUpcoming = birthday && !birthday.error && Number.isFinite(days) && days <= 90;
+                    if (!isUpcoming) return false;
+                  }
+                  
+                  return true;
+                });
+
+                if (boxState.dimension === "time") {
+                  filtered.sort((left, right) => Number(right.totalTime ?? 0) - Number(left.totalTime ?? 0));
+                } else if (boxState.dimension === "atoms") {
+                  filtered.sort((left, right) => Number(right.atomCount ?? 0) - Number(left.atomCount ?? 0));
+                } else {
+                  filtered.sort((left, right) => Math.abs(Number(right.averageEmotion ?? 0)) - Math.abs(Number(left.averageEmotion ?? 0)));
+                }
+
+                metaEl.textContent = `共 ${filtered.length} 个人物`;
+
+                if (!filtered.length) {
+                  ViewKit.renderEmptyState(listContainer, "暂无人物", "没有匹配当前筛选条件的记录。");
+                  return;
+                }
+
+                const maxVal = Math.max(1, ...filtered.map((item) => {
+                  if (boxState.dimension === "time") return Number(item.totalTime ?? 0);
+                  if (boxState.dimension === "atoms") return Number(item.atomCount ?? 0);
+                  return Math.abs(Number(item.averageEmotion ?? 0));
+                }));
+
+                ViewKit.renderProgressiveList(listContainer, {
+                  items: filtered,
+                  pageSize: 15,
+                  label: "人物",
+                  autoLoad: true,
+                  renderItem: (list, item, index) => {
+                    const row = list.createDiv({ cls: "atom-rank-row atom-person-rank-row" });
+                    row.createDiv({ cls: "atom-rank-index", text: String(index + 1) });
+                    const main = row.createDiv({ cls: "atom-rank-main" });
+                    
+                    const target = String(item.sourcePath ?? "");
+                    const label = String(item.name ?? (target || "未命名人物"));
+                    
+                    if (target) {
+                      const link = main.createEl("a", {
+                        cls: "internal-link atom-rank-name",
+                        text: label,
+                        attr: { "data-href": target, href: target }
+                      });
+                      link.addEventListener("click", (event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        void context.app.workspace.openLinkText(target, target, false);
+                      });
+                    } else {
+                      main.createDiv({ cls: "atom-rank-name", text: label });
+                    }
+
+                    let currentValue = 0;
+                    let displayValue = "";
+                    if (boxState.dimension === "time") {
+                      currentValue = Number(item.totalTime ?? 0);
+                      displayValue = formatSignedNumber(currentValue);
+                    } else if (boxState.dimension === "atoms") {
+                      currentValue = Number(item.atomCount ?? 0);
+                      displayValue = `${currentValue} 个原子`;
+                    } else {
+                      currentValue = Math.abs(Number(item.averageEmotion ?? 0));
+                      displayValue = `情绪: ${formatSignedNumber(item.averageEmotion ?? 0)}`;
+                    }
+
+                    const track = main.createDiv({
+                      cls: "atom-microbar-track atom-rank-bar",
+                      attr: { "aria-label": `${label} ${displayValue}` }
+                    });
+                    
+                    let barColorClass = "is-active";
+                    if (boxState.dimension === "emotion") {
+                      const rawEmotion = Number(item.averageEmotion ?? 0);
+                      if (rawEmotion > 10) barColorClass = "is-done";
+                      else if (rawEmotion < -10) barColorClass = "is-paused";
+                    }
+                    const fill = track.createDiv({ cls: `atom-microbar-fill ${barColorClass}` });
+                    
+                    const ratio = maxVal > 0 ? (currentValue / maxVal * 100) : 0;
+                    fill.style.width = `${Math.max(3, Math.min(100, Math.round(ratio)))}%`;
+                    
+                    const side = row.createDiv({ cls: "atom-rank-side" });
+                    side.createDiv({ cls: "atom-rank-value", text: displayValue });
+                    
+                    const birthdayLabel = formatBirthday(item.birthday);
+                    const lastActive = Number(item.lastActivityAt ?? 0);
+                    const timeLabel = lastActive > 0 ? `最近活动: ${formatTimestamp(lastActive)}` : "暂无互动";
+                    main.createDiv({ cls: "atom-rank-meta", text: `生日: ${birthdayLabel} · ${timeLabel}` });
+                  }
+                });
+              };
+
+              const getBirthdayCount = () => {
+                return items.filter(item => {
+                  const birthday = item.birthday && typeof item.birthday === "object" ? item.birthday as Record<string, unknown> : null;
+                  const days = Number(birthday?.days);
+                  return birthday && !birthday.error && Number.isFinite(days) && days <= 90;
+                }).length;
+              };
+
+              const updateTabs = () => {
+                ViewKit.renderSegmentedControl(tabContainer, {
+                  value: boxState.status,
+                  ariaLabel: "人物罗盘状态筛选",
+                  options: [
+                    { key: "all", label: "全部", count: items.length },
+                    { key: "active", label: "活跃", count: items.filter(i => Number(i.atomCount ?? 0) > 0).length },
+                    { key: "birthday", label: "近期生日", count: getBirthdayCount() }
+                  ],
+                  onChange: (val) => {
+                    boxState.status = val;
+                    updateTabs();
+                    renderList();
+                  }
+                });
+              };
+
+              const updateDims = () => {
+                ViewKit.renderSegmentedControl(dimContainer, {
+                  value: boxState.dimension,
+                  ariaLabel: "人物罗盘指标选择",
+                  options: [
+                    { key: "time", label: "按时长排行" },
+                    { key: "atoms", label: "按原子排行" },
+                    { key: "emotion", label: "按情绪排行" }
+                  ],
+                  onChange: (val) => {
+                    boxState.dimension = val;
+                    updateDims();
+                    renderList();
+                  }
+                });
+              };
+
+              searchInput.addEventListener("input", () => {
+                boxState.search = searchInput.value;
+                renderList();
               });
+
+              updateTabs();
+              updateDims();
+              renderList();
             }
           }
         ]
       });
     });
-}
-
-function renderPersonRankLists(container: HTMLElement, context: { app: App }, items: Array<Record<string, unknown>>): void {
-  const grid = container.createDiv({ cls: "atom-rank-grid" });
-  renderRankModule(grid, context, "互动时长排行", rankRows(items, "totalTime", {
-    valueAsTime: true,
-    meta: (item) => `${Number(item.atomCount ?? 0)} 条互动`
-  }));
-  renderRankModule(grid, context, "情绪排行", rankRows(items, "averageEmotion", {
-    absolute: true,
-    meta: (item) => `最近 ${formatTimestamp(item.lastActivityAt)}`
-  }));
-}
-
-function personRosterColumns() {
-  return [
-    { key: "name", label: "人物" },
-    { key: "atomCount", label: "互动" },
-    { key: "totalTime", label: "时长", format: formatSignedNumber, numeric: true },
-    { key: "averageEmotion", label: "情感", format: formatSignedNumber, numeric: true },
-    { key: "lastActivityAt", label: "最近", format: formatTimestamp },
-    { key: "birthday", label: "生日", format: formatBirthday }
-  ];
-}
-
-function personRosterSubtitle(item: Record<string, unknown>): string {
-  const birthday = formatBirthday(item.birthday);
-  if (birthday !== "未设置") return `生日 ${birthday}`;
-  const interactionCount = Number(item.atomCount ?? 0);
-  return interactionCount > 0 ? `${interactionCount} 次互动` : String(item.objectType ?? "person");
 }
 
 function renderBirthdayRadar(container: HTMLElement, context: { app: App }, items: Array<Record<string, unknown>>, limit = 30): void {

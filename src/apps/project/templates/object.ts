@@ -8,28 +8,31 @@ export const projectObjectTemplate = appTemplate(
   `---
 tags: [{{supertag}}]
 status: {{status}}
+项目标签: {{projectTag}}
+期望努力值: {{expectedEffort}}
+期望投入值: {{expectedCost}}
 goal: {{goal}}
-budget: {{budget}}
-progress: {{progress}}
 ---
 
 # {{name}}
 
 ## 字段说明与使用场景
 
-- \`tags\`: 系统标签。值为 \`[项目]\`。标志该文件为项目实体，用于在系统项目雷达拓扑与大盘视图中进行汇总，由底层核心引擎进行统一检索和级联依赖管理。
-- \`status\`: 项目状态。可选值为 \`active\`（进行中）、\`paused\`（暂停）、\`completed\`（已完成）、\`canceled\`（已取消）。将驱动“项目画像”与项目看板中的分类卡片流转。
-- \`goal\`: 项目目标。以简短的话描述项目愿景与里程碑，会在项目看板的头部作为焦点展示。
-- \`budget\`: 项目总预算。在“项目画像”和账目财务大盘中被消费，结合该项目关联的交易账单，实时计算并警示预算超支百分比。
-- \`progress\`: 项目进度（0~100）。标志当前任务完成度，会以精美的环形进度条或线性进度条呈现在项目看板及项目集合视图中。
+- \`tags\`: 系统标签。值为 \`[项目]\`。标志该文件为项目实体，用于大盘视图中进行汇总，由底层核心引擎进行统一检索。
+- \`status\`: 项目状态。标志是否为归档状态。可选值为 \`active\`（活跃/其他）、\`归档\`（已归档）。状态为“归档”时，项目会被收纳入罗盘的已归档分组中。
+- \`项目标签\`: 项目的自定义分组/分类标签（例如：健康、学习、工作）。将在罗盘视图的下拉框中自动抽取，提供极其流畅的精细过滤功能。
+- \`期望努力值\`: 期望投入的精力时间（小时）。可填入期望的课时数或努力指数，与项目关联的互动时间进行对比，动态得出“时间投入比”。
+- \`期望投入值\`: 项目金钱投入的上限预算。将结合项目相关的交易数据，实时算出并展示“金钱投入比”，并在投入超标时提供警告指示。
+- \`goal\`: 项目目标。以简短的话描述项目愿景。
 `,
   [
     appField("name", "Name", "string", true, "新项目"),
     appField("supertag", "Supertag", "string", true, "项目"),
-    appField("status", "Status", "select", true, "active", ["active", "paused", "completed", "canceled"]),
-    appField("goal", "Goal", "string", false, ""),
-    appField("budget", "Budget", "number", false, 0),
-    appField("progress", "Progress", "number", false, 0)
+    appField("status", "Status", "select", true, "active", ["active", "归档"]),
+    appField("projectTag", "Project Tag", "string", false, "健康"),
+    appField("expectedEffort", "Expected Effort", "number", false, 100),
+    appField("expectedCost", "Expected Cost", "number", false, 5000),
+    appField("goal", "Goal", "string", false, "")
   ],
   "new-note"
 );

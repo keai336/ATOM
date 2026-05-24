@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0-alpha.4
+
+### M16.5 Mobile Settings and Bundle Budget
+
+- Added a bundle/performance/mobile audit for the M16.5 beta-readiness path, including the current Chart.js bundling constraint.
+- Tightened Settings app center tabs and app graph mobile layout so controls, metrics, search, and inspector panels stay inside narrow viewports.
+- Added settings mobile UI regression coverage.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom id semantics, and index schema semantics are unchanged.
+
 ## 1.2.0-alpha.3
 
 ### Project Metadata and Compass Core Boundary

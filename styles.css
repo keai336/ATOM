@@ -2548,6 +2548,43 @@
   gap: 14px;
 }
 
+.atom-settings-tabs-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+
+.atom-settings-tab-btn {
+  flex: 1 1 132px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.atom-settings-tab-btn.is-active {
+  border-color: var(--interactive-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  color: var(--text-normal);
+}
+
+.atom-settings-app-surface,
+.atom-settings-status,
+.atom-settings-contract-surface {
+  min-width: 0;
+  overflow: hidden;
+}
+
 .atom-settings-contract-surface {
   display: grid;
   gap: 12px;
@@ -3396,6 +3433,39 @@
     flex-direction: column;
   }
 
+  .atom-settings-tabs-container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .atom-settings-tab-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .atom-settings-app-surface .atom-app-overview-toolbar,
+  .atom-settings-app-surface .atom-app-graph-toolbar {
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .atom-settings-app-surface .atom-app-overview-toolbar input[type="search"],
+  .atom-settings-app-surface .atom-app-graph-selector,
+  .atom-settings-app-surface .atom-app-graph-toolbar-info {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .atom-settings-app-surface .atom-app-graph-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .atom-settings-app-surface .atom-app-graph-metric {
+    min-width: 0;
+  }
+
   .atom-app-graph-workbench {
     grid-template-columns: 1fr;
   }
@@ -3414,7 +3484,14 @@
   }
 
   .atom-app-graph-stage {
-    min-height: 300px;
+    min-height: 260px;
+    max-width: 100%;
+  }
+
+  .atom-app-graph-inspector {
+    position: static;
+    max-width: 100%;
+    min-width: 0;
   }
 
   .atom-metrics,

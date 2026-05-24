@@ -2,7 +2,7 @@ import { LifeOSConsumers } from "../consumer/consumers";
 import type { IndexStore } from "../index/index-store";
 import type { AtomRecord, ExtensionRecord, ObjectRecord, ProjectionRecord } from "../types";
 import { ChartAdapter } from "../view/chart-adapter";
-import { LifeOSUICore, type ListItemView, type TimelineItemView } from "../view/uicore";
+import { LifeOSUICore, type CalendarHeatmapDay, type ListItemView, type TimelineItemView } from "../view/uicore";
 import { formatSignedNumber, ViewKit } from "../view/view-kit";
 import { readQueryField, type QueryRecord } from "../query/query-executor";
 
@@ -50,6 +50,7 @@ export interface ScriptContext {
 export interface ScriptViewFacade {
   list<T extends Record<string, unknown>>(items: T[], spec?: ScriptListViewSpec<T>): void;
   timeline<T extends Record<string, unknown>>(items: T[], spec?: ScriptTimelineViewSpec<T>): void;
+  heatmap(days: ScriptHeatmapDay[], spec?: ScriptHeatmapViewSpec): void;
 }
 
 export interface ScriptListViewSpec<T extends Record<string, unknown>> {
@@ -66,6 +67,23 @@ export interface ScriptTimelineViewSpec<T extends Record<string, unknown>> {
   pageSize?: number;
   className?: string;
   item?: (item: T) => TimelineItemView;
+}
+
+export interface ScriptHeatmapDay {
+  day: string;
+  count?: number;
+  net?: number;
+  totalTime?: number;
+  items?: CalendarHeatmapDay["items"];
+}
+
+export interface ScriptHeatmapViewSpec {
+  title?: string;
+  detail?: string;
+  className?: string;
+  initialScope?: "month" | "week" | "year";
+  initialGrain?: "day" | "week" | "month";
+  initialMode?: "all" | "net" | "time";
 }
 
 export interface CreateScriptContextOptions {
@@ -119,6 +137,20 @@ export function createScriptViews(options: CreateScriptContextOptions): ScriptVi
         emptyTitle: "暂无脚本时间线",
         emptyDetail: "当前脚本没有返回可展示的时间线记录。",
         item: (item) => spec.item?.(item) ?? defaultScriptTimelineItem(item)
+      });
+    },
+    heatmap: (days, spec = {}) => {
+      LifeOSUICore.renderCalendarHeatmap(options.container, {
+        app: options.app as never,
+        title: spec.title ?? "脚本热力图",
+        days: days.map(normalizeScriptHeatmapDay).filter((day) => Boolean(day.day)),
+        detail: spec.detail,
+        className: spec.className,
+        initialScope: spec.initialScope,
+        initialGrain: spec.initialGrain,
+        initialMode: spec.initialMode,
+        emptyTitle: "暂无脚本热力数据",
+        emptyDetail: "当前脚本没有返回可展示的按日数据。"
       });
     }
   };
@@ -344,6 +376,21 @@ function defaultScriptTimelineItem(item: Record<string, unknown>): TimelineItemV
 function numberOrUndefined(value: unknown): number | undefined {
   const number = Number(value ?? 0);
   return Number.isFinite(number) && number !== 0 ? number : undefined;
+}
+
+function normalizeScriptHeatmapDay(day: ScriptHeatmapDay): CalendarHeatmapDay {
+  return {
+    day: String(day.day ?? ""),
+    count: safeNumber(day.count),
+    net: safeNumber(day.net),
+    totalTime: safeNumber(day.totalTime),
+    items: day.items
+  };
+}
+
+function safeNumber(value: unknown): number {
+  const number = Number(value ?? 0);
+  return Number.isFinite(number) ? number : 0;
 }
 
 function formatScriptMoney(value: number): string {

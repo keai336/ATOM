@@ -81,6 +81,24 @@ views.timeline(bills, { title: "脚本流水", pageSize: 1 });
     assert.match(container.textContent, /Coffee/);
   });
 
+  it("exposes script views heatmap facade backed by UICore", async () => {
+    const store = await seededStore();
+    const container = new FakeElement();
+    const context = testContext(store, container);
+
+    await new ScriptBlockRunner().execute(`
+views.heatmap([
+  { day: "2026-05-24", count: 2, net: -50, totalTime: 30 },
+  { day: "2026-05-23", count: 1, net: 20, totalTime: 0 }
+], { title: "脚本热力", initialMode: "all" });
+`, context);
+
+    assert.ok(container.findByClass("atom-calendar-controls"));
+    assert.ok(container.findByClass("atom-calendar-stage"));
+    assert.match(container.textContent, /脚本热力/);
+    assert.match(container.textContent, /净值热力图/);
+  });
+
   it("exposes ChartAdapter for script charts", async () => {
     const store = await seededStore();
     const container = new FakeElement();

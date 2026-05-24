@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0-beta.6
+
+### Script Heatmap Facade
+
+- Added `views.heatmap()` to the `atom-script` context as a narrow Dataview-like facade over UICore calendar heatmap rendering.
+- Kept script heatmap input limited to normalized day/count/net/totalTime records instead of exposing the full UICore heatmap spec.
+- Kept parser, index schema, and contract versions unchanged.
+
 ## 1.1.0-beta.5
 
 ### Script Timeline Facade

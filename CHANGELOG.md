@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0-beta.1
+
+### M16 Beta Readiness
+
+- Completed M16 beta-readiness gates for atom-only runtime naming, full tests, export/parity, UI screenshot audit, release packaging, acceptance-vault sync, and root/dist/vault hash alignment.
+- Removed the remaining user-visible `lifeos-` CSV export filename prefix; exports now use `atom-...csv`.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom id semantics, and index schema semantics are unchanged.
+- Kept `v1.0.0` final untouched; it still requires explicit manual authorization from the rc.1 evidence line.
+
 ## 1.2.0-alpha.4
 
 ### M16.5 Mobile Settings and Bundle Budget

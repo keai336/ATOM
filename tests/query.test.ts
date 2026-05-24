@@ -7,7 +7,7 @@ import { renderQueryResult } from "../src/query/query-renderer";
 import type { AtomRecord, ObjectRecord, ProjectionRecord } from "../src/types";
 import { FakeElement } from "./test-utils";
 
-describe("lifeos-query DSL", () => {
+describe("atom-query DSL", () => {
   it("parses from, repeated where, sort, limit, display, and columns", () => {
     const spec = parseQueryBlock(`
 from: atoms

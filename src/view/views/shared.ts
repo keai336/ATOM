@@ -635,5 +635,5 @@ export function dayKey(value: unknown): string | null {
 }
 
 export function exportFileName(title: string): string {
-  return `lifeos-${title}-${new Date().toISOString().slice(0, 10)}.csv`;
+  return `atom-${title}-${new Date().toISOString().slice(0, 10)}.csv`;
 }

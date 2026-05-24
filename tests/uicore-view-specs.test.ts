@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { App } from "obsidian";
 import { LifeOSUICore } from "../src/view/uicore";
+import { exportFileName } from "../src/view/views/shared";
 import { FakeElement } from "./test-utils";
 
 describe("UICore view specs", () => {
@@ -157,6 +158,12 @@ describe("UICore view specs", () => {
     assert.ok(container.findByClass("atom-empty"));
     assert.match(container.textContent, /没有项目/);
     assert.match(container.textContent, /当前筛选条件下没有项目/);
+  });
+
+  it("uses atom-only naming for generated CSV exports", () => {
+    const name = exportFileName("事件流");
+    assert.match(name, /^atom-事件流-\d{4}-\d{2}-\d{2}\.csv$/);
+    assert.doesNotMatch(name, /^lifeos-/);
   });
 });
 

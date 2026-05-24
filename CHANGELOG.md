@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0-beta.2
+
+### Wallet List Progressive Loading
+
+- Changed wallet profile upcoming bills to auto-load progressively while scrolling instead of placing every bill row in the DOM at once.
+- Changed wallet collection funds radar bill groups to auto-load progressively while scrolling, reducing the initial vertical footprint without adding a separate button-driven flow.
+- Removed the wallet profile data cap that limited upcoming bills to the first 20 rows; list length is now controlled by the shared progressive scrolling UI.
+- Fixed the shared insert/create action modal on mobile so wallet, living-cost, activity, person, project, and task actions use single-column wrapping controls instead of clipping long Chinese labels.
+- Kept parser, index schema, and contract versions unchanged.
+
 ## 1.1.0-beta.1
 
 ### M15 Beta Readiness

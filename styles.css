@@ -2019,9 +2019,18 @@
   padding: 10px 0 2px;
 }
 
+.atom-progressive-footer.is-auto {
+  padding: 6px 0 2px;
+}
+
 .atom-progressive-status {
   color: var(--text-muted);
   font-size: 0.82em;
+}
+
+.atom-progressive-sentinel {
+  width: 100%;
+  height: 1px;
 }
 
 .atom-progressive-button {
@@ -2492,16 +2501,28 @@
   min-height: 72px;
   padding: 12px;
   text-align: left;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+  white-space: normal;
 }
 
 .atom-action-choice-label {
   font-weight: 700;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .atom-action-choice-desc,
 .atom-app-overview-summary {
   color: var(--text-muted);
   font-size: var(--font-ui-small);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
 }
 
 .atom-app-overview-action,
@@ -2983,10 +3004,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
 }
 
 .atom-action-endpoint-item {
   max-width: 100%;
+  min-width: 0;
   padding: 4px 8px;
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
@@ -2994,6 +3017,8 @@
   color: var(--text-muted);
   font-size: 0.78em;
   overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
 }
 
 .atom-action-endpoint-item.kind-view {
@@ -3485,6 +3510,58 @@
   background: var(--background-secondary-alt);
 }
 
+.atom-template-insert-modal,
+.modal.atom-template-insert-modal {
+  width: min(720px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+}
+
+.atom-template-insert-modal-content {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.atom-template-insert-modal-content *,
+.atom-template-insert-modal-content *::before,
+.atom-template-insert-modal-content *::after {
+  box-sizing: border-box;
+}
+
+.atom-template-insert-modal-content .setting-item {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.atom-template-insert-modal-content .setting-item-info,
+.atom-template-insert-modal-content .setting-item-control {
+  min-width: 0;
+}
+
+.atom-template-insert-modal-content .setting-item-name,
+.atom-template-insert-modal-content .setting-item-description,
+.atom-template-insert-title,
+.atom-template-insert-description,
+.atom-template-insert-meta,
+.atom-action-summary-value,
+.atom-action-impact-step {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.atom-template-insert-modal-content .setting-item-control input,
+.atom-template-insert-modal-content .setting-item-control select,
+.atom-template-insert-modal-content .setting-item-control textarea {
+  max-width: 100%;
+}
+
+.atom-template-insert-modal-content .atom-contract-template-preview {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+}
+
 /* ==========================================================================
    Atom 极致命令化与多级级联向导 Modal Premium 样式系统
    ========================================================================== */
@@ -3493,11 +3570,13 @@
   display: grid;
   gap: 12px;
   margin-top: 12px;
+  min-width: 0;
 }
 
 .atom-template-insert-header {
   display: grid;
   gap: 8px;
+  min-width: 0;
 }
 
 .atom-template-insert-title-row {
@@ -3505,15 +3584,20 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 12px;
+  min-width: 0;
 }
 
 .atom-template-insert-title-row h2 {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .atom-template-insert-subtitle {
   color: var(--text-muted);
   font-size: 0.85em;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .atom-template-insert-section {
@@ -3523,6 +3607,7 @@
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
   background: var(--background-primary);
+  min-width: 0;
 }
 
 .atom-template-insert-section-title {
@@ -3617,6 +3702,7 @@
   display: grid;
   grid-template-columns: 1fr;
   gap: 12px;
+  min-width: 0;
 }
 
 .atom-quick-action-card {
@@ -3631,6 +3717,8 @@
   transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
   position: relative;
   overflow: hidden;
+  min-width: 0;
+  white-space: normal;
 }
 
 .atom-quick-action-card:hover {
@@ -3644,13 +3732,18 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 8px;
+  min-width: 0;
 }
 
 .atom-quick-action-card-title {
+  flex: 1 1 160px;
+  min-width: 0;
   font-weight: 700;
   font-size: 0.95em;
   color: var(--text-normal);
   line-height: 1.3;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .atom-quick-action-card-badge {
@@ -3681,6 +3774,10 @@
   color: var(--text-muted);
   line-height: 1.45;
   flex-grow: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
 }
 
 .atom-quick-action-back-btn {
@@ -3697,6 +3794,104 @@
 .atom-action-picker {
   display: grid;
   gap: 10px;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .atom-template-insert-modal,
+  .modal.atom-template-insert-modal {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+  }
+
+  .atom-template-insert-modal-content {
+    max-height: calc(100vh - 88px);
+    padding-inline: 10px;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .atom-template-insert-title-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding-inline-end: 44px;
+  }
+
+  .atom-template-insert-title-row h2 {
+    font-size: 1.05rem;
+    line-height: 1.35;
+  }
+
+  .atom-template-insert-section {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .atom-quick-action-card {
+    padding: 11px;
+  }
+
+  .atom-quick-action-card-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  .atom-quick-action-card-title {
+    flex-basis: auto;
+    width: 100%;
+  }
+
+  .atom-action-choice {
+    min-height: 0;
+    padding: 10px;
+  }
+
+  .atom-action-endpoint-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .atom-action-endpoint-item {
+    width: 100%;
+  }
+
+  .atom-template-insert-modal-content .setting-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .atom-template-insert-modal-content .setting-item-control {
+    justify-content: stretch;
+    width: 100%;
+  }
+
+  .atom-template-insert-modal-content .setting-item-control input,
+  .atom-template-insert-modal-content .setting-item-control select,
+  .atom-template-insert-modal-content .setting-item-control textarea,
+  .atom-template-insert-modal-content .setting-item-control button {
+    width: 100%;
+  }
+
+  .atom-card-simulator-container {
+    padding: 12px;
+  }
+
+  .atom-card-simulator {
+    height: auto;
+    min-height: 188px;
+    padding: 16px;
+  }
+
+  .atom-card-simulator-title,
+  .atom-card-simulator-stat-value {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .atom-topology-viewport .atom-quick-action-back-btn:hover {

@@ -113,8 +113,10 @@ export class WalletConsumer {
     });
     const recentBills = enrichedAtoms
       .filter((atom) => atom.atomType === "bill")
-      .sort(sortByRecent)
-      .slice(0, 20);
+      .sort(sortByRecent);
+    const upcomingBills = repaymentBills
+      .filter((bill) => Date.parse(String(bill.date)) >= startOfDay(new Date()).getTime())
+      .sort((left, right) => Date.parse(String(left.date)) - Date.parse(String(right.date)));
     return {
       kind: "wallet.profile",
       generatedAt: Date.now(),
@@ -125,7 +127,7 @@ export class WalletConsumer {
         kpis: walletKpis(walletExtensions),
         summary,
         repaymentBills,
-        upcomingBills: repaymentBills.filter((bill) => Date.parse(String(bill.date)) >= startOfDay(new Date()).getTime()).sort((left, right) => Date.parse(String(left.date)) - Date.parse(String(right.date))).slice(0, 20),
+        upcomingBills,
         recentBills,
         transactions: enrichedAtoms.filter((atom) => atom.atomType === "bill"),
         relatedEvents: enrichedAtoms.filter((atom) => atom.atomType === "event"),

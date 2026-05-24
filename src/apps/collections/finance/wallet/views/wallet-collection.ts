@@ -37,6 +37,7 @@ const WALLET_COLLECTION_LINKS = [
   { label: "生活成本", sourcePath: "聚合/生活成本.md" },
   { label: "财务应用集", sourcePath: "聚合/财务应用集.md" }
 ];
+const WALLET_COLLECTION_BILL_GROUP_PAGE_SIZE = 8;
 
 export function registerWalletCollectionView(registry: ViewRegistry): void {
   registry.register("wallet-collection", async (container, context, params) => {
@@ -243,25 +244,15 @@ function renderWalletUpcomingBills(
     ViewKit.renderEmptyState(body, "近期无待办账单", "当前钱包集合没有未来还款或入账提醒。");
     return;
   }
-  const list = body.createDiv({ cls: "atom-bill-list atom-wallet-bill-list" });
-  for (const group of groups.slice(0, 50)) {
-    const amount = Number(group.value ?? 0);
-    const row = list.createDiv({ cls: "atom-bill-row atom-wallet-bill-row" });
-    row.setAttribute("title", billGroupTooltip(group));
-    if (group.sourcePath) ViewKit.bindSourceOpen(context.app, row, { sourcePath: group.sourcePath, line: group.line });
-    row.createDiv({ cls: "atom-bill-date", text: formatShortDate(group.date) });
-    const main = row.createDiv({ cls: "atom-bill-main" });
-    renderBillGroupTitle(main, context, group);
-    renderWalletLink(main, context, group);
-    row.createDiv({
-      cls: `atom-bill-amount ${amount >= 0 ? "is-income" : "is-expense"}`,
-      text: formatMoney(amount)
-    });
-    if (group.sourcePath) {
-      const source = row.createDiv({ cls: "atom-bill-source" });
-      ViewKit.renderSourceRef(context.app, source, { sourcePath: group.sourcePath, line: group.line });
-    }
-  }
+  body.addClass("atom-uicore-bounded-list");
+  ViewKit.renderProgressiveList(body, {
+    items: groups,
+    pageSize: WALLET_COLLECTION_BILL_GROUP_PAGE_SIZE,
+    label: "账单日",
+    autoLoad: true,
+    listClass: "atom-bill-list atom-wallet-bill-list",
+    renderItem: (list, group) => renderWalletBillGroupRow(list, context, group)
+  });
 }
 
 function renderBillGroupTitle(container: HTMLElement, context: { app: App }, group: WalletBillGroup): void {
@@ -272,6 +263,25 @@ function renderBillGroupTitle(container: HTMLElement, context: { app: App }, gro
     return;
   }
   ViewKit.renderDisplayParts(context.app, title, bill.displayParts ?? [], String(bill.displayText ?? bill.description ?? "未命名账单"));
+}
+
+function renderWalletBillGroupRow(container: HTMLElement, context: { app: App }, group: WalletBillGroup): void {
+  const amount = Number(group.value ?? 0);
+  const row = container.createDiv({ cls: "atom-bill-row atom-wallet-bill-row" });
+  row.setAttribute("title", billGroupTooltip(group));
+  if (group.sourcePath) ViewKit.bindSourceOpen(context.app, row, { sourcePath: group.sourcePath, line: group.line });
+  row.createDiv({ cls: "atom-bill-date", text: formatShortDate(group.date) });
+  const main = row.createDiv({ cls: "atom-bill-main" });
+  renderBillGroupTitle(main, context, group);
+  renderWalletLink(main, context, group);
+  row.createDiv({
+    cls: `atom-bill-amount ${amount >= 0 ? "is-income" : "is-expense"}`,
+    text: formatMoney(amount)
+  });
+  if (group.sourcePath) {
+    const source = row.createDiv({ cls: "atom-bill-source" });
+    ViewKit.renderSourceRef(context.app, source, { sourcePath: group.sourcePath, line: group.line });
+  }
 }
 
 function renderWalletLink(container: HTMLElement, context: { app: App }, group: WalletBillGroup): void {

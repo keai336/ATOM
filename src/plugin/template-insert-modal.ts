@@ -61,6 +61,8 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
   }
 
   onOpen(): void {
+    this.modalEl.addClass("atom-template-insert-modal");
+    this.contentEl.addClass("atom-template-insert-modal-content");
     this.render();
   }
 

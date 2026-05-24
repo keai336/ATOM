@@ -1,6 +1,6 @@
 # atom User Guide
 
-This guide describes the atom runtime as implemented in the `1.1.0-beta.1` line.
+This guide describes the atom runtime as implemented in the `1.1.0-beta.2` line.
 
 ## Quick Start
 
@@ -230,7 +230,7 @@ Settings:
 - Status overview: shows whether the runtime is active, pending index work, and warning counts.
 - Advanced settings: contains batch size, background indexing, debug mode, external app packages, diagnostics, and contract/template tables.
 
-Use **atom: insert action** or the settings button **插入 atom 动作** for common work. The default wizard shows actions such as 新建钱包, 记一笔账, 记录订阅/生活成本, 记录事件, 插入生活成本视图, and 插入日记画像. Advanced and developer tabs keep the original template insertion surface available.
+Use **atom: insert action** or the settings button **插入 atom 动作** for common work. The default wizard shows actions such as 新建钱包, 记一笔账, 记录订阅/生活成本, 记录事件, 插入生活成本视图, and 插入日记画像. The shared insert/create modal uses the same single-column responsive flow on desktop and mobile. Advanced and developer tabs keep the original template insertion surface available.
 
 ## External App Packages
 

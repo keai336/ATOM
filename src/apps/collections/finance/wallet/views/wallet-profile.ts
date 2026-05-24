@@ -14,6 +14,8 @@ type FilterSortOption = Shared.FilterSortOption;
 type RankListRow = Shared.RankListRow;
 type ActivityDayBucket = Shared.ActivityDayBucket;
 
+const WALLET_PROFILE_BILL_PAGE_SIZE = 5;
+
 const {
   ViewKit,
   LifeOSUICore,
@@ -115,38 +117,47 @@ function renderUpcomingBillsModule(container: HTMLElement, context: { app: App }
     ViewKit.renderEmptyState(body, "近期无待办账单", "当前钱包没有未来账单或还款提醒。");
     return;
   }
-  const list = body.createDiv({ cls: "atom-bill-list" });
-  for (const bill of sortWalletBillsByDate(bills)) {
-    const amount = Number(bill.value ?? 0);
-    const row = list.createDiv({ cls: "atom-bill-row" });
-    if (bill.sourcePath) {
-      ViewKit.bindSourceOpen(context.app, row, {
-        sourcePath: bill.sourcePath,
-        line: bill.line
-      });
-    }
-    row.createDiv({ cls: "atom-bill-date", text: formatShortDate(bill.date) });
-    const main = row.createDiv({ cls: "atom-bill-main" });
-    renderBillTitle(main, context, bill);
-    main.createDiv({ cls: "atom-bill-meta", text: [bill.type, bill.date].filter(Boolean).join(" · ") });
-    row.createDiv({
-      cls: `atom-bill-amount ${amount >= 0 ? "is-income" : "is-expense"}`,
-      text: formatMoney(amount)
-    });
-    if (bill.sourcePath) {
-      const source = row.createDiv({ cls: "atom-bill-source" });
-      ViewKit.renderSourceRef(context.app, source, {
-        sourcePath: bill.sourcePath,
-        line: bill.line,
-        occurredAt: dateToTime(bill.date)
-      });
-    }
-  }
+  body.addClass("atom-uicore-bounded-list");
+  ViewKit.renderProgressiveList(body, {
+    items: sortWalletBillsByDate(bills),
+    pageSize: WALLET_PROFILE_BILL_PAGE_SIZE,
+    label: "账单",
+    autoLoad: true,
+    listClass: "atom-bill-list",
+    renderItem: (list, bill) => renderWalletBillRow(list, context, bill)
+  });
 }
 
 function renderBillTitle(container: HTMLElement, context: { app: App }, bill: WalletBill): void {
   const title = container.createDiv({ cls: "atom-bill-title" });
   ViewKit.renderDisplayParts(context.app, title, bill.displayParts ?? [], String(bill.displayText ?? bill.description ?? "未命名账单"));
+}
+
+function renderWalletBillRow(container: HTMLElement, context: { app: App }, bill: WalletBill): void {
+  const amount = Number(bill.value ?? 0);
+  const row = container.createDiv({ cls: "atom-bill-row" });
+  if (bill.sourcePath) {
+    ViewKit.bindSourceOpen(context.app, row, {
+      sourcePath: bill.sourcePath,
+      line: bill.line
+    });
+  }
+  row.createDiv({ cls: "atom-bill-date", text: formatShortDate(bill.date) });
+  const main = row.createDiv({ cls: "atom-bill-main" });
+  renderBillTitle(main, context, bill);
+  main.createDiv({ cls: "atom-bill-meta", text: [bill.type, bill.date].filter(Boolean).join(" · ") });
+  row.createDiv({
+    cls: `atom-bill-amount ${amount >= 0 ? "is-income" : "is-expense"}`,
+    text: formatMoney(amount)
+  });
+  if (bill.sourcePath) {
+    const source = row.createDiv({ cls: "atom-bill-source" });
+    ViewKit.renderSourceRef(context.app, source, {
+      sourcePath: bill.sourcePath,
+      line: bill.line,
+      occurredAt: dateToTime(bill.date)
+    });
+  }
 }
 
 function sortWalletBillsByDate(bills: WalletBill[]): WalletBill[] {

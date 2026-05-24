@@ -122,6 +122,7 @@ export interface ProgressiveListOptions<T> {
   items: T[];
   pageSize?: number;
   label?: string;
+  autoLoad?: boolean;
   list?: HTMLElement;
   footerHost?: HTMLElement;
   listClass?: string;
@@ -654,9 +655,13 @@ export class ViewKit {
     }
 
     const footerContainer = options.footerHost ?? container;
-    const footer = rows.length > pageSize ? footerContainer.createDiv({ cls: "atom-progressive-footer" }) : null;
+    const footer = rows.length > pageSize ? footerContainer.createDiv({ cls: `atom-progressive-footer${options.autoLoad ? " is-auto" : ""}` }) : null;
     const status = footer?.createDiv({ cls: "atom-progressive-status" });
-    const button = footer?.createEl("button", { cls: "atom-progressive-button", text: "加载更多" });
+    const sentinel = options.autoLoad ? footer?.createDiv({ cls: "atom-progressive-sentinel" }) : null;
+    const supportsAutoLoad = options.autoLoad && typeof IntersectionObserver !== "undefined";
+    const button = footer && (!options.autoLoad || !supportsAutoLoad)
+      ? footer.createEl("button", { cls: "atom-progressive-button", text: "加载更多" })
+      : null;
 
     const renderNext = () => {
       const next = rows.slice(rendered, rendered + pageSize);
@@ -664,10 +669,18 @@ export class ViewKit {
       rendered += next.length;
       if (status) status.textContent = `${options.label ?? "列表"} ${Math.min(rendered, rows.length)} / ${rows.length}`;
       if (button && rendered >= rows.length) button.style.display = "none";
+      if (sentinel && rendered >= rows.length) sentinel.remove();
     };
 
     button?.addEventListener("click", renderNext);
     renderNext();
+    if (sentinel && supportsAutoLoad) {
+      const observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting) && rendered < rows.length) renderNext();
+        if (rendered >= rows.length) observer.disconnect();
+      }, { root: container, rootMargin: "0px 0px 160px 0px" });
+      observer.observe(sentinel);
+    }
     return { renderNext, shown: () => rendered, total: rows.length };
   }
 

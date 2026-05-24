@@ -79,8 +79,9 @@ DOM 渲染 / atom-view 代码块
 2. 当前运行时只暴露 atom 命名入口，不再规划 LifeOS 兼容命名矩阵。
 3. M15.11 beta readiness audit 已完成，继续按 beta 线做 Obsidian 手工验收和缺口治理。
 4. M16.1 文档事实收口已完成；M16.2 parser/type safety baseline 已完成到 `1.2.0-alpha.1`。
-5. 下一步按 M16.3 推进 UICore / ViewKit 收敛二阶段；后续用户可见 runtime、UI、script API 或 app contract 变更从 `1.2.0-alpha.2` 继续递增。
-6. 任何 v1.0 final 操作必须先获得明确人工授权。
+5. M16.3 UICore view spec 测试基线已补齐；继续推进 UICore / ViewKit 收敛二阶段的实际 UI/runtime 迁移。
+6. 后续用户可见 runtime、UI、script API 或 app contract 变更从 `1.2.0-alpha.2` 继续递增；测试/文档-only 切片不提升运行时版本。
+7. 任何 v1.0 final 操作必须先获得明确人工授权。
 ```
 
 ## 已完成状态摘要

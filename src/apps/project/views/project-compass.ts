@@ -121,7 +121,7 @@ export function registerProjectCompassView(
               // 自动提取所有唯一的标签用于下拉筛选
               const uniqueTags = new Set<string>();
               items.forEach(i => {
-                const t = String(i.tags ?? "").trim();
+                const t = String(i.projectTag ?? "").trim();
                 if (t) uniqueTags.add(t);
               });
               
@@ -165,7 +165,7 @@ export function registerProjectCompassView(
                 let filtered = items.filter((item) => {
                   const status = String(item.status ?? "").trim();
                   const name = String(item.name ?? "").toLowerCase();
-                  const tags = String(item.tags ?? "").toLowerCase();
+                  const tags = String(item.projectTag ?? "").toLowerCase();
                   
                   if (boxState.search && !name.includes(boxState.search.toLowerCase())) return false;
                   
@@ -253,7 +253,7 @@ export function registerProjectCompassView(
                     }
 
                     // 标签徽章渲染
-                    const tagLabel = String(item.tags ?? "").trim();
+                    const tagLabel = String(item.projectTag ?? "").trim();
                     if (tagLabel) {
                       titleRow.createDiv({
                         cls: "atom-rank-tag-badge",

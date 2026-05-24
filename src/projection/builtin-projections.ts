@@ -181,6 +181,18 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
   const todayStart = startOfDay(new Date()).getTime();
   const futureBillCount = repaymentBills.filter((bill) => Date.parse(String(bill.date)) >= todayStart).length;
 
+  const rawTags = config["项目标签"] ?? config["标签"] ?? config.projectTag ?? config.classification ?? config.label ?? config.tags ?? config.tag;
+  let customTag = "";
+  if (Array.isArray(rawTags)) {
+    const filtered = rawTags.map(t => String(t).trim()).filter(t => !["项目", "project", "人物", "person", "任务", "task"].includes(t));
+    customTag = filtered[0] ?? "";
+  } else if (rawTags) {
+    const text = String(rawTags).trim();
+    if (!["项目", "project", "人物", "person", "任务", "task"].includes(text)) {
+      customTag = text;
+    }
+  }
+
   return {
     projectionId: projectionId(namespace, object.objectId),
     namespace,
@@ -214,7 +226,7 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
       pageFieldFacets: objectFieldFacets(object, config),
       expectedEffort: Number(config["期望努力值"] ?? config.expectedEffort ?? config["努力值"] ?? 0),
       expectedCost: Number(config["期望投入值"] ?? config.expectedCost ?? config["期望投入"] ?? 0),
-      tags: String(config["标签"] ?? config.tag ?? config.tags ?? ""),
+      projectTag: customTag,
       lastActivityAt: Math.max(0, ...atoms.map((atom) => atom.occurredAt ?? 0))
     },
     dependencies: [object.sourcePath, ...atoms.map((atom) => atom.sourcePath)],

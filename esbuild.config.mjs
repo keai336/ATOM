@@ -14,7 +14,7 @@ const context = await esbuild.context({
   absWorkingDir: root,
   entryPoints: ["src/main.ts"],
   bundle: true,
-  external: ["obsidian", "electron", "@codemirror/*", "chart.js", "chart.js/auto", ...builtins],
+  external: ["obsidian", "electron", "@codemirror/*", ...builtins],
   format: "cjs",
   target: "es2022",
   logLevel: "info",

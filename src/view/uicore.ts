@@ -1,9 +1,25 @@
 import type { App } from "obsidian";
 import type { LifeOSConsumers } from "../consumer/consumers";
-import type { AtomRecord, DisplayPart } from "../types";
+import type { AtomRecord, DisplayPart, LifeOSDataset } from "../types";
 import { ChartAdapter, colorWithAlpha } from "./chart-adapter";
 import type { FilterableItem } from "./filter-bar";
-import { type FilterSortOption, type TableColumn, ViewKit } from "./view-kit";
+import {
+  type FilterSortOption,
+  type TableColumn,
+  ViewKit,
+  type DataTableOptions,
+  type RankListOptions,
+  type HorizontalBarSummaryOptions,
+  type DebugPanelOptions,
+  type TransactionListOptions,
+  type RecordListOptions,
+  type ProgressiveListOptions,
+  type ProgressiveListHandle,
+  type RankListRow,
+  type HorizontalBarSummaryRow,
+  formatMoney,
+  formatSignedNumber
+} from "./view-kit";
 
 export interface FacetPolicy {
   search?: boolean;
@@ -374,26 +390,310 @@ export class LifeOSUICore {
     }
   }
 
-  static renderTimeline<T>(container: HTMLElement, spec: TimelineSpec<T>): void {
+  static renderTimeline(app: App, container: HTMLElement, atoms: AtomRecord[], pageSize?: number): void;
+  static renderTimeline<T>(container: HTMLElement, spec: TimelineSpec<T>): void;
+  static renderTimeline<T>(
+    appOrContainer: App | HTMLElement,
+    containerOrSpec: HTMLElement | TimelineSpec<T>,
+    atoms?: AtomRecord[],
+    pageSize?: number
+  ): void {
+    const isObsidianApp = (val: any): val is App => val && typeof val === "object" && "workspace" in val;
+    if (isObsidianApp(appOrContainer)) {
+      const app = appOrContainer;
+      const container = containerOrSpec as HTMLElement;
+      const ordered = sortAtomsByRecent(atoms || []);
+      const timeline = container.createDiv({ cls: "atom-timeline" });
+      ViewKit.renderProgressiveList(container, {
+        items: ordered,
+        pageSize: pageSize ?? 50,
+        label: "时间线",
+        list: timeline,
+        autoLoad: true,
+        emptyText: "暂无事件",
+        emptyDetail: "当前筛选条件下没有可展示的事件。",
+        renderItem: (list, atom) => {
+          const item = list.createDiv({ cls: "atom-timeline-item" });
+          ViewKit.bindSourceOpen(app, item, atom);
+          item.createDiv({ cls: "atom-timeline-date", text: atom.occurredAt ? formatShortDate(atom.occurredAt) : pathShortDate(atom.sourcePath) });
+          const text = item.createDiv({ cls: "atom-timeline-text" });
+          ViewKit.renderDisplayParts(app, text, atom.displayParts, atom.displayText);
+          const evidence = item.createDiv({ cls: "atom-timeline-evidence" });
+          ViewKit.renderSourceRef(app, evidence, atom);
+        }
+      });
+    } else {
+      const container = appOrContainer as HTMLElement;
+      const spec = containerOrSpec as TimelineSpec<T>;
+      const body = ViewKit.renderModuleShell(container, {
+        title: spec.title,
+        count: spec.count ?? spec.items.length,
+        detail: spec.detail,
+        actionLabel: spec.actionLabel,
+        onAction: spec.onAction
+      });
+      addClasses(body, "atom-uicore-timeline", "atom-uicore-bounded-list", spec.className);
+      const timeline = body.createDiv({ cls: spec.listClass ?? "atom-timeline" });
+      ViewKit.renderProgressiveList(body, {
+        items: spec.items,
+        pageSize: spec.pageSize ?? 50,
+        label: spec.title,
+        list: timeline,
+        autoLoad: true,
+        emptyText: spec.emptyTitle ?? "暂无事件",
+        emptyDetail: spec.emptyDetail ?? "当前筛选条件下没有可展示的事件。",
+        renderItem: (list, item) => renderTimelineItem(list, spec.app, spec.item(item))
+      });
+    }
+  }
+
+  static renderDataTable<T extends Record<string, unknown> = Record<string, unknown>>(
+    container: HTMLElement,
+    dataset: LifeOSDataset<T>,
+    columns: Array<string | TableColumn>,
+    options: DataTableOptions<T> = {}
+  ): void {
+    if (!dataset.items.length) {
+      ViewKit.renderEmptyState(container, "暂无数据", "请先执行 atom: rebuild index，或检查页面 Frontmatter supertag 与记录链接。");
+      return;
+    }
+    const normalized = columns.map((column) => typeof column === "string" ? { key: column, label: column } : column);
+    const table = container.createEl("table", { cls: "atom-table" });
+    const head = table.createEl("thead").createEl("tr");
+    for (const column of normalized) head.createEl("th", { text: column.label });
+    const body = table.createEl("tbody");
+    for (const item of dataset.items) {
+      const row = body.createEl("tr");
+      const source = options.source?.(item);
+      if (options.app && source?.sourcePath) {
+        ViewKit.bindSourceOpen(options.app, row, source);
+      }
+      for (const column of normalized) {
+        const value = column.format ? column.format(item[column.key], item) : String(item[column.key] ?? "");
+        const cell = row.createEl("td", { cls: column.numeric ? "atom-number" : undefined });
+        if (options.app && source?.sourcePath && isPrimaryLinkColumn(column.key)) {
+          const target = source.sourcePath;
+          const link = cell.createEl("a", {
+            cls: "internal-link atom-table-link",
+            text: value,
+            attr: { "data-href": target, href: target }
+          });
+          link.addEventListener("click", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            void options.app?.workspace.openLinkText(target, target, false, { eState: { line: source.line } });
+          });
+        } else {
+          cell.textContent = value;
+        }
+      }
+    }
+  }
+
+  static renderObjectCards(container: HTMLElement, items: Record<string, unknown>[], options: {
+    titleKey?: string;
+    subtitle?: (item: Record<string, unknown>) => string;
+    stats?: Array<{ key: string; label: string; format?: (value: unknown, item: Record<string, unknown>) => string }>;
+  } = {}): void {
+    if (!items.length) {
+      ViewKit.renderEmptyState(container, "暂无对象", "索引里还没有可展示的对象。");
+      return;
+    }
+    const grid = container.createDiv({ cls: "atom-card-grid" });
+    for (const item of items) {
+      const card = grid.createDiv({ cls: "atom-object-card" });
+      card.createDiv({ cls: "atom-object-title", text: String(item[options.titleKey ?? "name"] ?? "未命名") });
+      const subtitle = options.subtitle?.(item);
+      if (subtitle) card.createDiv({ cls: "atom-object-subtitle", text: subtitle });
+      if (options.stats?.length) {
+        const stats = card.createDiv({ cls: "atom-object-stats" });
+        for (const stat of options.stats) {
+          const statNode = stats.createDiv({ cls: "atom-object-stat" });
+          statNode.createDiv({ cls: "atom-object-stat-value", text: stat.format ? stat.format(item[stat.key], item) : String(item[stat.key] ?? "") });
+          statNode.createDiv({ cls: "atom-object-stat-label", text: stat.label });
+        }
+      }
+    }
+  }
+
+  static renderRankList(container: HTMLElement, options: RankListOptions): void {
+    const rows = Array.isArray(options.rows) ? options.rows : [];
+    if (!rows.length) {
+      ViewKit.renderEmptyState(container, options.emptyText ?? "暂无排行", "当前数据集中没有可排行的记录。");
+      return;
+    }
+    const list = container.createDiv({ cls: "atom-rank-list" });
+    const maxAbsValue = Math.max(1, ...rows.map((row) => Math.abs(rankValue(row))));
+    rows.forEach((row, index) => {
+      const target = row.target ?? row.path ?? "";
+      const label = row.label ?? row.name ?? (target || "未命名");
+      const value = rankValue(row);
+      const item = list.createDiv({ cls: "atom-rank-row" });
+      item.createDiv({ cls: "atom-rank-index", text: String(index + 1) });
+      const main = item.createDiv({ cls: "atom-rank-main" });
+      if (target) {
+        const link = main.createEl("a", {
+          cls: "internal-link atom-rank-name",
+          text: label,
+          attr: { "data-href": target, href: target }
+        });
+        link.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          void options.app?.workspace.openLinkText(target, target, false);
+        });
+      } else {
+        main.createDiv({ cls: "atom-rank-name", text: label });
+      }
+      main.createDiv({ cls: "atom-rank-meta", text: options.formatMeta?.(row) ?? defaultRankMeta(row) });
+      const track = main.createDiv({
+        cls: "atom-microbar-track atom-rank-bar",
+        attr: { "aria-label": `${label} ${options.formatValue?.(value, row) ?? defaultRankValue(row)}` }
+      });
+      const fill = track.createDiv({ cls: `atom-microbar-fill ${microbarClassName({ label, value })}`.trim() });
+      fill.style.width = `${Math.max(3, Math.min(100, Math.round(Math.abs(value) / maxAbsValue * 100)))}%`;
+      fill.setAttribute("data-value", String(value));
+      const side = item.createDiv({ cls: "atom-rank-side" });
+      side.createDiv({ cls: "atom-rank-value", text: options.formatValue?.(value, row) ?? defaultRankValue(row) });
+      const evidence = options.showEvidence === true
+        ? (row.evidence ?? []).slice(0, Math.max(1, options.maxEvidence ?? 2))
+        : [];
+      if (evidence.length && options.app) {
+        const evidenceHost = side.createDiv({ cls: "atom-rank-evidence" });
+        for (const evidenceItem of evidence) {
+          ViewKit.renderSourceRef(options.app, evidenceHost, typeof evidenceItem === "string" ? { sourcePath: evidenceItem } : evidenceItem);
+        }
+      }
+    });
+  }
+
+  static renderHorizontalBarSummary(container: HTMLElement, options: HorizontalBarSummaryOptions): void {
+    const rows = (Array.isArray(options.rows) ? options.rows : [])
+      .filter((row) => Number.isFinite(row.value))
+      .slice(0, options.maxRows ?? 12);
+    if (!rows.length) {
+      ViewKit.renderEmptyState(container, options.emptyText ?? "暂无分布数据", options.emptyDetail ?? "当前集合没有可绘制的统计数据。");
+      return;
+    }
+
+    const summary = container.createDiv({ cls: `atom-horizontal-bar-summary ${options.className ?? ""}`.trim() });
+    for (const row of rows) {
+      const item = summary.createDiv({ cls: `atom-horizontal-bar-row ${row.className ?? ""}`.trim() });
+      item.createDiv({ cls: "atom-horizontal-bar-label", text: row.label });
+      if (row.meta) item.createDiv({ cls: "atom-horizontal-bar-meta", text: row.meta });
+      item.createDiv({ cls: "atom-horizontal-bar-value", text: options.valueLabel?.(row.value, row) ?? formatSignedNumber(row.value) });
+      const track = item.createDiv({
+        cls: "atom-microbar-track",
+        attr: { "aria-label": `${row.label} ${options.valueLabel?.(row.value, row) ?? formatSignedNumber(row.value)}` }
+      });
+      const fill = track.createDiv({ cls: `atom-microbar-fill ${microbarClassName(row)}`.trim() });
+      fill.style.width = `${horizontalBarPercent(row.value, rows)}%`;
+      fill.setAttribute("data-value", String(row.value));
+    }
+  }
+
+  static renderDebugPanel(container: HTMLElement, options: DebugPanelOptions = {}): void {
+    const rows = options.rows?.length ? [...options.rows] : defaultDebugRows(options.dataset, options.interaction);
     const body = ViewKit.renderModuleShell(container, {
-      title: spec.title,
-      count: spec.count ?? spec.items.length,
-      detail: spec.detail,
-      actionLabel: spec.actionLabel,
-      onAction: spec.onAction
+      title: options.title ?? "Debug",
+      count: rows.length,
+      detail: "诊断信息"
     });
-    addClasses(body, "atom-uicore-timeline", "atom-uicore-bounded-list", spec.className);
-    const timeline = body.createDiv({ cls: spec.listClass ?? "atom-timeline" });
-    ViewKit.renderProgressiveList(body, {
-      items: spec.items,
-      pageSize: spec.pageSize ?? 50,
-      label: spec.title,
-      list: timeline,
-      autoLoad: true,
-      emptyText: spec.emptyTitle ?? "暂无事件",
-      emptyDetail: spec.emptyDetail ?? "当前筛选条件下没有可展示的事件。",
-      renderItem: (list, item) => renderTimelineItem(list, spec.app, spec.item(item))
+    body.addClass("atom-debug-body");
+    for (const [key, value] of rows) {
+      const row = body.createDiv({ cls: "atom-debug-row" });
+      row.createDiv({ cls: "atom-debug-key", text: String(key) });
+      row.createDiv({ cls: "atom-debug-value", text: sanitizeDebugValue(formatDebugValue(value)) });
+    }
+  }
+
+  static renderTransactionList(
+    app: App,
+    container: HTMLElement,
+    atoms: AtomRecord[],
+    pageSize = 50,
+    options: TransactionListOptions = {}
+  ): void {
+    const ordered = sortAtomsByRecent(atoms);
+    LifeOSUICore.renderRecordList(container, {
+      app,
+      items: ordered,
+      pageSize,
+      label: "交易",
+      emptyTitle: "暂无交易",
+      emptyDetail: "当前对象还没有关联到账单原子。",
+      displayParts: (atom) => atom.displayParts,
+      displayText: (atom) => atom.displayText,
+      date: (atom) => atom.occurredAt ? formatDate(atom.occurredAt) : pathDate(atom.sourcePath),
+      tags: (atom) => options.showTags === false ? [] : transactionDisplayTags(atom, options),
+      amount: (atom) => Number(atom.value.amount ?? 0),
+      source: (atom) => atom
     });
+  }
+
+  static renderProgressiveRows<T>(
+    container: HTMLElement,
+    rows: T[],
+    renderRow: (row: T) => void,
+    options: { pageSize?: number; label?: string } = {}
+  ): void {
+    const pageSize = Math.max(1, Number(options.pageSize ?? 50) || 50);
+    let rendered = 0;
+    const footer = rows.length > pageSize ? container.createDiv({ cls: "atom-progressive-footer" }) : null;
+    const status = footer?.createDiv({ cls: "atom-progressive-status" });
+    const button = footer?.createEl("button", { cls: "atom-progressive-button", text: "加载更多" });
+
+    const renderNext = () => {
+      const next = rows.slice(rendered, rendered + pageSize);
+      for (const row of next) renderRow(row);
+      rendered += next.length;
+      if (status) status.textContent = `${options.label ?? "列表"} ${Math.min(rendered, rows.length)} / ${rows.length}`;
+      if (button && rendered >= rows.length) button.style.display = "none";
+    };
+
+    button?.addEventListener("click", renderNext);
+    renderNext();
+  }
+
+  static renderProgressiveList<T>(container: HTMLElement, options: ProgressiveListOptions<T>): ProgressiveListHandle {
+    const rows = Array.isArray(options.items) ? options.items : [];
+    const pageSize = Math.max(1, Number(options.pageSize ?? 50) || 50);
+    const list = options.list ?? container.createDiv({ cls: options.listClass ?? "atom-progressive-list" });
+    let rendered = 0;
+
+    if (!rows.length) {
+      ViewKit.renderEmptyState(list, options.emptyText ?? "暂无记录", options.emptyDetail ?? "当前列表没有可展示的记录。");
+      return { renderNext: () => undefined, shown: () => 0, total: 0 };
+    }
+
+    const footerContainer = options.footerHost ?? container;
+    const footer = rows.length > pageSize ? footerContainer.createDiv({ cls: `atom-progressive-footer${options.autoLoad ? " is-auto" : ""}` }) : null;
+    const status = footer?.createDiv({ cls: "atom-progressive-status" });
+    const sentinel = options.autoLoad ? footer?.createDiv({ cls: "atom-progressive-sentinel" }) : null;
+    const supportsAutoLoad = options.autoLoad && typeof IntersectionObserver !== "undefined";
+    const button = footer && (!options.autoLoad || !supportsAutoLoad)
+      ? footer.createEl("button", { cls: "atom-progressive-button", text: "加载更多" })
+      : null;
+
+    const renderNext = () => {
+      const next = rows.slice(rendered, rendered + pageSize);
+      next.forEach((row, offset) => options.renderItem(list, row, rendered + offset));
+      rendered += next.length;
+      if (status) status.textContent = `${options.label ?? "列表"} ${Math.min(rendered, rows.length)} / ${rows.length}`;
+      if (button && rendered >= rows.length) button.style.display = "none";
+      if (sentinel && rendered >= rows.length) sentinel.remove();
+    };
+
+    button?.addEventListener("click", renderNext);
+    renderNext();
+    if (sentinel && supportsAutoLoad) {
+      const observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting) && rendered < rows.length) renderNext();
+        if (rendered >= rows.length) observer.disconnect();
+      }, { root: container, rootMargin: "0px 0px 160px 0px" });
+      observer.observe(sentinel);
+    }
+    return { renderNext, shown: () => rendered, total: rows.length };
   }
 
   static renderListView<T>(container: HTMLElement, spec: ListViewSpec<T>): void {
@@ -419,21 +719,97 @@ export class LifeOSUICore {
     });
   }
 
-  static renderRecordList<T>(container: HTMLElement, spec: RecordListSpec<T>): void {
-    LifeOSUICore.renderBoundedList(container, {
-      title: spec.title,
-      items: spec.items,
-      count: spec.count,
-      detail: spec.detail,
-      className: spec.className,
-      listClass: ["atom-record-list", "atom-transaction-list", spec.listClass].filter(Boolean).join(" "),
-      pageSize: spec.pageSize ?? 50,
-      emptyTitle: spec.emptyTitle ?? "暂无记录",
-      emptyDetail: spec.emptyDetail ?? "当前没有可显示的记录。",
-      actionLabel: spec.actionLabel,
-      onAction: spec.onAction,
-      renderItem: (list, item) => renderRecordListItem(list, spec, item)
-    });
+  static renderRecordList<T>(container: HTMLElement, options: RecordListOptions<T>): void;
+  static renderRecordList<T>(container: HTMLElement, spec: RecordListSpec<T>): void;
+  static renderRecordList<T>(
+    container: HTMLElement,
+    optionsOrSpec: RecordListOptions<T> | RecordListSpec<T>
+  ): void {
+    if (typeof (optionsOrSpec as any).title === "string") {
+      const spec = optionsOrSpec as RecordListSpec<T>;
+      LifeOSUICore.renderBoundedList(container, {
+        title: spec.title,
+        items: spec.items,
+        count: spec.count,
+        detail: spec.detail,
+        className: spec.className,
+        listClass: ["atom-record-list", "atom-transaction-list", spec.listClass].filter(Boolean).join(" "),
+        pageSize: spec.pageSize ?? 50,
+        emptyTitle: spec.emptyTitle ?? "暂无记录",
+        emptyDetail: spec.emptyDetail ?? "当前没有可显示的记录。",
+        actionLabel: spec.actionLabel,
+        onAction: spec.onAction,
+        renderItem: (list, item) => renderRecordListItem(list, spec, item)
+      });
+    } else {
+      const options = optionsOrSpec as RecordListOptions<T>;
+      const items = Array.isArray(options.items) ? options.items : [];
+      if (!items.length) {
+        ViewKit.renderEmptyState(container, options.emptyTitle ?? "暂无记录", options.emptyDetail ?? "当前没有可显示的记录。");
+        return;
+      }
+      const list = container.createDiv({
+        cls: ["atom-record-list", "atom-transaction-list", options.listClass].filter(Boolean).join(" ")
+      });
+      ViewKit.renderProgressiveList(container, {
+        items,
+        pageSize: options.pageSize ?? 50,
+        label: options.label ?? "记录",
+        list,
+        autoLoad: true,
+        renderItem: (target, item) => {
+          const amount = options.amount?.(item);
+          const amountClass = amount === undefined
+            ? ""
+            : options.amountClass?.(amount, item) ?? (amount > 0 ? "is-income" : amount < 0 ? "is-expense" : "");
+          const row = target.createDiv({
+            cls: ["atom-record-row", "atom-transaction-row", amountClass].filter(Boolean).join(" ")
+          });
+          const source = options.source?.(item);
+          if (options.app && source?.sourcePath) ViewKit.bindSourceOpen(options.app, row, source);
+          const main = row.createDiv({ cls: "atom-record-main atom-transaction-main" });
+          const text = main.createDiv({ cls: "atom-record-text atom-transaction-text" });
+          ViewKit.renderDisplayParts(options.app ?? null, text, options.displayParts?.(item) ?? [], options.displayText(item));
+          const meta = main.createDiv({ cls: "atom-record-meta atom-transaction-meta" });
+          const date = options.date?.(item);
+          if (date) meta.createEl("span", { cls: "atom-record-date atom-transaction-date", text: date });
+          const tags = [...new Set((options.tags?.(item) ?? []).map((tag) => String(tag).replace(/^#/, "").trim()).filter(Boolean))];
+          if (tags.length) {
+            const tagHost = meta.createDiv({ cls: "atom-record-tags atom-transaction-tags" });
+            for (const tag of tags) LifeOSUICore.renderRecordTag(tagHost, tag, options.app);
+          }
+          if (options.app && source) ViewKit.renderSourceRef(options.app, meta, source);
+          if (amount !== undefined) {
+            row.createDiv({
+              cls: "atom-record-amount atom-transaction-amount",
+              text: options.amountLabel?.(amount, item) ?? formatMoney(amount)
+            });
+          }
+        }
+      });
+    }
+  }
+
+  private static renderRecordTag(container: HTMLElement, tag: string, app?: App): void {
+    const parsed = parseWikiTag(tag);
+    if (parsed && app) {
+      const link = container.createEl("a", {
+        cls: "internal-link atom-record-tag atom-transaction-tag",
+        text: parsed.label,
+        attr: {
+          href: parsed.target,
+          "data-href": parsed.target,
+          title: parsed.target
+        }
+      });
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        void app.workspace.openLinkText(parsed.target, parsed.target, false);
+      });
+      return;
+    }
+    container.createEl("span", { cls: "atom-record-tag atom-transaction-tag", text: parsed?.label ?? tag });
   }
 
   static renderBoundedList<T>(container: HTMLElement, spec: {
@@ -1605,4 +1981,134 @@ function lineGradientFill(color: string): string | ((context: { chart?: { ctx?: 
 function shortAxisDate(value: string): string {
   const match = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
   return match ? `${match[2]}-${match[3]}` : value;
+}
+
+function rankValue(row: RankListRow): number {
+  return Number(row.value ?? row.count ?? row.money ?? row.time ?? 0) || 0;
+}
+
+function defaultRankMeta(row: RankListRow): string {
+  if (row.meta) return row.meta;
+  const parts = [];
+  if (row.count !== undefined) parts.push(`${row.count} 次`);
+  if (row.money !== undefined) parts.push(formatMoney(row.money));
+  if (row.time !== undefined) parts.push(`${formatSignedNumber(row.time)}h`);
+  return parts.join(" · ");
+}
+
+function defaultRankValue(row: RankListRow): string {
+  if (row.money !== undefined) return formatMoney(row.money);
+  if (row.time !== undefined) return formatSignedNumber(row.time);
+  return formatSignedNumber(rankValue(row));
+}
+
+function microbarClassName(row: HorizontalBarSummaryRow): string {
+  const marker = `${row.className ?? ""} ${row.label}`.toLowerCase();
+  if (marker.includes("done") || marker.includes("is-done") || marker.includes("positive")) return "is-positive";
+  if (marker.includes("paused") || marker.includes("warning")) return "is-warning";
+  if (marker.includes("planned") || marker.includes("muted")) return "is-muted";
+  if (row.value < 0) return "is-negative";
+  return "is-active";
+}
+
+function horizontalBarPercent(value: number, rows: HorizontalBarSummaryRow[]): number {
+  const max = Math.max(1, ...rows.map((row) => Math.abs(row.value)));
+  return Math.max(3, Math.min(100, Math.round(Math.abs(value) / max * 100)));
+}
+
+function defaultDebugRows(dataset?: DebugPanelOptions["dataset"], interaction?: unknown): Array<[string, unknown]> {
+  const rows: Array<[string, unknown]> = [];
+  if (dataset) {
+    rows.push(["kind", dataset.kind ?? ""]);
+    rows.push(["source", dataset.source ?? ""]);
+    rows.push(["items", Array.isArray(dataset.items) ? dataset.items.length : 0]);
+    rows.push(["metrics", dataset.metrics ?? {}]);
+    rows.push(["warnings", Array.isArray(dataset.warnings) ? dataset.warnings.length : 0]);
+    rows.push(["errors", Array.isArray(dataset.errors) ? dataset.errors.length : 0]);
+  }
+  if (interaction !== undefined) rows.push(["interaction", interaction]);
+  return rows.length ? rows : [["status", "no debug rows"]];
+}
+
+function formatDebugValue(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (value === undefined) return "";
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function sanitizeDebugValue(value: string): string {
+  return value
+    .replace(/[A-Za-z]:[\\/][^\n\r\t"]+/g, "本地路径")
+    .replace(/\\\\[^\\/\s"]+\\[^\n\r\t"]+/g, "本地路径");
+}
+
+function formatDate(value: number): string {
+  const date = new Date(value);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function formatShortDate(value: number): string {
+  const date = new Date(value);
+  return `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function formatDateWithWeek(value: number): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const week = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][date.getDay()];
+  return `${formatDate(value)} ${week}`;
+}
+
+function pathDate(path: string): string {
+  return path.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? path.split("/").pop()?.replace(/\.md$/i, "") ?? path;
+}
+
+function pathShortDate(path: string): string {
+  const full = path.match(/\d{4}-\d{2}-\d{2}/)?.[0];
+  return full ? full.slice(5) : pathDate(path);
+}
+
+function sortAtomsByRecent(atoms: AtomRecord[]): AtomRecord[] {
+  return [...atoms].sort((left, right) => atomTime(right) - atomTime(left) || Number(right.line ?? 0) - Number(left.line ?? 0));
+}
+
+function atomTime(atom: AtomRecord): number {
+  const direct = Number(atom.occurredAt ?? 0);
+  if (Number.isFinite(direct) && direct > 0) return direct;
+  const fromPath = Date.parse(pathDate(atom.sourcePath));
+  return Number.isFinite(fromPath) ? fromPath : 0;
+}
+
+function isDiaryPath(path: string): boolean {
+  const normalized = path.replace(/\\/g, "/").toLowerCase();
+  return /(^|\/)(\d+\s*)?(日记|daily|diary|journal)(\/|$)/i.test(normalized)
+    || /\d{4}-\d{2}-\d{2}/.test(normalized);
+}
+
+function atomFacetList(atom: AtomRecord, key: "tags" | "links"): string[] {
+  const value = (atom as AtomRecord & Record<string, unknown>)[key];
+  return Array.isArray(value)
+    ? value.map((item) => String(item ?? "")).filter(Boolean)
+    : [];
+}
+
+function transactionDisplayTags(atom: AtomRecord, options: TransactionListOptions): string[] {
+  const baseTags = options.displayTags?.(atom) ?? atomFacetList(atom, "tags");
+  const amount = Number(atom.value?.amount ?? (atom as AtomRecord & { amount?: unknown }).amount ?? 0);
+  const direction = amount > 0 ? "收入" : amount < 0 ? "支出" : "";
+  const wallet = String((atom as AtomRecord & { wallet?: unknown }).wallet ?? "").trim();
+  const walletPath = String((atom as AtomRecord & { walletPath?: unknown }).walletPath ?? "").trim();
+  const walletTag = wallet && walletPath ? `[[${walletPath}|${wallet}]]` : wallet;
+  const tags = [direction, ...baseTags, walletTag]
+    .map((tag) => tag.replace(/^#/, "").trim())
+    .filter((tag) => tag && tag !== "转账");
+  return [...new Set(tags)];
+}
+
+function isPrimaryLinkColumn(key: string): boolean {
+  return ["name", "title", "displayText", "description", "cleanText", "text", "wallet", "task", "project", "person", "method"].includes(key);
 }

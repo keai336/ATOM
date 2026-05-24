@@ -94,8 +94,11 @@ export function registerProjectCompassView(
               const boxState = {
                 status: "all",
                 dimension: "amount",
+                tagFilter: "all",
                 search: ""
               };
+              
+              const isArchived = (status: string) => /归档|archived|archive/i.test(status);
               
               const shell = host.createDiv({ cls: "atom-module atom-uicore-layout-module" });
               const header = shell.createDiv({ cls: "atom-module-header" });
@@ -105,16 +108,56 @@ export function registerProjectCompassView(
               
               const controls = shell.createDiv({ cls: "atom-project-compass-controls" });
               const tabContainer = controls.createDiv({ cls: "atom-project-compass-tabs" });
-              const dimContainer = controls.createDiv({ cls: "atom-project-compass-dims" });
               
-              const searchInputHost = controls.createDiv({ cls: "atom-project-compass-search-wrap" });
-              const searchInput = searchInputHost.createEl("input", {
+              const searchRow = controls.createDiv({ cls: "atom-project-compass-search-row", attr: { style: "display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;" } });
+              const searchInput = searchRow.createEl("input", {
                 cls: "atom-project-compass-search",
                 type: "search",
                 placeholder: "搜索项目名称..."
               }) as HTMLInputElement;
+              searchInput.style.flex = "1";
+              searchInput.style.minWidth = "180px";
+
+              // 自动提取所有唯一的标签用于下拉筛选
+              const uniqueTags = new Set<string>();
+              items.forEach(i => {
+                const t = String(i.tags ?? "").trim();
+                if (t) uniqueTags.add(t);
+              });
+              
+              const tagSelect = searchRow.createEl("select", {
+                cls: "atom-project-compass-tag-select"
+              }) as HTMLSelectElement;
+              tagSelect.createEl("option", { value: "all", text: "全部标签" });
+              uniqueTags.forEach(tag => {
+                tagSelect.createEl("option", { value: tag, text: tag });
+              });
+              tagSelect.style.minWidth = "110px";
+
+              const sortSelect = searchRow.createEl("select", {
+                cls: "atom-project-compass-sort-select"
+              }) as HTMLSelectElement;
+              
+              const sortOptions = [
+                { value: "amount", text: "按收支排行" },
+                { value: "timeRatio", text: "按时间投入比" },
+                { value: "costRatio", text: "按金钱投入比" },
+                { value: "atoms", text: "按原子排行" },
+                { value: "recent", text: "最近活动" }
+              ];
+              sortOptions.forEach(opt => {
+                sortSelect.createEl("option", { value: opt.value, text: opt.text });
+              });
+              sortSelect.style.minWidth = "120px";
 
               const listContainer = shell.createDiv({ cls: "atom-module-body atom-project-compass-list" });
+              // 加上滚动框核心属性
+              listContainer.style.maxHeight = "480px";
+              listContainer.style.overflowY = "auto";
+              listContainer.style.border = "1px solid var(--background-modifier-border)";
+              listContainer.style.borderRadius = "6px";
+              listContainer.style.padding = "10px";
+              listContainer.style.backgroundColor = "var(--background-primary)";
 
               const renderList = () => {
                 listContainer.empty();
@@ -122,19 +165,36 @@ export function registerProjectCompassView(
                 let filtered = items.filter((item) => {
                   const status = String(item.status ?? "").trim();
                   const name = String(item.name ?? "").toLowerCase();
+                  const tags = String(item.tags ?? "").toLowerCase();
                   
                   if (boxState.search && !name.includes(boxState.search.toLowerCase())) return false;
                   
-                  const cls = statusClassName(status);
-                  if (boxState.status === "active" && cls !== "is-active") return false;
-                  if (boxState.status === "done" && cls !== "is-done") return false;
-                  if (boxState.status === "planned" && cls !== "is-planned") return false;
+                  if (boxState.tagFilter !== "all" && tags !== boxState.tagFilter.toLowerCase()) return false;
+                  
+                  if (boxState.status === "active" && isArchived(status)) return false;
+                  if (boxState.status === "archived" && !isArchived(status)) return false;
                   
                   return true;
                 });
 
                 if (boxState.dimension === "amount") {
                   filtered.sort((left, right) => Math.abs(Number(right.totalAmount ?? 0)) - Math.abs(Number(left.totalAmount ?? 0)));
+                } else if (boxState.dimension === "timeRatio") {
+                  filtered.sort((left, right) => {
+                    const leftEffort = Number(left.expectedEffort ?? 0);
+                    const rightEffort = Number(right.expectedEffort ?? 0);
+                    const leftRatio = leftEffort > 0 ? (Number(left.totalTime ?? 0) / leftEffort) : 0;
+                    const rightRatio = rightEffort > 0 ? (Number(right.totalTime ?? 0) / rightEffort) : 0;
+                    return rightRatio - leftRatio;
+                  });
+                } else if (boxState.dimension === "costRatio") {
+                  filtered.sort((left, right) => {
+                    const leftCost = Number(left.expectedCost ?? 0);
+                    const rightCost = Number(right.expectedCost ?? 0);
+                    const leftRatio = leftCost > 0 ? (Math.abs(Number(left.totalAmount ?? 0)) / leftCost) : 0;
+                    const rightRatio = rightCost > 0 ? (Math.abs(Number(right.totalAmount ?? 0)) / rightCost) : 0;
+                    return rightRatio - leftRatio;
+                  });
                 } else if (boxState.dimension === "atoms") {
                   filtered.sort((left, right) => Number(right.atomCount ?? 0) - Number(left.atomCount ?? 0));
                 } else {
@@ -150,6 +210,14 @@ export function registerProjectCompassView(
 
                 const maxVal = Math.max(1, ...filtered.map((item) => {
                   if (boxState.dimension === "amount") return Math.abs(Number(item.totalAmount ?? 0));
+                  if (boxState.dimension === "timeRatio") {
+                    const effort = Number(item.expectedEffort ?? 0);
+                    return effort > 0 ? (Number(item.totalTime ?? 0) / effort * 100) : 0;
+                  }
+                  if (boxState.dimension === "costRatio") {
+                    const cost = Number(item.expectedCost ?? 0);
+                    return cost > 0 ? (Math.abs(Number(item.totalAmount ?? 0)) / cost * 100) : 0;
+                  }
                   if (boxState.dimension === "atoms") return Number(item.atomCount ?? 0);
                   return Number(item.lastActivityAt ?? 0);
                 }));
@@ -167,8 +235,10 @@ export function registerProjectCompassView(
                     const target = String(item.sourcePath ?? "");
                     const label = String(item.name ?? (target || "未命名项目"));
                     
+                    const titleRow = main.createDiv({ cls: "atom-rank-title-row", attr: { style: "display: flex; align-items: center; gap: 8px;" } });
+                    
                     if (target) {
-                      const link = main.createEl("a", {
+                      const link = titleRow.createEl("a", {
                         cls: "internal-link atom-rank-name",
                         text: label,
                         attr: { "data-href": target, href: target }
@@ -179,14 +249,40 @@ export function registerProjectCompassView(
                         void context.app.workspace.openLinkText(target, target, false);
                       });
                     } else {
-                      main.createDiv({ cls: "atom-rank-name", text: label });
+                      titleRow.createDiv({ cls: "atom-rank-name", text: label });
+                    }
+
+                    // 标签徽章渲染
+                    const tagLabel = String(item.tags ?? "").trim();
+                    if (tagLabel) {
+                      titleRow.createDiv({
+                        cls: "atom-rank-tag-badge",
+                        text: tagLabel,
+                        attr: { style: "font-size: 0.75em; padding: 2px 6px; background-color: var(--background-secondary); border-radius: 4px; color: var(--text-muted); font-weight: normal;" }
+                      });
                     }
 
                     let currentValue = 0;
                     let displayValue = "";
+                    let isOverbudget = false;
+
                     if (boxState.dimension === "amount") {
                       currentValue = Math.abs(Number(item.totalAmount ?? 0));
                       displayValue = formatMoney(item.totalAmount);
+                    } else if (boxState.dimension === "timeRatio") {
+                      const effort = Number(item.expectedEffort ?? 0);
+                      const time = Number(item.totalTime ?? 0);
+                      const ratio = effort > 0 ? (time / effort * 100) : 0;
+                      currentValue = ratio;
+                      displayValue = `时间投入比: ${ratio.toFixed(0)}%`;
+                      isOverbudget = ratio > 100;
+                    } else if (boxState.dimension === "costRatio") {
+                      const cost = Number(item.expectedCost ?? 0);
+                      const amt = Math.abs(Number(item.totalAmount ?? 0));
+                      const ratio = cost > 0 ? (amt / cost * 100) : 0;
+                      currentValue = ratio;
+                      displayValue = `金钱投入比: ${ratio.toFixed(0)}%`;
+                      isOverbudget = ratio > 100;
                     } else if (boxState.dimension === "atoms") {
                       currentValue = Number(item.atomCount ?? 0);
                       displayValue = `${currentValue} 个原子`;
@@ -199,18 +295,37 @@ export function registerProjectCompassView(
                       cls: "atom-microbar-track atom-rank-bar",
                       attr: { "aria-label": `${label} ${displayValue}` }
                     });
-                    const statusClass = statusClassName(String(item.status ?? ""));
+                    
+                    let statusClass = statusClassName(String(item.status ?? ""));
+                    if (isOverbudget) {
+                      statusClass = "is-paused"; // 预算超标用警告橙色
+                    }
                     const fill = track.createDiv({ cls: `atom-microbar-fill ${statusClass}` });
                     
-                    const ratio = maxVal > 0 ? (currentValue / maxVal * 100) : 0;
+                    // 计算微条宽度占比，对于百分比的比率以100%为基础，或者采用maxVal
+                    let ratio = 0;
+                    if (boxState.dimension === "timeRatio" || boxState.dimension === "costRatio") {
+                      ratio = maxVal > 0 ? (currentValue / maxVal * 100) : 0;
+                    } else {
+                      ratio = maxVal > 0 ? (currentValue / maxVal * 100) : 0;
+                    }
                     fill.style.width = `${Math.max(3, Math.min(100, Math.round(ratio)))}%`;
                     
                     const side = row.createDiv({ cls: "atom-rank-side" });
                     side.createDiv({ cls: "atom-rank-value", text: displayValue });
                     
-                    const statusLabel = String(item.status ?? "未设置");
-                    const progressLabel = formatProjectProgress(item.progress);
-                    main.createDiv({ cls: "atom-rank-meta", text: `状态: ${statusLabel} · 进度: ${progressLabel}` });
+                    // Meta信息精美定制展示
+                    const statusLabel = String(item.status ?? "正常");
+                    const effortNum = Number(item.expectedEffort ?? 0);
+                    const costNum = Number(item.expectedCost ?? 0);
+                    
+                    let metaText = `状态: ${statusLabel} · 关联原子: ${item.atomCount ?? 0}`;
+                    if (effortNum > 0 || costNum > 0) {
+                      const effortPart = effortNum > 0 ? `时间期望: ${effortNum} · 实际: ${(Number(item.totalTime ?? 0) / 60).toFixed(1)}h` : "";
+                      const costPart = costNum > 0 ? `预算: ¥${effortNum > 0 ? costNum.toLocaleString() : costNum} · 实际花费: ${formatMoney(item.totalAmount)}` : "";
+                      metaText = [effortPart, costPart].filter(Boolean).join(" | ");
+                    }
+                    main.createDiv({ cls: "atom-rank-meta", text: metaText });
                   }
                 });
               };
@@ -221,30 +336,12 @@ export function registerProjectCompassView(
                   ariaLabel: "项目罗盘状态筛选",
                   options: [
                     { key: "all", label: "全部", count: items.length },
-                    { key: "active", label: "在役", count: items.filter(i => statusClassName(String(i.status ?? "")) === "is-active").length },
-                    { key: "done", label: "已完成", count: items.filter(i => statusClassName(String(i.status ?? "")) === "is-done").length },
-                    { key: "planned", label: "未开始", count: items.filter(i => statusClassName(String(i.status ?? "")) === "is-planned").length }
+                    { key: "active", label: "活跃/其他", count: items.filter(i => !isArchived(String(i.status ?? ""))).length },
+                    { key: "archived", label: "已归档", count: items.filter(i => isArchived(String(i.status ?? ""))).length }
                   ],
                   onChange: (val) => {
                     boxState.status = val;
                     updateTabs();
-                    renderList();
-                  }
-                });
-              };
-
-              const updateDims = () => {
-                ViewKit.renderSegmentedControl(dimContainer, {
-                  value: boxState.dimension,
-                  ariaLabel: "项目罗盘指标选择",
-                  options: [
-                    { key: "amount", label: "按收支排行" },
-                    { key: "atoms", label: "按原子排行" },
-                    { key: "recent", label: "最近活动" }
-                  ],
-                  onChange: (val) => {
-                    boxState.dimension = val;
-                    updateDims();
                     renderList();
                   }
                 });
@@ -255,8 +352,17 @@ export function registerProjectCompassView(
                 renderList();
               });
 
+              tagSelect.addEventListener("change", () => {
+                boxState.tagFilter = tagSelect.value;
+                renderList();
+              });
+
+              sortSelect.addEventListener("change", () => {
+                boxState.dimension = sortSelect.value;
+                renderList();
+              });
+
               updateTabs();
-              updateDims();
               renderList();
             }
           }

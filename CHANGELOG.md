@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0-beta.5
+
+### Status Bar Dirty-State Follow-up
+
+- Added a runtime-level status subscription so dirty-source changes and dirty clears notify the status bar directly instead of relying only on index queue updates.
+- Fixed the status bar staying on dirty state after `ensureFresh()` or background flush had already updated the atom index.
+- Replaced verbose status bar text with compact atom/status symbols while keeping full Chinese diagnostics in the tooltip.
+- Added regression coverage for the `dirty -> idle` status transition.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom id semantics, and index schema semantics are unchanged.
+
 ## 1.2.0-beta.4
 
 ### Status Bar Index Signal

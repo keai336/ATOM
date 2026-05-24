@@ -5,8 +5,9 @@ export interface AtomStatusBarRuntime {
     started: boolean;
     backend: "indexeddb" | "memory";
     queue: IndexerQueueState | null;
+    dirtyFiles: number;
   };
-  subscribe(listener: (state: IndexerQueueState) => void): () => void;
+  subscribeStatus(listener: (status: ReturnType<AtomStatusBarRuntime["status"]>) => void): () => void;
   debugSnapshot(limit?: number): {
     dirtyFiles: number;
     telemetry: Record<string, number | string | boolean>;
@@ -20,7 +21,7 @@ export interface AtomStatusBarHost {
 
 export class AtomStatusBarController {
   private unsubscribe: (() => void) | null = null;
-  private latestQueue: IndexerQueueState | null = null;
+  private latestStatus: ReturnType<AtomStatusBarRuntime["status"]> | null = null;
 
   constructor(
     private readonly item: HTMLElement,
@@ -40,8 +41,8 @@ export class AtomStatusBarController {
       this.render("starting");
       return;
     }
-    this.unsubscribe = this.runtime.subscribe((queue) => {
-      this.latestQueue = queue;
+    this.unsubscribe = this.runtime.subscribeStatus((status) => {
+      this.latestStatus = status;
       this.render();
     });
     this.render();
@@ -50,6 +51,7 @@ export class AtomStatusBarController {
   stop(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
+    this.latestStatus = null;
   }
 
   refresh(): void {
@@ -57,12 +59,12 @@ export class AtomStatusBarController {
   }
 
   private render(forcedState?: "starting"): void {
-    const status = this.runtime.status();
-    const queue = this.latestQueue ?? status.queue;
+    const status = this.latestStatus ?? this.runtime.status();
+    const queue = status.queue;
     const debug = status.started ? this.runtime.debugSnapshot(40) : null;
     const failed = queue?.failed ?? 0;
     const pending = queue?.pending ?? 0;
-    const dirty = debug?.dirtyFiles ?? 0;
+    const dirty = status.dirtyFiles;
     const running = !!queue?.running;
 
     const state = forcedState ?? statusBarState(status.started, running, pending, failed, dirty);
@@ -97,11 +99,11 @@ function statusBarLabel(
   failed: number,
   dirty: number
 ): string {
-  if (state === "starting") return "atom: starting";
-  if (state === "failed") return `atom: failed ${failed}`;
-  if (state === "indexing") return `atom: indexing ${pending}`;
-  if (state === "dirty") return `atom: dirty ${dirty}`;
-  return "atom: idle";
+  if (state === "starting") return "⚛ …";
+  if (state === "failed") return `⚛ ! ${failed}`;
+  if (state === "indexing") return pending > 0 ? `⚛ ⟳ ${pending}` : "⚛ ⟳";
+  if (state === "dirty") return `⚛ ◆ ${dirty}`;
+  return "⚛ ✓";
 }
 
 function statusBarTooltip(

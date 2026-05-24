@@ -32,7 +32,10 @@ export interface RuntimeStatus {
   started: boolean;
   backend: "indexeddb" | "memory";
   queue: IndexerQueueState | null;
+  dirtyFiles: number;
 }
+
+export type RuntimeStatusListener = (status: RuntimeStatus) => void;
 
 export class AtomRuntime {
   private static readonly LAZY_BACKGROUND_FLUSH_MS = 5000;
@@ -73,6 +76,8 @@ export class AtomRuntime {
   private projectionMaintenanceTask: Promise<void> | null = null;
   private snapshotManager: IndexSnapshotManager | null = null;
   private vaultEvents: VaultEventController | null = null;
+  private unsubscribeIndexerStatus: (() => void) | null = null;
+  private readonly statusListeners = new Set<RuntimeStatusListener>();
 
   constructor(
     private readonly app: App,
@@ -144,6 +149,7 @@ export class AtomRuntime {
         storeBackend: this.storeBackend
       })
     });
+    this.unsubscribeIndexerStatus = this.indexer.subscribe(() => this.notifyStatusListeners());
     const needsRebuild = await this.needsStartupRebuild();
     if (needsRebuild) {
       await this.rebuildAll();
@@ -185,6 +191,7 @@ export class AtomRuntime {
     this.telemetry["runtime.startMs"] = elapsedMs(startedAt);
     this.telemetry["runtime.startedAt"] = Date.now();
     this.recordTrace({ scope: "runtime", event: "start", durationMs: elapsedMs(startedAt), details: { backend: this.storeBackend } });
+    this.notifyStatusListeners();
     this.scheduleProjectionMaintenance();
     if (this.settings.enableBackgroundIndex && !needsRebuild) {
       this.scheduleInitialScan();
@@ -192,6 +199,8 @@ export class AtomRuntime {
   }
 
   async stop(): Promise<void> {
+    this.unsubscribeIndexerStatus?.();
+    this.unsubscribeIndexerStatus = null;
     this.vaultEvents?.stop();
     this.vaultEvents = null;
     this.unregisterContractChanges?.();
@@ -203,13 +212,15 @@ export class AtomRuntime {
     await this.snapshotManager?.waitForPendingWrite();
     await this.store?.close();
     this.started = false;
+    this.notifyStatusListeners();
   }
 
   status(): RuntimeStatus {
     return {
       started: this.started,
       backend: this.storeBackend,
-      queue: this.indexer?.queueState() ?? null
+      queue: this.indexer?.queueState() ?? null,
+      dirtyFiles: this.dirtySources.size()
     };
   }
 
@@ -235,6 +246,12 @@ export class AtomRuntime {
     return this.indexer.subscribe(listener);
   }
 
+  subscribeStatus(listener: RuntimeStatusListener): () => void {
+    this.statusListeners.add(listener);
+    listener(this.status());
+    return () => this.statusListeners.delete(listener);
+  }
+
   async rebuildAll(): Promise<void> {
     const startedAt = perfNow();
     this.recordTrace({ scope: "runtime", event: "rebuildAll.start" });
@@ -249,12 +266,14 @@ export class AtomRuntime {
     await this.store.setMeta("storeBackend", this.storeBackend);
     this.scheduleIndexSnapshotWrite("rebuild-all");
     this.recordTrace({ scope: "runtime", event: "rebuildAll.end", durationMs: elapsedMs(startedAt) });
+    this.notifyStatusListeners();
   }
 
   async clearIndex(): Promise<void> {
     this.recordTrace({ scope: "runtime", event: "clearIndex" });
     await this.store.reset();
     this.invalidateQueryCache("clear");
+    this.notifyStatusListeners();
   }
 
   async reindexCurrentFile(): Promise<boolean> {
@@ -266,6 +285,7 @@ export class AtomRuntime {
     await this.indexer.reindexSnapshot(snapshot);
     await this.refreshDirtyProjections("reindex-current-file");
     this.scheduleIndexSnapshotWrite("reindex-current-file");
+    this.notifyStatusListeners();
     return true;
   }
 
@@ -572,6 +592,7 @@ export class AtomRuntime {
     if (this.settings.enableBackgroundIndex) {
       this.scheduleLazyFlush();
     }
+    this.notifyStatusListeners();
   }
 
   private scheduleIndexSnapshotWrite(reason: string): void {
@@ -584,6 +605,7 @@ export class AtomRuntime {
 
   private clearDirtySourceFile(path: string): void {
     this.telemetry["index.dirtyFiles"] = this.dirtySources.clear(path);
+    this.notifyStatusListeners();
   }
 
   private scheduleLazyFlush(): void {
@@ -614,6 +636,7 @@ export class AtomRuntime {
         await this.indexer.reindexSnapshot(snapshot);
       }
       this.telemetry["index.dirtyFiles"] = this.dirtySources.clearMany(paths);
+      this.notifyStatusListeners();
       this.invalidateQueryCache(`dirty:${reason}`);
       this.telemetry["index.lazyFlushFiles"] = paths.length;
       this.telemetry["index.lazyFlushDeletedFiles"] = liveFiles.missingPaths.length;
@@ -637,6 +660,7 @@ export class AtomRuntime {
       this.recordTrace({ scope: "dirty", event: "flush.start", details: { reason, files: paths.length } });
       await this.indexer.reindexSourcePaths(paths);
       this.telemetry["index.dirtyFiles"] = this.dirtySources.clearMany(paths);
+      this.notifyStatusListeners();
       this.invalidateQueryCache(`dirty:${reason}`);
       this.telemetry["index.lazyFlushFiles"] = paths.length;
       this.telemetry["index.lazyFlushMs"] = elapsedMs(startedAt);
@@ -676,6 +700,12 @@ export class AtomRuntime {
     if (this.settings.debugMode) {
       console.debug(`[LifeOS:${recorded.scope}] ${recorded.event}`, recorded);
     }
+  }
+
+  private notifyStatusListeners(): void {
+    if (!this.statusListeners.size) return;
+    const snapshot = this.status();
+    for (const listener of this.statusListeners) listener(snapshot);
   }
 }
 

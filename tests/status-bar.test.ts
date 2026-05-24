@@ -13,7 +13,7 @@ describe("atom status bar", () => {
       openDiagnostics: async () => { opened.push("diagnostics"); }
     });
 
-    assert.equal(item.textContent, "atom: starting");
+    assert.equal(item.textContent, "⚛ …");
     controller.start();
     assert.equal(runtime.subscribed, 0);
 
@@ -22,7 +22,7 @@ describe("atom status bar", () => {
     controller.start();
 
     assert.equal(runtime.subscribed, 1);
-    assert.equal(item.textContent, "atom: indexing 3");
+    assert.equal(item.textContent, "⚛ ⟳ 3");
     assert.equal(item.getAttribute("aria-label"), "atom index status");
 
     item.click();
@@ -44,7 +44,7 @@ describe("atom status bar", () => {
 
     new AtomStatusBarController(item as never, runtime, { openDiagnostics: async () => undefined }).start();
 
-    assert.equal(item.textContent, "atom: dirty 2");
+    assert.equal(item.textContent, "⚛ ◆ 2");
     assert.match(item.getAttribute("title") ?? "", /近期索引/);
     assert.match(item.getAttribute("title") ?? "", /04 项目\/atom\.md/);
     assert.match(item.getAttribute("title") ?? "", /最近变更: 01 日记\/2026-05-25\.md/);
@@ -60,9 +60,28 @@ describe("atom status bar", () => {
 
     new AtomStatusBarController(item as never, runtime, { openDiagnostics: async () => undefined }).start();
 
-    assert.equal(item.textContent, "atom: failed 1");
+    assert.equal(item.textContent, "⚛ ! 1");
     assert.ok(item.classes.has("is-failed"));
     assert.match(item.getAttribute("title") ?? "", /索引异常/);
+  });
+
+  it("returns from dirty to idle when runtime dirty files are cleared", () => {
+    const item = new FakeElement();
+    const runtime = fakeRuntime({
+      started: true,
+      queue: queueState({ pending: 0, completed: 2 }),
+      dirtyFiles: 1
+    });
+
+    new AtomStatusBarController(item as never, runtime, { openDiagnostics: async () => undefined }).start();
+    assert.equal(item.textContent, "⚛ ◆ 1");
+
+    runtime.dirtyFiles = 0;
+    runtime.emitStatus();
+
+    assert.equal(item.textContent, "⚛ ✓");
+    assert.ok(item.classes.has("is-idle"));
+    assert.ok(!item.classes.has("is-dirty"));
   });
 });
 
@@ -72,31 +91,45 @@ function fakeRuntime(options: {
   dirtyFiles?: number;
   telemetry?: Record<string, number | string | boolean>;
   trace?: Array<{ scope: string; event: string; path?: string; durationMs?: number; details?: Record<string, unknown> }>;
-}): AtomStatusBarRuntime & { started: boolean; queue: IndexerQueueState; subscribed: number } {
+}): AtomStatusBarRuntime & {
+  started: boolean;
+  queue: IndexerQueueState;
+  dirtyFiles: number;
+  subscribed: number;
+  emitStatus: () => void;
+} {
+  let listener: ((status: ReturnType<AtomStatusBarRuntime["status"]>) => void) | null = null;
   return {
     started: options.started,
     queue: options.queue ?? queueState(),
+    dirtyFiles: options.dirtyFiles ?? 0,
     subscribed: 0,
     status() {
       return {
         started: this.started,
         backend: "indexeddb",
-        queue: this.started ? this.queue : null
+        queue: this.started ? this.queue : null,
+        dirtyFiles: this.dirtyFiles
       };
     },
-    subscribe(listener: (state: IndexerQueueState) => void) {
+    subscribeStatus(next: (status: ReturnType<AtomStatusBarRuntime["status"]>) => void) {
       this.subscribed += 1;
-      listener(this.queue);
+      listener = next;
+      next(this.status());
       return () => {
         this.subscribed -= 1;
+        listener = null;
       };
     },
     debugSnapshot() {
       return {
-        dirtyFiles: options.dirtyFiles ?? 0,
+        dirtyFiles: this.dirtyFiles,
         telemetry: options.telemetry ?? {},
         trace: options.trace ?? []
       };
+    },
+    emitStatus() {
+      listener?.(this.status());
     }
   };
 }

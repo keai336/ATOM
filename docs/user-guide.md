@@ -1,6 +1,6 @@
 # atom User Guide
 
-This guide describes the atom runtime as implemented in the `1.3.0-alpha.2` line.
+This guide describes the atom runtime as implemented in the `1.3.0-alpha.3` line.
 
 ## Quick Start
 
@@ -244,6 +244,8 @@ title: 当前页面活动
 ````
 
 Supported V1 visuals are `list`, `timeline`, `heatmap`, `rank`, `doughnut`, and `line`. Grouped views expose source-record drilldown below the visualization. V1 link scope is direct only; it does not traverse relationship graphs.
+
+Use `atom: insert prism view (插入棱镜视图)` or choose `视图快捷指令 -> 棱镜观察视图` from the insertion flow to open the builder. The builder exposes tag and direct-link candidates with current hit counts, previews the result, and inserts a deterministic block. A rendered Prism view provides `编辑` to reload its specification and update the original block while its Markdown source is the active editor.
 
 ## Script Blocks
 

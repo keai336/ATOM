@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0-alpha.3
+
+### Prism Builder and Recipe Entry
+
+- Added a guided Prism Builder with live execution preview, Markdown output, and first-class tag/link facet candidate selection.
+- Added a Prism recipe in the insert-content flow and a direct insert command without moving business-specific defaults into Core.
+- Added read-back editing for rendered Prism blocks that updates the originating Markdown code block when its source editor is active.
+- Added bounded desktop layout and a mobile configuration/preview switch for the builder.
+- Kept `PARSER_VERSION` at `1.0.2`; the builder only serializes and executes existing Prism specifications.
+
 ## 1.3.0-alpha.2
 
 ### Declarative Prism View

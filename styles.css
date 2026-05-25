@@ -952,6 +952,20 @@
   min-width: 0;
 }
 
+.atom-prism-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.atom-prism-edit-button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+
 .atom-prism-drilldown {
   min-width: 0;
 }
@@ -4032,6 +4046,175 @@
   overflow-wrap: anywhere;
 }
 
+.atom-prism-builder-modal,
+.modal.atom-prism-builder-modal {
+  width: min(1080px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+}
+
+.atom-prism-builder-content,
+.atom-prism-builder-content * {
+  box-sizing: border-box;
+}
+
+.atom-prism-builder-content {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.atom-prism-builder-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.atom-prism-builder-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.atom-prism-builder-schema {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.atom-prism-builder-mobile-tabs {
+  display: none;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.atom-prism-builder-pane-button {
+  flex: 1 1 0;
+  min-height: 40px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+}
+
+.atom-prism-builder-pane-button.is-active {
+  border-color: var(--interactive-accent);
+  color: var(--text-accent);
+}
+
+.atom-prism-builder-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+
+.atom-prism-builder-config,
+.atom-prism-builder-preview {
+  min-width: 0;
+  max-height: min(68vh, 720px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.atom-prism-builder-section,
+.atom-prism-builder-candidate-group {
+  padding: 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+}
+
+.atom-prism-builder-section-title {
+  margin-bottom: 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.atom-prism-builder-section .setting-item {
+  min-width: 0;
+  padding: 7px 0;
+}
+
+.atom-prism-builder-section .setting-item-info,
+.atom-prism-builder-section .setting-item-control,
+.atom-prism-builder-section input,
+.atom-prism-builder-section select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.atom-prism-builder-candidates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.atom-prism-builder-candidate,
+.atom-prism-recipe-dimension {
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  overflow-wrap: anywhere;
+}
+
+.atom-prism-builder-candidate:hover {
+  border-color: var(--interactive-accent);
+}
+
+.atom-prism-builder-result {
+  min-width: 0;
+}
+
+.atom-prism-builder-result .atom-uicore-bounded-list {
+  max-height: min(48vh, 420px);
+}
+
+.atom-prism-builder-source {
+  margin-top: 12px;
+}
+
+.atom-prism-builder-source pre {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.atom-prism-builder-error {
+  padding: 10px;
+  border: 1px solid var(--background-modifier-error);
+  border-radius: 6px;
+  color: var(--text-error);
+}
+
+.atom-prism-builder-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.atom-prism-builder-submit {
+  min-height: 38px;
+}
+
+.atom-prism-recipe-dimensions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.atom-prism-recipe-open {
+  min-height: 38px;
+}
+
 /* ==========================================================================
    Atom 极致命令化与多级级联向导 Modal Premium 样式系统
    ========================================================================== */
@@ -4268,6 +4451,58 @@
 }
 
 @media (max-width: 640px) {
+  .atom-prism-builder-modal,
+  .modal.atom-prism-builder-modal {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+  }
+
+  .atom-prism-builder-content {
+    max-height: calc(100vh - 88px);
+    padding-inline: 8px;
+    overflow-y: auto;
+  }
+
+  .atom-prism-builder-mobile-tabs {
+    display: flex;
+  }
+
+  .atom-prism-builder-layout {
+    display: block;
+  }
+
+  .atom-prism-builder-layout.is-config .atom-prism-builder-preview,
+  .atom-prism-builder-layout.is-preview .atom-prism-builder-config {
+    display: none;
+  }
+
+  .atom-prism-builder-config,
+  .atom-prism-builder-preview {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  .atom-prism-builder-section .setting-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .atom-prism-builder-section .setting-item-control,
+  .atom-prism-builder-section input,
+  .atom-prism-builder-section select,
+  .atom-prism-builder-submit {
+    width: 100%;
+  }
+
+  .atom-prism-builder-footer {
+    position: sticky;
+    bottom: 0;
+    background: var(--modal-background);
+  }
+
   .atom-template-insert-modal,
   .modal.atom-template-insert-modal {
     width: calc(100vw - 16px);

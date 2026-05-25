@@ -9,6 +9,7 @@ export interface ViewContext {
   store?: IndexStore;
   refreshCurrentFile?: () => Promise<void>;
   focusAppId?: string;
+  editPrism?: (params: Record<string, string>) => void;
 }
 
 export type ViewRenderer = (container: HTMLElement, context: ViewContext, params: Record<string, string>) => Promise<void> | void;

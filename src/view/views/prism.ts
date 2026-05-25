@@ -12,6 +12,15 @@ export function registerPrismView(registry: ViewRegistry): void {
     if (!context.store) throw new Error("Prism requires the runtime read-only index store.");
     const spec = parsePrismParams(params);
     const result = await executePrism(context.store, spec, { currentPath: activePath(context) });
+    if (context.editPrism) {
+      const toolbar = container.createDiv({ cls: "atom-prism-toolbar" });
+      const edit = toolbar.createEl("button", {
+        cls: "atom-prism-edit-button",
+        text: "编辑",
+        attr: { type: "button" }
+      });
+      edit.addEventListener("click", () => context.editPrism?.(params));
+    }
     renderPrismResult(container, context.app, result);
   });
 }

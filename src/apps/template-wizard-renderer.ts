@@ -41,6 +41,7 @@ export interface IWizardModal {
   contentEl: HTMLElement;
   close(): void;
   render(): void;
+  openPrismBuilder(): void;
   matchesTemplate(template: { kind: string; target: string }): boolean;
   matchesAction(action: AppActionTemplate): boolean;
 }
@@ -343,6 +344,7 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, contentEl: HTMLEl
   if (modal.selectedInsertCategory === "fact") {
     items.push({ id: "insert-contract-template", label: "契约模板快捷指令", description: "在光标处插入原子或契约的底层规范元数据声明与 Markdown 结构占位符。", isVirtual: true });
   } else {
+    items.unshift({ id: "insert-prism-view", label: "棱镜观察视图", description: "按原子、标签或链接选择范围，聚合后插入只读 atom-view 视图。", isVirtual: true });
     items.push({ id: "insert-contract-view", label: "共享视图快捷指令", description: "在光标处插入原子或契约的财务大盘、汇总趋势等共享式系统 atom-view 看板块。", isVirtual: true });
   }
 
@@ -379,9 +381,25 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, contentEl: HTMLEl
         modal.selectedTemplateId = "";
       } else {
         modal.mode = "app";
+        modal.kind = undefined;
       }
       modal.render();
     });
+  }
+
+  if (selectedItem.id === "insert-prism-view") {
+    const section = contentEl.createDiv({ cls: "atom-template-insert-section atom-prism-recipe-entry" });
+    section.createDiv({ cls: "atom-template-insert-section-title", text: "棱镜观察视图" });
+    const dimensions = section.createDiv({ cls: "atom-prism-recipe-dimensions" });
+    dimensions.createDiv({ cls: "atom-prism-recipe-dimension", text: "# 标签" });
+    dimensions.createDiv({ cls: "atom-prism-recipe-dimension", text: "[[链接]]" });
+    const button = section.createEl("button", {
+      cls: "mod-cta atom-prism-recipe-open",
+      text: "打开棱镜构建器",
+      attr: { type: "button" }
+    });
+    button.addEventListener("click", () => modal.openPrismBuilder());
+    return;
   }
 
   if (selectedItem.isVirtual) {

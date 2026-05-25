@@ -28,6 +28,7 @@ import {
   updateActionPreview
 } from "../apps/template-preview";
 import type AtomPlugin from "../main";
+import { PrismBuilderModal } from "./prism-builder-modal";
 
 export class TemplateInsertModal extends Modal implements IWizardModal {
   public selectedAppId = "";
@@ -89,6 +90,11 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
     updateActionPreview(this, action);
   }
 
+  public openPrismBuilder(): void {
+    this.close();
+    new PrismBuilderModal(this.plugin).open();
+  }
+
   public render(): void {
     const { contentEl } = this;
     contentEl.empty();
@@ -107,12 +113,15 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
     }
 
     if (!isCreate && this.selectedInsertCategory && !this.selectedActionId) {
-      const insertCategory = this.selectedInsertCategory;
-      const defaultRecipe = appRecipes(this.plugin.runtime.appPackages.actions(), {
-        kind: insertCategory,
-        target: "editor"
-      })[0];
-      this.selectedActionId = defaultRecipe?.actionId ?? "";
+      if (this.selectedInsertCategory === "view") {
+        this.selectedActionId = "insert-prism-view";
+      } else {
+        const defaultRecipe = appRecipes(this.plugin.runtime.appPackages.actions(), {
+          kind: this.selectedInsertCategory,
+          target: "editor"
+        })[0];
+        this.selectedActionId = defaultRecipe?.actionId ?? "";
+      }
       this.mode = "app";
       this.params = {};
     }

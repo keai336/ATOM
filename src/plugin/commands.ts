@@ -1,5 +1,6 @@
 import { MarkdownView, Notice } from "obsidian";
 import type AtomPlugin from "../main";
+import { PrismBuilderModal } from "./prism-builder-modal";
 import { TemplateInsertModal } from "./template-insert-modal";
 
 export function registerPluginCommands(plugin: AtomPlugin): void {
@@ -15,6 +16,16 @@ export function registerPluginCommands(plugin: AtomPlugin): void {
       const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
       if (!view) return false;
       if (!checking) new TemplateInsertModal(plugin, "app", "editor").open();
+      return true;
+    }
+  });
+  plugin.addCommand({
+    id: "atom-insert-prism-view",
+    name: "atom: insert prism view (插入棱镜视图)",
+    checkCallback: (checking) => {
+      const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
+      if (!view) return false;
+      if (!checking) new PrismBuilderModal(plugin).open();
       return true;
     }
   });

@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+
+describe("Prism builder UI contract", () => {
+  const builder = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
+  const templateWizard = readFileSync("src/apps/template-wizard-renderer.ts", "utf8");
+  const processors = readFileSync("src/plugin/code-block-processors.ts", "utf8");
+  const commands = readFileSync("src/plugin/commands.ts", "utf8");
+  const styles = readFileSync("styles.css", "utf8");
+
+  it("offers a first-class prism recipe and command entry", () => {
+    assert.match(templateWizard, /insert-prism-view/);
+    assert.match(templateWizard, /打开棱镜构建器/);
+    assert.match(commands, /atom-insert-prism-view/);
+  });
+
+  it("builds tag and link facets against live read-only previews", () => {
+    assert.match(builder, /executePrism/);
+    assert.match(builder, /serializePrismBlock/);
+    assert.match(builder, /includeTags/);
+    assert.match(builder, /includeLinks/);
+    assert.match(builder, /atom-prism-builder-candidate/);
+  });
+
+  it("loads existing blocks for in-place editing", () => {
+    assert.match(processors, /editPrism/);
+    assert.match(processors, /import\("\.\/prism-builder-modal"\)/);
+    assert.match(processors, /getSectionInfo/);
+    assert.match(processors, /replaceRange/);
+    assert.match(builder, /已更新棱镜视图/);
+  });
+
+  it("keeps the builder bounded and provides a compact mobile pane switch", () => {
+    assert.match(styles, /\.atom-prism-builder-layout[\s\S]*grid-template-columns/);
+    assert.match(styles, /\.atom-prism-builder-preview[\s\S]*overflow-y: auto/);
+    assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-prism-builder-mobile-tabs[\s\S]*display: flex/);
+    assert.match(styles, /\.atom-prism-builder-layout\.is-config \.atom-prism-builder-preview/);
+  });
+});

@@ -55,6 +55,31 @@ describe("Prism view renderer", () => {
     assert.match(container.textContent, /当前项目活动/);
     assert.match(container.textContent, /方案复盘/);
   });
+
+  it("round-trips a rendered prism block into the edit callback", async () => {
+    const store = await storeWithFacts();
+    const registry = new ViewRegistry();
+    registerPrismView(registry);
+    const container = new FakeElement();
+    let edited: Record<string, string> | undefined;
+
+    await registry.render("prism", container as never, context(store, (params) => { edited = params; }), {
+      source: "atoms",
+      groupBy: "tag",
+      measure: "count",
+      visual: "rank"
+    });
+
+    const button = container.findByClass("atom-prism-edit-button");
+    assert.ok(button);
+    button.click();
+    assert.deepEqual(edited, {
+      source: "atoms",
+      groupBy: "tag",
+      measure: "count",
+      visual: "rank"
+    });
+  });
 });
 
 async function storeWithFacts(): Promise<MemoryIndexStore> {
@@ -69,7 +94,7 @@ async function storeWithFacts(): Promise<MemoryIndexStore> {
   return store;
 }
 
-function context(store: MemoryIndexStore) {
+function context(store: MemoryIndexStore, editPrism?: (params: Record<string, string>) => void) {
   return {
     app: {
       workspace: {
@@ -78,7 +103,8 @@ function context(store: MemoryIndexStore) {
       }
     },
     consumers: new LifeOSConsumers(store),
-    store
+    store,
+    editPrism
   } as never;
 }
 

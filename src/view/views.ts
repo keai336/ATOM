@@ -8,6 +8,7 @@ import { registerTaskAppViews } from "../apps/task";
 import type { ViewRegistry } from "./view-registry";
 import { registerDiagnosticsViews } from "./views/diagnostics";
 import { registerObjectProfileView } from "./views/object-profile";
+import { registerPrismView } from "./views/prism";
 
 export function registerDefaultViews(
   registry: ViewRegistry,
@@ -29,4 +30,5 @@ export function registerDefaultViews(
   registerFinanceAppViews(registry);
   registerFinanceSuiteAppViews(registry);
   registerEventsAppViews(registry);
+  registerPrismView(registry);
 }

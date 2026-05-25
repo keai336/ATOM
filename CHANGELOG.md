@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0-alpha.2
+
+### Declarative Prism View
+
+- Registered deterministic `atom-view type: prism` rendering over the shared Prism executor.
+- Added UICore mappings for Prism record lists, timelines, daily heatmaps, trend charts, tag/link rank lists, and doughnut summaries.
+- Added grouped-source drilldown controls and responsive styling so tag/link buckets remain inspectable on narrow layouts.
+- Passed the runtime store into built-in view context as a read-only execution dependency; external view semantics remain unchanged.
+- Kept `PARSER_VERSION` at `1.0.2`; the view consumes existing indexed atoms, tags, and links.
+
 ## 1.3.0-alpha.1
 
 ### Prism Specification and Facet Executor

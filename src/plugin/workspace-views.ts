@@ -27,6 +27,7 @@ class DiagnosticsView extends ItemView {
     await this.plugin.runtime.views.render("diagnostics", this.contentEl, {
       app: this.plugin.app,
       consumers: this.plugin.runtime.consumers,
+      store: this.plugin.runtime.store,
       refreshCurrentFile: () => this.plugin.runtime.ensureFresh("diagnostics")
     });
   }
@@ -50,6 +51,7 @@ class ContractExplorerView extends ItemView {
     await this.plugin.runtime.views.render("contract-explorer", this.contentEl, {
       app: this.plugin.app,
       consumers: this.plugin.runtime.consumers,
+      store: this.plugin.runtime.store,
       focusAppId: this.plugin.contractExplorerFocusAppId ?? undefined,
       refreshCurrentFile: () => this.plugin.runtime.ensureFresh("contract-explorer")
     });

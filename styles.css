@@ -945,6 +945,45 @@
   max-width: 100%;
 }
 
+.atom-prism-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.atom-prism-drilldown {
+  min-width: 0;
+}
+
+.atom-prism-bucket-controls {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 0 8px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.atom-prism-bucket-button {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-muted);
+}
+
+.atom-prism-bucket-button.is-active,
+.atom-prism-bucket-button:hover {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+
+.atom-prism-drilldown-host .atom-uicore-bounded-list {
+  max-height: 360px;
+}
+
 .atom-roster-list {
   min-width: 0;
 }
@@ -1059,6 +1098,17 @@
   .atom-uicore-chart-shell canvas,
   .atom-uicore-chart-shell svg {
     min-width: 360px;
+  }
+
+  .atom-prism-bucket-controls {
+    gap: 6px;
+  }
+
+  .atom-prism-bucket-button {
+    min-height: 44px;
+    max-width: min(78vw, 260px);
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .atom-person-compass-search,

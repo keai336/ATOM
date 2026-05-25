@@ -1,10 +1,12 @@
 import type { App } from "obsidian";
 import type { LifeOSConsumers } from "../consumer/consumers";
+import type { IndexStore } from "../index/index-store";
 import { LifeOSUICore, type ViewExtensionContext } from "./uicore";
 
 export interface ViewContext {
   app: App;
   consumers: LifeOSConsumers;
+  store?: IndexStore;
   refreshCurrentFile?: () => Promise<void>;
   focusAppId?: string;
 }

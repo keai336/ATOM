@@ -28,6 +28,7 @@ Important modules:
 - `src/projection/`: projection registry and rebuild engine.
 - `src/consumer/`: query-facing data models.
 - `src/view/`: UICore, ViewKit, views, and ChartAdapter.
+- `src/prism/`: versioned read-only observation specifications, facet hydration, serialization, validation, and execution.
 - `src/api.ts`: extension SDK returned by `getAPI()`.
 
 ## Extension API
@@ -133,7 +134,19 @@ ctx.ui.renderRecordList(ctx.container, {
 
 Built-in `bill` and `event` atoms are only built-in presets. They have the same architectural status as future custom atom types, so app contracts own their interpretation and ViewCore owns only their display surface.
 
-The current event best-practice baseline is `atom@1.2.0-beta.7` with `PARSER_VERSION = 1.0.2`. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
+## Prism Boundary
+
+`PrismSpecV1` provides a shared declaration and execution path for `atom-view type: prism`, its future Builder, and the additive script facade. `tag` and direct `link` are required V1 facet dimensions: both support filtering, grouping, and bucket-to-source drilldown.
+
+Prism Core may:
+
+- batch indexed `queryTags()` and `queryLinks()` calls;
+- apply direct relationship scope and generic field filters;
+- group by day, tag, or link and render through UICore.
+
+Prism Core must not decide business meanings such as transfer exclusion, wallet cash-flow rules, project state, or relationship scoring. Those defaults belong in App-owned presets or fixed App views.
+
+The current event best-practice baseline is `atom@1.3.0-alpha.2` with `PARSER_VERSION = 1.0.2`. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
 
 ## App Package Organization
 

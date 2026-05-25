@@ -14,6 +14,7 @@ export function registerCodeBlockProcessors(plugin: AtomPlugin): void {
     await plugin.runtime.views.render(block.name, el, {
       app: plugin.app,
       consumers: plugin.runtime.consumers,
+      store: plugin.runtime.store,
       refreshCurrentFile: () => plugin.runtime.ensureFresh("view")
     }, block.params);
   });

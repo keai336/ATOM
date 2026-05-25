@@ -1,6 +1,6 @@
 # atom User Guide
 
-This guide describes the atom runtime as implemented in the `1.2.0-beta.7` line.
+This guide describes the atom runtime as implemented in the `1.3.0-alpha.2` line.
 
 ## Quick Start
 
@@ -207,6 +207,43 @@ Finance tag convention:
 - `记账`、`转账`、`贷款`、`还款` are protocol/behavior tags.
 - After protocol tags, the first business tag is the level-1 category.
 - Later business tags are drilldown levels for analysis.
+
+## Prism Views
+
+`atom-view type: prism` is a read-only configurable observation view. It reads indexed atoms and treats tags and direct links as first-class filter and aggregation dimensions. App-specific meanings such as excluding transfer records remain explicit parameters or app presets.
+
+````markdown
+```atom-view
+type: prism
+schema: prism@1
+source: atoms
+atomType: bill
+excludeTags: 转账
+groupBy: tag
+measure: sum
+valueField: amount
+visual: rank
+title: 消费分类排行
+```
+````
+
+For page-linked observation, use a direct link scope:
+
+````markdown
+```atom-view
+type: prism
+schema: prism@1
+source: atoms
+atomType: event
+scope: linked-to-current
+groupBy: day
+measure: count
+visual: heatmap
+title: 当前页面活动
+```
+````
+
+Supported V1 visuals are `list`, `timeline`, `heatmap`, `rank`, `doughnut`, and `line`. Grouped views expose source-record drilldown below the visualization. V1 link scope is direct only; it does not traverse relationship graphs.
 
 ## Script Blocks
 

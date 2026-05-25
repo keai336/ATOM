@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { LifeOSConsumers } from "../src/consumer/consumers";
+import { MemoryIndexStore } from "../src/index/memory-index-store";
+import type { AtomLinkRecord, AtomRecord, AtomTagRecord } from "../src/types";
+import { registerPrismView } from "../src/view/views/prism";
+import { ViewRegistry } from "../src/view/view-registry";
+import { FakeElement } from "./test-utils";
+
+describe("Prism view renderer", () => {
+  it("renders tag aggregation through bounded UICore rank and drilldown surfaces", async () => {
+    const store = await storeWithFacts();
+    const registry = new ViewRegistry();
+    registerPrismView(registry);
+    const container = new FakeElement();
+
+    await registry.render("prism", container as never, context(store), {
+      source: "atoms",
+      atomType: "bill",
+      excludeTags: "转账",
+      groupBy: "tag",
+      measure: "sum",
+      valueField: "amount",
+      visual: "rank",
+      title: "消费分类排行"
+    });
+
+    assert.ok(container.findByClass("atom-prism-view"));
+    assert.ok(container.findByClass("atom-rank-list"));
+    assert.ok(container.findByClass("atom-prism-bucket-controls"));
+    assert.ok(container.findByClass("atom-prism-drilldown-host"));
+    assert.match(container.textContent, /消费分类排行/);
+    assert.match(container.textContent, /餐饮/);
+    assert.match(container.textContent, /咖啡/);
+    assert.doesNotMatch(container.textContent, /转账支出/);
+  });
+
+  it("renders linked day heatmaps and preserves source drilldown", async () => {
+    const store = await storeWithFacts();
+    const registry = new ViewRegistry();
+    registerPrismView(registry);
+    const container = new FakeElement();
+
+    await registry.render("prism", container as never, context(store), {
+      source: "atoms",
+      atomType: "event",
+      scope: "linked-to-current",
+      groupBy: "day",
+      measure: "count",
+      visual: "heatmap",
+      title: "当前项目活动"
+    });
+
+    assert.ok(container.findByClass("atom-calendar-stage"));
+    assert.match(container.textContent, /当前项目活动/);
+    assert.match(container.textContent, /方案复盘/);
+  });
+});
+
+async function storeWithFacts(): Promise<MemoryIndexStore> {
+  const store = new MemoryIndexStore();
+  await store.open();
+  store.atoms.set("coffee", atom("coffee", "bill", "咖啡", -28, "2026-05-25", "Daily/2026-05-25.md"));
+  store.atoms.set("transfer", atom("transfer", "bill", "转账支出", -100, "2026-05-25", "Daily/2026-05-25.md"));
+  store.atoms.set("review", atom("review", "event", "方案复盘", 0, "2026-05-26", "Daily/2026-05-26.md"));
+  store.atomTags.set("coffee-tag", tag("coffee-tag", "coffee", "餐饮"));
+  store.atomTags.set("transfer-tag", tag("transfer-tag", "transfer", "转账"));
+  store.atomLinks.set("review-link", link("review-link", "review", "Projects/Alpha.md", "Alpha", "object"));
+  return store;
+}
+
+function context(store: MemoryIndexStore) {
+  return {
+    app: {
+      workspace: {
+        getActiveFile: () => ({ path: "Projects/Alpha.md" }),
+        openLinkText: async () => undefined
+      }
+    },
+    consumers: new LifeOSConsumers(store),
+    store
+  } as never;
+}
+
+function atom(id: string, atomType: string, displayText: string, amount: number, day: string, sourcePath: string): AtomRecord {
+  return {
+    atomId: id,
+    atomType,
+    sourcePath,
+    occurredAt: Date.parse(`${day}T00:00:00Z`),
+    text: displayText,
+    cleanText: displayText,
+    displayText,
+    displayParts: [{ type: "text", text: displayText }],
+    value: { amount },
+    rawText: displayText,
+    sourceHash: "hash",
+    parserVersion: "test"
+  };
+}
+
+function tag(id: string, atomId: string, value: string): AtomTagRecord {
+  return { id, atomId, tag: value, role: "content" };
+}
+
+function link(id: string, atomId: string, targetPath: string, targetName: string, role: AtomLinkRecord["role"]): AtomLinkRecord {
+  return { id, atomId, targetPath, targetName, role, position: 0 };
+}

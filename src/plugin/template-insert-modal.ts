@@ -4,10 +4,9 @@ import {
   type AppActionTemplate
 } from "../apps/app-actions";
 import {
-  actionMatchesInsertCategory,
-  describeTemplateInsertFlow,
-  isDirectCreateAction
+  describeTemplateInsertFlow
 } from "../apps/app-action-workflow";
+import { appRecipes, findAppRecipe } from "../apps/app-recipes";
 import {
   type TemplateInsertMode,
   resolvedTemplate
@@ -109,9 +108,11 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
 
     if (!isCreate && this.selectedInsertCategory && !this.selectedActionId) {
       const insertCategory = this.selectedInsertCategory;
-      const defaultAction = this.plugin.runtime.appPackages.actions()
-        .find((action) => actionMatchesInsertCategory(action, insertCategory) && action.target === "editor");
-      this.selectedActionId = defaultAction?.id ?? "";
+      const defaultRecipe = appRecipes(this.plugin.runtime.appPackages.actions(), {
+        kind: insertCategory,
+        target: "editor"
+      })[0];
+      this.selectedActionId = defaultRecipe?.actionId ?? "";
       this.mode = "app";
       this.params = {};
     }
@@ -194,14 +195,12 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
       titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: isCreate ? "创建快捷指令" : "插入快捷指令" });
     }
 
-    const selectedRegistryAction = this.selectedActionId ? this.plugin.runtime.appPackages.findAction(this.selectedActionId) : null;
-    const directCreateSelected = isCreate && isDirectCreateAction(selectedRegistryAction);
+    const selectedRecipe = this.selectedActionId
+      ? findAppRecipe(this.plugin.runtime.appPackages.actions(), this.selectedActionId)
+      : null;
+    const directCreateSelected = isCreate && selectedRecipe?.kind === "create" && selectedRecipe.target === "new-note";
     if (directCreateSelected) {
-      const action = selectedRegistryAction;
-      if (!action) {
-        flow.createDiv({ text: "没有匹配的快捷指令。" });
-        return;
-      }
+      const action = selectedRecipe.action;
       this.selectedAppId = action.appId;
       renderAppModeTabs(this, flow);
       renderDirectActionFlow(this, flow, action);

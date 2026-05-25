@@ -133,7 +133,7 @@ ctx.ui.renderRecordList(ctx.container, {
 
 Built-in `bill` and `event` atoms are only built-in presets. They have the same architectural status as future custom atom types, so app contracts own their interpretation and ViewCore owns only their display surface.
 
-The current event best-practice baseline is `atom@1.2.0-beta.6` with `PARSER_VERSION = 1.0.2`. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
+The current event best-practice baseline is `atom@1.2.0-beta.7` with `PARSER_VERSION = 1.0.2`. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
 
 ## App Package Organization
 
@@ -179,6 +179,8 @@ The loader scans package roots recursively. Once a directory contains `manifest.
 ## App Action Templates
 
 `src/apps/app-actions.ts` defines the user-facing action layer. `AppActionTemplate` is intentionally above app package templates: it collects simple fields, renders Markdown, and may reference an existing `templateId` for traceability. It must not duplicate parser semantics in a new storage path or write IndexedDB directly.
+
+`src/apps/app-recipes.ts` adapts app-owned actions to the ordinary insert/create chooser. A recipe classifies an existing action as `create`, `fact`, or `view` and retains that action as its executor. Do not put parser logic, Markdown rendering, or independent storage behavior into recipes.
 
 Use actions when a user should think in verbs:
 

@@ -1,11 +1,13 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import { renderAppGraphOverview } from "../apps/app-graph-renderer";
 import type { LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
+import type { RuntimeStatus } from "../core/AtomRuntime";
 import type AtomPlugin from "../main";
 import { DEFAULT_SETTINGS, PLUGIN_DIR_TOKEN } from "./defaults";
 
 export class AtomSettingTab extends PluginSettingTab {
   private activeTab: "ordinary" | "advanced" | "developer" = "ordinary";
+  private unsubscribeStatus: (() => void) | null = null;
 
   constructor(app: App, private readonly plugin: AtomPlugin) {
     super(app, plugin);
@@ -13,6 +15,8 @@ export class AtomSettingTab extends PluginSettingTab {
 
   display(): void {
     const { containerEl } = this;
+    this.unsubscribeStatus?.();
+    this.unsubscribeStatus = null;
     containerEl.empty();
     containerEl.createEl("h2", { text: "atom 控制中心" });
 
@@ -46,7 +50,7 @@ export class AtomSettingTab extends PluginSettingTab {
       this.display();
     });
 
-    renderStatusOverview(containerEl, this.plugin);
+    this.unsubscribeStatus = renderStatusOverview(containerEl, this.plugin);
 
     if (this.activeTab === "ordinary") {
       renderAppPackageSurface(containerEl, this.plugin);
@@ -56,6 +60,12 @@ export class AtomSettingTab extends PluginSettingTab {
       renderRuntimeSettings(containerEl, this.plugin);
       renderContractDeliverySurface(containerEl, this.plugin);
     }
+  }
+
+  hide(): void {
+    this.unsubscribeStatus?.();
+    this.unsubscribeStatus = null;
+    super.hide();
   }
 }
 
@@ -141,31 +151,26 @@ function renderAppPackageSurface(containerEl: HTMLElement, plugin: AtomPlugin): 
   });
 }
 
-function renderStatusOverview(containerEl: HTMLElement, plugin: AtomPlugin): void {
-  const runtimeStatus = plugin.runtime.status();
-  const queue = runtimeStatus.queue;
-  const failed = queue?.failed ?? 0;
-  const pending = queue?.pending ?? 0;
-  const dirty = runtimeStatus.dirtyFiles;
-  const running = !!queue?.running;
-  const state = failed > 0
-    ? "failed"
-    : running || pending > 0
-      ? "indexing"
-      : dirty > 0
-        ? "dirty"
-        : runtimeStatus.started
-          ? "idle"
-          : "starting";
-  const panel = containerEl.createDiv({ cls: `atom-panel atom-settings-status atom-settings-health-strip is-${state}` });
+function renderStatusOverview(containerEl: HTMLElement, plugin: AtomPlugin): () => void {
+  const panel = containerEl.createDiv({ cls: "atom-panel atom-settings-status atom-settings-health-strip" });
   panel.createDiv({ cls: "atom-section-title", text: "运行状态" });
   const appDiagnostics = plugin.runtime.appPackages.diagnostics();
   const contractDiagnostics = plugin.runtime.applicationContracts.diagnostics();
   const metrics = panel.createDiv({ cls: "atom-metrics" });
-  renderMetric(metrics, "索引状态", settingsStatusLabel(state));
-  renderMetric(metrics, "待处理任务", pending);
-  renderMetric(metrics, "待刷新文件", dirty);
+  const statusValue = renderMetric(metrics, "索引状态", "");
+  const pendingValue = renderMetric(metrics, "待处理任务", 0);
+  const dirtyValue = renderMetric(metrics, "待刷新文件", 0);
   renderMetric(metrics, "警告/错误", appDiagnostics.warningCount + contractDiagnostics.warningCount);
+
+  return plugin.runtime.subscribeStatus((runtimeStatus) => {
+    const state = settingsStatusState(runtimeStatus);
+    for (const candidate of ["failed", "indexing", "dirty", "idle", "starting"]) {
+      panel.toggleClass(`is-${candidate}`, candidate === state);
+    }
+    statusValue.setText(settingsStatusLabel(state));
+    pendingValue.setText(String(runtimeStatus.queue?.pending ?? 0));
+    dirtyValue.setText(String(runtimeStatus.dirtyFiles));
+  });
 }
 
 function renderContractDeliverySurface(containerEl: HTMLElement, plugin: AtomPlugin): void {
@@ -224,10 +229,20 @@ function renderContractDeliverySurface(containerEl: HTMLElement, plugin: AtomPlu
   });
 }
 
-function renderMetric(container: HTMLElement, label: string, value: number | string): void {
+function renderMetric(container: HTMLElement, label: string, value: number | string): HTMLElement {
   const card = container.createDiv({ cls: "atom-metric-card" });
   card.createDiv({ cls: "atom-metric-label", text: label });
-  card.createDiv({ cls: "atom-metric-value", text: String(value) });
+  return card.createDiv({ cls: "atom-metric-value", text: String(value) });
+}
+
+function settingsStatusState(runtimeStatus: RuntimeStatus): string {
+  const queue = runtimeStatus.queue;
+  const failed = queue?.failed ?? 0;
+  const pending = queue?.pending ?? 0;
+  if (failed > 0) return "failed";
+  if (queue?.running || pending > 0) return "indexing";
+  if (runtimeStatus.dirtyFiles > 0) return "dirty";
+  return runtimeStatus.started ? "idle" : "starting";
 }
 
 function settingsStatusLabel(state: string): string {

@@ -1,6 +1,6 @@
 # atom User Guide
 
-This guide describes the atom runtime as implemented in the `1.2.0-beta.6` line.
+This guide describes the atom runtime as implemented in the `1.2.0-beta.7` line.
 
 ## Quick Start
 
@@ -226,11 +226,11 @@ Commands:
 Settings:
 
 - App center: shows app capabilities and shortcut buttons before low-level diagnostics.
-- Status overview: shows index state, pending work, dirty files, and warning counts.
+- Status overview: stays subscribed while settings are open, so index state, pending work, and dirty files update without reopening the settings page.
 - Advanced settings: contains batch size, background indexing, debug mode, and external app packages.
 - Developer settings: keeps diagnostics and contract/template delivery cards for maintainers.
 
-Use **atom: insert content** for common work. The default wizard presents shortcut recipes such as 新建钱包, 记一笔账, 记录订阅/生活成本, 记录事件, 插入生活成本视图, and 插入日记画像. The shared insert/create modal uses the same single-column responsive flow on desktop and mobile. Advanced and developer tabs keep the template insertion surface available.
+Use **atom: insert content** for common work. The default wizard presents shortcut recipes such as 新建钱包, 记一笔账, 记录订阅/生活成本, 记录事件, 插入生活成本视图, and 插入日记画像. These recipes route to the app-owned Markdown action that owns execution; they do not create a second data protocol. The shared insert/create modal uses the same single-column responsive flow on desktop and mobile. Advanced and developer tabs keep the template insertion surface available.
 
 ## External App Packages
 

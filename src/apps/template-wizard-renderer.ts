@@ -6,13 +6,16 @@ import {
   type AppActionEndpoint
 } from "./app-actions";
 import {
-  actionMatchesInsertCategory,
   describeTemplateInsertFlow,
-  isDirectCreateActionId,
   summarizeAppActionWorkflow,
   appActionEndpointLabel
 } from "./app-action-workflow";
-import { recipeSelectionLabel, recipeSummaryLabel } from "./app-recipes";
+import {
+  appRecipes,
+  recipeSelectionLabel,
+  recipeSummaryLabel,
+  type AppRecipeDescriptor
+} from "./app-recipes";
 import type { AppPackageTemplateRef } from "./app-registry";
 import {
   type TemplateInsertMode,
@@ -90,7 +93,7 @@ export function renderWizard(modal: IWizardModal, contentEl: HTMLElement): void 
     section.createDiv({ cls: "atom-template-insert-section-desc", text: "先选创建快捷指令，再进入参数填写与预览确认。" });
     const grid = section.createDiv({ cls: "atom-quick-action-actions-grid" });
 
-    const createActions = appActions(modal).filter((action) => action.category === "object" && action.target === "new-note");
+    const createRecipes = appRecipes(appActions(modal), { kind: "create", target: "new-note" });
     const appIcons: Record<string, string> = {
       wallet: "钱包",
       person: "人物",
@@ -98,24 +101,24 @@ export function renderWizard(modal: IWizardModal, contentEl: HTMLElement): void 
       task: "任务"
     };
 
-    createActions.forEach((action) => {
+    createRecipes.forEach((recipe) => {
       const card = grid.createDiv({ cls: "atom-quick-action-card" });
 
       const cardHeader = card.createDiv({ cls: "atom-quick-action-card-header" });
-      const appLabel = appIcons[action.appId] || action.appId;
-      cardHeader.createDiv({ cls: "atom-quick-action-card-title", text: action.label });
+      const appLabel = appIcons[recipe.appId] || recipe.appId;
+      cardHeader.createDiv({ cls: "atom-quick-action-card-title", text: recipe.label });
 
       cardHeader.createDiv({
         cls: "atom-quick-action-card-badge is-cyan",
         text: appLabel
       });
 
-      card.createDiv({ cls: "atom-quick-action-card-desc", text: action.description });
+      card.createDiv({ cls: "atom-quick-action-card-desc", text: recipe.description });
 
       card.addEventListener("click", () => {
         modal.mode = "app";
-        modal.selectedActionId = action.id;
-        modal.selectedAppId = action.appId;
+        modal.selectedActionId = recipe.actionId;
+        modal.selectedAppId = recipe.appId;
         modal.selectedContractId = "";
         modal.selectedTemplateId = "";
         modal.selectedInsertCategory = "";
@@ -193,33 +196,34 @@ export function renderAppModeTabs(modal: IWizardModal, contentEl: HTMLElement): 
 }
 
 export function renderAppActionWizard(modal: IWizardModal, contentEl: HTMLElement): void {
-  const actions = appActions(modal).filter((action) => modal.matchesAction(action));
-  if (!actions.length) {
+  const recipes = appRecipes(appActions(modal).filter((action) => modal.matchesAction(action)));
+  if (!recipes.length) {
     contentEl.createDiv({ text: "没有匹配的快捷指令。" });
     return;
   }
-  const categoryOrder = ["object", "record", "view", "developer"];
-  actions.sort((left, right) => categoryOrder.indexOf(left.category) - categoryOrder.indexOf(right.category) || left.label.localeCompare(right.label, "zh-CN"));
-  if (!modal.selectedActionId || !actions.some((action) => action.id === modal.selectedActionId)) {
-    const preferred = modal.selectedAppId ? actions.find((action) => action.appId === modal.selectedAppId) : undefined;
-    modal.selectedActionId = preferred?.id ?? actions[0].id;
+  const kindOrder: AppRecipeDescriptor["kind"][] = ["create", "fact", "view"];
+  recipes.sort((left, right) => kindOrder.indexOf(left.kind) - kindOrder.indexOf(right.kind) || left.label.localeCompare(right.label, "zh-CN"));
+  if (!modal.selectedActionId || !recipes.some((recipe) => recipe.actionId === modal.selectedActionId)) {
+    const preferred = modal.selectedAppId ? recipes.find((recipe) => recipe.appId === modal.selectedAppId) : undefined;
+    modal.selectedActionId = preferred?.actionId ?? recipes[0].actionId;
     modal.params = {};
   }
-  const selectedAction = actions.find((action) => action.id === modal.selectedActionId) ?? actions[0];
-  if (!selectedAction) return;
+  const selectedRecipe = recipes.find((recipe) => recipe.actionId === modal.selectedActionId) ?? recipes[0];
+  if (!selectedRecipe) return;
+  const selectedAction = selectedRecipe.action;
   const chooser = contentEl.createDiv({ cls: "atom-template-insert-section" });
   chooser.createDiv({ cls: "atom-template-insert-section-title", text: recipeSelectionLabel() });
   chooser.createDiv({ cls: "atom-template-insert-section-desc", text: "选择一个快捷指令后，摘要、字段和预览会按顺序展开。" });
   const grouped = chooser.createDiv({ cls: "atom-action-picker" });
-  for (const action of actions) {
+  for (const recipe of recipes) {
     const button = grouped.createEl("button", {
-      cls: `atom-action-choice${action.id === selectedAction.id ? " is-selected" : ""}`,
-      attr: { type: "button", "data-action-id": action.id }
+      cls: `atom-action-choice${recipe.actionId === selectedRecipe.actionId ? " is-selected" : ""}`,
+      attr: { type: "button", "data-action-id": recipe.actionId }
     });
-    button.createDiv({ cls: "atom-action-choice-label", text: action.label });
-    button.createDiv({ cls: "atom-action-choice-desc", text: action.description });
+    button.createDiv({ cls: "atom-action-choice-label", text: recipe.label });
+    button.createDiv({ cls: "atom-action-choice-desc", text: recipe.description });
     button.addEventListener("click", () => {
-      modal.selectedActionId = action.id;
+      modal.selectedActionId = recipe.actionId;
       modal.params = {};
       modal.render();
     });
@@ -328,12 +332,13 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, contentEl: HTMLEl
     label: string;
     description: string;
     isVirtual: boolean;
+    recipe?: AppRecipeDescriptor;
   }
 
   const items: VirtualActionItem[] = [];
   const category = modal.selectedInsertCategory || "fact";
-  for (const action of appActions(modal).filter((item) => actionMatchesInsertCategory(item, category) && item.target === "editor")) {
-    items.push({ id: action.id, label: action.label, description: action.description, isVirtual: false });
+  for (const recipe of appRecipes(appActions(modal), { kind: category, target: "editor" })) {
+    items.push({ id: recipe.actionId, label: recipe.label, description: recipe.description, recipe, isVirtual: false });
   }
   if (modal.selectedInsertCategory === "fact") {
     items.push({ id: "insert-contract-template", label: "契约模板快捷指令", description: "在光标处插入原子或契约的底层规范元数据声明与 Markdown 结构占位符。", isVirtual: true });
@@ -442,8 +447,7 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, contentEl: HTMLEl
     previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
     renderPreviewAndAction(modal, previewSection, selectedResolvedTemplate);
   } else {
-    const actions = appActions(modal).filter((action) => modal.matchesAction(action));
-    const selectedAction = actions.find((action) => action.id === selectedItem.id);
+    const selectedAction = selectedItem.recipe?.action;
     if (!selectedAction) return;
 
     const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });

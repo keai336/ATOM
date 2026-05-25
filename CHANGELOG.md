@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0-beta.7
+
+### Live Settings Status and Recipe Runtime Boundary
+
+- Subscribed the settings health strip to runtime status updates and release the subscription when settings are hidden or re-rendered, so index and dirty state no longer stale while settings stay open.
+- Promoted shortcut recipes from display labels to an app-owned action adapter model for create, fact, and view flows.
+- Routed the insert/create modal selection and direct-create path through recipes while retaining existing app action renderers as the only business execution source.
+- Added focused coverage for recipe mapping/filtering and the settings status subscription lifecycle.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom id semantics, and index schema semantics are unchanged.
+
 ## 1.2.0-beta.6
 
 ### Settings, Recipes, and Status Hardening

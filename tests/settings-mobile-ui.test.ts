@@ -26,4 +26,11 @@ describe("settings mobile UI", () => {
     assert.match(styles, /\.atom-settings-contract-card-summary[\s\S]*grid-template-columns: minmax\(0, 1fr\) auto/);
     assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-settings-contract-card-summary[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
   });
+
+  it("updates the settings health strip through the runtime status subscription", () => {
+    assert.match(settingsSource, /unsubscribeStatus/);
+    assert.match(settingsSource, /plugin\.runtime\.subscribeStatus/);
+    assert.match(settingsSource, /panel\.toggleClass/);
+    assert.match(settingsSource, /hide\(\): void/);
+  });
 });

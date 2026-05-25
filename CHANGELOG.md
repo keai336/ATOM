@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0-alpha.4
+
+### Read-Only Prism Script Facade
+
+- Added the optional `prism.execute(spec)` and `prism.render(spec)` facade to `atom-script`.
+- Reused the shared Prism executor and view rendering path so scripts can filter and aggregate indexed tags/direct links with bucket evidence.
+- Kept all existing query and view facade methods unchanged and did not expose the store, raw app, mutation, import, or network capabilities.
+- Added regression coverage for tag-to-link aggregation evidence and shared Prism rendering from scripts.
+- Kept `PARSER_VERSION` at `1.0.2`; this is an additive script API over existing indexed facts.
+
 ## 1.3.0-alpha.3
 
 ### Prism Builder and Recipe Entry

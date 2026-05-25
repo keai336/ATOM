@@ -136,7 +136,7 @@ Built-in `bill` and `event` atoms are only built-in presets. They have the same 
 
 ## Prism Boundary
 
-`PrismSpecV1` provides a shared declaration and execution path for `atom-view type: prism`, the guided Builder, and the additive script facade. `tag` and direct `link` are required V1 facet dimensions: both support filtering, grouping, and bucket-to-source drilldown.
+`PrismSpecV1` provides a shared declaration and execution path for `atom-view type: prism`, the guided Builder, and the additive `atom-script` `prism.execute(spec)` / `prism.render(spec)` facade. `tag` and direct `link` are required V1 facet dimensions: both support filtering, grouping, and bucket-to-source drilldown.
 
 Prism Core may:
 
@@ -146,9 +146,9 @@ Prism Core may:
 
 Prism Core must not decide business meanings such as transfer exclusion, wallet cash-flow rules, project state, or relationship scoring. Those defaults belong in App-owned presets or fixed App views.
 
-`PrismBuilderModal` edits the same serialized parameters consumed by the renderer. Its live preview reads through `executePrism`; its commit path only inserts a new block or replaces the source range of an existing rendered Prism block. It does not grant write access to facts or indexes.
+`PrismBuilderModal` edits the same serialized parameters consumed by the renderer. Its live preview reads through `executePrism`; its commit path only inserts a new block or replaces the source range of an existing rendered Prism block. The script facade also delegates to `executePrism` and optionally `renderPrismResult`; neither path grants write access to facts or indexes.
 
-The current event best-practice baseline is `atom@1.3.0-alpha.3` with `PARSER_VERSION = 1.0.2`. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
+The current event best-practice baseline is `atom@1.3.0-alpha.4` with `PARSER_VERSION = 1.0.2`. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
 
 ## App Package Organization
 

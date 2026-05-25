@@ -5,7 +5,7 @@ import { MemoryIndexStore } from "../src/index/memory-index-store";
 import { createScriptContext, createScriptQuery } from "../src/script/script-context";
 import { ScriptBlockRunner } from "../src/script/script-runner";
 import type { ScriptContext } from "../src/script/script-context";
-import type { AtomRecord, ProjectionRecord } from "../src/types";
+import type { AtomLinkRecord, AtomRecord, AtomTagRecord, ProjectionRecord } from "../src/types";
 import { ChartAdapter } from "../src/view/chart-adapter";
 import { LifeOSUICore } from "../src/view/uicore";
 import { FakeElement } from "./test-utils";
@@ -134,6 +134,48 @@ views.chart.doughnut([
     assert.ok(container.findByClass("atom-uicore-chart-shell"));
     assert.ok(container.findByClass("atom-chart-host"));
     assert.match(container.textContent, /脚本占比/);
+  });
+
+  it("executes prism tag and link facets through the read-only script facade", async () => {
+    const store = await seededStore();
+    const container = new FakeElement();
+    const context = testContext(store, container);
+
+    await new ScriptBlockRunner().execute(`
+const result = await prism.execute({
+  schema: "prism@1",
+  source: { kind: "atoms", atomType: "bill" },
+  facets: [{ dimension: "tag", include: ["餐饮"] }],
+  transform: { kind: "group", groupBy: "link" },
+  measure: { kind: "count" },
+  visual: { kind: "rank", title: "餐饮链接" }
+});
+container.createDiv({ cls: "prism-link-evidence", text: result.buckets[0].label + ":" + result.buckets[0].items.length });
+`, context);
+
+    assert.ok(container.findByClass("prism-link-evidence"));
+    assert.match(container.textContent, /项目 Alpha:1/);
+    assert.equal("store" in context.prism, false);
+  });
+
+  it("renders Prism results through the shared script facade", async () => {
+    const store = await seededStore();
+    const container = new FakeElement();
+    const context = testContext(store, container);
+
+    await new ScriptBlockRunner().execute(`
+await prism.render({
+  schema: "prism@1",
+  source: { kind: "atoms", atomType: "bill" },
+  transform: { kind: "group", groupBy: "tag" },
+  measure: { kind: "count" },
+  visual: { kind: "rank", title: "脚本标签排行" }
+});
+`, context);
+
+    assert.ok(container.findByClass("atom-rank-list"));
+    assert.match(container.textContent, /脚本标签排行/);
+    assert.match(container.textContent, /餐饮/);
   });
 
   it("exposes ChartAdapter for script charts", async () => {
@@ -271,6 +313,8 @@ async function seededStore(): Promise<MemoryIndexStore> {
   await store.open();
   store.atoms.set("a1", atom({ atomId: "a1", displayText: "Rent", value: { amount: -1500 }, occurredAt: Date.parse("2026-05-01") }));
   store.atoms.set("a2", atom({ atomId: "a2", displayText: "Coffee", value: { amount: -50 }, occurredAt: Date.parse("2026-05-02") }));
+  store.atomTags.set("tag-a2", tag("tag-a2", "a2", "餐饮"));
+  store.atomLinks.set("link-a2", link("link-a2", "a2", "Projects/Alpha.md", "项目 Alpha", "object"));
   await store.upsertProjection(projection({
     projectionId: "wallet",
     namespace: "walletSummary",
@@ -343,5 +387,13 @@ function projection(overrides: Partial<ProjectionRecord>): ProjectionRecord {
     version: "test",
     ...overrides
   };
+}
+
+function tag(id: string, atomId: string, value: string): AtomTagRecord {
+  return { id, atomId, tag: value, role: "content" };
+}
+
+function link(id: string, atomId: string, targetPath: string, targetName: string, role: AtomLinkRecord["role"]): AtomLinkRecord {
+  return { id, atomId, targetPath, targetName, role, position: 0 };
 }
 

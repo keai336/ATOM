@@ -1,6 +1,6 @@
 # atom User Guide
 
-This guide describes the atom runtime as implemented in the `1.3.0-alpha.3` line.
+This guide describes the atom runtime as implemented in the `1.3.0-alpha.4` line.
 
 ## Quick Start
 
@@ -249,7 +249,22 @@ Use `atom: insert prism view (插入棱镜视图)` or choose `视图快捷指令
 
 ## Script Blocks
 
-`atom-script` exposes a restricted read-only runtime for custom rendering. It gets `query`, `consumers`, `views`, `ui`, `chart`, `container`, formatting helpers, and `openSource`, but not a raw `app` object or low-level DOM utility object. Prefer built-in views and `atom-query` for normal use. Use scripts only when a view is not expressive enough. Use `views.list(items, { title })`, `views.timeline(items, { title })`, `views.heatmap(days, { title })`, `views.chart.line(points, spec)`, and `views.chart.doughnut(rows, spec)` for Dataview-like custom views that still inherit shared UICore progressive loading, source links, charts, and mobile behavior.
+`atom-script` exposes a restricted read-only runtime for custom rendering. It gets `query`, `prism`, `consumers`, `views`, `ui`, `chart`, `container`, formatting helpers, and `openSource`, but not a raw `app` object or low-level DOM utility object. Prefer built-in views and `atom-query` for normal use. Use scripts only when a view is not expressive enough. Use `views.list(items, { title })`, `views.timeline(items, { title })`, `views.heatmap(days, { title })`, `views.chart.line(points, spec)`, and `views.chart.doughnut(rows, spec)` for Dataview-like custom views that still inherit shared UICore progressive loading, source links, charts, and mobile behavior.
+
+`prism.execute(spec)` returns faceted records, tag/link buckets, aggregation buckets, and source evidence for additional script composition. `prism.render(spec)` executes the same specification and renders it through the shared Prism/UICore surface.
+
+````markdown
+```atom-script
+await prism.render({
+  schema: "prism@1",
+  source: { kind: "atoms", atomType: "event" },
+  scope: { kind: "linked-to-current" },
+  transform: { kind: "group", groupBy: "tag" },
+  measure: { kind: "count" },
+  visual: { kind: "rank", title: "当前页面标签" }
+});
+```
+````
 
 ## Settings and Commands
 

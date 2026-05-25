@@ -13,6 +13,9 @@ import {
 } from "../view/uicore";
 import { formatSignedNumber } from "../view/view-kit";
 import { readQueryField, type QueryRecord } from "../query/query-executor";
+import { executePrism } from "../prism/prism-executor";
+import type { PrismExecutionResultV1, PrismSpecV1 } from "../prism/prism-spec";
+import { renderPrismResult } from "../view/views/prism";
 
 export interface ScriptQueryFilter {
   where?: Record<string, ScriptWhereValue>;
@@ -43,6 +46,7 @@ export interface ScriptContext {
     extensions(spec?: ScriptQueryFilter): Promise<ExtensionRecord[]>;
     projections(spec?: ScriptQueryFilter): Promise<ProjectionRecord[]>;
   };
+  prism: ScriptPrismFacade;
   views: ScriptViewFacade;
   consumers: LifeOSConsumers;
   ui: typeof LifeOSUICore;
@@ -52,6 +56,11 @@ export interface ScriptContext {
   formatDate: (d: Date | string | number) => string;
   formatSignedNumber: (n: number) => string;
   openSource: (path: string, line?: number) => void;
+}
+
+export interface ScriptPrismFacade {
+  execute(spec: PrismSpecV1): Promise<PrismExecutionResultV1>;
+  render(spec: PrismSpecV1): Promise<PrismExecutionResultV1>;
 }
 
 export interface ScriptViewFacade {
@@ -120,7 +129,12 @@ export interface ScriptDoughnutChartSpec {
 }
 
 export interface CreateScriptContextOptions {
-  app: { workspace: { openLinkText(path: string, sourcePath: string, newLeaf: boolean, openState?: { eState?: { line?: number } } | undefined): Promise<unknown> } };
+  app: {
+    workspace: {
+      openLinkText(path: string, sourcePath: string, newLeaf: boolean, openState?: { eState?: { line?: number } } | undefined): Promise<unknown>;
+      getActiveFile?(): { path: string } | null;
+    };
+  };
   store: IndexStore;
   consumers: LifeOSConsumers;
   container: HTMLElement;
@@ -129,6 +143,7 @@ export interface CreateScriptContextOptions {
 export function createScriptContext(options: CreateScriptContextOptions): ScriptContext {
   return {
     query: createScriptQuery(options.store),
+    prism: createScriptPrism(options),
     views: createScriptViews(options),
     consumers: options.consumers,
     ui: LifeOSUICore,
@@ -138,6 +153,20 @@ export function createScriptContext(options: CreateScriptContextOptions): Script
     formatDate: formatScriptDate,
     formatSignedNumber: (value: number) => formatSignedNumber(value),
     openSource: (path: string, line?: number) => openSource(options.app, path, line)
+  };
+}
+
+export function createScriptPrism(options: CreateScriptContextOptions): ScriptPrismFacade {
+  const execute = (spec: PrismSpecV1) => executePrism(options.store, spec, {
+    currentPath: options.app.workspace.getActiveFile?.()?.path
+  });
+  return {
+    execute,
+    render: async (spec) => {
+      const result = await execute(spec);
+      renderPrismResult(options.container, options.app as never, result);
+      return result;
+    }
   };
 }
 

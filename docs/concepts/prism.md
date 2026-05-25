@@ -18,6 +18,25 @@ Markdown -> Parser / Index -> PrismSpec + Executor -> UICore
 - 专业业务规则仍属于 App/Preset，例如财务视图是否默认排除 `#转账`。
 - 旧 `lifeos-view` / `lifeos-script` 不恢复，公共入口仍为 `atom-view` 与 `atom-script`。
 
+## Script Facade
+
+`atom-script` 可选使用单一 `prism` facade。`prism.execute(spec)` 返回 records、facet buckets、aggregate buckets 与来源证据供脚本继续组合；`prism.render(spec)` 直接走相同 UICore 呈现。两者不暴露写入、底层 store、网络或任意导入能力。
+
+```js
+const result = await prism.execute({
+  schema: "prism@1",
+  source: { kind: "atoms", atomType: "event" },
+  scope: { kind: "linked-to-current" },
+  transform: { kind: "group", groupBy: "link" },
+  measure: { kind: "count" },
+  visual: { kind: "rank", title: "直接链接聚合" }
+});
+views.list(result.buckets, {
+  title: "链接桶",
+  item: (bucket) => ({ title: bucket.label, meta: [`${bucket.count} 条`] })
+});
+```
+
 ## 一等 Facet
 
 `tag` 与 `link` 是 V1 必须支持的一等维度，不只是附加过滤字段。

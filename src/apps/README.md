@@ -79,7 +79,8 @@ registry.register({
 `📖 读完《三体》第 142 页`
 您可以像这样注册原子的匹配与结构化解析方法：
 ```typescript
-lifeos.registerAtomType({
+const atom = plugin.getAPI();
+const unregister = atom.registerAtomType({
   type: "book_reading",
   matches: (text) => text.trim().startsWith("📖") && text.includes("页"),
   parseValue: (text) => {
@@ -88,8 +89,10 @@ lifeos.registerAtomType({
     return { bookName, readPage };
   }
 });
+
+// 在外部插件卸载时调用 unregister()。
 ```
-后续在数据层，您只需使用 `query.atoms("book_reading")` 即可直接拉取该结构化数据集。
+后续可通过只读 store 或 `atom-script` 的 `query.atoms({ where: { atomType: "book_reading" } })` 读取该结构化数据集。
 
 ---
 
@@ -129,27 +132,18 @@ lifeos.registerAtomType({
 
 ```typescript
 export interface LifeOSApplicationContractDefinition {
-  id: string;        // 唯一标识 (如 "person.object" 或 "wallet.bill")
-  label: string;     // 显示的中文名称
-  type: "atom" | "object"; // 区分是事实记录还是身份对象
-  
-  // 该契约支持的插入/新建模板
-  templates: {
-    id: string;      // 模板ID
-    label: string;   // 模板中文名称
-    description: string;
-    kind: "atom" | "object" | "view";
-    target: "page" | "block"; // 创建新页面还是插入块
-    fields: {         // 强对齐 Runtime 解析器的属性定义
-      name: string;
-      label: string;
-      type: "string" | "number" | "date" | "select" | "boolean";
-      required: boolean;
-      default?: any;
-      options?: string[]; // 适用于 select 类型
-    }[];
-    preview?: string; // 仿真渲染卡片的 HTML/SVG 代码
-  }[];
+  id: string;
+  label: string;
+  version: string;
+  namespace: string;
+  description: string;
+  bindings: ContractBindingSpec;
+  resources: ContractResourceSpec;
+  templates: ContractTemplateSpec[];
+  views: ContractViewSpec[];
+  docs: ContractDocsSpec;
+  diagnostics?: ContractDiagnosticsSpec;
+  invalidation?: ContractInvalidationSpec;
 }
 ```
 
@@ -257,14 +251,21 @@ import type { LifeOSApplicationContractDefinition } from "../../contracts/applic
 export const bookContract: LifeOSApplicationContractDefinition = {
   id: "book.object",
   label: "图书对象",
-  type: "object",
+  version: "book@1",
+  namespace: "book",
+  description: "图书页面、阅读事实与进度视图的应用契约。",
+  bindings: {
+    atoms: [{ type: "book_reading", atomRef: "book_reading", description: "阅读事实。" }],
+    objects: [{ objectType: "book", objectRef: "book", supertags: ["图书"], description: "图书对象。" }]
+  },
+  resources: {},
   templates: [
     {
       id: "create",
       label: "创建新书",
       description: "在 Vault 中为一本新书建立身份卡片，支持进度跟踪与分类。",
       kind: "object",
-      target: "page",
+      target: "new-note",
       fields: [
         { name: "title", label: "书名", type: "string", required: true, default: "新书" },
         { name: "supertag", label: "系统标签", type: "string", required: true, default: "图书" },
@@ -272,9 +273,20 @@ export const bookContract: LifeOSApplicationContractDefinition = {
         { name: "category", label: "分类", type: "select", required: true, default: "虚构", options: ["虚构", "非虚构", "技术", "商业", "传记", "其他"] },
         { name: "totalPages", label: "总页数", type: "number", required: true, default: 300 },
         { name: "status", label: "阅读状态", type: "select", required: true, default: "想读", options: ["想读", "在读", "已读", "搁置"] }
-      ]
+      ],
+      render: (params) => `---\ntags: [图书]\nstatus: ${String(params.status ?? "想读")}\n---\n`
     }
-  ]
+  ],
+  views: [],
+  docs: {
+    summary: "图书对象示例。",
+    mentalModel: "阅读事实关联到图书对象后形成进度视图。",
+    syntax: "使用 app-owned template 写入 Markdown。",
+    fields: [],
+    semantics: [],
+    examples: [],
+    pitfalls: []
+  }
 };
 ```
 

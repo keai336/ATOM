@@ -1,0 +1,84 @@
+# Prism 观察视图
+
+最后更新：2026-05-26
+
+Prism 是 `atom-view` 与 `atom-script` 之间的只读观察层。它让用户以声明式规格选择原子、筛选 facet、聚合并展示结果，同时保持 App 对业务解释的所有权。
+
+## 边界
+
+```text
+Markdown -> Parser / Index -> PrismSpec + Executor -> UICore
+                                      -> atom-view type: prism
+                                      -> Builder preview
+                                      -> atom-script prism facade
+```
+
+- Prism 不写回原始 Markdown，只有用户确认插入 block 的动作会修改编辑器。
+- Prism 不改变 parser、atom id 或 index schema。
+- 专业业务规则仍属于 App/Preset，例如财务视图是否默认排除 `#转账`。
+- 旧 `lifeos-view` / `lifeos-script` 不恢复，公共入口仍为 `atom-view` 与 `atom-script`。
+
+## 一等 Facet
+
+`tag` 与 `link` 是 V1 必须支持的一等维度，不只是附加过滤字段。
+
+| Facet | 必须能力 | 典型用途 |
+| --- | --- | --- |
+| `tag` | include/exclude、any/all、按标签聚合、点击桶查看来源原子 | 类别排行、标签占比、活动筛选 |
+| `link` | 当前页/指定目标 scope、include/exclude、按直接链接聚合、角色约束、点击桶查看来源原子 | 按项目、人物或钱包观察记录 |
+
+Core 负责批量读取 `queryTags()` / `queryLinks()`、归一和分桶。App 负责协议标签默认值、链接角色的业务解释与专业度量。
+
+## PrismSpec V1
+
+V1 的交付矩阵：
+
+| 部分 | 支持 |
+| --- | --- |
+| source | `atoms` 和可选 `atomType` |
+| scope | `all`、`current-file`、`linked-to-current`、`linked-to-target` |
+| facet | `tag` / `link` 筛选、单轴聚合、钻取 |
+| filter | 日期窗口和基础字段数值比较 |
+| measure | `count`、`sum`、`average` |
+| visual | `list`、`timeline`、`heatmap`、`rank`、`doughnut`、`line` |
+
+声明式示例：
+
+````markdown
+```atom-view
+type: prism
+schema: prism@1
+source: atoms
+atomType: bill
+excludeTags: 转账
+groupBy: tag
+measure: sum
+valueField: amount
+visual: rank
+title: 消费分类排行
+```
+````
+
+链接聚合示例：
+
+````markdown
+```atom-view
+type: prism
+schema: prism@1
+source: atoms
+atomType: event
+includeTags: 工作
+groupBy: link
+linkRole: object
+measure: count
+visual: rank
+title: 关联页面活动排行
+```
+````
+
+## 版本规则
+
+- 文档与 RFC 收口停留在 `1.2.0-beta.7`，不提升 runtime 版本。
+- Prism runtime 首次进入 `1.3.0-alpha.1`。
+- Parser 输出、atom identity 与 index schema 不改变时，`PARSER_VERSION` 保持 `1.0.2`。
+- `v1.0.0` final 不属于此能力线。

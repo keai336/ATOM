@@ -1,6 +1,6 @@
 # atom 文档总索引
 
-最后更新：2026-05-21
+最后更新：2026-05-26
 
 这里是文档入口，不是实现细节堆放处。
 
@@ -25,6 +25,7 @@
 - [新增应用 PR 模板](../.github/PULL_REQUEST_TEMPLATE/new-app.md)
 - [任务审计](./05-task-audit.md)
 - [新增原子契约 RFC 模板](./templates/atom-contract-rfc.md)
+- [Prism 观察视图规格](./concepts/prism.md)
 
 ## 维护原则
 

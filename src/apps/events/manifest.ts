@@ -1,4 +1,5 @@
 import type { AppPackageManifest } from "../app-registry";
+import { eventsPrismPresets } from "./presets";
 
 export const eventsAppPackage: AppPackageManifest = {
   id: "events",
@@ -20,12 +21,14 @@ export const eventsAppPackage: AppPackageManifest = {
     "calendar-heatmap.calendar-heatmap.view",
     "emotion-chart.emotion-chart.view"
   ],
+  prismPresets: eventsPrismPresets,
   actions: [
     "activity.event",
     "activity.diary-profile",
     "activity.event-stream",
     "activity.calendar-heatmap",
-    "activity.emotion-chart"
+    "activity.emotion-chart",
+    "activity.prism-related-links"
   ],
   scripts: [
     { id: "register", path: "scripts/register.ts", kind: "register", description: "Registers the events app package with core." },
@@ -34,5 +37,5 @@ export const eventsAppPackage: AppPackageManifest = {
     { id: "view", path: "views.ts", kind: "view", description: "Registers event stream, diary profile, heatmap, and emotion views." }
   ],
   docs: ["README.md", "contract.md", "relation.mmd"],
-  relationGraph: "event/bill atoms -> activity consumers -> event stream / diary profile / heatmap / emotion chart"
+  relationGraph: "event/bill atoms -> activity consumers -> event stream / diary profile / heatmap / emotion chart / link Prism preset"
 };

@@ -1,6 +1,6 @@
 # atom User Guide
 
-This guide describes the atom runtime as implemented in the `1.3.0-alpha.4` line.
+This guide describes the atom runtime as implemented in the `1.3.0-beta.1` line.
 
 ## Quick Start
 
@@ -219,11 +219,12 @@ schema: prism@1
 source: atoms
 atomType: bill
 excludeTags: 转账
+filter.1: amount < 0
 groupBy: tag
 measure: sum
 valueField: amount
 visual: rank
-title: 消费分类排行
+title: 支出标签排行
 ```
 ````
 
@@ -246,6 +247,8 @@ title: 当前页面活动
 Supported V1 visuals are `list`, `timeline`, `heatmap`, `rank`, `doughnut`, and `line`. Grouped views expose source-record drilldown below the visualization. V1 link scope is direct only; it does not traverse relationship graphs.
 
 Use `atom: insert prism view (插入棱镜视图)` or choose `视图快捷指令 -> 棱镜观察视图` from the insertion flow to open the builder. The builder exposes tag and direct-link candidates with current hit counts, previews the result, and inserts a deterministic block. A rendered Prism view provides `编辑` to reload its specification and update the original block while its Markdown source is the active editor.
+
+Applications can also publish maintained Prism presets. Current built-in entries are `支出标签排行` from 财务分析, `活动关联页面排行` from 事件与日记, and `当前项目活动标签` from 项目. These app-owned actions keep their preset source visible in the app center and application graph.
 
 ## Script Blocks
 
@@ -279,7 +282,7 @@ Commands:
 
 Settings:
 
-- App center: shows app capabilities and shortcut buttons before low-level diagnostics.
+- App center: shows app capabilities, Prism preset ownership, and shortcut buttons before low-level diagnostics.
 - Status overview: stays subscribed while settings are open, so index state, pending work, and dirty files update without reopening the settings page.
 - Advanced settings: contains batch size, background indexing, debug mode, and external app packages.
 - Developer settings: keeps diagnostics and contract/template delivery cards for maintainers.

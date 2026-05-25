@@ -17,6 +17,15 @@ export type {
 } from "./apps/app-registry";
 
 export type {
+  PrismPresetOverrideV1,
+  PrismPresetV1
+} from "./prism/prism-presets";
+
+export type {
+  PrismSpecV1
+} from "./prism/prism-spec";
+
+export type {
   ContractBindingSpec,
   ContractDiagnosticsSnapshot,
   ContractDocsSpec,

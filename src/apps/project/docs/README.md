@@ -52,6 +52,22 @@ type: project-profile
 type: project-compass
 ```
 
+`当前项目活动标签` 是项目应用维护的 Prism 预设，以当前项目的直接链接范围筛选事件，再按标签聚合：
+
+```atom-view
+type: prism
+schema: prism@1
+source: atoms
+atomType: event
+scope: linked-to-current
+linkRole: object
+groupBy: tag
+measure: count
+visual: rank
+title: 当前项目活动标签
+limit: 20
+```
+
 ## 模板
 
 - `project.object`: 新建项目页。

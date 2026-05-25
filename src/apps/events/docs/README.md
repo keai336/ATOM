@@ -22,3 +22,20 @@ type: diary-profile
 type: diary-profile
 path: 01 日记/2026-05-18 周一.md
 ```
+
+## Prism 预设
+
+`活动关联页面排行` 由事件应用维护，直接按事件原子的对象链接聚合并保留来源记录：
+
+```atom-view
+type: prism
+schema: prism@1
+source: atoms
+atomType: event
+groupBy: link
+linkRole: object
+measure: count
+visual: rank
+title: 活动关联页面排行
+limit: 20
+```

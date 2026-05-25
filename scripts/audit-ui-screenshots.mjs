@@ -114,6 +114,28 @@ const requiredViews = [
   }
 ];
 
+const pluginOnlyViews = [
+  {
+    priority: "P0",
+    id: "prism-view",
+    label: "Prism view",
+    file: "prism-view.jpg",
+    requiresTablet: true,
+    requiresMobile: true,
+    allowVerticalScrollbar: true,
+    purpose: "New declarative tag/link facet result surface."
+  },
+  {
+    priority: "P0",
+    id: "prism-builder",
+    label: "Prism Builder",
+    file: "prism-builder.jpg",
+    requiresTablet: true,
+    requiresMobile: true,
+    purpose: "New guided tag/link filter and aggregation configuration surface."
+  }
+];
+
 const viewportDimensions = {
   desktop: { width: 1550, height: 830 },
   tablet: { width: 900, height: 900 },
@@ -173,6 +195,27 @@ for (const view of requiredViews) {
   views.push(viewRow);
 }
 
+const featureViews = [];
+for (const view of pluginOnlyViews) {
+  featureViews.push({
+    ...view,
+    plugin: await inspectFile(path.join(pluginDir, view.file)),
+    viewport: {
+      desktop: {
+        plugin: await inspectViewportFile(pluginDir, view.file, "desktop", { allowRoot: true, allowVerticalScrollbar: view.allowVerticalScrollbar })
+      },
+      tablet: {
+        required: view.requiresTablet,
+        plugin: await inspectViewportFile(pluginDir, view.file, "tablet", { allowRoot: false, allowVerticalScrollbar: view.allowVerticalScrollbar })
+      },
+      mobile: {
+        required: view.requiresMobile,
+        plugin: await inspectViewportFile(pluginDir, view.file, "mobile", { allowRoot: false, allowVerticalScrollbar: view.allowVerticalScrollbar })
+      }
+    }
+  });
+}
+
 if (args.writeDiffNotes) {
   await writeDiffNotes(views, { force: args.forceDiffNotes });
 }
@@ -186,7 +229,7 @@ for (const companion of companionFiles) {
   });
 }
 
-const summary = buildSummary(views, directories, companions);
+const summary = buildSummary(views, featureViews, directories, companions);
 const report = {
   generatedAt: new Date().toISOString(),
   date,
@@ -196,6 +239,7 @@ const report = {
   summary,
   directories,
   views,
+  featureViews,
   companions
 };
 
@@ -208,6 +252,9 @@ const statusLine = [
   `plugin desktop ${summary.viewports.pluginDesktop.present}/${summary.viewports.pluginDesktop.total}`,
   `plugin tablet ${summary.viewports.pluginTablet.present}/${summary.viewports.pluginTablet.total}`,
   `plugin mobile required ${summary.viewports.pluginMobile.present}/${summary.viewports.pluginMobile.total}`,
+  `new feature desktop ${summary.featureViewports.desktop.present}/${summary.featureViewports.desktop.total}`,
+  `new feature tablet ${summary.featureViewports.tablet.present}/${summary.featureViewports.tablet.total}`,
+  `new feature mobile ${summary.featureViewports.mobile.present}/${summary.featureViewports.mobile.total}`,
   `legacy desktop ${summary.viewports.legacyDesktop.present}/${summary.viewports.legacyDesktop.total}`,
   `legacy tablet ${summary.viewports.legacyTablet.present}/${summary.viewports.legacyTablet.total}`,
   `legacy mobile required ${summary.viewports.legacyMobile.present}/${summary.viewports.legacyMobile.total}`,
@@ -221,7 +268,7 @@ if (args.strict && !summary.complete) {
   process.exitCode = 1;
 }
 
-function buildSummary(viewRows, directoryRows, companionRows) {
+function buildSummary(viewRows, featureRows, directoryRows, companionRows) {
   const pluginPresent = viewRows.filter((view) => view.plugin.exists).length;
   const legacyPresent = viewRows.filter((view) => view.legacy.exists).length;
   const pluginDesktopPresent = viewRows.filter((view) => view.viewport.desktop.plugin.exists).length;
@@ -237,6 +284,11 @@ function buildSummary(viewRows, directoryRows, companionRows) {
   const diffMissing = viewRows.filter((view) => view.diffNote.status === "missing").length;
   const directoriesPresent = directoryRows.filter((directory) => directory.exists).length;
   const companionPresent = companionRows.filter((companion) => companion.evidence.exists).length;
+  const featureDesktopPresent = featureRows.filter((view) => view.viewport.desktop.plugin.valid).length;
+  const featureTabletRows = featureRows.filter((view) => view.viewport.tablet.required);
+  const featureTabletPresent = featureTabletRows.filter((view) => view.viewport.tablet.plugin.valid).length;
+  const featureMobileRows = featureRows.filter((view) => view.viewport.mobile.required);
+  const featureMobilePresent = featureMobileRows.filter((view) => view.viewport.mobile.plugin.valid).length;
   const total = viewRows.length;
   return {
     complete:
@@ -249,6 +301,9 @@ function buildSummary(viewRows, directoryRows, companionRows) {
       legacyMobilePresent === mobileRequiredRows.length &&
       diffMissing === 0 &&
       diffBlocked === 0 &&
+      featureDesktopPresent === featureRows.length &&
+      featureTabletPresent === featureTabletRows.length &&
+      featureMobilePresent === featureMobileRows.length &&
       companionPresent === companionRows.length,
     directories: {
       present: directoriesPresent,
@@ -300,6 +355,23 @@ function buildSummary(viewRows, directoryRows, companionRows) {
         present: legacyMobilePresent,
         missing: mobileRequiredRows.length - legacyMobilePresent,
         total: mobileRequiredRows.length
+      }
+    },
+    featureViewports: {
+      desktop: {
+        present: featureDesktopPresent,
+        missing: featureRows.length - featureDesktopPresent,
+        total: featureRows.length
+      },
+      tablet: {
+        present: featureTabletPresent,
+        missing: featureTabletRows.length - featureTabletPresent,
+        total: featureTabletRows.length
+      },
+      mobile: {
+        present: featureMobilePresent,
+        missing: featureMobileRows.length - featureMobilePresent,
+        total: featureMobileRows.length
       }
     },
     companions: {
@@ -412,7 +484,7 @@ async function inspectFile(filePath) {
       exists: true,
       bytes: info.size,
       sha256: createHash("sha256").update(data).digest("hex").toUpperCase(),
-      dimensions: readPngDimensions(data)
+      dimensions: readImageDimensions(data)
     };
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
@@ -436,7 +508,7 @@ async function inspectViewportFile(directory, file, viewport, options = {}) {
     if (evidence.exists) {
       return {
         ...evidence,
-        valid: hasExpectedDimensions(evidence, viewport),
+        valid: hasExpectedDimensions(evidence, viewport, options),
         expectedDimensions: viewportDimensions[viewport] ?? null,
         candidates: candidates.map(toRepoPath)
       };
@@ -452,10 +524,16 @@ async function inspectViewportFile(directory, file, viewport, options = {}) {
   };
 }
 
-function hasExpectedDimensions(evidence, viewport) {
+function hasExpectedDimensions(evidence, viewport, options = {}) {
   const expected = viewportDimensions[viewport];
   if (!expected) return evidence.exists;
-  return evidence.dimensions?.width === expected.width && evidence.dimensions?.height === expected.height;
+  if (evidence.dimensions?.width === expected.width && evidence.dimensions?.height === expected.height) return true;
+  return Boolean(
+    options.allowVerticalScrollbar &&
+    evidence.dimensions?.height === expected.height &&
+    evidence.dimensions.width <= expected.width &&
+    evidence.dimensions.width >= expected.width - 17
+  );
 }
 
 function readPngDimensions(buffer) {
@@ -465,6 +543,34 @@ function readPngDimensions(buffer) {
     width: buffer.readUInt32BE(16),
     height: buffer.readUInt32BE(20)
   };
+}
+
+function readImageDimensions(buffer) {
+  return readPngDimensions(buffer) ?? readJpegDimensions(buffer);
+}
+
+function readJpegDimensions(buffer) {
+  if (buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8) return null;
+  const sizeMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+  let offset = 2;
+  while (offset + 8 < buffer.length) {
+    if (buffer[offset] !== 0xff) {
+      offset += 1;
+      continue;
+    }
+    const marker = buffer[offset + 1];
+    if (sizeMarkers.has(marker)) {
+      return {
+        width: buffer.readUInt16BE(offset + 7),
+        height: buffer.readUInt16BE(offset + 5)
+      };
+    }
+    if (marker === 0xd9 || marker === 0xda) return null;
+    const segmentLength = buffer.readUInt16BE(offset + 2);
+    if (segmentLength < 2) return null;
+    offset += 2 + segmentLength;
+  }
+  return null;
 }
 
 function renderMarkdown(report) {
@@ -485,6 +591,9 @@ function renderMarkdown(report) {
     `| Plugin desktop screenshots | ${report.summary.viewports.pluginDesktop.present} | ${report.summary.viewports.pluginDesktop.missing} | 0 | ${report.summary.viewports.pluginDesktop.total} |`,
     `| Plugin tablet screenshots (900x900) | ${report.summary.viewports.pluginTablet.present} | ${report.summary.viewports.pluginTablet.missing} | 0 | ${report.summary.viewports.pluginTablet.total} |`,
     `| Plugin mobile screenshots (required) | ${report.summary.viewports.pluginMobile.present} | ${report.summary.viewports.pluginMobile.missing} | 0 | ${report.summary.viewports.pluginMobile.total} |`,
+    `| New feature desktop screenshots (1550x830) | ${report.summary.featureViewports.desktop.present} | ${report.summary.featureViewports.desktop.missing} | 0 | ${report.summary.featureViewports.desktop.total} |`,
+    `| New feature tablet screenshots (900x900) | ${report.summary.featureViewports.tablet.present} | ${report.summary.featureViewports.tablet.missing} | 0 | ${report.summary.featureViewports.tablet.total} |`,
+    `| New feature mobile screenshots (430x860) | ${report.summary.featureViewports.mobile.present} | ${report.summary.featureViewports.mobile.missing} | 0 | ${report.summary.featureViewports.mobile.total} |`,
     `| Legacy desktop screenshots | ${report.summary.viewports.legacyDesktop.present} | ${report.summary.viewports.legacyDesktop.missing} | 0 | ${report.summary.viewports.legacyDesktop.total} |`,
     `| Legacy tablet screenshots (900x900) | ${report.summary.viewports.legacyTablet.present} | ${report.summary.viewports.legacyTablet.missing} | 0 | ${report.summary.viewports.legacyTablet.total} |`,
     `| Legacy mobile screenshots (required) | ${report.summary.viewports.legacyMobile.present} | ${report.summary.viewports.legacyMobile.missing} | 0 | ${report.summary.viewports.legacyMobile.total} |`,
@@ -518,6 +627,27 @@ function renderMarkdown(report) {
       view.plugin.sha256 ? `\`${view.plugin.sha256}\`` : "-",
       formatDimensions(view.plugin.dimensions),
       view.diffNote.status
+    ].map((value) => `| ${value} `).join("") + "|");
+  }
+
+  lines.push(
+    "",
+    "## New Feature Evidence",
+    "",
+    "New Prism surfaces have no legacy equivalent. They are gated by current-plugin desktop, tablet and mobile evidence only. A scrollable surface may be narrower by the native vertical scrollbar width while preserving the configured height.",
+    "",
+    "| Scope | View | Purpose | Plugin Desktop | Plugin Tablet | Plugin Mobile |",
+    "|---|---|---|---|---|---|"
+  );
+
+  for (const view of report.featureViews) {
+    lines.push([
+      view.priority,
+      view.label,
+      view.purpose,
+      formatViewportEvidence(view.viewport.desktop.plugin),
+      formatViewportEvidence(view.viewport.tablet.plugin),
+      formatViewportEvidence(view.viewport.mobile.plugin)
     ].map((value) => `| ${value} `).join("") + "|");
   }
 
@@ -563,9 +693,13 @@ function renderMarkdown(report) {
   const missingDiff = report.views.filter((view) => view.diffNote.status === "missing");
   const blockedDiff = report.views.filter((view) => view.diffNote.status === "blocked" || view.diffNote.status === "present-blocked");
   const missingCompanions = report.companions.filter((companion) => !companion.evidence.exists);
+  const missingFeatureDesktop = report.featureViews.filter((view) => !view.viewport.desktop.plugin.valid);
+  const missingFeatureTablet = report.featureViews.filter((view) => view.viewport.tablet.required && !view.viewport.tablet.plugin.valid);
+  const missingFeatureMobile = report.featureViews.filter((view) => view.viewport.mobile.required && !view.viewport.mobile.plugin.valid);
 
   lines.push("", "## Blocking Gaps", "");
-  if (!missingLegacy.length && !missingPlugin.length && !missingDiff.length && !blockedDiff.length && !missingCompanions.length) {
+  if (!missingLegacy.length && !missingPlugin.length && !missingDiff.length && !blockedDiff.length && !missingCompanions.length
+      && !missingFeatureDesktop.length && !missingFeatureTablet.length && !missingFeatureMobile.length) {
     lines.push("- None.");
   } else {
     for (const view of missingLegacy) {
@@ -595,6 +729,15 @@ function renderMarkdown(report) {
     for (const companion of missingCompanions) {
       lines.push(`- Missing companion evidence: \`${companion.evidence.path}\`.`);
     }
+    for (const view of missingFeatureDesktop) {
+      lines.push(`- Missing valid desktop screenshot for new feature ${view.label}; expected \`${view.viewport.desktop.plugin.candidates[0]}\` at 1550x830.`);
+    }
+    for (const view of missingFeatureTablet) {
+      lines.push(`- Missing valid tablet screenshot for new feature ${view.label}; expected \`${view.viewport.tablet.plugin.candidates[0]}\` at 900x900.`);
+    }
+    for (const view of missingFeatureMobile) {
+      lines.push(`- Missing valid mobile screenshot for new feature ${view.label}; expected \`${view.viewport.mobile.plugin.candidates[0]}\` at 430x860.`);
+    }
   }
 
   lines.push(
@@ -612,7 +755,10 @@ function renderMarkdown(report) {
       missingLegacyMobile,
       missingDiff,
         blockedDiff,
-        missingCompanions
+        missingCompanions,
+        missingFeatureDesktop,
+        missingFeatureTablet,
+        missingFeatureMobile
       })}`,
     "",
     "Version note: this audit only changes reporting artifacts. It does not change plugin runtime behavior, parser output, contracts, projections, IndexedDB schema, or view model contracts, so no plugin alpha bump is required."
@@ -630,7 +776,10 @@ function renderNextSteps({
   missingLegacyMobile,
   missingDiff,
   blockedDiff,
-  missingCompanions
+  missingCompanions,
+  missingFeatureDesktop,
+  missingFeatureTablet,
+  missingFeatureMobile
 }) {
   const steps = [];
   if (missingLegacy.length || missingLegacyTablet.length || missingLegacyMobile.length) {
@@ -653,6 +802,9 @@ function renderNextSteps({
   }
   if (missingCompanions.length) {
     steps.push("archive the current plugin diagnostics companion file");
+  }
+  if (missingFeatureDesktop.length || missingFeatureTablet.length || missingFeatureMobile.length) {
+    steps.push("capture Prism view and Builder plugin-only desktop/tablet/mobile evidence");
   }
   return steps.length ? `${formatSentenceList(steps)}.` : "review the generated audit for any residual blocked evidence.";
 }

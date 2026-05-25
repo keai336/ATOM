@@ -48,6 +48,18 @@ views.list(result.buckets, {
 
 Core 负责批量读取 `queryTags()` / `queryLinks()`、归一和分桶。App 负责协议标签默认值、链接角色的业务解释与专业度量。
 
+## App-Owned Presets
+
+可复用业务入口以 `prism-preset@1` 注册在应用包上，而不是写入 Core 默认值。内置首批 preset：
+
+| 应用 | Preset | Facet 口径 |
+| --- | --- | --- |
+| `finance` | 支出标签排行 | `bill` 支出、排除 `#转账`、按 `tag` 汇总金额 |
+| `events` | 活动关联页面排行 | `event` 按 direct object `link` 聚合次数 |
+| `project` | 当前项目活动标签 | direct link 限定当前项目，再按 `tag` 聚合事件 |
+
+外部应用可在 `AppPackageManifest.prismPresets` 声明同一版本化规格，并用 app-owned action 将其暴露到插入流程。设置应用中心与应用图谱会显示 preset 的归属。
+
 ## PrismSpec V1
 
 V1 的交付矩阵：
@@ -99,5 +111,6 @@ title: 关联页面活动排行
 
 - 文档与 RFC 收口停留在 `1.2.0-beta.7`，不提升 runtime 版本。
 - Prism runtime 首次进入 `1.3.0-alpha.1`。
+- App-owned Prism presets 与 beta readiness 在 `1.3.0-beta.1` 交付。
 - Parser 输出、atom identity 与 index schema 不改变时，`PARSER_VERSION` 保持 `1.0.2`。
 - `v1.0.0` final 不属于此能力线。

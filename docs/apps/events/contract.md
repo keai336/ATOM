@@ -4,7 +4,7 @@
 
 ## 版本基线
 
-本页已按 `atom@1.1.0-beta.9`、`PARSER_VERSION = 1.0.2`、`INDEX_SCHEMA_VERSION = 4` 复核。本文把当前实现中已经稳定的行为写成最佳实践，不声明尚未落地的新 parser 能力。
+本页已按 `atom@1.3.0-beta.1`、`PARSER_VERSION = 1.0.2`、`INDEX_SCHEMA_VERSION = 4` 复核。本文把当前实现中已经稳定的行为写成最佳实践，不声明尚未落地的新 parser 能力。
 
 ## 契约一句话
 

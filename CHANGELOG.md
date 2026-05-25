@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0-beta.1
+
+### App-Owned Prism Presets and Beta Readiness
+
+- Published versioned `prism-preset@1` ownership on app packages and the Extension API, with finance tag, events direct-link, and project linked-scope/tag presets.
+- Surfaced preset provenance in App Center, app graph, and action endpoints; validated external preset metadata and hardened Prism spec validation for external/script input.
+- Restored the live project collection fields consumed by project compass (`totalAmount`, project tag, expected effort, and expected cost) through app-owned shared policy after fresh parity exposed the regression.
+- Expanded UI screenshot audit coverage with desktop, tablet, and mobile evidence for the Prism view and Builder surfaces.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom id semantics, index schema semantics, and the separately authorized `v1.0.0` final line are unchanged.
+
 ## 1.3.0-alpha.4
 
 ### Read-Only Prism Script Facade

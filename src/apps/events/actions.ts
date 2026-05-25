@@ -12,6 +12,8 @@ import {
   viewAction,
   type AppActionTemplate
 } from "../app-action-helpers";
+import { renderPrismPresetBlock } from "../../prism/prism-presets";
+import { eventsPrismPresets } from "./presets";
 
 export const eventsActions: AppActionTemplate[] = [
   {
@@ -145,5 +147,19 @@ export const eventsActions: AppActionTemplate[] = [
       endpoint("view", "emotion-chart.emotion-chart", "情绪趋势")
     ],
     render: (values) => `\`\`\`atom-view\ntype: emotion-chart\ndays: ${formatNumber(numberValue(values.days, 30))}\n\`\`\`\n`
+  },
+  {
+    id: "activity.prism-related-links",
+    appId: "events",
+    category: "view",
+    mode: "simple",
+    label: "插入活动关联页面排行",
+    description: "插入由事件应用维护的直接链接 Prism 聚合视图。",
+    target: "editor",
+    fields: [],
+    inputs: [endpoint("atom", "event", "事件原子")],
+    outputs: [endpoint("preset", "activity.prism-related-links", "活动关联页面 Prism 预设")],
+    impactPath: ["event atom", "direct object links", "activity Prism preset", "rank view"],
+    render: () => renderPrismPresetBlock(eventsPrismPresets[0])
   }
 ];

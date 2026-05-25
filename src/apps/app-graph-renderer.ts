@@ -46,7 +46,7 @@ const KIND_LAYERS: Array<AppPackageGraphNode["kind"][]> = [
   ["atom", "object"],
   ["app"],
   ["action", "contract", "resource"],
-  ["view", "template"],
+  ["view", "template", "preset"],
   ["script", "doc"]
 ];
 
@@ -117,6 +117,12 @@ export function renderAppGraphOverview(container: HTMLElement, registry: AppPack
             : app.description
         });
         if (mode !== "simple") main.createDiv({ cls: "atom-app-overview-relation", text: app.relationGraph });
+        if (app.prismPresets?.length) {
+          main.createDiv({
+            cls: "atom-app-overview-presets",
+            text: `Prism 预设 · ${app.prismPresets.map((preset) => preset.label).join(" / ")}`
+          });
+        }
         const actions = registry.actions(app.id);
         if (actions.length) {
           const actionBar = main.createDiv({ cls: "atom-app-overview-actions" });
@@ -375,6 +381,19 @@ function renderInspectorPackageContext(container: HTMLElement, app: AppPackageMa
       });
     }
   }
+  const selectedPresetId = node.kind === "preset"
+    ? node.id.slice("preset:".length)
+    : selectedAction?.outputs?.find((endpoint) => endpoint.kind === "preset")?.id;
+  if (app.prismPresets?.length) {
+    container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "Prism 预设" });
+    const list = container.createDiv({ cls: "atom-app-graph-ref-list" });
+    for (const preset of app.prismPresets.slice(0, 4)) {
+      list.createDiv({
+        cls: `atom-app-graph-ref${selectedPresetId === preset.id ? " is-primary" : ""}`,
+        text: preset.label
+      });
+    }
+  }
   if (app.docs.length) {
     container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "文档入口" });
     const list = container.createDiv({ cls: "atom-app-graph-ref-list" });
@@ -382,7 +401,7 @@ function renderInspectorPackageContext(container: HTMLElement, app: AppPackageMa
   }
 }
 
-function appSearchText(app: { id: string; title: string; description: string; relationGraph: string; atomRefs: string[]; objectRefs: string[]; contracts: string[]; resources: string[]; views: string[]; templates: string[]; docs: string[] }, actions: AppActionTemplate[]): string {
+function appSearchText(app: AppPackageManifest, actions: AppActionTemplate[]): string {
   return [
     app.id,
     app.title,
@@ -394,6 +413,7 @@ function appSearchText(app: { id: string; title: string; description: string; re
     ...app.resources,
     ...app.views,
     ...app.templates,
+    ...(app.prismPresets ?? []).flatMap((preset) => [preset.id, preset.label, preset.description]),
     ...app.docs,
     ...actions.flatMap((action) => [
       action.id,
@@ -539,6 +559,11 @@ function buildWorkflowGraph(registry: AppPackageRegistry, focusAppId: string): A
     pushNode({ id: `template:${template}`, kind: "template", label: template, description: "App-owned Markdown template." });
     pushEdge(`app:${app.id}`, `template:${template}`, "owns-template", "template");
   }
+  for (const preset of app.prismPresets ?? []) {
+    if (outputRefs.has(`preset:${preset.id}`)) continue;
+    pushNode({ id: `preset:${preset.id}`, kind: "preset", label: preset.label, description: preset.description });
+    pushEdge(`app:${app.id}`, `preset:${preset.id}`, "owns-preset", preset.schema);
+  }
   return { nodes, edges };
 }
 
@@ -632,6 +657,7 @@ function nodeKindLabel(kind: AppPackageGraphNode["kind"], mode: AppGraphRenderer
     resource: "资源",
     view: "视图",
     template: "模板",
+    preset: "Prism 预设",
     script: "脚本",
     doc: "文档"
   };
@@ -645,6 +671,7 @@ function edgeKindLabel(kind: AppPackageGraphEdge["kind"], mode: AppGraphRenderer
     "owns-resource": "产出资源",
     "owns-view": "提供视图",
     "owns-template": "提供模板",
+    "owns-preset": "提供 Prism 预设",
     "owns-script": "提供脚本",
     documents: "文档",
     "references-atom": "引用原子",
@@ -652,6 +679,7 @@ function edgeKindLabel(kind: AppPackageGraphEdge["kind"], mode: AppGraphRenderer
     consumes: "读取",
     "offers-action": "提供快捷指令",
     "generates-template": "使用模板",
+    "uses-preset": "使用 Prism 预设",
     "renders-view": "打开视图",
     "backed-by-resource": "更新资源",
     "produces-object": "创建对象",
@@ -708,6 +736,8 @@ function resolveActionEndpoints(
           ? "backed-by-resource"
           : endpoint.kind === "template"
             ? "generates-template"
+            : endpoint.kind === "preset"
+              ? "uses-preset"
             : endpoint.kind === "object"
               ? "produces-object"
               : "produces-atom",
@@ -735,6 +765,15 @@ function endpointNode(endpoint: AppActionEndpoint, app: AppPackageManifest): App
         kind: "view",
         label: endpoint.label ?? endpoint.id,
         description: app.views.includes(endpoint.id) ? endpoint.label ?? `${endpoint.id} view` : `${endpoint.label ?? endpoint.id} (not registered in manifest)`
+      };
+    case "preset":
+      return {
+        id: `preset:${endpoint.id}`,
+        kind: "preset",
+        label: endpoint.label ?? endpoint.id,
+        description: app.prismPresets?.some((preset) => preset.id === endpoint.id)
+          ? endpoint.label ?? `${endpoint.id} Prism preset`
+          : `${endpoint.label ?? endpoint.id} (not registered in manifest)`
       };
   }
 }

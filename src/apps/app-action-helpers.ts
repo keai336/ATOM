@@ -2,7 +2,7 @@ export type AppActionCategory = "object" | "record" | "view" | "developer";
 export type AppActionMode = "simple" | "advanced" | "developer";
 export type AppActionTarget = "editor" | "new-note" | "clipboard";
 export type AppActionFieldType = "text" | "number" | "date" | "select" | "multi-select" | "checkbox" | "link" | "tags";
-export type AppActionEndpointKind = "atom" | "object" | "extension" | "resource" | "template" | "view";
+export type AppActionEndpointKind = "atom" | "object" | "extension" | "resource" | "template" | "view" | "preset";
 
 export interface AppActionFieldOption {
   label: string;

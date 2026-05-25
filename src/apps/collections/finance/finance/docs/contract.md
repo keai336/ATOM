@@ -17,6 +17,10 @@
 - `finance.analysis`
 - `finance.bill-heatmap`
 
+## Prism Preset
+
+- `finance.prism-expense-tags`: app-owned `prism-preset@1`; filters expenses, excludes `转账`, groups indexed `tag` facets, and sums `amount`.
+
 ## Query Contract
 
 财务分析消费钱包账单事实，默认排除 `转账` 标签。分类优先取业务标签，忽略协议标签 `记账` 和 `转账`。

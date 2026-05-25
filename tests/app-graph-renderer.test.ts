@@ -129,6 +129,40 @@ describe("app graph renderer", () => {
     assert.match(host.text(), /情绪趋势|emotion/);
   });
 
+  it("shows app-owned Prism presets and their action provenance in the workflow graph", () => {
+    const registry = createDefaultAppPackageRegistry({
+      atomTypes: createDefaultAtomRegistry().list(),
+      objectTypes: createDefaultObjectRegistry().list(),
+      contracts: createDefaultApplicationContractRegistry().list()
+    });
+    const host = new FakeElement("div");
+
+    renderAppGraphExplorer(host as never, registry, {
+      focusAppId: "finance",
+      selectedId: "action:finance.prism-expense-tags"
+    });
+
+    assert.match(host.text(), /Prism 预设/);
+    assert.match(host.text(), /支出标签排行/);
+    assert.match(host.text(), /使用 Prism 预设/);
+    assert.ok(findByAttr(host, "data-node-id", "preset:finance.prism-expense-tags"));
+  });
+
+  it("surfaces Prism preset ownership in the ordinary app overview", () => {
+    const registry = createDefaultAppPackageRegistry({
+      atomTypes: createDefaultAtomRegistry().list(),
+      objectTypes: createDefaultObjectRegistry().list(),
+      contracts: createDefaultApplicationContractRegistry().list()
+    });
+    const host = new FakeElement("div");
+
+    renderAppGraphOverview(host as never, registry, { compact: true, mode: "simple" });
+
+    assert.match(host.text(), /Prism 预设/);
+    assert.match(host.text(), /支出标签排行/);
+    assert.match(host.text(), /活动关联页面排行/);
+  });
+
   it("renders actions registered through the app package registry", () => {
     const registry = new AppPackageRegistry();
     const manifest: AppPackageManifest = {

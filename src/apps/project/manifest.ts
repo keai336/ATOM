@@ -1,4 +1,5 @@
 import type { AppPackageManifest } from "../app-registry";
+import { projectPrismPresets } from "./presets";
 
 export const projectAppPackage: AppPackageManifest = {
   id: "project",
@@ -16,7 +17,8 @@ export const projectAppPackage: AppPackageManifest = {
   resources: ["projectSummary", "projectTimeline"],
   views: ["project.profile", "project.collection"],
   templates: ["project.object", "project.profile-view", "project.collection-view"],
-  actions: ["project.create", "project.profile", "project.collection"],
+  prismPresets: projectPrismPresets,
+  actions: ["project.create", "project.profile", "project.collection", "project.prism-current-activity-tags"],
   scripts: [
     { id: "register", path: "scripts/register.ts", kind: "register", description: "Registers the project app package with core." },
     { id: "actions", path: "actions.ts", kind: "utility", description: "Declares project-owned user actions." },
@@ -25,5 +27,5 @@ export const projectAppPackage: AppPackageManifest = {
     { id: "view", path: "views.ts", kind: "view", description: "Registers project profile and compass views." }
   ],
   docs: ["README.md", "contract.md", "relation.mmd"],
-  relationGraph: "linked atoms -> project object -> projectSummary -> project profile / compass"
+  relationGraph: "linked atoms -> project object -> projectSummary -> project profile / compass / tag Prism preset"
 };

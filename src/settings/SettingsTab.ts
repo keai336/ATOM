@@ -139,6 +139,7 @@ function renderAppPackageSurface(containerEl: HTMLElement, plugin: AtomPlugin): 
   const metrics = panel.createDiv({ cls: "atom-metrics" });
   renderMetric(metrics, "已安装应用", diagnostics.appCount);
   renderMetric(metrics, "快捷指令", registry.actions().length);
+  renderMetric(metrics, "Prism 预设", diagnostics.presetCount);
   renderMetric(metrics, "诊断警告", diagnostics.warningCount);
 
   renderAppGraphOverview(panel, registry, {

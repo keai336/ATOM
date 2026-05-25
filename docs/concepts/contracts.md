@@ -12,7 +12,7 @@
 
 ## 事件契约边界
 
-当前 `1.1.0-beta.9` 中，事件与日记已经是内置 `events` app package。它不定义私有 `event` atom，而是消费共享 `event` / `bill` atom，并通过基础设施 contract 和对象 app 协同：
+当前 `1.3.0-beta.1` 中，事件与日记已经是内置 `events` app package。它不定义私有 `event` atom，而是消费共享 `event` / `bill` atom，并通过基础设施 contract 和对象 app 协同：
 
 - `activity` 绑定 `event-stream` 和 `diary-profile`。
 - `calendar-heatmap` 绑定日历热力视图。

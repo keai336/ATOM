@@ -1,6 +1,7 @@
 import type { IndexStore } from "../index/index-store";
 import type { AtomLinkRecord, AtomRecord, AtomTagRecord, ExtensionRecord, LifeOSDataset, ObjectRecord, ProjectionRecord } from "../types";
 import { walletKpis, walletRepaymentBills, walletSummaryFromExtensions } from "../apps/collections/finance/wallet/domain";
+import { projectNumericConfig, projectTagFromConfig } from "../apps/project/domain/project-summary";
 import { AtomQueryService, linkedAtomsForTargets, ObjectQueryService, profileAtomsForObject, objectTargetValues, targetCandidates, linkMatchesTargetSet } from "./query-services";
 import { elapsedMs, perfNow } from "../utils/time";
 import {
@@ -281,11 +282,20 @@ export function compilePersonSpecificFields(config: Record<string, unknown>): Re
   };
 }
 
-export function compileProjectSpecificFields(config: Record<string, unknown>): Record<string, unknown> {
+export function compileProjectSpecificFields(
+  config: Record<string, unknown>,
+  billAtoms: AtomRecord[],
+  object: ObjectRecord
+): Record<string, unknown> {
+  const source = { ...(object.props ?? {}), ...config };
   return {
-    status: String(config.status ?? "未设置"),
-    progress: finiteNumberOrNull(config.progress),
-    budget: finiteNumberOrNull(config.budget)
+    totalAmount: billAtoms.reduce((sum, atom) => sum + Number(atom.value.amount ?? 0), 0),
+    status: String(config.status ?? source["状态"] ?? "未设置"),
+    progress: finiteNumberOrNull(config.progress ?? source["进度"]),
+    budget: finiteNumberOrNull(config.budget ?? source["预算"]),
+    projectTag: projectTagFromConfig(source),
+    expectedEffort: projectNumericConfig(source, ["expectedEffort", "期望努力值", "努力值"]) ?? 0,
+    expectedCost: projectNumericConfig(source, ["expectedCost", "期望投入值", "期望投入", "budget", "预算"]) ?? 0
   };
 }
 
@@ -356,7 +366,7 @@ export async function liveObjectSummary(
   } else if (object.objectType === "person") {
     typeSpecificFields = compilePersonSpecificFields(config);
   } else if (object.objectType === "project") {
-    typeSpecificFields = compileProjectSpecificFields(config);
+    typeSpecificFields = compileProjectSpecificFields(config, billAtoms, object);
   }
 
   return {

@@ -4,7 +4,7 @@
 
 ## 版本基线
 
-本套事件最佳实践已按当前工作树中的 `atom@1.1.0-beta.9` 复核，核心解析基线为 `PARSER_VERSION = 1.0.2`、`INDEX_SCHEMA_VERSION = 4`。它的目标是把当前已经存在的事件原子、内置 `events` app package、事件视图和对象消费规则写成可执行、可验证、可维护的文档。
+本套事件最佳实践已按当前工作树中的 `atom@1.3.0-beta.1` 复核，核心解析基线为 `PARSER_VERSION = 1.0.2`、`INDEX_SCHEMA_VERSION = 4`。它的目标是把当前已经存在的事件原子、内置 `events` app package、事件视图和对象消费规则写成可执行、可验证、可维护的文档。
 
 如果后续优化修改了 `src/parser/markdown-parser.ts`、`src/apps/events/`、`src/contracts/application-contracts.ts`、`src/consumer/consumers.ts` 或事件相关视图，本目录里的样例必须重新跑解析验证，并在本节更新版本基线。
 
@@ -108,7 +108,7 @@ tags:
 
 ## 当前实现边界
 
-当前 `1.1.0-beta.9` 已有内置 `events` app package。事件能力由以下层共同提供：
+当前 `1.3.0-beta.1` 已有内置 `events` app package。事件能力由以下层共同提供：
 
 - app package：`src/apps/events/manifest.ts` 声明 `events` 包、动作、模板、视图和应用图谱入口。
 - parser：从 Markdown 生成 `event` atom、link 和 tag。

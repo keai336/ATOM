@@ -7,6 +7,7 @@ import type {
   AppPackageTemplateRef
 } from "./apps/app-registry";
 import type { AppActionTemplate } from "./apps/app-action-helpers";
+import type { PrismPresetV1 } from "./prism/prism-presets";
 import type {
   ContractDiagnosticsSnapshot,
   ContractResourceStatus,
@@ -66,6 +67,8 @@ export interface AtomAppPackageAPI {
   templates(appId?: string): AppPackageTemplateRef[];
   actions(appId?: string): AppActionTemplate[];
   findAction(id: string): AppActionTemplate | null;
+  presets(appId?: string): PrismPresetV1[];
+  findPreset(id: string): PrismPresetV1 | null;
   diagnostics(id?: string): AppPackageDiagnosticsSnapshot;
   queryPlans(appId?: string): AppContractQueryPlan[];
   graph(appId?: string): AppPackageGraph;
@@ -120,6 +123,8 @@ function createAppPackageAPI(runtime: AtomRuntime): AtomAppPackageAPI {
     templates: (appId) => runtime.appPackages.templates(appId),
     actions: (appId) => runtime.appPackages.actions(appId),
     findAction: (id) => runtime.appPackages.findAction(id),
+    presets: (appId) => runtime.appPackages.presets(appId),
+    findPreset: (id) => runtime.appPackages.findPreset(id),
     diagnostics: (id) => runtime.appPackages.diagnostics(id),
     queryPlans: (appId) => runtime.appPackages.queryPlans(appId),
     graph: (appId) => runtime.appPackages.graph(appId)

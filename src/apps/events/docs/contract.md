@@ -5,6 +5,7 @@
 - `activity`
 - 视图：`event-stream`、`diary-profile`
 - 消费原子：`event`、`bill`
+- Prism preset：`activity.prism-related-links`，按事件的 direct object `link` 聚合来源记录。
 
 ## `diary-profile`
 

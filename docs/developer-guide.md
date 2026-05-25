@@ -148,11 +148,15 @@ Prism Core must not decide business meanings such as transfer exclusion, wallet 
 
 `PrismBuilderModal` edits the same serialized parameters consumed by the renderer. Its live preview reads through `executePrism`; its commit path only inserts a new block or replaces the source range of an existing rendered Prism block. The script facade also delegates to `executePrism` and optionally `renderPrismResult`; neither path grants write access to facts or indexes.
 
-The current event best-practice baseline is `atom@1.3.0-alpha.4` with `PARSER_VERSION = 1.0.2`. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
+Apps publish stable entry points through versioned `PrismPresetV1` metadata in `AppPackageManifest.prismPresets`. A preset owns business defaults and serializes to the same generic `atom-view type: prism` block; a matching app action should expose it in the ordinary insertion flow. The Extension API exposes `appPackages.presets(appId?)` and `appPackages.findPreset(id)`, and external manifests may declare `prismPresets` with `schema: "prism-preset@1"`.
+
+The current event best-practice baseline is `atom@1.3.0-beta.1` with `PARSER_VERSION = 1.0.2`. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
 
 ## App Package Organization
 
 Each app package should own its manifest, contract, scripts, templates, views, resources, docs, and relation graph. Core registers packages and provides parser/index/query/UICore infrastructure; app packages define business interpretation.
+
+For repeatable observations, an app package may also own `prismPresets`. Use `tag` or direct `link` facets for the data relationship, keep app policy in the preset spec, and add an app action whose output endpoint is `preset:<preset-id>` so settings, recipes, and the graph identify the owner.
 
 Use `.github/PULL_REQUEST_TEMPLATE/new-app.md` for built-in app changes, and use `docs/templates/atom-contract-rfc.md` before introducing a new parser atom.
 

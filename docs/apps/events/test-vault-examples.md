@@ -4,7 +4,7 @@
 
 ## 版本基线
 
-本页已按 `atom@1.1.0-beta.9`、`PARSER_VERSION = 1.0.2` 和当前工作区 `Plugin-Acceptance-Vault` 的只读观察复核。该 vault 正在承接 beta 阶段优化，样例数量和个别文件内容可能继续变化；本文记录的是 2026-05-24 当前工作树可见事实。
+本页已按 `atom@1.3.0-beta.1`、`PARSER_VERSION = 1.0.2` 和当前工作区 `Plugin-Acceptance-Vault` 的只读观察复核。该 vault 正在承接 beta 阶段优化，样例数量和个别文件内容可能继续变化；本文记录的是 2026-05-26 当前工作树可见事实。
 
 ## 目录统计
 

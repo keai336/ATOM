@@ -62,6 +62,88 @@ describe("external app package loader", () => {
     assert.deepEqual(result.loaded[0].actions, ["sample.open"]);
   });
 
+  it("loads versioned external Prism preset declarations as app metadata", async () => {
+    const adapter = memoryAdapter({
+      ".obsidian/plugins/atom/apps/sample/manifest.json": JSON.stringify({
+        id: "sample",
+        title: "Sample App",
+        version: "1",
+        description: "External app manifest with a Prism preset.",
+        atomRefs: ["event"],
+        objectRefs: [],
+        contracts: [],
+        consumes: [],
+        resources: [],
+        views: [],
+        templates: [],
+        prismPresets: [{
+          schema: "prism-preset@1",
+          id: "sample.link-rank",
+          appId: "sample",
+          label: "Link Rank",
+          description: "Aggregate event links.",
+          spec: {
+            schema: "prism@1",
+            source: { kind: "atoms", atomType: "event" },
+            transform: { kind: "group", groupBy: "link" },
+            measure: { kind: "count" },
+            visual: { kind: "rank" }
+          }
+        }],
+        scripts: [],
+        docs: ["README.md"],
+        relationGraph: "event -> sample preset"
+      }),
+      ".obsidian/plugins/atom/apps/sample/README.md": "# Sample App"
+    });
+
+    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/atom/apps");
+
+    assert.deepEqual(result.warnings, []);
+    assert.equal(result.loaded[0].prismPresets?.[0]?.id, "sample.link-rank");
+  });
+
+  it("reports invalid external Prism preset specifications as warnings", async () => {
+    const adapter = memoryAdapter({
+      ".obsidian/plugins/atom/apps/sample/manifest.json": JSON.stringify({
+        id: "sample",
+        title: "Sample App",
+        version: "1",
+        description: "External app manifest with invalid Prism input.",
+        atomRefs: ["event"],
+        objectRefs: [],
+        contracts: [],
+        consumes: [],
+        resources: [],
+        views: [],
+        templates: [],
+        prismPresets: [{
+          schema: "prism-preset@1",
+          id: "sample.bad",
+          appId: "sample",
+          label: "Invalid",
+          description: "Invalid visual fixture.",
+          spec: {
+            schema: "prism@1",
+            source: { kind: "atoms" },
+            transform: { kind: "group", groupBy: "invalid" },
+            measure: { kind: "count" },
+            visual: { kind: "sparkle" }
+          }
+        }],
+        scripts: [],
+        docs: ["README.md"],
+        relationGraph: "event -> sample"
+      }),
+      ".obsidian/plugins/atom/apps/sample/README.md": "# Sample App"
+    });
+
+    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/atom/apps");
+
+    assert.equal(result.loaded.length, 1);
+    assert.match(result.warnings.join("\n"), /Unsupported Prism groupBy|Unsupported Prism visual/);
+  });
+
   it("loads nested app package manifests from collection folders", async () => {
     const adapter = memoryAdapter({
       ".obsidian/plugins/atom/apps/collections/finance/wallet/manifest.json": JSON.stringify({

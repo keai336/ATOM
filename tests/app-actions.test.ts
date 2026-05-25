@@ -20,14 +20,17 @@ describe("app action templates", () => {
       "living-cost.view",
       "wallet.view",
       "finance.view",
+      "finance.prism-expense-tags",
       "activity.diary-profile",
       "activity.event-stream",
       "activity.calendar-heatmap",
       "activity.emotion-chart",
+      "activity.prism-related-links",
       "person.profile",
       "person.collection",
       "project.profile",
       "project.collection",
+      "project.prism-current-activity-tags",
       "task.profile",
       "task.collection"
     ]) {
@@ -98,6 +101,23 @@ describe("app action templates", () => {
     assert.equal(registry.findAction("finance.view")?.render({}, { currentDate: "2026-05-18" }), "```atom-view\ntype: finance-analysis\n```\n");
     assert.match(registry.findAction("activity.calendar-heatmap")?.render({ kind: "全部", measure: "count", tags: "工作" }, { currentDate: "2026-05-18" }) ?? "", /type: calendar-heatmap/);
     assert.match(registry.findAction("activity.emotion-chart")?.render({ days: 14 }, { currentDate: "2026-05-18" }) ?? "", /days: 14/);
+  });
+
+  it("renders app-owned Prism preset actions without moving business policy into Core", () => {
+    const registry = createActionRegistry();
+    const finance = registry.findAction("finance.prism-expense-tags")?.render({}, { currentDate: "2026-05-26" }) ?? "";
+    const events = registry.findAction("activity.prism-related-links")?.render({}, { currentDate: "2026-05-26" }) ?? "";
+    const project = registry.findAction("project.prism-current-activity-tags")?.render({}, { currentDate: "2026-05-26" }) ?? "";
+
+    assert.match(finance, /type: prism/);
+    assert.match(finance, /excludeTags: 转账/);
+    assert.match(finance, /filter\.1: amount < 0/);
+    assert.match(finance, /groupBy: tag/);
+    assert.match(events, /groupBy: link/);
+    assert.match(events, /linkRole: object/);
+    assert.match(project, /scope: linked-to-current/);
+    assert.match(project, /groupBy: tag/);
+    assert.ok(registry.findAction("finance.prism-expense-tags")?.outputs?.some((endpoint) => endpoint.kind === "preset"));
   });
 
   it("exposes structured action metadata for graphs and templates", () => {

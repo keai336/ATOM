@@ -25,6 +25,25 @@ type: finance-analysis
 
 长列表统一走 UICore 固定高度渐进列表或 Core record list，下滚自动加载并保留“加载更多”回退；转账默认不进入财务分析汇总。
 
+## Prism 预设
+
+`支出标签排行` 是财务应用维护的 `prism-preset@1` 入口。它筛选金额小于零的 `bill` 原子、排除 `#转账`，并按真实索引标签汇总金额和来源证据。协议标签与业务标签仍会如实显示；业务分类层级解释继续由财务分析视图负责。
+
+```atom-view
+type: prism
+schema: prism@1
+source: atoms
+atomType: bill
+excludeTags: 转账
+filter.1: amount < 0
+groupBy: tag
+measure: sum
+valueField: amount
+visual: rank
+title: 支出标签排行
+limit: 20
+```
+
 ## 参数化热力图
 
 按标签查账单：

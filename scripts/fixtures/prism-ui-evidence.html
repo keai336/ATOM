@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prism UI evidence fixture</title>
+  <style>
+    :root {
+      --font-interface: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+      --font-text: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+      --font-monospace: Consolas, monospace;
+      --background-primary: #fbfaf8;
+      --background-secondary: #f3f1ed;
+      --background-secondary-alt: #ebe8e2;
+      --background-modifier-border: #d8d3ca;
+      --background-modifier-error: #d75d51;
+      --modal-background: #fbfaf8;
+      --text-normal: #25282d;
+      --text-muted: #6f747b;
+      --text-accent: #1f6ea3;
+      --text-error: #b94137;
+      --interactive-accent: #2479ad;
+      --interactive-accent-rgb: 36, 121, 173;
+      --color-blue: #2479ad;
+      --color-green: #208660;
+      --color-red: #c25046;
+      --color-orange: #b57b26;
+      color: var(--text-normal);
+      font-family: var(--font-interface);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #f1eee8;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+    }
+
+    .fixture-shell {
+      min-height: 100vh;
+      padding: clamp(16px, 3vw, 30px);
+    }
+
+    .fixture-view {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: clamp(12px, 2.2vw, 22px);
+      background: var(--background-primary);
+      border: 1px solid var(--background-modifier-border);
+      border-radius: 8px;
+    }
+
+    .fixture-builder {
+      box-sizing: border-box;
+      margin: 0 auto;
+      padding: 18px;
+      border: 1px solid var(--background-modifier-border);
+      border-radius: 8px;
+      background: var(--modal-background);
+      box-shadow: 0 10px 34px rgba(27, 33, 40, 0.12);
+    }
+
+    .fixture-source {
+      margin-bottom: 12px;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+    }
+
+    .atom-module {
+      padding: 12px;
+      border: 1px solid var(--background-modifier-border);
+      border-radius: 8px;
+      background: var(--background-primary);
+    }
+
+    .atom-module-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .atom-module-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .atom-module-meta {
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+
+    .setting-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, transparent);
+    }
+
+    .setting-item:first-of-type {
+      border-top: 0;
+    }
+
+    .setting-item-name {
+      font-size: 0.86rem;
+    }
+
+    .setting-item-control input,
+    .setting-item-control select {
+      width: 168px;
+      min-height: 32px;
+      padding: 4px 7px;
+      border: 1px solid var(--background-modifier-border);
+      border-radius: 6px;
+      background: var(--background-primary);
+    }
+
+    .mod-cta {
+      padding: 5px 14px;
+      border: 1px solid var(--interactive-accent);
+      border-radius: 6px;
+      background: var(--interactive-accent);
+      color: white;
+    }
+
+    body .fixture-surface {
+      display: none;
+    }
+
+    body.surface-view .fixture-view {
+      display: flex;
+    }
+
+    body.surface-builder .fixture-builder {
+      display: block;
+    }
+
+    @media (max-width: 640px) {
+      .fixture-shell {
+        padding: 8px;
+      }
+
+      .fixture-builder {
+        padding: 12px 8px;
+      }
+
+      .fixture-view {
+        padding: 10px;
+      }
+    }
+  </style>
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <main class="fixture-shell">
+    <section class="fixture-surface surface-view fixture-view atom-prism-view" aria-label="Prism view">
+      <div class="fixture-source">活动原子 / 直接链接聚合 / app-owned preset</div>
+      <div class="atom-prism-toolbar">
+        <button class="atom-prism-edit-button" type="button">编辑</button>
+      </div>
+      <article class="atom-module">
+        <header class="atom-module-header">
+          <h2 class="atom-module-title">活动关联页面排行</h2>
+          <div class="atom-module-meta">18 条 · 按 link 聚合 · 条数</div>
+        </header>
+        <div class="atom-uicore-bounded-list">
+          <div class="atom-rank-list">
+            <div class="atom-rank-row"><div class="atom-rank-index">1</div><div class="atom-rank-main"><div class="atom-rank-name">现金流改造</div><div class="atom-rank-meta">6 条</div><div class="atom-microbar-track atom-rank-bar"><div class="atom-microbar-fill" style="width:100%"></div></div></div><div class="atom-rank-side"><div class="atom-rank-value">6</div></div></div>
+            <div class="atom-rank-row"><div class="atom-rank-index">2</div><div class="atom-rank-main"><div class="atom-rank-name">插件发布</div><div class="atom-rank-meta">5 条</div><div class="atom-microbar-track atom-rank-bar"><div class="atom-microbar-fill" style="width:83%"></div></div></div><div class="atom-rank-side"><div class="atom-rank-value">5</div></div></div>
+            <div class="atom-rank-row"><div class="atom-rank-index">3</div><div class="atom-rank-main"><div class="atom-rank-name">家庭预算</div><div class="atom-rank-meta">4 条</div><div class="atom-microbar-track atom-rank-bar"><div class="atom-microbar-fill" style="width:67%"></div></div></div><div class="atom-rank-side"><div class="atom-rank-value">4</div></div></div>
+            <div class="atom-rank-row"><div class="atom-rank-index">4</div><div class="atom-rank-main"><div class="atom-rank-name">旅行规划</div><div class="atom-rank-meta">3 条</div><div class="atom-microbar-track atom-rank-bar"><div class="atom-microbar-fill" style="width:50%"></div></div></div><div class="atom-rank-side"><div class="atom-rank-value">3</div></div></div>
+          </div>
+        </div>
+      </article>
+      <section class="atom-prism-drilldown">
+        <div class="atom-prism-bucket-controls">
+          <button class="atom-prism-bucket-button is-active" type="button">现金流改造 (6)</button>
+          <button class="atom-prism-bucket-button" type="button">插件发布 (5)</button>
+          <button class="atom-prism-bucket-button" type="button">家庭预算 (4)</button>
+        </div>
+        <article class="atom-module atom-prism-drilldown-host">
+          <header class="atom-module-header"><h2 class="atom-module-title">现金流改造 来源</h2><div class="atom-module-meta">6 条</div></header>
+          <div class="atom-uicore-bounded-list">
+            <div class="atom-transaction-row"><div class="atom-transaction-main"><div class="atom-transaction-text">季度预算复核会议</div><div class="atom-transaction-meta"><span class="atom-transaction-date">2026-05-26</span><span class="atom-transaction-tag">#会议</span><span class="atom-transaction-tag">现金流改造</span></div></div></div>
+            <div class="atom-transaction-row"><div class="atom-transaction-main"><div class="atom-transaction-text">更新收入预测模型</div><div class="atom-transaction-meta"><span class="atom-transaction-date">2026-05-25</span><span class="atom-transaction-tag">#复盘</span><span class="atom-transaction-tag">现金流改造</span></div></div></div>
+          </div>
+        </article>
+      </section>
+    </section>
+
+    <section class="fixture-surface surface-builder fixture-builder atom-prism-builder-modal">
+      <div class="atom-prism-builder-content">
+        <header class="atom-prism-builder-header"><h2>插入棱镜视图</h2><div class="atom-prism-builder-schema">prism@1</div></header>
+        <nav class="atom-prism-builder-mobile-tabs" aria-label="builder panels"><button class="atom-prism-builder-pane-button is-active">配置</button><button class="atom-prism-builder-pane-button">预览</button></nav>
+        <div class="atom-prism-builder-layout is-config">
+          <div class="atom-prism-builder-config">
+            <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">数据范围</div>
+              <div class="setting-item"><div class="setting-item-name">原子类型</div><div class="setting-item-control"><select><option>事件</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">范围</div><div class="setting-item-control"><select><option>链接到当前文件</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">链接角色</div><div class="setting-item-control"><select><option>对象</option></select></div></div>
+            </div>
+            <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">标签与链接</div>
+              <div class="setting-item"><div class="setting-item-name">包含标签</div><div class="setting-item-control"><input value="会议, 复盘"></div></div>
+              <div class="setting-item"><div class="setting-item-name">包含链接</div><div class="setting-item-control"><input value="[[现金流改造]]"></div></div>
+              <div class="setting-item"><div class="setting-item-name">匹配方式</div><div class="setting-item-control"><select><option>同时匹配</option></select></div></div>
+            </div>
+            <div class="atom-prism-builder-candidate-group"><div class="atom-prism-builder-section-title">可用标签</div><div class="atom-prism-builder-candidates"><button class="atom-prism-builder-candidate">#会议 (6)</button><button class="atom-prism-builder-candidate">#复盘 (4)</button><button class="atom-prism-builder-candidate">#财务 (3)</button></div></div>
+          </div>
+          <div class="atom-prism-builder-preview">
+            <div class="atom-prism-builder-section-title">结果预览</div>
+            <div class="atom-prism-builder-result atom-prism-view">
+              <article class="atom-module">
+                <header class="atom-module-header"><h2 class="atom-module-title">当前项目活动标签</h2><div class="atom-module-meta">13 条</div></header>
+                <div class="atom-uicore-bounded-list atom-rank-list">
+                  <div class="atom-rank-row"><div class="atom-rank-index">1</div><div class="atom-rank-main"><div class="atom-rank-name">会议</div><div class="atom-rank-meta">6 条</div><div class="atom-microbar-track atom-rank-bar"><div class="atom-microbar-fill" style="width:100%"></div></div></div><div class="atom-rank-side"><div class="atom-rank-value">6</div></div></div>
+                  <div class="atom-rank-row"><div class="atom-rank-index">2</div><div class="atom-rank-main"><div class="atom-rank-name">复盘</div><div class="atom-rank-meta">4 条</div><div class="atom-microbar-track atom-rank-bar"><div class="atom-microbar-fill" style="width:67%"></div></div></div><div class="atom-rank-side"><div class="atom-rank-value">4</div></div></div>
+                </div>
+              </article>
+            </div>
+            <details class="atom-prism-builder-source"><summary>Markdown</summary><pre>groupBy: tag
+includeLinks: 现金流改造
+visual: rank</pre></details>
+          </div>
+        </div>
+        <footer class="atom-prism-builder-footer"><button class="mod-cta atom-prism-builder-submit" type="button">插入视图</button></footer>
+      </div>
+    </section>
+  </main>
+  <script>
+    document.body.classList.add(new URLSearchParams(location.search).get("surface") === "builder" ? "surface-builder" : "surface-view");
+  </script>
+</body>
+</html>

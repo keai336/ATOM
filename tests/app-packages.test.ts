@@ -31,6 +31,7 @@ describe("app package registry", () => {
     assert.equal(diagnostics.warningCount, 0);
     assert.ok(diagnostics.appCount >= 5);
     assert.ok(diagnostics.actionCount >= 20);
+    assert.equal(diagnostics.presetCount, 3);
     assert.ok(diagnostics.queryPlanCount >= diagnostics.appCount);
   });
 
@@ -83,6 +84,38 @@ describe("app package registry", () => {
     assert.ok(graph.edges.some((edge) => edge.from === "app:wallet" && edge.to === "atom:bill" && edge.kind === "consumes"));
   });
 
+  it("publishes app-owned Prism presets with tag and direct-link semantics", () => {
+    const registry = createDefaultAppPackageRegistry({
+      atomTypes: createDefaultAtomRegistry().list(),
+      objectTypes: createDefaultObjectRegistry().list(),
+      contracts: createDefaultApplicationContractRegistry().list()
+    });
+
+    const finance = registry.findPreset("finance.prism-expense-tags");
+    const events = registry.findPreset("activity.prism-related-links");
+    const project = registry.findPreset("project.prism-current-activity-tags");
+    assert.ok(finance);
+    assert.ok(events);
+    assert.ok(project);
+    assert.equal(finance.spec.transform.groupBy, "tag");
+    assert.ok(finance.spec.facets?.some((facet) => facet.dimension === "tag" && facet.exclude?.includes("转账")));
+    assert.equal(events.spec.transform.groupBy, "link");
+    assert.equal(events.spec.transform.linkRole, "object");
+    assert.equal(project.spec.scope?.kind, "linked-to-current");
+    assert.equal(project.spec.transform.groupBy, "tag");
+
+    const graph = registry.graph("finance");
+    assert.ok(graph.nodes.some((node) => node.id === "preset:finance.prism-expense-tags" && node.kind === "preset"));
+    assert.ok(graph.edges.some((edge) => edge.from === "app:finance" && edge.to === "preset:finance.prism-expense-tags" && edge.kind === "owns-preset"));
+
+    const api = createAtomExtensionAPI({
+      appPackages: registry,
+      status: () => ({ started: true, backend: "memory", queue: null })
+    } as never);
+    assert.equal(api.appPackages.presets().length, 3);
+    assert.equal(api.appPackages.findPreset("activity.prism-related-links")?.appId, "events");
+  });
+
   it("backs built-in app packages with app-owned folders and docs", () => {
     const root = process.cwd();
     const financeCollectionDir = join(root, "src", "apps", "collections", "finance");
@@ -92,6 +125,7 @@ describe("app package registry", () => {
       assert.equal(existsSync(join(appDir, "manifest.ts")), true, `${appId} manifest.ts should exist`);
       assert.equal(existsSync(join(appDir, "index.ts")), true, `${appId} index.ts should exist`);
       if (appId !== "finance-suite") assert.equal(existsSync(join(appDir, "actions.ts")), true, `${appId} actions.ts should exist`);
+      if (appId === "finance") assert.equal(existsSync(join(appDir, "presets.ts")), true, `${appId} presets.ts should exist`);
       assert.equal(existsSync(join(appDir, "views.ts")), true, `${appId} app view registration should exist`);
       assert.equal(existsSync(join(appDir, "contract.ts")), true, `${appId} application contract should exist`);
       assert.equal(existsSync(join(appDir, "scripts", "register.ts")), true, `${appId} registration script should exist`);
@@ -112,6 +146,7 @@ describe("app package registry", () => {
       assert.equal(existsSync(join(appDir, "manifest.ts")), true, `${appId} manifest.ts should exist`);
       assert.equal(existsSync(join(appDir, "index.ts")), true, `${appId} index.ts should exist`);
       assert.equal(existsSync(join(appDir, "actions.ts")), true, `${appId} actions.ts should exist`);
+      if (appId === "events" || appId === "project") assert.equal(existsSync(join(appDir, "presets.ts")), true, `${appId} presets.ts should exist`);
       assert.equal(existsSync(join(appDir, "views.ts")), true, `${appId} app view registration should exist`);
       assert.equal(existsSync(join(appDir, "contract.ts")), true, `${appId} application contract should exist`);
       assert.equal(existsSync(join(appDir, "scripts", "register.ts")), true, `${appId} registration script should exist`);

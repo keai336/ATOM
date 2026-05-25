@@ -4,7 +4,7 @@
 
 ## 版本基线
 
-本页写法已按 `atom@1.1.0-beta.9` 和 `PARSER_VERSION = 1.0.2` 复核。当前 `events` app package 已内置，本文只说明 Markdown 写法、parser 边界和各视图可消费的稳定字段。
+本页写法已按 `atom@1.3.0-beta.1` 和 `PARSER_VERSION = 1.0.2` 复核。当前 `events` app package 已内置，本文只说明 Markdown 写法、parser 边界和各视图可消费的稳定字段。
 
 ## 总原则
 

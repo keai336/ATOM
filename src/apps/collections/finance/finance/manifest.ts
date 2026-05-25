@@ -1,4 +1,5 @@
 import type { AppPackageManifest } from "../../../app-registry";
+import { financePrismPresets } from "./presets";
 
 export const financeAppPackage: AppPackageManifest = {
   id: "finance",
@@ -24,7 +25,8 @@ export const financeAppPackage: AppPackageManifest = {
   resources: ["financeDailySummary", "financeCategorySummary"],
   views: ["finance.analysis", "finance.bill-heatmap"],
   templates: ["finance.view", "finance.bill-heatmap-tag", "finance.bill-heatmap-link"],
-  actions: ["finance.view"],
+  prismPresets: financePrismPresets,
+  actions: ["finance.view", "finance.prism-expense-tags"],
   scripts: [
     { id: "register", path: "scripts/register.ts", kind: "register", description: "Registers the finance app package with core." },
     { id: "actions", path: "actions.ts", kind: "utility", description: "Declares finance-owned user actions." },
@@ -33,5 +35,5 @@ export const financeAppPackage: AppPackageManifest = {
     { id: "bill-heatmap", path: "views/bill-heatmap.ts", kind: "view", description: "Renders parameterized bill heatmap views." }
   ],
   docs: ["README.md", "contract.md", "relation.mmd"],
-  relationGraph: "bill atom -> wallet extension/tags/links -> finance summaries or bill heatmap -> finance view"
+  relationGraph: "bill atom -> wallet extension/tags/links -> finance summaries, heatmap, or tag Prism preset -> finance view"
 };

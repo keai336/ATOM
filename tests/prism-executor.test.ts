@@ -45,6 +45,15 @@ describe("PrismSpec V1", () => {
     const diagnostics = validatePrismSpec(spec({ visual: { kind: "heatmap" }, transform: { kind: "records" } }));
     assert.ok(diagnostics.some((item) => item.code === "time-visual-group" && item.severity === "error"));
   });
+
+  it("rejects invalid runtime values received through script or preset surfaces", () => {
+    const diagnostics = validatePrismSpec(spec({
+      transform: { kind: "group", groupBy: "invalid" as never },
+      visual: { kind: "sparkle" as never }
+    }));
+    assert.ok(diagnostics.some((item) => item.code === "group-dimension" && item.severity === "error"));
+    assert.ok(diagnostics.some((item) => item.code === "visual" && item.severity === "error"));
+  });
 });
 
 describe("Prism executor facets", () => {

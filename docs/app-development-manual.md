@@ -8,7 +8,7 @@
 
 atom 采用 **“小内核，大生态”** 的物理隔离架构。所有的业务语义（例如账单、人物、项目、任务）全部由上层的 **App Package (应用包)** 来进行自定义和解释，Core 引擎只负责公共索引、 IndexedDB 缓存以及看板容器渲染。
 
-每个标准的外部应用包（App Package）必须物理放置于 `<plugin-dir>/src/apps/` 下的对应位置，其物理目录树及必要文件必须严格满足以下结构：
+每个标准的外部应用包（App Package）必须放置于 `<plugin-dir>/apps/` 下的对应位置。`src/apps/` 仅用于插件内置应用源码，不是外部包安装目录。
 
 ```text
 your-app/                        # 应用根目录
@@ -47,9 +47,28 @@ your-app/                        # 应用根目录
   "resources": ["bookSummary"],
   "views": ["book-progress-view"],
   "templates": ["book.object:create", "book.record:insert"],
-  "docs": ["README.md", "contract.md"]
+  "prismPresets": [
+    {
+      "schema": "prism-preset@1",
+      "id": "book-tracker.reading-tags",
+      "appId": "book-tracker",
+      "label": "阅读标签排行",
+      "description": "按阅读事实标签聚合。",
+      "spec": {
+        "schema": "prism@1",
+        "source": { "kind": "atoms", "atomType": "book_reading" },
+        "transform": { "kind": "group", "groupBy": "tag" },
+        "measure": { "kind": "count" },
+        "visual": { "kind": "rank", "title": "阅读标签排行" }
+      }
+    }
+  ],
+  "docs": ["README.md", "contract.md"],
+  "relationGraph": "book_reading -> book-tracker -> reading-tags"
 }
 ```
+
+`prismPresets` 为可选的声明式观察入口。它只能消费已索引事实，并应使用 `tag` 或 direct `link` 表达筛选/聚合关系；应用特有默认值留在 preset 中。外部可信脚本可配合 `registerAppActions()` 发布对应的插入动作，Core 不接管其业务语义。
 
 ---
 

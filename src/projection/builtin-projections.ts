@@ -5,6 +5,7 @@ import {
   walletRepaymentBills,
   walletSummaryFromExtensions
 } from "../apps/collections/finance/wallet/domain";
+import { projectNumericConfig, projectTagFromConfig } from "../apps/project/domain/project-summary";
 import { profileAtomsForObject } from "../consumer/query-services";
 import { ProjectionRegistry, projectionId, projectionVersion } from "./projection-engine";
 
@@ -215,8 +216,8 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
       futureOutflow: walletSummary.futureOutflow,
       fieldFacets: objectFieldFacets(object, config),
       pageFieldFacets: objectFieldFacets(object, config),
-      expectedEffort: numericConfig(mergedConfig, ["期望努力值", "expectedEffort", "努力值"]) ?? 0,
-      expectedCost: numericConfig(mergedConfig, ["期望投入值", "expectedCost", "期望投入", "预算", "budget"]) ?? 0,
+      expectedEffort: projectNumericConfig(mergedConfig, ["期望努力值", "expectedEffort", "努力值"]) ?? 0,
+      expectedCost: projectNumericConfig(mergedConfig, ["期望投入值", "expectedCost", "期望投入", "预算", "budget"]) ?? 0,
       projectTag,
       lastActivityAt: Math.max(0, ...atoms.map((atom) => atom.occurredAt ?? 0))
     },
@@ -230,73 +231,6 @@ async function objectSummaryProjection(store: IndexStore, object: ObjectRecord, 
 function sumAmounts(extensions: ExtensionRecord[]): number {
   return extensions.reduce((sum, extension) => sum + Number(extension.payload.amount ?? 0), 0);
 }
-
-function projectTagFromConfig(config: Record<string, unknown>): string {
-  const explicit = firstConfigText(config, [
-    "projectTag",
-    "项目标签",
-    "projectCategory",
-    "项目分类",
-    "category",
-    "classification",
-    "group",
-    "分组",
-    "板块",
-    "领域",
-    "分类"
-  ]);
-  if (explicit) return explicit;
-
-  return firstTagValue([
-    config["标签"],
-    config.tags,
-    config.tag
-  ]);
-}
-
-function firstConfigText(config: Record<string, unknown>, keys: string[]): string {
-  for (const key of keys) {
-    const text = firstTagValue([config[key]]);
-    if (text) return text;
-  }
-  return "";
-}
-
-function firstTagValue(values: unknown[]): string {
-  for (const value of values) {
-    const candidates = Array.isArray(value) ? value : [value];
-    for (const candidate of candidates) {
-      const text = normalizeProjectTag(candidate);
-      if (text && !PROJECT_IDENTITY_TAGS.has(text.toLowerCase())) return text;
-    }
-  }
-  return "";
-}
-
-function normalizeProjectTag(value: unknown): string {
-  let text = String(value ?? "").trim();
-  const wiki = text.match(/^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/);
-  if (wiki) text = wiki[2] ?? wiki[1] ?? "";
-  text = text
-    .replace(/^#/, "")
-    .replace(/\.md$/i, "")
-    .trim();
-  const lastSlash = text.lastIndexOf("/");
-  if (lastSlash >= 0) text = text.slice(lastSlash + 1).trim();
-  return text;
-}
-
-function numericConfig(config: Record<string, unknown>, keys: string[]): number | null {
-  for (const key of keys) {
-    const value = config[key];
-    if (value === undefined || value === null || value === "") continue;
-    const number = Number(value);
-    if (Number.isFinite(number)) return number;
-  }
-  return null;
-}
-
-const PROJECT_IDENTITY_TAGS = new Set(["项目", "project", "人物", "person", "任务", "task", "钱包", "wallet"]);
 
 function objectFieldFacets(object: ObjectRecord, config: Record<string, unknown>): string[] {
   const props = object.props ?? {};

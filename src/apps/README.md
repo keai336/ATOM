@@ -192,10 +192,28 @@ your-app/                    # 应用根目录
   "resources": ["bookSummary"],
   "views": ["book-progress-view"],
   "templates": ["book.object:create", "book.record:insert"],
+  "prismPresets": [
+    {
+      "schema": "prism-preset@1",
+      "id": "book-tracker.reading-tags",
+      "appId": "book-tracker",
+      "label": "阅读标签排行",
+      "description": "按阅读事实标签聚合。",
+      "spec": {
+        "schema": "prism@1",
+        "source": { "kind": "atoms", "atomType": "book_reading" },
+        "transform": { "kind": "group", "groupBy": "tag" },
+        "measure": { "kind": "count" },
+        "visual": { "kind": "rank", "title": "阅读标签排行" }
+      }
+    }
+  ],
   "docs": ["README.md", "contract.md"],
   "relationGraph": "relation.mmd"
 }
 ```
+
+`prismPresets` 是可选、版本化的只读观察入口。应用包拥有其中的业务默认值；Core 仅执行 `PrismSpecV1`。为让普通插入流程可发现预设，应用还应注册一个输出端点为 `preset:<id>` 的 app-owned view action。
 
 ---
 
@@ -336,8 +354,9 @@ bookName: "{{title}}"
 ## 💎 当前系统内置的应用包 (Built-in Apps)
 
 *   `wallet`: 钱包对象、钱包账单契约、余额/贷款/账单视图。
-*   `finance`: 财务汇总和参数化活动热力图。
+*   `finance`: 财务汇总、参数化活动热力图和支出标签 Prism 预设。
 *   `living-cost`: `LIFE` 账单扩展和生活成本摊销。
 *   `person`: 人物对象、人物画像和人物罗盘。
-*   `project`: 项目对象、项目画像和项目罗盘。
+*   `project`: 项目对象、项目画像、项目罗盘和当前项目活动标签 Prism 预设。
 *   `task`: 任务对象、任务画像和任务罗盘。
+*   `events`: 事件、日记画像、活动视图和活动关联页面 Prism 预设。

@@ -1,5 +1,7 @@
 import type { ContractTemplateSpec, LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
 import type { AtomTypeDefinition, ObjectTypeDefinition } from "../parser/registries";
+import type { PrismPresetV1 } from "../prism/prism-presets";
+import { validatePrismPreset } from "../prism/prism-presets";
 import { financeAppPackage, financeSuiteAppPackage, livingCostAppPackage, walletAppPackage } from "./collections/finance";
 import type { AppActionTemplate } from "./app-action-helpers";
 import { builtInAppActionGroups } from "./builtin-app-actions";
@@ -13,6 +15,7 @@ export type AppRelationKind =
   | "owns-resource"
   | "owns-view"
   | "owns-template"
+  | "owns-preset"
   | "owns-script"
   | "documents"
   | "references-atom"
@@ -20,6 +23,7 @@ export type AppRelationKind =
   | "consumes"
   | "offers-action"
   | "generates-template"
+  | "uses-preset"
   | "renders-view"
   | "backed-by-resource"
   | "produces-object"
@@ -90,6 +94,7 @@ export interface AppPackageManifest {
   resources: string[];
   views: string[];
   templates: string[];
+  prismPresets?: PrismPresetV1[];
   actions?: string[];
   scripts?: AppPackageScript[];
   docs: string[];
@@ -98,7 +103,7 @@ export interface AppPackageManifest {
 
 export interface AppPackageGraphNode {
   id: string;
-  kind: "app" | "action" | "atom" | "object" | "contract" | "resource" | "view" | "template" | "script" | "doc";
+  kind: "app" | "action" | "atom" | "object" | "contract" | "resource" | "view" | "template" | "preset" | "script" | "doc";
   label: string;
   description?: string;
 }
@@ -124,6 +129,7 @@ export interface AppPackageDiagnosticsSnapshot {
   registeredActionCount: number;
   unresolvedActionCount: number;
   actionCount: number;
+  presetCount: number;
   consumeBindingCount: number;
   queryPlanCount: number;
   warningCount: number;
@@ -242,6 +248,18 @@ export class AppPackageRegistry {
       .filter((action) => !normalizedAppId || action.appId === normalizedAppId);
   }
 
+  presets(appId?: string): PrismPresetV1[] {
+    const packages = appId ? [this.get(appId)].filter(Boolean) as AppPackageManifest[] : this.list();
+    return packages
+      .flatMap((app) => app.prismPresets ?? [])
+      .sort((left, right) => left.label.localeCompare(right.label, "zh-CN") || left.id.localeCompare(right.id));
+  }
+
+  findPreset(id: string): PrismPresetV1 | null {
+    const normalized = normalizeId(id);
+    return this.presets().find((preset) => preset.id === normalized) ?? null;
+  }
+
   findAction(id: string): AppActionTemplate | null {
     return this.actionIndex.get(normalizeId(id)) ?? null;
   }
@@ -308,6 +326,10 @@ export class AppPackageRegistry {
         });
         addEdge(`app:${app.id}`, `template:${template.id}`, "owns-template", template.localId);
       }
+      for (const preset of app.prismPresets ?? []) {
+        addNode({ id: `preset:${preset.id}`, kind: "preset", label: preset.label, description: preset.description });
+        addEdge(`app:${app.id}`, `preset:${preset.id}`, "owns-preset", preset.schema);
+      }
       for (const action of this.actions(app.id)) {
         addNode({
           id: `action:${action.id}`,
@@ -346,6 +368,7 @@ export class AppPackageRegistry {
       registeredActionCount,
       unresolvedActionCount: packages.reduce((sum, app) => sum + unresolvedActionIds(app, this.actions(app.id)).length, 0),
       actionCount: registeredActionCount,
+      presetCount: packages.reduce((sum, app) => sum + (app.prismPresets?.length ?? 0), 0),
       consumeBindingCount: packages.reduce((sum, app) => sum + app.consumes.length, 0),
       queryPlanCount: this.queryPlans(appId).length,
       warningCount: warnings.length,
@@ -482,6 +505,11 @@ function normalizePackage(manifest: AppPackageManifest): AppPackageManifest {
     objectRefs: manifest.objectRefs.map(normalizeId),
     contracts: manifest.contracts.map(normalizeId),
     templates: manifest.templates.map(normalizeId),
+    prismPresets: (manifest.prismPresets ?? []).map((preset) => ({
+      ...preset,
+      id: normalizeId(preset.id),
+      appId: normalizeId(preset.appId)
+    })),
     actions: (manifest.actions ?? []).map(normalizeId),
     scripts: (manifest.scripts ?? []).map((script) => ({ ...script, id: normalizeId(script.id) }))
   };
@@ -529,6 +557,12 @@ function validatePackage(
     if (!script.path) warnings.push(`${manifest.id}: script ${script.id} path is required.`);
     if (!script.description) warnings.push(`${manifest.id}: script ${script.id} needs description.`);
   }
+  const presetIds = new Set<string>();
+  for (const preset of manifest.prismPresets ?? []) {
+    if (presetIds.has(preset.id)) warnings.push(`${manifest.id}: duplicate Prism preset ${preset.id}.`);
+    presetIds.add(preset.id);
+    warnings.push(...validatePrismPreset(preset, manifest.id).map((warning) => `${manifest.id}: ${warning}`));
+  }
   warnings.push(...validateAppActionCatalog(manifest, contracts, actions));
   return warnings;
 }
@@ -549,8 +583,7 @@ function validateAppActionCatalog(
       warnings.push(`${manifest.id}: registered action ${action.id} is not declared in manifest.actions.`);
     }
     warnings.push(...validateActionDefinition(manifest.id, action));
-    if (!action.templateId) continue;
-    if (!findTemplateForPackage(manifest, action.templateId, contracts)) {
+    if (action.templateId && !findTemplateForPackage(manifest, action.templateId, contracts)) {
       warnings.push(`${manifest.id}: action ${action.id} references missing template ${action.templateId}.`);
     }
     for (const endpoint of action.outputs ?? []) {
@@ -581,7 +614,7 @@ function validateActionDefinition(appId: string, action: AppActionTemplate): str
 
 function endpointReferenceExists(
   manifest: AppPackageManifest,
-  endpoint: { kind: "atom" | "object" | "extension" | "resource" | "template" | "view"; id: string },
+  endpoint: { kind: "atom" | "object" | "extension" | "resource" | "template" | "view" | "preset"; id: string },
   contracts: Map<string, LifeOSApplicationContractDefinition>
 ): boolean {
   const normalized = normalizeId(endpoint.id);
@@ -590,6 +623,7 @@ function endpointReferenceExists(
   if (endpoint.kind === "resource") return manifest.resources.some((item) => normalizeId(item) === normalized);
   if (endpoint.kind === "view") return manifest.views.some((item) => normalizeId(item) === normalized);
   if (endpoint.kind === "template") return Boolean(findTemplateForPackage(manifest, normalized, contracts));
+  if (endpoint.kind === "preset") return (manifest.prismPresets ?? []).some((preset) => normalizeId(preset.id) === normalized);
   if (endpoint.kind === "extension") return manifest.consumes.some((binding) => normalizeId(binding.extensionRef ?? "") === normalized);
   return false;
 }

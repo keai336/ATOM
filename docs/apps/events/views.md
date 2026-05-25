@@ -4,7 +4,7 @@
 
 ## 版本基线
 
-本页已按 `atom@1.1.0-beta.9`、`PARSER_VERSION = 1.0.2` 复核。当前事件视图由内置 `events` app package 注册；人物、项目、任务画像仍由各自对象 app 通过链接消费事件。
+本页已按 `atom@1.3.0-beta.1`、`PARSER_VERSION = 1.0.2` 复核。当前事件视图由内置 `events` app package 注册；人物、项目、任务画像仍由各自对象 app 通过链接消费事件。
 
 ## 视图总览
 

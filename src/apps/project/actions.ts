@@ -1,4 +1,6 @@
 import { endpoint, field, formatNumber, numberValue, objectAction, selectField, textValue, viewAction, type AppActionTemplate } from "../app-action-helpers";
+import { renderPrismPresetBlock } from "../../prism/prism-presets";
+import { projectPrismPresets } from "./presets";
 
 export const projectActions: AppActionTemplate[] = [
   objectAction("project.create", "project", "新建项目", "创建项目对象页，用于项目画像、项目罗盘和投入产出汇总。", "项目", [
@@ -52,5 +54,22 @@ export const projectActions: AppActionTemplate[] = [
       endpoint("template", "project:project.collection-view", "项目集合模板"),
       endpoint("view", "project.collection", "项目罗盘")
     ]
-  })
+  }),
+  {
+    id: "project.prism-current-activity-tags",
+    appId: "project",
+    category: "view",
+    mode: "simple",
+    label: "插入当前项目活动标签",
+    description: "插入由项目应用维护的关联事件标签 Prism 聚合视图。",
+    target: "editor",
+    fields: [],
+    inputs: [
+      endpoint("object", "project", "当前项目"),
+      endpoint("atom", "event", "事件原子")
+    ],
+    outputs: [endpoint("preset", "project.prism-current-activity-tags", "项目活动标签 Prism 预设")],
+    impactPath: ["project object", "linked event atoms", "tag facet", "project Prism preset", "rank view"],
+    render: () => renderPrismPresetBlock(projectPrismPresets[0])
+  }
 ];

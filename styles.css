@@ -3103,6 +3103,13 @@
   overflow-wrap: anywhere;
 }
 
+.atom-app-overview-presets {
+  color: var(--interactive-accent);
+  font-size: 0.82em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
 .atom-app-overview-warning {
   color: var(--color-orange);
   font-size: 0.8em;

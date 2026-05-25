@@ -4,7 +4,7 @@
 
 ## 版本基线
 
-本页已按 `atom@1.1.0-beta.9` 和 `PARSER_VERSION = 1.0.2` 复核。当前事件相关模板由内置 `events` app package 的动作、模板和 application contract infrastructure 共同提供；本文中的 Markdown 模板是推荐写法样例，必须保持可被当前 parser 解析。
+本页已按 `atom@1.3.0-beta.1` 和 `PARSER_VERSION = 1.0.2` 复核。当前事件相关模板由内置 `events` app package 的动作、模板和 application contract infrastructure 共同提供；本文中的 Markdown 模板是推荐写法样例，必须保持可被当前 parser 解析。
 
 ## 模板设计原则
 

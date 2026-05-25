@@ -6,6 +6,7 @@ import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markd
 import { createDefaultProjectionRegistry } from "../src/projection/builtin-projections";
 import { ProjectionEngine } from "../src/projection/projection-engine";
 import { CONTRACT_VERSIONS, PROJECTION_VERSIONS } from "../src/constants";
+import { LifeOSConsumers } from "../src/consumer/consumers";
 
 describe("project metadata contract and projection", () => {
   it("promotes owned project fields into projectConfig and projectSummary", async () => {
@@ -64,6 +65,29 @@ tags: [项目]
     assert.equal(typeOnly.summary.payload.projectTag, "");
     assert.deepEqual(typeOnly.summary.payload.fieldFacets, ["内部研发"]);
   });
+
+  it("keeps the live project collection fields consumed by the compass aligned with its summary contract", async () => {
+    const { store } = await indexProject(`---
+tags: [项目]
+标签: [项目, 健康]
+期望努力值: 120
+期望投入值: 5000
+---
+
+# 健康项目
+`);
+    const parser = new MarkdownParserRuntime();
+    const snapshot = snapshotFromMarkdown("01 日记/2026-05-26 项目收支.md", "- [[健康项目]] 原型采购 #记账\n  - -120\n");
+    const parsed = await parser.parse(snapshot);
+    const extensions = createDefaultContractRegistry().apply(parsed.atoms, parsed.objects);
+    await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+
+    const item = (await new LifeOSConsumers(store).project.collection()).items[0];
+    assert.equal(item?.totalAmount, -120);
+    assert.equal(item?.projectTag, "健康");
+    assert.equal(item?.expectedEffort, 120);
+    assert.equal(item?.expectedCost, 5000);
+  });
 });
 
 async function indexProject(markdown: string, path = "04 项目/健康项目.md") {
@@ -78,5 +102,5 @@ async function indexProject(markdown: string, path = "04 项目/健康项目.md"
   const projections = await store.queryProjections({ namespace: "projectSummary" });
   const summary = projections.find((projection) => projection.payload.sourcePath === path);
   assert.ok(summary);
-  return { extensions, summary };
+  return { store, extensions, summary };
 }

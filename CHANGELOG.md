@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0-alpha.1
+
+### Prism Specification and Facet Executor
+
+- Added the versioned, read-only `PrismSpecV1` model with validation and deterministic `atom-view` block serialization.
+- Added a Prism executor that batches existing indexed `tag` and `link` facts, supports scope/value/facet filtering, and produces grouped results with source-record drilldown evidence.
+- Made `tag` and direct `link` first-class V1 dimensions for filtering and single-axis aggregation without moving app-specific interpretation into Core.
+- Added focused tests for tag/link grouping, direct-link identity and role matching, current-file scope, round-trip serialization, and read-only store boundaries.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom id semantics, and index schema semantics are unchanged.
+
 ## 1.2.0-beta.7
 
 ### Live Settings Status and Recipe Runtime Boundary

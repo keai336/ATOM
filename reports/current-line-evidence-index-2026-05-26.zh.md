@@ -43,7 +43,14 @@
 | R4 Script trust model | `de672da` | `reports/m18.7-script-trust-model-2026-05-26.zh.md` | trusted-local 脚本边界、blocked host capabilities 和 review rule 已文档化 |
 | R5 Evidence index | 当前提交 | `reports/m18.8-current-line-evidence-index-2026-05-26.zh.md` | 当前线证据集中索引，降低后续审计成本 |
 
-## 3. R1-R5 交付物索引
+## 3. M19 当前优化线证据
+
+| 阶段 | 提交 | 证据文件 | 当前结论 |
+| --- | --- | --- | --- |
+| M19 master goal | `0cad08a` | `docs/goals/M19-optimization/M19.1-post-m18-optimization-master-goal.md` | M19 一次性优化路线已定义，要求分切片提交与版本决策 |
+| M19.1 baseline review | 当前提交 | `reports/m19.1-baseline-evidence-review-2026-05-26.zh.md` | beta.8 zip、bundle budget 与 current-line evidence 复核通过，不需要 release prepare 或版本 bump |
+
+## 4. R1-R5 交付物索引
 
 | 类型 | 文件 |
 | --- | --- |
@@ -64,7 +71,7 @@
 | Script runner blocked capability 测试 | `tests/script-runner.test.ts` |
 | Current line evidence index | `reports/current-line-evidence-index-2026-05-26.zh.md` |
 
-## 4. 当前推荐验证门禁
+## 5. 当前推荐验证门禁
 
 日常变更至少运行：
 
@@ -84,7 +91,7 @@
 | `npm run parity:check` | 生成 JS parity 当前证据 |
 | `npm run release:prepare` | 仅在确实要生成新 release package 时运行 |
 
-## 5. 版本决策摘要
+## 6. 版本决策摘要
 
 | 阶段 | Runtime version | Parser version | Release package | 原因 |
 | --- | --- | --- | --- | --- |
@@ -95,13 +102,14 @@
 | R3 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | docs/schema/test-only |
 | R4 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | docs/test-only |
 | R5 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | docs/test-only evidence hygiene |
+| M19.1 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | docs/evidence review-only |
 
 Parser bump 规则：
 
 - 只有 parser 输出、atom id、index schema 或可重建事实语义改变时，才评估 `PARSER_VERSION` bump。
 - 当前 R1-R5 没有改变 Markdown 解析输出、atom identity、index schema 或 PrismSpec executor 语义。
 
-## 6. 历史材料边界
+## 7. 历史材料边界
 
 以下材料是历史证据，不应被误认为当前 release candidate：
 
@@ -113,7 +121,7 @@ Parser bump 规则：
 
 这些文件可用于追溯，但当前线判断应优先看本索引、M18 报告和 `1.3.0-beta.8` 证据。
 
-## 7. 后续维护规则
+## 8. 后续维护规则
 
 每次出现以下情况之一，应更新本索引：
 

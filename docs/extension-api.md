@@ -38,6 +38,14 @@ Schema artifact:
 
 - `schemas/atom-app-package.schema.json`
 
+Local validation command:
+
+```bash
+npm run validate:app-package -- examples/app-package/minimal/atom-app.json
+```
+
+The validator accepts a manifest file or a package folder containing `manifest.json` or `atom-app.json`. It checks required metadata, lowercase kebab-case app ids, lowercase dot-notation action ids, consume binding semantics, safe relative doc/script paths, and declared local files.
+
 The schema mirrors the current loader contract:
 
 - `id` must be lowercase kebab-case.

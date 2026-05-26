@@ -1,0 +1,31 @@
+{
+  "id": "sample-dashboard",
+  "title": "Sample Dashboard",
+  "version": "0.1.0",
+  "description": "Minimal metadata-only app package example.",
+  "atomRefs": [
+    "event"
+  ],
+  "objectRefs": [],
+  "contracts": [],
+  "consumes": [
+    {
+      "atomRef": "event",
+      "relation": "any",
+      "description": "Reads event atoms for a lightweight dashboard."
+    }
+  ],
+  "resources": [],
+  "views": [
+    "sample-dashboard.overview"
+  ],
+  "templates": [],
+  "actions": [
+    "sample-dashboard.open"
+  ],
+  "scripts": [],
+  "docs": [
+    "README.md"
+  ],
+  "relationGraph": "event -> sample dashboard"
+}

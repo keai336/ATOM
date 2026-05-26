@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 describe("UICore source split", () => {
   const uicore = readFileSync("src/view/uicore.ts", "utf8");
   const calendar = readFileSync("src/view/uicore-calendar.ts", "utf8");
+  const chart = readFileSync("src/view/uicore-chart.ts", "utf8");
   const ownership = readFileSync("docs/ui-css-ownership.md", "utf8");
 
   it("keeps LifeOSUICore as the public calendar facade", () => {
@@ -16,7 +17,7 @@ describe("UICore source split", () => {
   });
 
   it("moves calendar implementation details out of the facade file", () => {
-    assert.ok(uicore.split(/\r?\n/).length <= 1800);
+    assert.ok(uicore.split(/\r?\n/).length <= 1450);
     assert.doesNotMatch(uicore, /function renderUICoreCalendarMonthGrid/);
     assert.match(calendar, /function renderUICoreCalendarMonthGrid/);
     assert.match(calendar, /function renderUICoreCalendarLegend/);
@@ -29,5 +30,20 @@ describe("UICore source split", () => {
     assert.doesNotMatch(calendar, /export class/);
     assert.match(ownership, /uicore-calendar\.ts/);
     assert.match(ownership, /uicore\.ts` remains the facade/);
+  });
+
+  it("keeps chart rendering behind the public UICore facade", () => {
+    assert.match(uicore, /import \{[\s\S]*renderChartShell as renderUICoreChartShell[\s\S]*\} from "\.\/uicore-chart"/);
+    assert.match(uicore, /static renderLineChart\(container: HTMLElement, spec: LineChartSpec\): void/);
+    assert.match(uicore, /renderUICoreLineChart\(container, spec\)/);
+    assert.match(uicore, /static renderDoughnutChart\(container: HTMLElement, spec: DoughnutChartSpec\): void/);
+    assert.match(uicore, /renderUICoreDoughnutChart\(container, spec\)/);
+    assert.doesNotMatch(uicore, /function renderLineChartFallback/);
+    assert.doesNotMatch(uicore, /ChartAdapter\.createChart/);
+    assert.match(chart, /function renderLineChartFallback/);
+    assert.match(chart, /ChartAdapter\.createChart/);
+    assert.match(chart, /import type \{[\s\S]*LineChartSpec[\s\S]*\} from "\.\/uicore"/);
+    assert.doesNotMatch(chart, /class LifeOSUICore/);
+    assert.match(ownership, /uicore-chart\.ts/);
   });
 });

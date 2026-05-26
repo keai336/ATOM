@@ -27,10 +27,21 @@ describe("Prism builder UI contract", () => {
 
   it("surfaces value filters and selectable fields instead of hidden text-only params", () => {
     assert.match(builder, /字段条件/);
+    assert.match(builder, /条件逻辑/);
+    assert.match(builder, /任一满足 OR/);
+    assert.match(builder, /添加 OR 分组/);
     assert.match(builder, /getFilters/);
     assert.match(builder, /setFilters/);
     assert.match(builder, /numericFieldSelectOptions/);
     assert.match(builder, /数值字段/);
+  });
+
+  it("surfaces sorting, evidence, and debounce controls for the Builder", () => {
+    assert.match(builder, /排序依据/);
+    assert.match(builder, /排序方向/);
+    assert.match(builder, /来源显示/);
+    assert.match(builder, /schedulePreviewRefresh/);
+    assert.match(builder, /renderPreservingScroll/);
   });
 
   it("loads app presets into the builder and persists user presets", () => {
@@ -54,6 +65,8 @@ describe("Prism builder UI contract", () => {
   it("keeps the builder bounded and provides a compact mobile pane switch", () => {
     assert.match(styles, /\.atom-prism-builder-layout[\s\S]*grid-template-columns/);
     assert.match(styles, /\.atom-prism-builder-preview[\s\S]*overflow-y: auto/);
+    assert.match(styles, /\.atom-template-insert-flow[\s\S]*grid-template-columns: minmax\(280px, 360px\) minmax\(0, 1fr\)/);
+    assert.match(styles, /\.atom-action-picker[\s\S]*max-height/);
     assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-prism-builder-mobile-tabs[\s\S]*display: flex/);
     assert.match(styles, /\.atom-prism-builder-layout\.is-config \.atom-prism-builder-preview/);
   });

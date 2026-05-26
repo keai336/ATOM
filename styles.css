@@ -4003,7 +4003,7 @@
 
 .atom-template-insert-modal,
 .modal.atom-template-insert-modal {
-  width: min(720px, calc(100vw - 32px));
+  width: min(1080px, calc(100vw - 32px));
   max-width: calc(100vw - 32px);
 }
 
@@ -4287,14 +4287,19 @@
 
 .atom-template-insert-flow {
   display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  align-items: start;
   gap: 12px;
   margin-top: 12px;
   min-width: 0;
+  max-height: min(74vh, 760px);
+  overflow: hidden;
 }
 
 .atom-template-insert-header {
   display: grid;
   gap: 8px;
+  grid-column: 1 / -1;
   min-width: 0;
 }
 
@@ -4327,6 +4332,9 @@
   border-radius: 8px;
   background: var(--background-primary);
   min-width: 0;
+  max-height: min(62vh, 640px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .atom-template-insert-section-title {
@@ -4514,6 +4522,18 @@
   display: grid;
   gap: 10px;
   min-width: 0;
+  max-height: min(46vh, 420px);
+  overflow-y: auto;
+  padding-right: 4px;
+  overscroll-behavior: contain;
+}
+
+.atom-quick-action-actions-grid,
+.atom-prism-builder-candidates {
+  max-height: min(42vh, 360px);
+  overflow-y: auto;
+  padding-right: 4px;
+  overscroll-behavior: contain;
 }
 
 @media (max-width: 640px) {
@@ -4600,6 +4620,26 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     padding-inline-end: 44px;
+  }
+
+  .atom-template-insert-flow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    max-height: none;
+    overflow: visible;
+  }
+
+  .atom-template-insert-header {
+    grid-column: auto;
+  }
+
+  .atom-template-insert-section,
+  .atom-action-picker,
+  .atom-quick-action-actions-grid,
+  .atom-prism-builder-candidates {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
   }
 
   .atom-template-insert-title-row h2 {

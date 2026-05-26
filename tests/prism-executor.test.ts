@@ -74,6 +74,39 @@ describe("PrismSpec V1", () => {
     assert.deepEqual(parsePrismParams(params).filters, [{ field: "amount", operator: "<", value: 0 }]);
   });
 
+  it("round-trips condition logic, sorting, and evidence options", () => {
+    const parsed = parsePrismParams({
+      source: "atoms",
+      atomType: "bill",
+      conditionLogic: "or",
+      "filter.1": "amount < -10",
+      "filter.2": "displayText contains Coffee",
+      groupBy: "tag",
+      measure: "sum",
+      valueField: "amount",
+      visual: "rank",
+      evidence: "panel",
+      sortBy: "count",
+      sortOrder: "asc",
+      sortAbs: "true"
+    });
+
+    assert.equal(parsed.condition?.kind, "group");
+    assert.equal(parsed.condition?.kind === "group" ? parsed.condition.logic : "", "or");
+    assert.equal(parsed.filters, undefined);
+    assert.deepEqual(parsed.sort, { by: "count", order: "asc", absolute: true });
+    assert.equal(parsed.visual.evidence, "panel");
+
+    const params = prismSpecToParams(parsed);
+    assert.equal(params.conditionLogic, "or");
+    assert.equal(params["filter.1"], "amount < -10");
+    assert.equal(params.evidence, "panel");
+    assert.equal(params.sortBy, "count");
+    assert.match(serializePrismBlock(parsed), /conditionLogic: or/);
+    assert.match(serializePrismBlock(parsed), /evidence: panel/);
+    assert.match(serializePrismBlock(parsed), /sortBy: count/);
+  });
+
   it("normalizes persisted user Prism presets and drops invalid entries", () => {
     const normalized = normalizeSettings({
       userPrismPresets: [{
@@ -154,6 +187,28 @@ describe("Prism executor facets", () => {
     assert.equal(result.buckets[0]?.value, -128);
     assert.equal(store.atoms.size, atomCount);
     assert.equal(store.atomTags.size, tagCount);
+  });
+
+  it("supports OR condition groups and explicit aggregate sorting", async () => {
+    const store = await seededStore();
+    const result = await executePrism(store, spec({
+      source: { kind: "atoms", atomType: "bill" },
+      condition: {
+        kind: "group",
+        logic: "or",
+        children: [
+          { kind: "rule", field: "displayText", operator: "contains", value: "Coffee" },
+          { kind: "rule", field: "amount", operator: "<=", value: -100 }
+        ]
+      },
+      transform: { kind: "group", groupBy: "tag" },
+      measure: { kind: "sum", field: "amount" },
+      visual: { kind: "rank", evidence: "panel" },
+      sort: { by: "count", order: "asc" }
+    }));
+
+    assert.deepEqual(result.records.map((item) => item.atomId), ["bill-coffee", "bill-transfer"]);
+    assert.deepEqual(result.buckets.map((bucket) => bucket.label), ["转账", "餐饮"]);
   });
 });
 

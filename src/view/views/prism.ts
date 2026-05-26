@@ -1,7 +1,7 @@
 import type { App } from "obsidian";
 import { executePrism } from "../../prism/prism-executor";
 import { parsePrismParams } from "../../prism/prism-serializer";
-import type { PrismAggregateBucketV1, PrismExecutionResultV1, PrismFacetedAtomV1, PrismSpecV1 } from "../../prism/prism-spec";
+import type { PrismAggregateBucketV1, PrismEvidenceModeV1, PrismExecutionResultV1, PrismFacetedAtomV1, PrismSpecV1 } from "../../prism/prism-spec";
 import { formatMoney, formatSignedNumber } from "../view-kit";
 import { LifeOSUICore, type CalendarHeatmapDay } from "../uicore";
 import type { ViewContext, ViewRegistry } from "../view-registry";
@@ -27,6 +27,7 @@ export function registerPrismView(registry: ViewRegistry): void {
 
 export function renderPrismResult(container: HTMLElement, app: App, result: PrismExecutionResultV1): void {
   const { spec } = result;
+  const evidence = evidenceMode(spec);
   if (result.trace.diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
     LifeOSUICore.renderBoundedList(container, {
       title: spec.visual.title ?? "棱镜诊断",
@@ -47,7 +48,7 @@ export function renderPrismResult(container: HTMLElement, app: App, result: Pris
       renderHeatmap(container, app, result, spec);
       break;
     case "rank":
-      renderRank(container, app, result, spec);
+      renderRank(container, app, result, spec, evidence);
       break;
     case "doughnut":
       renderDoughnut(container, app, result, spec);
@@ -56,7 +57,7 @@ export function renderPrismResult(container: HTMLElement, app: App, result: Pris
       renderLine(container, result, spec);
       break;
   }
-  renderBucketDrilldown(container, app, result.buckets, spec);
+  if (evidence === "panel") renderBucketDrilldown(container, app, result.buckets, spec);
 }
 
 function renderRecordList(container: HTMLElement, app: App, items: PrismFacetedAtomV1[], spec: PrismSpecV1): void {
@@ -98,7 +99,7 @@ function renderTimeline(container: HTMLElement, app: App, items: PrismFacetedAto
   });
 }
 
-function renderRank(container: HTMLElement, app: App, result: PrismExecutionResultV1, spec: PrismSpecV1): void {
+function renderRank(container: HTMLElement, app: App, result: PrismExecutionResultV1, spec: PrismSpecV1, evidence: PrismEvidenceModeV1): void {
   const body = LifeOSUICore.renderChartShell(container, {
     title: spec.visual.title ?? "棱镜排行",
     count: result.buckets.length,
@@ -116,6 +117,7 @@ function renderRank(container: HTMLElement, app: App, result: PrismExecutionResu
       evidence: bucket.items
     })),
     pageSize: 20,
+    showEvidence: evidence === "selected",
     formatValue: (value) => formatMeasure(value, spec)
   });
 }
@@ -223,6 +225,13 @@ function formatMeasure(value: number, spec: PrismSpecV1): string {
 function finiteValue(value: unknown): number | undefined {
   const number = Number(value);
   return Number.isFinite(number) && number !== 0 ? number : undefined;
+}
+
+function evidenceMode(spec: PrismSpecV1): PrismEvidenceModeV1 {
+  if (spec.visual.evidence) return spec.visual.evidence;
+  if (spec.visual.kind === "rank") return "selected";
+  if (spec.visual.kind === "heatmap" || spec.visual.kind === "doughnut" || spec.visual.kind === "line") return "none";
+  return "panel";
 }
 
 function activePath(context: ViewContext): string | undefined {

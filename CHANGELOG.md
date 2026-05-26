@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0-beta.3
+
+### Workflow Shell and Prism Query UX
+
+- Added first-class Prism condition logic, sort options, and evidence display modes across `PrismSpecV1`, serialization, validation, execution, rendering, and the guided Builder.
+- Reduced Builder flicker and scroll resets by debouncing live preview refreshes and preserving modal scroll across structural re-renders.
+- Started the shared Workflow Shell treatment for insert/create surfaces with bounded action lists, desktop two-column work areas, and mobile-safe fallback layout.
+- Kept heatmap single-series and period-linked evidence as the next beta slice; this release only stops unwanted default evidence panels and exposes the evidence mode switch.
+- Kept `PARSER_VERSION` at `1.0.2`; this changes Prism/UI behavior, not parser output, atom ids, or index schema.
+
 ## 1.3.0-beta.2
 
 ### Prism Builder Preset Workflow and Filter Transparency

@@ -70,6 +70,7 @@ export class PrismBuilderModal extends Modal {
   private activeUserPresetId = "";
   private sourceLabel = "空白配置";
   private dirty = false;
+  private previewTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     public readonly plugin: AtomPlugin,
@@ -160,7 +161,12 @@ export class PrismBuilderModal extends Modal {
       attr: { type: "button" }
     });
     submit.addEventListener("click", () => void this.commit());
-    void this.refreshPreview();
+    this.schedulePreviewRefresh(0);
+  }
+
+  onClose(): void {
+    if (this.previewTimer) clearTimeout(this.previewTimer);
+    this.previewTimer = null;
   }
 
   private renderPresetSettings(container: HTMLElement): void {
@@ -175,7 +181,7 @@ export class PrismBuilderModal extends Modal {
         this.activeAppPresetId = "";
         this.sourceLabel = this.activeUserPresetId ? this.sourceLabel : "空白配置";
         this.dirty = true;
-        this.render();
+        this.renderPreservingScroll();
       }
     });
     const users = this.userPresets();
@@ -188,7 +194,7 @@ export class PrismBuilderModal extends Modal {
         this.activeUserPresetId = "";
         this.sourceLabel = this.activeAppPresetId ? this.appPresetSourceLabel(this.activeAppPresetId) : "空白配置";
         this.dirty = true;
-        this.render();
+        this.renderPreservingScroll();
       }
     });
   }
@@ -207,8 +213,12 @@ export class PrismBuilderModal extends Modal {
       const next = this.getFilters();
       next.splice(index, 1);
       this.setFilters(next);
-      this.render();
+      this.renderPreservingScroll();
     }));
+    const filters = this.getFilters();
+    if (filters.length > 1 || this.conditionLogic() === "or") {
+      this.staticChip(chips, this.conditionLogic() === "or" ? "任一条件满足" : "全部条件满足");
+    }
     if (chips.children.length <= 3) section.createDiv({ cls: "atom-prism-builder-empty-note", text: "未选择标签、链接或字段条件。" });
   }
 
@@ -220,7 +230,7 @@ export class PrismBuilderModal extends Modal {
     });
     button.addEventListener("click", () => {
       this.pane = pane;
-      this.render();
+      this.renderPreservingScroll();
     });
   }
 
@@ -284,6 +294,10 @@ export class PrismBuilderModal extends Modal {
   private renderValueFilterSettings(container: HTMLElement): void {
     const section = this.section(container, "字段条件");
     const filters = this.getFilters();
+    this.dropdown(section, "条件逻辑", "conditionLogic", [
+      ["and", "全部满足 AND"],
+      ["or", "任一满足 OR"]
+    ]);
     if (!filters.length) section.createDiv({ cls: "atom-prism-builder-empty-note", text: "没有字段条件。应用预设中的隐藏条件会在这里显示。" });
     filters.forEach((filter, index) => this.renderFilterRow(section, filter, index));
     const add = section.createEl("button", {
@@ -295,7 +309,17 @@ export class PrismBuilderModal extends Modal {
       const next = this.getFilters();
       next.push({ field: this.defaultFilterField(), operator: "=", value: "0" });
       this.setFilters(next);
-      this.render();
+      this.renderPreservingScroll();
+    });
+    const group = section.createEl("button", {
+      cls: "atom-prism-builder-secondary",
+      text: "添加 OR 分组",
+      attr: { type: "button" }
+    });
+    group.addEventListener("click", () => {
+      if (!this.getFilters().length) this.setFilters([{ field: this.defaultFilterField(), operator: "=", value: "0" }]);
+      this.setParam("conditionLogic", "or");
+      this.renderPreservingScroll();
     });
   }
 
@@ -305,13 +329,13 @@ export class PrismBuilderModal extends Modal {
       const next = this.getFilters();
       next[index] = { ...next[index], field: value };
       this.setFilters(next);
-      void this.refreshPreview();
+      this.schedulePreviewRefresh();
     });
     this.inlineSelect(row, filter.operator, FILTER_OPERATORS, (value) => {
       const next = this.getFilters();
       next[index] = { ...next[index], operator: value as PrismFilterOperatorV1 };
       this.setFilters(next);
-      void this.refreshPreview();
+      this.schedulePreviewRefresh();
     });
     const input = row.createEl("input", {
       cls: "atom-prism-builder-filter-value",
@@ -321,7 +345,7 @@ export class PrismBuilderModal extends Modal {
       const next = this.getFilters();
       next[index] = { ...next[index], value: input.value.trim() };
       this.setFilters(next);
-      void this.refreshPreview();
+      this.schedulePreviewRefresh();
     });
     const remove = row.createEl("button", {
       cls: "atom-prism-builder-filter-remove",
@@ -332,7 +356,7 @@ export class PrismBuilderModal extends Modal {
       const next = this.getFilters();
       next.splice(index, 1);
       this.setFilters(next);
-      this.render();
+      this.renderPreservingScroll();
     });
   }
 
@@ -360,6 +384,21 @@ export class PrismBuilderModal extends Modal {
       ["doughnut", "占比"],
       ["line", "趋势"]
     ], true);
+    this.dropdown(section, "排序依据", "sortBy", this.sortSelectOptions(), false);
+    this.dropdown(section, "排序方向", "sortOrder", [
+      ["desc", "降序"],
+      ["asc", "升序"]
+    ], false);
+    this.dropdown(section, "绝对值排序", "sortAbs", [
+      ["", "按原值"],
+      ["true", "按绝对值"]
+    ], false);
+    this.dropdown(section, "来源显示", "evidence", [
+      ["", "跟随视图默认"],
+      ["none", "不显示来源"],
+      ["selected", "在条目内显示"],
+      ["panel", "显示来源面板"]
+    ], false);
     this.text(section, "标题", "title", "视图标题");
     this.text(section, "数量上限", "limit", "可留空");
   }
@@ -377,11 +416,12 @@ export class PrismBuilderModal extends Modal {
     options: Array<[string, string]>,
     rerender = false
   ): void {
-    this.select(container, label, this.params[key] ?? "", options, (value) => {
+    const current = this.params[key] ?? options[0]?.[0] ?? "";
+    this.select(container, label, current, options, (value) => {
       this.setParam(key, value);
       this.normalize(key);
-      if (rerender) this.render();
-      else void this.refreshPreview();
+      if (rerender) this.renderPreservingScroll();
+      else this.schedulePreviewRefresh();
     });
   }
 
@@ -414,8 +454,8 @@ export class PrismBuilderModal extends Modal {
       text.setValue(this.params[key] ?? "");
       text.onChange((value) => {
         this.setParam(key, value);
-        if (rerender) this.render();
-        else void this.refreshPreview();
+        if (rerender) this.renderPreservingScroll();
+        else this.schedulePreviewRefresh();
       });
     });
   }
@@ -442,6 +482,25 @@ export class PrismBuilderModal extends Modal {
     if (this.params.scope !== "linked-to-target") delete this.params.target;
     if (this.params.measure === "count") delete this.params.valueField;
     if (this.params.measure !== "count" && !this.params.valueField) this.params.valueField = this.defaultNumericField();
+    if ((this.params.sortBy === "day" || this.params.sortBy === "recent") && ["rank", "doughnut"].includes(this.params.visual ?? "")) {
+      this.params.sortBy = "value";
+    }
+  }
+
+  private renderPreservingScroll(): void {
+    const scrollTop = this.contentEl.scrollTop;
+    this.render();
+    requestAnimationFrame(() => {
+      this.contentEl.scrollTop = scrollTop;
+    });
+  }
+
+  private schedulePreviewRefresh(delayMs = 150): void {
+    if (this.previewTimer) clearTimeout(this.previewTimer);
+    this.previewTimer = setTimeout(() => {
+      this.previewTimer = null;
+      void this.refreshPreview();
+    }, delayMs);
   }
 
   private async refreshPreview(): Promise<void> {
@@ -462,7 +521,7 @@ export class PrismBuilderModal extends Modal {
       });
       if (generation !== this.generation) return;
       if (this.updateFieldCatalog(result)) {
-        this.render();
+        this.renderPreservingScroll();
         return;
       }
       this.renderFacetOptions(facetsHost, result);
@@ -497,7 +556,7 @@ export class PrismBuilderModal extends Modal {
         });
         button.addEventListener("click", () => {
           this.toggleInclude(key, bucket.label);
-          this.render();
+          this.renderPreservingScroll();
         });
       }
     }
@@ -544,7 +603,7 @@ export class PrismBuilderModal extends Modal {
   private removeValue(key: "includeTags" | "excludeTags" | "includeLinks" | "excludeLinks", value: string): void {
     const normalized = normalizeFacetValue(value);
     this.setParam(key, splitValues(this.params[key]).filter((item) => normalizeFacetValue(item) !== normalized).join(", "));
-    this.render();
+    this.renderPreservingScroll();
   }
 
   private hasValue(key: "includeTags" | "includeLinks", value: string): boolean {
@@ -588,6 +647,17 @@ export class PrismBuilderModal extends Modal {
 
   private defaultFilterField(): string {
     return this.fieldOptions[0]?.field ?? this.numericFieldOptions[0]?.field ?? "amount";
+  }
+
+  private conditionLogic(): "and" | "or" {
+    return this.params.conditionLogic?.trim().toLowerCase() === "or" ? "or" : "and";
+  }
+
+  private sortSelectOptions(): Array<[string, string]> {
+    const visual = this.params.visual ?? "rank";
+    if (visual === "list" || visual === "timeline") return [["recent", "最近时间"], ["value", "数值"], ["label", "标题"]];
+    if (visual === "heatmap" || visual === "line") return [["day", "日期"], ["value", "数值"]];
+    return [["value", "数值"], ["count", "数量"], ["label", "名称"]];
   }
 
   private appPresets(): PrismPresetV1[] {

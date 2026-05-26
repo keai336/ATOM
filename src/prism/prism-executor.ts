@@ -10,6 +10,7 @@ import {
 } from "./prism-facets";
 import type {
   PrismAggregateBucketV1,
+  PrismConditionV1,
   PrismDiagnosticV1,
   PrismExecutionResultV1,
   PrismFacetedAtomV1,
@@ -40,7 +41,10 @@ export async function executePrism(
   const runtimeDiagnostics = [...validation];
   const scoped = scopeItems(selected, spec, options, runtimeDiagnostics);
   const facetBuckets = collectPrismFacetBuckets(scoped);
-  const filtered = sortRecent(filterValueItems(filterPrismFacets(scoped, spec.facets), spec.filters));
+  const filtered = sortRecords(
+    filterConditionItems(filterValueItems(filterPrismFacets(scoped, spec.facets), spec.filters), spec.condition),
+    spec
+  );
   const buckets = createAggregateBuckets(filtered, spec);
   const records = spec.transform.kind === "records" && spec.limit ? filtered.slice(0, spec.limit) : filtered;
   return {
@@ -87,6 +91,11 @@ function filterValueItems(items: PrismFacetedAtomV1[], filters: PrismValueFilter
   return items.filter((item) => filters.every((filter) => compareValue(readQueryField(item, filter.field), filter.operator, filter.value)));
 }
 
+function filterConditionItems(items: PrismFacetedAtomV1[], condition: PrismConditionV1 | undefined): PrismFacetedAtomV1[] {
+  if (!condition) return items;
+  return items.filter((item) => matchesCondition(item, condition));
+}
+
 function createAggregateBuckets(items: PrismFacetedAtomV1[], spec: PrismSpecV1): PrismAggregateBucketV1[] {
   if (spec.transform.kind !== "group" || !spec.transform.groupBy) return [];
   const dimension = spec.transform.groupBy;
@@ -114,9 +123,29 @@ function createAggregateBuckets(items: PrismFacetedAtomV1[], spec: PrismSpecV1):
     value: measureItems(bucket.items, spec),
     items: bucket.items
   }));
-  return dimension === "day"
-    ? rows.sort((left, right) => left.key.localeCompare(right.key))
-    : rows.sort((left, right) => Math.abs(right.value) - Math.abs(left.value) || right.count - left.count || left.label.localeCompare(right.label, "zh-CN"));
+  return sortBuckets(rows, spec);
+}
+
+function sortBuckets(rows: PrismAggregateBucketV1[], spec: PrismSpecV1): PrismAggregateBucketV1[] {
+  const sort = spec.sort;
+  const by = sort?.by ?? (spec.transform.kind === "group" && spec.transform.groupBy === "day" ? "day" : "value");
+  const order = sort?.order ?? (by === "day" || by === "label" ? "asc" : "desc");
+  const absolute = sort?.absolute ?? by === "value";
+  const direction = order === "asc" ? 1 : -1;
+  return [...rows].sort((left, right) => {
+    const compared = compareSortValues(bucketSortValue(left, by, absolute), bucketSortValue(right, by, absolute));
+    return compared * direction || right.count - left.count || left.label.localeCompare(right.label, "zh-CN");
+  });
+}
+
+function sortRecords(items: PrismFacetedAtomV1[], spec: PrismSpecV1): PrismFacetedAtomV1[] {
+  const sort = spec.sort;
+  if (!sort || sort.by === "recent") return sortRecent(items);
+  const direction = sort.order === "asc" ? 1 : -1;
+  return [...items].sort((left, right) => {
+    const compared = compareSortValues(recordSortValue(left, sort.by, spec, sort.absolute), recordSortValue(right, sort.by, spec, sort.absolute));
+    return compared * direction || Number(right.occurredAt ?? 0) - Number(left.occurredAt ?? 0) || String(left.atomId).localeCompare(String(right.atomId));
+  });
 }
 
 function measureItems(items: PrismFacetedAtomV1[], spec: PrismSpecV1): number {
@@ -148,6 +177,17 @@ function compareValue(actual: unknown, operator: PrismFilterOperatorV1, expected
   }
 }
 
+function matchesCondition(item: PrismFacetedAtomV1, condition: PrismConditionV1): boolean {
+  if (condition.kind === "rule") {
+    return compareValue(readQueryField(item, condition.field), condition.operator, condition.value);
+  }
+  const children = condition.children.filter(Boolean);
+  if (!children.length) return true;
+  return condition.logic === "or"
+    ? children.some((child) => matchesCondition(item, child))
+    : children.every((child) => matchesCondition(item, child));
+}
+
 function pushAggregate(
   buckets: Map<string, { label: string; items: PrismFacetedAtomV1[] }>,
   key: string,
@@ -170,6 +210,34 @@ function sortRecent(items: PrismFacetedAtomV1[]): PrismFacetedAtomV1[] {
 function dayKey(value: number | undefined): string {
   if (!value || !Number.isFinite(value)) return "";
   return new Date(value).toISOString().slice(0, 10);
+}
+
+function bucketSortValue(bucket: PrismAggregateBucketV1, by: string, absolute = false): string | number {
+  if (by === "count") return bucket.count;
+  if (by === "label") return bucket.label;
+  if (by === "day") return bucket.key;
+  const value = by === "value" ? bucket.value : bucket.value;
+  return absolute ? Math.abs(value) : value;
+}
+
+function recordSortValue(item: PrismFacetedAtomV1, by: string, spec: PrismSpecV1, absolute = false): string | number {
+  if (by === "count") return 1;
+  if (by === "label") return item.displayText;
+  if (by === "day") return item.occurredAt ? dayKey(item.occurredAt) : "";
+  if (by === "value") {
+    const value = numeric(readQueryField(item, spec.measure.field ?? "amount"));
+    return absolute ? Math.abs(value) : value;
+  }
+  return Number(item.occurredAt ?? 0);
+}
+
+function compareSortValues(left: string | number, right: string | number): number {
+  if (typeof left === "number" && typeof right === "number") {
+    const safeLeft = Number.isFinite(left) ? left : Number.NEGATIVE_INFINITY;
+    const safeRight = Number.isFinite(right) ? right : Number.NEGATIVE_INFINITY;
+    return safeLeft - safeRight;
+  }
+  return String(left ?? "").localeCompare(String(right ?? ""), "zh-CN");
 }
 
 function numeric(value: unknown): number {

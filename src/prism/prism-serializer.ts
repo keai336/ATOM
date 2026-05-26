@@ -1,8 +1,10 @@
 import type { AtomLinkRecord } from "../types";
 import type {
+  PrismConditionV1,
   PrismFacetFilterV1,
   PrismFilterOperatorV1,
   PrismLiteralV1,
+  PrismSortV1,
   PrismSpecV1,
   PrismValueFilterV1
 } from "./prism-spec";
@@ -11,6 +13,9 @@ import { assertValidPrismSpec } from "./prism-validator";
 
 const LINK_ROLES = new Set<AtomLinkRecord["role"]>(["object", "wallet", "source", "unknown"]);
 const OPERATORS = new Set<PrismFilterOperatorV1>(["=", "!=", ">", "<", ">=", "<=", "contains", "startsWith"]);
+const EVIDENCE_MODES = new Set(["none", "selected", "panel"]);
+const SORT_BY = new Set(["value", "count", "label", "day", "recent"]);
+const SORT_ORDERS = new Set(["asc", "desc"]);
 
 export function parsePrismParams(params: Record<string, string>): PrismSpecV1 {
   const source = String(params.source ?? "atoms").trim().toLowerCase();
@@ -23,6 +28,7 @@ export function parsePrismParams(params: Record<string, string>): PrismSpecV1 {
     .filter(([key]) => /^filter(?:\.\d+)?$/i.test(key))
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([, value]) => parseValueFilter(value));
+  const condition = parseCondition(params.condition, filters, params.conditionLogic);
   const groupBy = parseGroupBy(params.groupBy ?? params.transform);
   const measure = parseMeasure(params.measure);
   const spec: PrismSpecV1 = {
@@ -33,7 +39,8 @@ export function parsePrismParams(params: Record<string, string>): PrismSpecV1 {
     },
     scope: parseScope(params),
     facets: facets.length ? facets : undefined,
-    filters: filters.length ? filters : undefined,
+    filters: condition ? undefined : filters.length ? filters : undefined,
+    condition,
     transform: groupBy ? { kind: "group", groupBy, linkRole: parseLinkRole(params.linkRole) } : { kind: "records" },
     measure: {
       kind: measure,
@@ -41,8 +48,10 @@ export function parsePrismParams(params: Record<string, string>): PrismSpecV1 {
     },
     visual: {
       kind: parseVisual(params.visual),
-      title: optionalText(params.title)
+      title: optionalText(params.title),
+      evidence: parseEvidence(params.evidence)
     },
+    sort: parseSort(params),
     limit: parseLimit(params.limit)
   };
   assertValidPrismSpec(spec);
@@ -70,13 +79,17 @@ export function serializePrismBlock(spec: PrismSpecV1): string {
   if (match && match !== "all") lines.push(`match: ${match}`);
   const linkRole = link?.linkRole ?? spec.transform.linkRole ?? spec.scope?.linkRole;
   if (linkRole) lines.push(`linkRole: ${linkRole}`);
-  for (const [index, filter] of (spec.filters ?? []).entries()) {
-    lines.push(`filter.${index + 1}: ${serializeValueFilter(filter)}`);
-  }
+  appendConditionLines(lines, spec);
   if (spec.transform.kind === "group" && spec.transform.groupBy) lines.push(`groupBy: ${spec.transform.groupBy}`);
   lines.push(`measure: ${spec.measure.kind}`);
   if (spec.measure.field) lines.push(`valueField: ${spec.measure.field}`);
   lines.push(`visual: ${spec.visual.kind}`);
+  if (spec.visual.evidence) lines.push(`evidence: ${spec.visual.evidence}`);
+  if (spec.sort) {
+    lines.push(`sortBy: ${spec.sort.by}`);
+    lines.push(`sortOrder: ${spec.sort.order}`);
+    if (spec.sort.absolute !== undefined) lines.push(`sortAbs: ${String(spec.sort.absolute)}`);
+  }
   if (spec.visual.title) lines.push(`title: ${spec.visual.title}`);
   if (spec.limit) lines.push(`limit: ${spec.limit}`);
   lines.push("```", "");
@@ -102,11 +115,15 @@ export function prismSpecToParams(spec: PrismSpecV1): Record<string, string> {
   if (match && match !== "all") params.match = match;
   const linkRole = link?.linkRole ?? spec.transform.linkRole ?? spec.scope?.linkRole;
   if (linkRole) params.linkRole = linkRole;
-  for (const [index, filter] of (spec.filters ?? []).entries()) {
-    params[`filter.${index + 1}`] = serializeValueFilter(filter);
-  }
+  appendConditionParams(params, spec);
   params.groupBy = spec.transform.kind === "group" && spec.transform.groupBy ? spec.transform.groupBy : "records";
   if (spec.measure.field) params.valueField = spec.measure.field;
+  if (spec.visual.evidence) params.evidence = spec.visual.evidence;
+  if (spec.sort) {
+    params.sortBy = spec.sort.by;
+    params.sortOrder = spec.sort.order;
+    if (spec.sort.absolute !== undefined) params.sortAbs = String(spec.sort.absolute);
+  }
   if (spec.visual.title) params.title = spec.visual.title;
   if (spec.limit) params.limit = String(spec.limit);
   return params;
@@ -174,6 +191,34 @@ function parseVisual(value: string | undefined): PrismSpecV1["visual"]["kind"] {
   throw new Error(`Unsupported Prism visual "${String(value)}".`);
 }
 
+function parseEvidence(value: string | undefined): PrismSpecV1["visual"]["evidence"] {
+  const text = optionalText(value)?.toLowerCase();
+  if (!text) return undefined;
+  if (!EVIDENCE_MODES.has(text)) throw new Error(`Unsupported Prism evidence mode "${text}".`);
+  return text as PrismSpecV1["visual"]["evidence"];
+}
+
+function parseSort(params: Record<string, string>): PrismSortV1 | undefined {
+  const by = optionalText(params.sortBy)?.toLowerCase();
+  const order = optionalText(params.sortOrder)?.toLowerCase();
+  const absolute = optionalText(params.sortAbs)?.toLowerCase();
+  if (!by && !order && !absolute) return undefined;
+  const normalizedBy = by ?? defaultSortBy(params.visual);
+  const normalizedOrder = order ?? "desc";
+  if (!SORT_BY.has(normalizedBy)) throw new Error(`Unsupported Prism sortBy "${normalizedBy}".`);
+  if (!SORT_ORDERS.has(normalizedOrder)) throw new Error(`Unsupported Prism sortOrder "${normalizedOrder}".`);
+  return {
+    by: normalizedBy as PrismSortV1["by"],
+    order: normalizedOrder as PrismSortV1["order"],
+    absolute: absolute === undefined ? undefined : absolute === "true"
+  };
+}
+
+function defaultSortBy(visual: string | undefined): PrismSortV1["by"] {
+  const kind = String(visual ?? "").trim().toLowerCase();
+  return kind === "heatmap" || kind === "line" ? "day" : kind === "list" || kind === "timeline" ? "recent" : "value";
+}
+
 function parseLimit(value: string | undefined): number | undefined {
   if (!value?.trim()) return undefined;
   const limit = Number(value);
@@ -199,6 +244,81 @@ function parseValueFilter(value: string): PrismValueFilterV1 {
 function serializeValueFilter(filter: PrismValueFilterV1): string {
   const value = typeof filter.value === "string" ? JSON.stringify(filter.value) : String(filter.value);
   return `${filter.field} ${filter.operator} ${value}`;
+}
+
+function parseCondition(raw: string | undefined, filters: PrismValueFilterV1[], logic: string | undefined): PrismConditionV1 | undefined {
+  const conditionText = optionalText(raw);
+  if (conditionText) {
+    try {
+      return normalizeCondition(JSON.parse(conditionText) as PrismConditionV1);
+    } catch (error) {
+      throw new Error(`Invalid Prism condition JSON: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  const normalizedLogic = optionalText(logic)?.toLowerCase();
+  if (!filters.length || !normalizedLogic || normalizedLogic === "and") return undefined;
+  if (normalizedLogic !== "or") throw new Error(`Unsupported Prism conditionLogic "${String(logic)}".`);
+  return {
+    kind: "group",
+    logic: "or",
+    children: filters.map((filter) => ({ kind: "rule", ...filter }))
+  };
+}
+
+function normalizeCondition(condition: PrismConditionV1): PrismConditionV1 {
+  if (condition.kind === "rule") {
+    return {
+      kind: "rule",
+      field: condition.field,
+      operator: condition.operator,
+      value: condition.value
+    };
+  }
+  return {
+    kind: "group",
+    logic: condition.logic === "or" ? "or" : "and",
+    children: condition.children.map(normalizeCondition)
+  };
+}
+
+function appendConditionLines(lines: string[], spec: PrismSpecV1): void {
+  const flat = spec.condition ? flattenConditionGroup(spec.condition) : null;
+  const filters = flat?.filters ?? spec.filters ?? [];
+  if (flat?.logic === "or") lines.push("conditionLogic: or");
+  if (flat) {
+    for (const [index, filter] of filters.entries()) lines.push(`filter.${index + 1}: ${serializeValueFilter(filter)}`);
+    return;
+  }
+  if (spec.condition) {
+    lines.push(`condition: ${JSON.stringify(spec.condition)}`);
+    return;
+  }
+  for (const [index, filter] of filters.entries()) lines.push(`filter.${index + 1}: ${serializeValueFilter(filter)}`);
+}
+
+function appendConditionParams(params: Record<string, string>, spec: PrismSpecV1): void {
+  const flat = spec.condition ? flattenConditionGroup(spec.condition) : null;
+  const filters = flat?.filters ?? spec.filters ?? [];
+  if (flat?.logic === "or") params.conditionLogic = "or";
+  if (flat) {
+    for (const [index, filter] of filters.entries()) params[`filter.${index + 1}`] = serializeValueFilter(filter);
+    return;
+  }
+  if (spec.condition) {
+    params.condition = JSON.stringify(spec.condition);
+    return;
+  }
+  for (const [index, filter] of filters.entries()) params[`filter.${index + 1}`] = serializeValueFilter(filter);
+}
+
+function flattenConditionGroup(condition: PrismConditionV1): { logic: "and" | "or"; filters: PrismValueFilterV1[] } | null {
+  if (condition.kind !== "group") return null;
+  const filters: PrismValueFilterV1[] = [];
+  for (const child of condition.children) {
+    if (child.kind !== "rule") return null;
+    filters.push({ field: child.field, operator: child.operator, value: child.value });
+  }
+  return { logic: condition.logic, filters };
 }
 
 function parseLiteral(raw: string): PrismLiteralV1 {

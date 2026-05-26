@@ -70,8 +70,11 @@ V1 的交付矩阵：
 | scope | `all`、`current-file`、`linked-to-current`、`linked-to-target` |
 | facet | `tag` / `link` 筛选、单轴聚合、钻取 |
 | filter | 日期窗口和基础字段数值比较 |
+| condition | 简单 AND/OR 逻辑与条件树执行层 |
 | measure | `count`、`sum`、`average` |
+| sort | `value`、`count`、`label`、`day`、`recent` |
 | visual | `list`、`timeline`、`heatmap`、`rank`、`doughnut`、`line` |
+| evidence | `none`、`selected`、`panel` |
 
 声明式示例：
 
@@ -86,6 +89,9 @@ groupBy: tag
 measure: sum
 valueField: amount
 visual: rank
+sortBy: value
+sortOrder: desc
+evidence: selected
 title: 消费分类排行
 ```
 ````
@@ -113,5 +119,6 @@ title: 关联页面活动排行
 - Prism runtime 首次进入 `1.3.0-alpha.1`。
 - App-owned Prism presets 与 beta readiness 在 `1.3.0-beta.1` 交付。
 - Builder 条件透明化、字段候选和用户自定义预设在 `1.3.0-beta.2` 交付。
+- Workflow Shell 起步、条件逻辑、排序、来源显隐和防回顶交互在 `1.3.0-beta.3` 交付。
 - Parser 输出、atom identity 与 index schema 不改变时，`PARSER_VERSION` 保持 `1.0.2`。
 - `v1.0.0` final 不属于此能力线。

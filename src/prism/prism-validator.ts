@@ -10,6 +10,11 @@ const GROUP_DIMENSIONS = new Set(["day", "tag", "link"]);
 const MEASURE_KINDS = new Set(["count", "sum", "average"]);
 const VISUAL_KINDS = new Set(["list", "timeline", "heatmap", "rank", "doughnut", "line"]);
 const FILTER_OPERATORS = new Set(["=", "!=", ">", "<", ">=", "<=", "contains", "startsWith"]);
+const CONDITION_KINDS = new Set(["rule", "group"]);
+const CONDITION_LOGICS = new Set(["and", "or"]);
+const EVIDENCE_MODES = new Set(["none", "selected", "panel"]);
+const SORT_BY = new Set(["value", "count", "label", "day", "recent"]);
+const SORT_ORDERS = new Set(["asc", "desc"]);
 
 export class PrismValidationError extends Error {
   constructor(readonly diagnostics: PrismDiagnosticV1[]) {
@@ -91,6 +96,9 @@ export function validatePrismSpec(spec: PrismSpecV1): PrismDiagnosticV1[] {
     && !(spec.transform?.kind === "group" && spec.transform.groupBy === "day")) {
     diagnostics.push(error("time-visual-group", `${spec.visual.kind} requires groupBy: day.`));
   }
+  if (spec.visual?.evidence && !EVIDENCE_MODES.has(String(spec.visual.evidence))) {
+    diagnostics.push(error("visual-evidence", `Unsupported Prism evidence mode "${String(spec.visual.evidence)}".`));
+  }
   if ((spec.visual?.kind === "rank" || spec.visual?.kind === "doughnut")
     && spec.transform?.kind !== "group") {
     diagnostics.push(error("aggregate-visual-group", `${spec.visual.kind} requires grouped results.`));
@@ -107,6 +115,21 @@ export function validatePrismSpec(spec: PrismSpecV1): PrismDiagnosticV1[] {
     if (!String(filter.field ?? "").trim()) diagnostics.push(error("filter-field", "Prism filters require a field."));
     if (!FILTER_OPERATORS.has(String(filter.operator))) {
       diagnostics.push(error("filter-operator", `Unsupported Prism filter operator "${String(filter.operator)}".`));
+    }
+  }
+  if (spec.condition !== undefined) {
+    validateCondition(spec.condition, diagnostics, "condition", 0);
+  }
+  if (spec.sort !== undefined) {
+    if (!spec.sort || typeof spec.sort !== "object") {
+      diagnostics.push(error("sort", "Prism sort must be an object."));
+    } else {
+      if (!SORT_BY.has(String(spec.sort.by))) {
+        diagnostics.push(error("sort-by", `Unsupported Prism sort field "${String(spec.sort.by)}".`));
+      }
+      if (!SORT_ORDERS.has(String(spec.sort.order))) {
+        diagnostics.push(error("sort-order", `Unsupported Prism sort order "${String(spec.sort.order)}".`));
+      }
     }
   }
   if (spec.limit !== undefined && (!Number.isInteger(spec.limit) || spec.limit < 1)) {
@@ -126,4 +149,37 @@ function error(code: string, message: string): PrismDiagnosticV1 {
 
 function warning(code: string, message: string): PrismDiagnosticV1 {
   return { severity: "warning", code, message };
+}
+
+function validateCondition(value: unknown, diagnostics: PrismDiagnosticV1[], path: string, depth: number): void {
+  if (!value || typeof value !== "object") {
+    diagnostics.push(error("condition", `${path} must be an object.`));
+    return;
+  }
+  const condition = value as { kind?: unknown; logic?: unknown; children?: unknown; field?: unknown; operator?: unknown };
+  if (!CONDITION_KINDS.has(String(condition.kind))) {
+    diagnostics.push(error("condition-kind", `${path} has unsupported condition kind "${String(condition.kind)}".`));
+    return;
+  }
+  if (condition.kind === "rule") {
+    if (!String(condition.field ?? "").trim()) diagnostics.push(error("condition-field", `${path} rule requires a field.`));
+    if (!FILTER_OPERATORS.has(String(condition.operator))) {
+      diagnostics.push(error("condition-operator", `${path} rule has unsupported operator "${String(condition.operator)}".`));
+    }
+    return;
+  }
+  if (!CONDITION_LOGICS.has(String(condition.logic))) {
+    diagnostics.push(error("condition-logic", `${path} group requires and/or logic.`));
+  }
+  if (!Array.isArray(condition.children)) {
+    diagnostics.push(error("condition-children", `${path} group requires children.`));
+    return;
+  }
+  if (depth >= 2) {
+    diagnostics.push(error("condition-depth", `${path} exceeds the supported condition depth.`));
+    return;
+  }
+  for (const [index, child] of condition.children.entries()) {
+    validateCondition(child, diagnostics, `${path}.${index + 1}`, depth + 1);
+  }
 }

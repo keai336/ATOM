@@ -11,6 +11,10 @@ export type PrismMeasureKindV1 = "count" | "sum" | "average";
 export type PrismVisualKindV1 = "list" | "timeline" | "heatmap" | "rank" | "doughnut" | "line";
 export type PrismFilterOperatorV1 = "=" | "!=" | ">" | "<" | ">=" | "<=" | "contains" | "startsWith";
 export type PrismLiteralV1 = string | number | boolean | null;
+export type PrismConditionLogicV1 = "and" | "or";
+export type PrismEvidenceModeV1 = "none" | "selected" | "panel";
+export type PrismSortByV1 = "value" | "count" | "label" | "day" | "recent";
+export type PrismSortOrderV1 = "asc" | "desc";
 
 export interface PrismSourceV1 {
   kind: PrismSourceKindV1;
@@ -37,6 +41,21 @@ export interface PrismValueFilterV1 {
   value: PrismLiteralV1;
 }
 
+export interface PrismConditionRuleV1 {
+  kind: "rule";
+  field: string;
+  operator: PrismFilterOperatorV1;
+  value: PrismLiteralV1;
+}
+
+export interface PrismConditionGroupV1 {
+  kind: "group";
+  logic: PrismConditionLogicV1;
+  children: PrismConditionV1[];
+}
+
+export type PrismConditionV1 = PrismConditionRuleV1 | PrismConditionGroupV1;
+
 export interface PrismTransformV1 {
   kind: "records" | "group";
   groupBy?: PrismGroupDimensionV1;
@@ -51,6 +70,13 @@ export interface PrismMeasureV1 {
 export interface PrismVisualV1 {
   kind: PrismVisualKindV1;
   title?: string;
+  evidence?: PrismEvidenceModeV1;
+}
+
+export interface PrismSortV1 {
+  by: PrismSortByV1;
+  order: PrismSortOrderV1;
+  absolute?: boolean;
 }
 
 export interface PrismSpecV1 {
@@ -59,9 +85,11 @@ export interface PrismSpecV1 {
   scope?: PrismScopeV1;
   facets?: PrismFacetFilterV1[];
   filters?: PrismValueFilterV1[];
+  condition?: PrismConditionV1;
   transform: PrismTransformV1;
   measure: PrismMeasureV1;
   visual: PrismVisualV1;
+  sort?: PrismSortV1;
   limit?: number;
 }
 

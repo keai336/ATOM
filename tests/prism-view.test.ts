@@ -22,6 +22,7 @@ describe("Prism view renderer", () => {
       measure: "sum",
       valueField: "amount",
       visual: "rank",
+      evidence: "panel",
       title: "消费分类排行"
     });
 
@@ -48,12 +49,34 @@ describe("Prism view renderer", () => {
       groupBy: "day",
       measure: "count",
       visual: "heatmap",
+      evidence: "panel",
       title: "当前项目活动"
     });
 
     assert.ok(container.findByClass("atom-calendar-stage"));
     assert.match(container.textContent, /当前项目活动/);
     assert.match(container.textContent, /方案复盘/);
+  });
+
+  it("does not append a heatmap source panel unless evidence is requested", async () => {
+    const store = await storeWithFacts();
+    const registry = new ViewRegistry();
+    registerPrismView(registry);
+    const container = new FakeElement();
+
+    await registry.render("prism", container as never, context(store), {
+      source: "atoms",
+      atomType: "event",
+      scope: "linked-to-current",
+      groupBy: "day",
+      measure: "count",
+      visual: "heatmap",
+      title: "当前项目活动"
+    });
+
+    assert.ok(container.findByClass("atom-calendar-stage"));
+    assert.equal(container.findByClass("atom-prism-drilldown-host"), null);
+    assert.doesNotMatch(container.textContent, /方案复盘/);
   });
 
   it("round-trips a rendered prism block into the edit callback", async () => {

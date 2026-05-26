@@ -56,6 +56,7 @@
 | M19.5 Performance budget guard | 当前提交 | `reports/m19.5-performance-budget-guard-2026-05-26.zh.md` | 新增 deterministic synthetic large-vault 性能预算门禁，5/5 checks pass，`npm test` 为 220/220 pass |
 | M19.6 App graph boundary cleanup | 当前提交 | `reports/m19.6-app-graph-diagnostics-boundary-2026-05-26.zh.md` | App Graph model/layout/search/grouping helpers 移入 `src/apps/app-graph-model.ts`，renderer public entry 与 UI 行为不变 |
 | M19.7 Extension package authoring UX | 当前提交 | `reports/m19.7-extension-package-authoring-2026-05-26.zh.md` | 新增 `npm run validate:app-package`、minimal example 和 validator tests，external loader/runtime 行为不变 |
+| M19.8 Runtime lifecycle small slice | 当前提交 | `reports/m19.8-runtime-lifecycle-small-slice-2026-05-26.zh.md` | Runtime status listener/throttle/immediate-flush 逻辑移入 `src/core/runtime/RuntimeStatusNotifier.ts`，start/stop/dirty 语义不变 |
 
 ## 4. R1-R5 交付物索引
 
@@ -118,6 +119,7 @@
 | M19.5 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | 新增性能预算 tooling/test/evidence，runtime/parser/index 语义不变 |
 | M19.6 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | App Graph 内部 model/renderer 边界拆分，public render entry 和 UI 行为不变 |
 | M19.7 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | app package validator/docs/examples/test-only，loader/runtime 行为不变 |
+| M19.8 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | Runtime status notifier 内部 helper extraction，lifecycle 行为由 regression 覆盖且不变 |
 
 Parser bump 规则：
 

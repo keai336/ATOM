@@ -18,6 +18,7 @@ import { createDefaultProjectionRegistry } from "../projection/builtin-projectio
 import { ProjectionEngine, type ProjectionDefinition, type ProjectionRegistry } from "../projection/projection-engine";
 import { DirtySourceTracker, type DirtySourceSelectionOptions } from "./runtime/DirtySourceTracker";
 import { IndexSnapshotManager } from "./runtime/IndexSnapshotManager";
+import { RuntimeStatusNotifier } from "./runtime/RuntimeStatusNotifier";
 import { VaultEventController } from "./runtime/VaultEventController";
 import { ObsidianSourceAdapter } from "../source/ObsidianSourceAdapter";
 import type { SourceAdapter, SourceFileInfo } from "../source/SourceAdapter";
@@ -79,9 +80,7 @@ export class AtomRuntime {
   private snapshotManager: IndexSnapshotManager | null = null;
   private vaultEvents: VaultEventController | null = null;
   private unsubscribeIndexerStatus: (() => void) | null = null;
-  private readonly statusListeners = new Set<RuntimeStatusListener>();
-  private statusNotifyTimer: ReturnType<typeof setTimeout> | null = null;
-  private statusNotifyPending = false;
+  private readonly statusNotifier = new RuntimeStatusNotifier<RuntimeStatus>(() => this.status(), AtomRuntime.STATUS_NOTIFY_THROTTLE_MS);
 
   constructor(
     private readonly app: App,
@@ -254,12 +253,7 @@ export class AtomRuntime {
   }
 
   subscribeStatus(listener: RuntimeStatusListener): () => void {
-    this.statusListeners.add(listener);
-    listener(this.status());
-    return () => {
-      this.statusListeners.delete(listener);
-      if (!this.statusListeners.size) this.clearStatusNotifyTimer();
-    };
+    return this.statusNotifier.subscribe(listener);
   }
 
   async rebuildAll(): Promise<void> {
@@ -723,39 +717,11 @@ export class AtomRuntime {
   }
 
   private notifyStatusListeners(options: { immediate?: boolean } = {}): void {
-    if (!this.statusListeners.size) {
-      this.clearStatusNotifyTimer();
-      return;
-    }
-    if (options.immediate) {
-      this.clearStatusNotifyTimer();
-      this.emitStatusListeners();
-      return;
-    }
-    if (!this.statusNotifyTimer) {
-      this.emitStatusListeners();
-      this.statusNotifyTimer = setTimeout(() => {
-        this.statusNotifyTimer = null;
-        if (!this.statusNotifyPending) return;
-        this.statusNotifyPending = false;
-        this.emitStatusListeners();
-      }, AtomRuntime.STATUS_NOTIFY_THROTTLE_MS);
-      return;
-    }
-    this.statusNotifyPending = true;
-  }
-
-  private emitStatusListeners(): void {
-    const snapshot = this.status();
-    for (const listener of this.statusListeners) listener(snapshot);
+    this.statusNotifier.notify(options);
   }
 
   private clearStatusNotifyTimer(): void {
-    if (this.statusNotifyTimer) {
-      clearTimeout(this.statusNotifyTimer);
-      this.statusNotifyTimer = null;
-    }
-    this.statusNotifyPending = false;
+    this.statusNotifier.clear();
   }
 }
 

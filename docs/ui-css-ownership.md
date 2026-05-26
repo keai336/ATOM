@@ -1,0 +1,56 @@
+# UI And CSS Ownership
+
+This document records the current ownership boundaries for `styles.css` and the related UI TypeScript modules. It is a guardrail for M18.3: new UI work should add styles under an existing feature prefix or explicitly extend this index before adding a new prefix.
+
+## Layer Rule
+
+| Layer | Owner | Rule |
+| --- | --- | --- |
+| ViewKit | `src/view/view-kit.ts` | Low-level DOM helpers, source links, generic tables, formatting, and mechanical progressive-list helpers. |
+| UICore | `src/view/uicore.ts` | Public reusable UI primitives consumed by apps, query, script, and Prism. |
+| App views | `src/apps/**/views/**` | App-owned business layout and copy. Prefer UICore primitives before custom DOM. |
+| Plugin shell | `src/plugin/**`, `src/settings/**` | Obsidian commands, modals, workspace views, settings, and status bar. |
+
+ViewKit stays below UICore. App, script, query, and Prism-facing surfaces should not call low-level ViewKit progressive helpers directly unless the exception is documented in the relevant goal.
+
+## CSS Prefix Ownership
+
+| Prefix / selector group | Owner | Notes |
+| --- | --- | --- |
+| `:root`, `--atom-*` | shared theme tokens | Keep token additions small and reusable. |
+| `.atom-view`, `.atom-section-*`, `.atom-panel`, `.atom-metrics`, `.atom-metric-*` | shared view shell | General view composition only. |
+| `.atom-status-bar` | plugin status bar | Obsidian status surface. |
+| `.atom-wallet-*` | wallet app | Wallet profile and collection surfaces. |
+| `.atom-finance-*` | finance app / finance suite | Finance analysis, category, comparison, transaction, and collection bars. |
+| `.atom-living-cost-*` | living-cost app | Subscription/living-cost views and collection navigation. |
+| `.atom-calendar-*` | UICore calendar heatmap and legacy parity views | Keep generic heatmap rules in UICore-compatible form. |
+| `.atom-uicore-*` | UICore primitives | Reusable list, record, rank, chart, heatmap, legend, bounded list, and layout modules. |
+| `.atom-query-*` | atom-query renderer | Query DSL output. |
+| `.atom-script-*` | atom-script renderer | Script facade output and script error panels. |
+| `.atom-prism-*` | Prism renderer and Prism Builder | Declarative Prism blocks, evidence panels, Builder modal, and preset surfaces. |
+| `.atom-template-*`, `.atom-workflow-*`, `.atom-action-*`, `.atom-contract-*` | insert/create workflow shell | Shared insert/create, action picker, contract template preview, and execution controls. |
+| `.atom-settings-*` | settings tab | Settings, contract catalog, and app graph host surfaces. |
+| `.atom-app-graph-*` | app graph renderer | Application map, workflow graph, inspector, and graph action list. |
+| `.atom-diagnostics*` | diagnostics views | Runtime diagnostics, contract inventory, package inventory, and trace surfaces. |
+
+## Budget Rule
+
+Run `npm run audit:bundle-budget` after build or release preparation when changing UI, styles, build output, or large app surfaces.
+
+Current M18.3 budgets:
+
+| Artifact | Warn | Max |
+| --- | ---: | ---: |
+| `main.js` | 800 KiB | 850 KiB |
+| `styles.css` | 120 KiB | 130 KiB |
+| `dist/atom-${version}.zip` | 420 KiB | 450 KiB |
+
+The release zip check is optional when the zip has not been generated yet, but it is enforced once the artifact exists.
+
+## Change Checklist
+
+- Add new reusable UI behavior to UICore, not app-specific copies.
+- Keep feature-specific CSS under a unique `.atom-<feature>-*` prefix.
+- Avoid generic selectors that affect arbitrary Obsidian content.
+- Update this ownership index before introducing a new prefix.
+- Run `npm run audit:bundle-budget` and include the report path in release evidence for runtime/UI changes.

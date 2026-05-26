@@ -16,12 +16,12 @@
 | Parser version | `PARSER_VERSION = 1.0.2` | `src/constants.ts` |
 | Index schema version | `INDEX_SCHEMA_VERSION = 4` | `src/constants.ts` |
 | Latest packaged runtime | `dist/atom-1.3.0-beta.9.zip` | M20.4 生成的 beta.9 安装包 |
-| Browser smoke | `reports/plugin-ui-browser-smoke-2026-05-26.md` | R1 后新增 |
+| Browser smoke | `reports/plugin-ui-browser-smoke-2026-05-26.md` | M20.6 beta.9 gate，8/8 pass |
 | Bundle budget | `../reports/plugin-bundle-budget-1.3.0-beta.9.md` | strict budget audit |
 | Release package audit | `../reports/plugin-release-package-1.3.0-beta.9.md` | M20.5 static release package audit |
-| Performance budget | `reports/plugin-performance-budget-1.3.0-beta.8.md` | M19.5 后新增 |
+| Performance budget | `reports/plugin-performance-budget-1.3.0-beta.9.md` | M20.6 beta.9 gate，5/5 pass |
 | UI screenshot audit | `../reports/plugin-ui-parity-screenshot-audit-2026-05-26.md` | strict screenshot audit |
-| JS parity | `../reports/plugin-js-parity-1-3-0-beta-8.md` | beta.8 parity evidence |
+| JS parity | `../reports/plugin-js-parity-1-3-0-beta-9.md` | M20.6 beta.9 gate，26 checks pass |
 | App export | `../reports/plugin-app-output-2026-05-26.md` | current app export evidence |
 
 说明：
@@ -64,6 +64,7 @@
 | M20.3 Version bump | 当前提交 | `reports/m20.3-version-bump-2026-05-26.zh.md` | Runtime version bump 到 `1.3.0-beta.9`，parser/index schema 不变，release zip 待 M20.4 生成 |
 | M20.4 Release package prepare | 当前提交 | `reports/m20.4-release-package-prepare-2026-05-26.zh.md` | 已生成 `dist/atom-1.3.0-beta.9.zip`，bundle budget 3/3 pass，zip 内 manifest/package version 均为 beta.9 |
 | M20.5 Release package static audit | 当前提交 | `reports/m20.5-release-package-static-audit-2026-05-26.zh.md` | 新增 `npm run audit:release-package`，真实 beta.9 zip 静态审计 10/10 pass |
+| M20.6 Install-ready gate | 当前提交 | `reports/m20.6-install-ready-gate-2026-05-26.zh.md` | typecheck/test/build/smoke/bundle/release/perf/screenshot/export/parity/validator 全部通过 |
 
 ## 4. R1-R5 交付物索引
 
@@ -136,6 +137,7 @@
 | M20.3 | bump 到 `1.3.0-beta.9` | 保持 `1.0.2` | M20.4 生成 | runtime beta version bump，parser/index schema 语义不变 |
 | M20.4 | 保持 `1.3.0-beta.9` | 保持 `1.0.2` | 需要 | 生成 `dist/atom-1.3.0-beta.9.zip`，bundle budget 通过 |
 | M20.5 | 保持 `1.3.0-beta.9` | 保持 `1.0.2` | 保持 beta.9 zip | release package static audit tooling/test/evidence，真实 zip 10/10 pass |
+| M20.6 | 保持 `1.3.0-beta.9` | 保持 `1.0.2` | 保持 beta.9 zip | install-ready gate 全部通过，性能预算单独运行 5/5 pass |
 
 Parser bump 规则：
 

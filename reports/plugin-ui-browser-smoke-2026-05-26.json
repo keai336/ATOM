@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-05-26T12:23:19.996Z",
-  "pluginVersion": "1.3.0-beta.8",
+  "generatedAt": "2026-05-26T12:54:11.099Z",
+  "pluginVersion": "1.3.0-beta.9",
   "fixture": "scripts/fixtures/prism-ui-evidence.html",
   "browser": {
     "launcher": "channel",

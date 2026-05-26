@@ -23,13 +23,14 @@
 | UI screenshot audit | `../reports/plugin-ui-parity-screenshot-audit-2026-05-26.md` | strict screenshot audit |
 | JS parity | `../reports/plugin-js-parity-1-3-0-beta-9.md` | M20.6 beta.9 gate，26 checks pass |
 | App export | `../reports/plugin-app-output-2026-05-26.md` | current app export evidence |
+| Release readiness | `reports/m20-release-readiness-2026-05-26.zh.md` | M20.7 final readiness |
 
 说明：
 
 - `1.3.0-beta.9` 是当前活跃 beta 线，不是 `v1.0.0 final`。
 - `v1.0.0 final` 只能由独立 rc/final 证据线人工签发，不能由当前 beta 线自动推断。
-- R1-R5 主要是 guardrail、文档、schema、测试和内部拆分；除 M18.2 已发布为 beta.8 的 runtime lifecycle 修复外，后续切片没有要求新的 runtime bump。
-- R2 重新构建并提交了 `main.js`，但保持 public facade 和用户可见行为不变，因此不生成新 runtime version 或 release package。
+- M19 主要是 guardrail、tooling、测试和内部拆分；没有刷新同版本 beta.8 artifact。
+- M20 通过明确 release decision 把 M19 后源码交付为 `1.3.0-beta.9` 可安装 beta artifact。
 
 ## 2. M18 当前线主证据
 
@@ -45,7 +46,7 @@
 | R4 Script trust model | `de672da` | `reports/m18.7-script-trust-model-2026-05-26.zh.md` | trusted-local 脚本边界、blocked host capabilities 和 review rule 已文档化 |
 | R5 Evidence index | 当前提交 | `reports/m18.8-current-line-evidence-index-2026-05-26.zh.md` | 当前线证据集中索引，降低后续审计成本 |
 
-## 3. M19 当前优化线证据
+## 3. M19/M20 当前优化与发包线证据
 
 | 阶段 | 提交 | 证据文件 | 当前结论 |
 | --- | --- | --- | --- |
@@ -65,6 +66,7 @@
 | M20.4 Release package prepare | 当前提交 | `reports/m20.4-release-package-prepare-2026-05-26.zh.md` | 已生成 `dist/atom-1.3.0-beta.9.zip`，bundle budget 3/3 pass，zip 内 manifest/package version 均为 beta.9 |
 | M20.5 Release package static audit | 当前提交 | `reports/m20.5-release-package-static-audit-2026-05-26.zh.md` | 新增 `npm run audit:release-package`，真实 beta.9 zip 静态审计 10/10 pass |
 | M20.6 Install-ready gate | 当前提交 | `reports/m20.6-install-ready-gate-2026-05-26.zh.md` | typecheck/test/build/smoke/bundle/release/perf/screenshot/export/parity/validator 全部通过 |
+| M20.7 Release readiness | 当前提交 | `reports/m20-release-readiness-2026-05-26.zh.md` | M20 完成，latest packaged runtime 为 `dist/atom-1.3.0-beta.9.zip`，不是 final |
 
 ## 4. R1-R5 交付物索引
 
@@ -138,6 +140,7 @@
 | M20.4 | 保持 `1.3.0-beta.9` | 保持 `1.0.2` | 需要 | 生成 `dist/atom-1.3.0-beta.9.zip`，bundle budget 通过 |
 | M20.5 | 保持 `1.3.0-beta.9` | 保持 `1.0.2` | 保持 beta.9 zip | release package static audit tooling/test/evidence，真实 zip 10/10 pass |
 | M20.6 | 保持 `1.3.0-beta.9` | 保持 `1.0.2` | 保持 beta.9 zip | install-ready gate 全部通过，性能预算单独运行 5/5 pass |
+| M20.7 | 保持 `1.3.0-beta.9` | 保持 `1.0.2` | latest packaged runtime | release readiness/docs/evidence-only，M20 收口完成 |
 
 Parser bump 规则：
 

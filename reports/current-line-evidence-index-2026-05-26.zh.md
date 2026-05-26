@@ -18,6 +18,7 @@
 | Latest packaged runtime | `dist/atom-1.3.0-beta.9.zip` | M20.4 生成的 beta.9 安装包 |
 | Browser smoke | `reports/plugin-ui-browser-smoke-2026-05-26.md` | R1 后新增 |
 | Bundle budget | `../reports/plugin-bundle-budget-1.3.0-beta.9.md` | strict budget audit |
+| Release package audit | `../reports/plugin-release-package-1.3.0-beta.9.md` | M20.5 static release package audit |
 | Performance budget | `reports/plugin-performance-budget-1.3.0-beta.8.md` | M19.5 后新增 |
 | UI screenshot audit | `../reports/plugin-ui-parity-screenshot-audit-2026-05-26.md` | strict screenshot audit |
 | JS parity | `../reports/plugin-js-parity-1-3-0-beta-8.md` | beta.8 parity evidence |
@@ -62,6 +63,7 @@
 | M20.2 Release decision | 当前提交 | `reports/m20.2-release-decision-2026-05-26.zh.md` | 决定发下一 beta，目标版本 `1.3.0-beta.9` |
 | M20.3 Version bump | 当前提交 | `reports/m20.3-version-bump-2026-05-26.zh.md` | Runtime version bump 到 `1.3.0-beta.9`，parser/index schema 不变，release zip 待 M20.4 生成 |
 | M20.4 Release package prepare | 当前提交 | `reports/m20.4-release-package-prepare-2026-05-26.zh.md` | 已生成 `dist/atom-1.3.0-beta.9.zip`，bundle budget 3/3 pass，zip 内 manifest/package version 均为 beta.9 |
+| M20.5 Release package static audit | 当前提交 | `reports/m20.5-release-package-static-audit-2026-05-26.zh.md` | 新增 `npm run audit:release-package`，真实 beta.9 zip 静态审计 10/10 pass |
 
 ## 4. R1-R5 交付物索引
 
@@ -83,6 +85,8 @@
 | Script trust model 静态测试 | `tests/script-trust-model.test.ts` |
 | Script runner blocked capability 测试 | `tests/script-runner.test.ts` |
 | Current line evidence index | `reports/current-line-evidence-index-2026-05-26.zh.md` |
+| Release package audit 脚本 | `scripts/audit-release-package.mjs` |
+| Release package audit 测试 | `tests/release-package-audit.test.ts` |
 
 ## 5. 当前推荐验证门禁
 
@@ -94,6 +98,7 @@
 | `npm test` | 全量 Node test suite |
 | `npm run smoke:ui` | browser-level 高风险 UI 交互防回归 |
 | `npm run audit:bundle-budget` | runtime bundle、stylesheet、release zip 预算 |
+| `npm run audit:release-package` | release zip 必需文件、版本一致和开发材料排除 |
 | `npm run audit:perf-budget` | parse/index、projection、consumer、Prism、UICore render 性能预算 |
 | `npm run audit:ui-screenshots -- --strict` | UI screenshot/parity strict audit |
 
@@ -130,6 +135,7 @@
 | M20.2 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | release decision-only，决定发下一 beta |
 | M20.3 | bump 到 `1.3.0-beta.9` | 保持 `1.0.2` | M20.4 生成 | runtime beta version bump，parser/index schema 语义不变 |
 | M20.4 | 保持 `1.3.0-beta.9` | 保持 `1.0.2` | 需要 | 生成 `dist/atom-1.3.0-beta.9.zip`，bundle budget 通过 |
+| M20.5 | 保持 `1.3.0-beta.9` | 保持 `1.0.2` | 保持 beta.9 zip | release package static audit tooling/test/evidence，真实 zip 10/10 pass |
 
 Parser bump 规则：
 

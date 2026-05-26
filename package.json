@@ -13,6 +13,7 @@
     "audit:ui-screenshots": "node scripts/audit-ui-screenshots.mjs",
     "audit:ui-screenshots:notes": "node scripts/audit-ui-screenshots.mjs --write-diff-notes",
     "audit:bundle-budget": "node scripts/audit-bundle-budget.mjs --strict",
+    "audit:release-package": "node scripts/audit-release-package.mjs --strict",
     "audit:perf-budget": "node --import tsx scripts/audit-performance-budget.mjs --strict",
     "validate:app-package": "node scripts/validate-app-package.mjs",
     "smoke:ui": "node scripts/smoke-ui-browser.mjs",

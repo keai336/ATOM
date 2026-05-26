@@ -15,10 +15,9 @@
 | Runtime version | `1.3.0-beta.9` | `package.json` |
 | Parser version | `PARSER_VERSION = 1.0.2` | `src/constants.ts` |
 | Index schema version | `INDEX_SCHEMA_VERSION = 4` | `src/constants.ts` |
-| Latest packaged runtime | `dist/atom-1.3.0-beta.8.zip` | M20.3 版本 bump 后的临时状态；M20.4 生成 beta.9 zip 前仍是上一安装包 |
-| Target packaged runtime | `dist/atom-1.3.0-beta.9.zip` | M20.4 release prepare 目标 |
+| Latest packaged runtime | `dist/atom-1.3.0-beta.9.zip` | M20.4 生成的 beta.9 安装包 |
 | Browser smoke | `reports/plugin-ui-browser-smoke-2026-05-26.md` | R1 后新增 |
-| Bundle budget | `../reports/plugin-bundle-budget-1.3.0-beta.8.md` | strict budget audit |
+| Bundle budget | `../reports/plugin-bundle-budget-1.3.0-beta.9.md` | strict budget audit |
 | Performance budget | `reports/plugin-performance-budget-1.3.0-beta.8.md` | M19.5 后新增 |
 | UI screenshot audit | `../reports/plugin-ui-parity-screenshot-audit-2026-05-26.md` | strict screenshot audit |
 | JS parity | `../reports/plugin-js-parity-1-3-0-beta-8.md` | beta.8 parity evidence |
@@ -62,6 +61,7 @@
 | M20.1 Release artifact delta audit | 当前提交 | `reports/m20.1-release-artifact-delta-audit-2026-05-26.zh.md` | 当前 `main.js` 与 beta.8 zip 内 `main.js` 不一致，beta.8 zip 不包含 M19 后全部源码构建结果 |
 | M20.2 Release decision | 当前提交 | `reports/m20.2-release-decision-2026-05-26.zh.md` | 决定发下一 beta，目标版本 `1.3.0-beta.9` |
 | M20.3 Version bump | 当前提交 | `reports/m20.3-version-bump-2026-05-26.zh.md` | Runtime version bump 到 `1.3.0-beta.9`，parser/index schema 不变，release zip 待 M20.4 生成 |
+| M20.4 Release package prepare | 当前提交 | `reports/m20.4-release-package-prepare-2026-05-26.zh.md` | 已生成 `dist/atom-1.3.0-beta.9.zip`，bundle budget 3/3 pass，zip 内 manifest/package version 均为 beta.9 |
 
 ## 4. R1-R5 交付物索引
 
@@ -129,6 +129,7 @@
 | M20.1 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | release artifact delta audit，证明 beta.8 zip 与当前 main.js 不一致 |
 | M20.2 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | release decision-only，决定发下一 beta |
 | M20.3 | bump 到 `1.3.0-beta.9` | 保持 `1.0.2` | M20.4 生成 | runtime beta version bump，parser/index schema 语义不变 |
+| M20.4 | 保持 `1.3.0-beta.9` | 保持 `1.0.2` | 需要 | 生成 `dist/atom-1.3.0-beta.9.zip`，bundle budget 通过 |
 
 Parser bump 规则：
 

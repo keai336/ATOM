@@ -18,6 +18,7 @@
 | Latest packaged runtime | `dist/atom-1.3.0-beta.8.zip` | 当前 beta.8 安装包 |
 | Browser smoke | `reports/plugin-ui-browser-smoke-2026-05-26.md` | R1 后新增 |
 | Bundle budget | `../reports/plugin-bundle-budget-1.3.0-beta.8.md` | strict budget audit |
+| Performance budget | `reports/plugin-performance-budget-1.3.0-beta.8.md` | M19.5 后新增 |
 | UI screenshot audit | `../reports/plugin-ui-parity-screenshot-audit-2026-05-26.md` | strict screenshot audit |
 | JS parity | `../reports/plugin-js-parity-1-3-0-beta-8.md` | beta.8 parity evidence |
 | App export | `../reports/plugin-app-output-2026-05-26.md` | current app export evidence |
@@ -52,6 +53,7 @@
 | M19.2 Builder smoke expansion | 当前提交 | `reports/m19.2-prism-builder-smoke-expansion-2026-05-26.zh.md` | Builder 主要配置控件 browser smoke 防跳顶覆盖已扩展到 9 个控件，`npm run smoke:ui` 为 8/8 pass |
 | M19.3 UICore chart split | 当前提交 | `reports/m19.3-uicore-chart-split-2026-05-26.zh.md` | Chart shell/bar/doughnut/line/dual-axis 实现移入 `src/view/uicore-chart.ts`，public `LifeOSUICore` facade 不变 |
 | M19.4 UICore list split | 当前提交 | `reports/m19.4-uicore-list-rank-split-2026-05-26.zh.md` | Rank/list/compass/record/bounded list primitives 移入 `src/view/uicore-list.ts`，public `LifeOSUICore` facade 不变 |
+| M19.5 Performance budget guard | 当前提交 | `reports/m19.5-performance-budget-guard-2026-05-26.zh.md` | 新增 deterministic synthetic large-vault 性能预算门禁，5/5 checks pass，`npm test` 为 220/220 pass |
 
 ## 4. R1-R5 交付物索引
 
@@ -84,6 +86,7 @@
 | `npm test` | 全量 Node test suite |
 | `npm run smoke:ui` | browser-level 高风险 UI 交互防回归 |
 | `npm run audit:bundle-budget` | runtime bundle、stylesheet、release zip 预算 |
+| `npm run audit:perf-budget` | parse/index、projection、consumer、Prism、UICore render 性能预算 |
 | `npm run audit:ui-screenshots -- --strict` | UI screenshot/parity strict audit |
 
 发布或证据刷新时额外运行：
@@ -109,6 +112,7 @@
 | M19.2 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | smoke test/fixture/report-only |
 | M19.3 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | 内部 chart source split，public facade 和行为不变 |
 | M19.4 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | 内部 list/rank/record source split，public facade 和行为不变 |
+| M19.5 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | 新增性能预算 tooling/test/evidence，runtime/parser/index 语义不变 |
 
 Parser bump 规则：
 

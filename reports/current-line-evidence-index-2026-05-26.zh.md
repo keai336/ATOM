@@ -2,7 +2,7 @@
 
 日期：2026-05-26
 
-当前线：`atom@1.3.0-beta.8`
+当前线：`atom@1.3.0-beta.9`
 
 分支：`codex/prism-builder-v1`
 
@@ -12,10 +12,11 @@
 
 | 项 | 当前值 | 证据 |
 | --- | --- | --- |
-| Runtime version | `1.3.0-beta.8` | `package.json` |
+| Runtime version | `1.3.0-beta.9` | `package.json` |
 | Parser version | `PARSER_VERSION = 1.0.2` | `src/constants.ts` |
 | Index schema version | `INDEX_SCHEMA_VERSION = 4` | `src/constants.ts` |
-| Latest packaged runtime | `dist/atom-1.3.0-beta.8.zip` | 当前 beta.8 安装包 |
+| Latest packaged runtime | `dist/atom-1.3.0-beta.8.zip` | M20.3 版本 bump 后的临时状态；M20.4 生成 beta.9 zip 前仍是上一安装包 |
+| Target packaged runtime | `dist/atom-1.3.0-beta.9.zip` | M20.4 release prepare 目标 |
 | Browser smoke | `reports/plugin-ui-browser-smoke-2026-05-26.md` | R1 后新增 |
 | Bundle budget | `../reports/plugin-bundle-budget-1.3.0-beta.8.md` | strict budget audit |
 | Performance budget | `reports/plugin-performance-budget-1.3.0-beta.8.md` | M19.5 后新增 |
@@ -25,7 +26,7 @@
 
 说明：
 
-- `1.3.0-beta.8` 是当前活跃 beta 线，不是 `v1.0.0 final`。
+- `1.3.0-beta.9` 是当前活跃 beta 线，不是 `v1.0.0 final`。
 - `v1.0.0 final` 只能由独立 rc/final 证据线人工签发，不能由当前 beta 线自动推断。
 - R1-R5 主要是 guardrail、文档、schema、测试和内部拆分；除 M18.2 已发布为 beta.8 的 runtime lifecycle 修复外，后续切片没有要求新的 runtime bump。
 - R2 重新构建并提交了 `main.js`，但保持 public facade 和用户可见行为不变，因此不生成新 runtime version 或 release package。
@@ -60,6 +61,7 @@
 | M19.9 Beta readiness audit | 当前提交 | `reports/m19-beta-readiness-audit-2026-05-26.zh.md` | M19 全切片收口完成，最终门禁通过，保持 `1.3.0-beta.8` 且不刷新同版本 release artifact |
 | M20.1 Release artifact delta audit | 当前提交 | `reports/m20.1-release-artifact-delta-audit-2026-05-26.zh.md` | 当前 `main.js` 与 beta.8 zip 内 `main.js` 不一致，beta.8 zip 不包含 M19 后全部源码构建结果 |
 | M20.2 Release decision | 当前提交 | `reports/m20.2-release-decision-2026-05-26.zh.md` | 决定发下一 beta，目标版本 `1.3.0-beta.9` |
+| M20.3 Version bump | 当前提交 | `reports/m20.3-version-bump-2026-05-26.zh.md` | Runtime version bump 到 `1.3.0-beta.9`，parser/index schema 不变，release zip 待 M20.4 生成 |
 
 ## 4. R1-R5 交付物索引
 
@@ -124,6 +126,9 @@
 | M19.7 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | app package validator/docs/examples/test-only，loader/runtime 行为不变 |
 | M19.8 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | Runtime status notifier 内部 helper extraction，lifecycle 行为由 regression 覆盖且不变 |
 | M19.9 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | readiness audit/docs/evidence-only；未运行 release prepare，避免同版本 artifact 混淆 |
+| M20.1 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | release artifact delta audit，证明 beta.8 zip 与当前 main.js 不一致 |
+| M20.2 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | release decision-only，决定发下一 beta |
+| M20.3 | bump 到 `1.3.0-beta.9` | 保持 `1.0.2` | M20.4 生成 | runtime beta version bump，parser/index schema 语义不变 |
 
 Parser bump 规则：
 
@@ -134,13 +139,13 @@ Parser bump 规则：
 
 以下材料是历史证据，不应被误认为当前 release candidate：
 
-- `dist/atom-1.1.0-*`、`dist/atom-1.2.0-*`、`dist/atom-1.3.0-beta.1` 到 `dist/atom-1.3.0-beta.7`
+- `dist/atom-1.1.0-*`、`dist/atom-1.2.0-*`、`dist/atom-1.3.0-beta.1` 到 `dist/atom-1.3.0-beta.8`
 - `../reports/*alpha*`
 - `../reports/*v1.0.0-rc.1*`
 - `../reports/legacy-js-*`
 - `docs/goals/v1.0-master.md` 中的旧阶段记录
 
-这些文件可用于追溯，但当前线判断应优先看本索引、M18 报告和 `1.3.0-beta.8` 证据。
+这些文件可用于追溯，但当前线判断应优先看本索引、M20 报告和 `1.3.0-beta.9` 证据。
 
 ## 8. 后续维护规则
 

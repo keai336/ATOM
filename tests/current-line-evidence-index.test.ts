@@ -10,17 +10,18 @@ describe("current line evidence index", () => {
   const index = readFileSync(indexPath, "utf8");
   const report = readFileSync(reportPath, "utf8");
   const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as { version?: string };
+  const escapedVersion = packageJson.version?.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") ?? "";
 
   it("documents the active runtime, parser, and index line", () => {
-    assert.equal(packageJson.version, "1.3.0-beta.8");
+    assert.match(packageJson.version ?? "", /^1\.3\.0-beta\.\d+$/);
     assert.equal(PARSER_VERSION, "1.0.2");
     assert.equal(INDEX_SCHEMA_VERSION, 4);
 
-    assert.match(index, /atom@1\.3\.0-beta\.8/);
-    assert.match(index, /Runtime version\s*\|\s*`1\.3\.0-beta\.8`/);
+    assert.match(index, new RegExp(`atom@${escapedVersion}`));
+    assert.match(index, new RegExp(`Runtime version\\s*\\|\\s*\`${escapedVersion}\``));
     assert.match(index, /PARSER_VERSION = 1\.0\.2/);
     assert.match(index, /INDEX_SCHEMA_VERSION = 4/);
-    assert.match(index, /dist\/atom-1\.3\.0-beta\.8\.zip/);
+    assert.match(index, /dist\/atom-1\.3\.0-beta\.\d+\.zip/);
     assert.match(index, /v1\.0\.0 final/);
     assert.match(index, /不是 `v1\.0\.0 final`/);
   });

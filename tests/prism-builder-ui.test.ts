@@ -70,4 +70,14 @@ describe("Prism builder UI contract", () => {
     assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-prism-builder-mobile-tabs[\s\S]*display: flex/);
     assert.match(styles, /\.atom-prism-builder-layout\.is-config \.atom-prism-builder-preview/);
   });
+
+  it("preserves internal Builder pane scroll across structural rerenders", () => {
+    assert.match(builder, /interface PrismBuilderScrollState/);
+    assert.match(builder, /captureScrollState\(\)/);
+    assert.match(builder, /restoreScrollState\(scroll\)/);
+    assert.ok(builder.includes('querySelector<HTMLElement>(".atom-prism-builder-config")?.scrollTop'));
+    assert.ok(builder.includes('querySelector<HTMLElement>(".atom-prism-builder-preview")?.scrollTop'));
+    assert.match(builder, /if \(config\) config\.scrollTop = scroll\.configTop/);
+    assert.match(builder, /if \(preview\) preview\.scrollTop = scroll\.previewTop/);
+  });
 });

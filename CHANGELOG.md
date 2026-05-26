@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0-beta.7
+
+### Prism Builder Scroll Stability
+
+- Fixed Prism Builder structural rerenders so changing grouped dimensions, source scope, visual type, filters, or facet candidates preserves the internal config and preview pane scroll positions instead of jumping back to the top.
+- Added regression coverage that asserts the Builder captures and restores `.atom-prism-builder-config` and `.atom-prism-builder-preview` scroll state, not only the outer modal scroll position.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom ids, index schema, PrismSpec, app-owned presets, and the separate `v1.0.0` final line are unchanged.
+
 ## 1.3.0-beta.6
 
 ### Shared Insert/Create Workflow Shell

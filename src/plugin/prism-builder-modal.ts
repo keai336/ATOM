@@ -56,6 +56,12 @@ interface EditableFilter {
   value: string;
 }
 
+interface PrismBuilderScrollState {
+  contentTop: number;
+  configTop: number;
+  previewTop: number;
+}
+
 export class PrismBuilderModal extends Modal {
   private params: Record<string, string>;
   private previewHost?: HTMLElement;
@@ -488,11 +494,29 @@ export class PrismBuilderModal extends Modal {
   }
 
   private renderPreservingScroll(): void {
-    const scrollTop = this.contentEl.scrollTop;
+    const scroll = this.captureScrollState();
     this.render();
+    this.restoreScrollState(scroll);
     requestAnimationFrame(() => {
-      this.contentEl.scrollTop = scrollTop;
+      this.restoreScrollState(scroll);
     });
+    setTimeout(() => this.restoreScrollState(scroll), 0);
+  }
+
+  private captureScrollState(): PrismBuilderScrollState {
+    return {
+      contentTop: this.contentEl.scrollTop,
+      configTop: this.contentEl.querySelector<HTMLElement>(".atom-prism-builder-config")?.scrollTop ?? 0,
+      previewTop: this.contentEl.querySelector<HTMLElement>(".atom-prism-builder-preview")?.scrollTop ?? 0
+    };
+  }
+
+  private restoreScrollState(scroll: PrismBuilderScrollState): void {
+    this.contentEl.scrollTop = scroll.contentTop;
+    const config = this.contentEl.querySelector<HTMLElement>(".atom-prism-builder-config");
+    const preview = this.contentEl.querySelector<HTMLElement>(".atom-prism-builder-preview");
+    if (config) config.scrollTop = scroll.configTop;
+    if (preview) preview.scrollTop = scroll.previewTop;
   }
 
   private schedulePreviewRefresh(delayMs = 150): void {

@@ -58,6 +58,8 @@
 | M19.7 Extension package authoring UX | 当前提交 | `reports/m19.7-extension-package-authoring-2026-05-26.zh.md` | 新增 `npm run validate:app-package`、minimal example 和 validator tests，external loader/runtime 行为不变 |
 | M19.8 Runtime lifecycle small slice | 当前提交 | `reports/m19.8-runtime-lifecycle-small-slice-2026-05-26.zh.md` | Runtime status listener/throttle/immediate-flush 逻辑移入 `src/core/runtime/RuntimeStatusNotifier.ts`，start/stop/dirty 语义不变 |
 | M19.9 Beta readiness audit | 当前提交 | `reports/m19-beta-readiness-audit-2026-05-26.zh.md` | M19 全切片收口完成，最终门禁通过，保持 `1.3.0-beta.8` 且不刷新同版本 release artifact |
+| M20.1 Release artifact delta audit | 当前提交 | `reports/m20.1-release-artifact-delta-audit-2026-05-26.zh.md` | 当前 `main.js` 与 beta.8 zip 内 `main.js` 不一致，beta.8 zip 不包含 M19 后全部源码构建结果 |
+| M20.2 Release decision | 当前提交 | `reports/m20.2-release-decision-2026-05-26.zh.md` | 决定发下一 beta，目标版本 `1.3.0-beta.9` |
 
 ## 4. R1-R5 交付物索引
 

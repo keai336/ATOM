@@ -23,6 +23,7 @@ try {
   ({ browser, browserInfo } = await launchBrowser(args));
 
   await runCheck("builder.desktop.scroll", "Prism Builder keeps internal scroll after groupBy rerender", { width: 1280, height: 640 }, "builder", builderDesktopScrollCheck);
+  await runCheck("builder.desktop.controls", "Prism Builder preserves scroll across every primary control", { width: 1280, height: 640 }, "builder", builderDesktopControlsCheck);
   await runCheck("builder.mobile.panes", "Prism Builder mobile pane switch stays bounded", { width: 430, height: 860 }, "builder", builderMobilePaneCheck);
   await runCheck("workflow.desktop.layout", "Workflow shell desktop keeps selection and work panes visible", { width: 1280, height: 720 }, "workflow", workflowDesktopCheck);
   await runCheck("workflow.mobile.panes", "Workflow shell mobile pane switch stays bounded", { width: 430, height: 860 }, "workflow", workflowMobilePaneCheck);
@@ -156,6 +157,77 @@ async function builderDesktopScrollCheck(page) {
     if (after.submitDisabled) throw new Error("Builder submit button is disabled");
     assertNoOverflow(after.overflow);
     return { before, after };
+  });
+  return details;
+}
+
+async function builderDesktopControlsCheck(page) {
+  await page.waitForSelector("[data-smoke-transform-section]");
+  const details = await page.evaluate(async () => {
+    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const content = required(".atom-prism-builder-content");
+    const config = required("[data-smoke-builder-config]");
+    const preview = required("[data-smoke-builder-preview]");
+    const submit = required(".atom-prism-builder-submit");
+    const controls = [
+      { label: "聚合维度", selector: "[data-smoke-groupby]", value: "link", event: "change", source: "groupBy: link", summary: "按链接" },
+      { label: "统计方式", selector: "[data-smoke-aggregate]", value: "count", event: "change", source: "aggregate: count", summary: "计数 amount" },
+      { label: "视图", selector: "[data-smoke-visual]", value: "chart", event: "change", source: "visual: chart" },
+      { label: "排序依据", selector: "[data-smoke-sort-by]", value: "date", event: "change", source: "sortBy: date" },
+      { label: "排序方向", selector: "[data-smoke-sort-dir]", value: "asc", event: "change", source: "sortDir: asc" },
+      { label: "绝对值排序", selector: "[data-smoke-absolute-sort]", value: "absolute", event: "change", source: "absoluteSort: absolute" },
+      { label: "来源显示", selector: "[data-smoke-evidence]", value: "panel", event: "change", source: "evidence: panel" },
+      { label: "标题", selector: "[data-smoke-title]", value: "自定义标签分布", event: "input", source: "title: 自定义标签分布", title: "自定义标签分布" },
+      { label: "数量上限", selector: "[data-smoke-limit]", value: "20", event: "input", source: "limit: 20" }
+    ];
+
+    if (config.scrollHeight <= config.clientHeight + 40) {
+      throw new Error(`Builder config pane is not scrollable: ${config.scrollHeight}/${config.clientHeight}`);
+    }
+
+    config.scrollTop = Math.min(210, config.scrollHeight - config.clientHeight);
+    preview.scrollTop = Math.min(80, Math.max(0, preview.scrollHeight - preview.clientHeight));
+    content.scrollTop = 0;
+    const initialTop = config.scrollTop;
+    if (initialTop < 40) throw new Error(`Builder config scroll setup failed: ${initialTop}`);
+
+    const results = [];
+    for (const control of controls) {
+      const element = required(control.selector);
+      const before = config.scrollTop;
+      element.value = control.value;
+      element.dispatchEvent(new Event(control.event, { bubbles: true }));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await delay(30);
+      const after = {
+        label: control.label,
+        selector: control.selector,
+        expectedSource: control.source,
+        configTop: config.scrollTop,
+        summary: required("[data-smoke-summary-group]").textContent ?? "",
+        title: required("[data-smoke-preview-title]").textContent ?? "",
+        source: required("[data-smoke-source]").textContent ?? "",
+        submitDisabled: Boolean(submit.disabled)
+      };
+      if (Math.abs(after.configTop - before) > 2) {
+        throw new Error(`${control.label} changed Builder config scroll from ${before} to ${after.configTop}`);
+      }
+      if (!after.source.includes(control.source)) {
+        throw new Error(`${control.label} did not update source with ${control.source}: ${after.source}`);
+      }
+      if (control.summary && !after.summary.includes(control.summary)) {
+        throw new Error(`${control.label} did not update summary with ${control.summary}: ${after.summary}`);
+      }
+      if (control.title && !after.title.includes(control.title)) {
+        throw new Error(`${control.label} did not update title with ${control.title}: ${after.title}`);
+      }
+      if (after.submitDisabled) throw new Error(`${control.label} disabled Builder submit button`);
+      results.push(after);
+    }
+
+    const overflow = overflowMetrics(".atom-prism-builder-modal");
+    assertNoOverflow(overflow);
+    return { initialTop, controls: results, overflow };
   });
   return details;
 }
@@ -431,6 +503,7 @@ function renderMarkdown(report) {
 
 function evidenceSummary(details) {
   if (details?.after?.source) return `scroll ${details.before.configTop}->${details.after.configTop}; ${inline(details.after.source)}`;
+  if (details?.controls?.length) return `${details.controls.length} controls; scroll ${details.initialTop}->${details.controls.at(-1).configTop}`;
   if (details?.active) return `active ${details.active}`;
   if (details?.selected) return `selected ${details.selected}`;
   if (details?.work?.shellClass) return inline(details.work.shellClass);

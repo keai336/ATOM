@@ -1,14 +1,15 @@
 # Plugin UI Browser Smoke Report
 
-- Generated: 2026-05-26T10:49:18.404Z
+- Generated: 2026-05-26T11:47:57.380Z
 - Plugin version: 1.3.0-beta.8
 - Fixture: `scripts/fixtures/prism-ui-evidence.html`
 - Browser: channel:msedge
-- Summary: 7/7 pass, 0 fail
+- Summary: 8/8 pass, 0 fail
 
 | Status | Check | Surface | Viewport | Evidence |
 |---|---|---|---|---|
-| pass | Prism Builder keeps internal scroll after groupBy rerender | builder | 1280x640 | scroll 180->180; excludeTags: 转账 filter.1: amount < 0 groupBy: link valueField: amount visual: rank |
+| pass | Prism Builder keeps internal scroll after groupBy rerender | builder | 1280x640 | scroll 180->180; excludeTags: 转账 filter.1: amount < 0 groupBy: link aggregate: sum valueField: amount visual: rank sortBy: value sortDir: desc absoluteSort: value evidence: default title: 标签分布 |
+| pass | Prism Builder preserves scroll across every primary control | builder | 1280x640 | 9 controls; scroll 210->210 |
 | pass | Prism Builder mobile pane switch stays bounded | builder | 430x860 | active true |
 | pass | Workflow shell desktop keeps selection and work panes visible | workflow | 1280x720 | browser assertions passed |
 | pass | Workflow shell mobile pane switch stays bounded | workflow | 430x860 | atom-template-insert-flow atom-workflow-shell has-work is-work |

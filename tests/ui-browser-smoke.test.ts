@@ -21,6 +21,7 @@ describe("browser UI smoke contract", () => {
   it("covers the high-risk M18 UI surfaces with browser-level assertions", () => {
     for (const id of [
       "builder.desktop.scroll",
+      "builder.desktop.controls",
       "builder.mobile.panes",
       "workflow.desktop.layout",
       "workflow.mobile.panes",
@@ -33,11 +34,31 @@ describe("browser UI smoke contract", () => {
     assert.match(script, /scrollTop/);
     assert.match(script, /assertNoOverflow/);
     assert.match(script, /groupBy: link/);
+    for (const sourceFragment of [
+      "aggregate: count",
+      "visual: chart",
+      "sortBy: date",
+      "sortDir: asc",
+      "absoluteSort: absolute",
+      "evidence: panel",
+      "title: 自定义标签分布",
+      "limit: 20"
+    ]) {
+      assert.match(script, new RegExp(sourceFragment));
+    }
   });
 
   it("keeps the fixture interactive enough for smoke regression checks", () => {
     for (const selector of [
       "data-smoke-groupby",
+      "data-smoke-aggregate",
+      "data-smoke-visual",
+      "data-smoke-sort-by",
+      "data-smoke-sort-dir",
+      "data-smoke-absolute-sort",
+      "data-smoke-evidence",
+      "data-smoke-title",
+      "data-smoke-limit",
       "data-smoke-builder-pane",
       "data-smoke-workflow-pane",
       "data-smoke-app-search",

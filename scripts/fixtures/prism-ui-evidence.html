@@ -304,14 +304,15 @@
               <button class="atom-prism-builder-secondary">添加条件</button>
             </div>
             <div class="atom-prism-builder-section" data-smoke-transform-section><div class="atom-prism-builder-section-title">聚合与呈现</div>
-              <div class="setting-item"><div class="setting-item-name">聚合维度</div><div class="setting-item-control"><select data-smoke-groupby><option value="records">不聚合</option><option value="day">日期</option><option value="tag" selected>标签</option><option value="link">链接</option></select></div></div>
-              <div class="setting-item"><div class="setting-item-name">统计方式</div><div class="setting-item-control"><select><option>求和</option><option>计数</option><option>平均</option></select></div></div>
-              <div class="setting-item"><div class="setting-item-name">视图</div><div class="setting-item-control"><select><option>排行</option><option>占比</option><option>列表</option></select></div></div>
-              <div class="setting-item"><div class="setting-item-name">排序依据</div><div class="setting-item-control"><select><option>按数值</option><option>日期</option><option>最近更新</option></select></div></div>
-              <div class="setting-item"><div class="setting-item-name">排序方向</div><div class="setting-item-control"><select><option>降序</option><option>升序</option></select></div></div>
-              <div class="setting-item"><div class="setting-item-name">来源显示</div><div class="setting-item-control"><select><option>跟随视图默认</option><option>在条目内显示</option><option>显示来源面板</option></select></div></div>
-              <div class="setting-item"><div class="setting-item-name">标题</div><div class="setting-item-control"><input value="标签分布"></div></div>
-              <div class="setting-item"><div class="setting-item-name">数量上限</div><div class="setting-item-control"><input placeholder="可留空"></div></div>
+              <div class="setting-item"><div class="setting-item-name">聚合维度</div><div class="setting-item-control"><select data-smoke-groupby data-smoke-control="groupBy"><option value="records">不聚合</option><option value="day">日期</option><option value="tag" selected>标签</option><option value="link">链接</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">统计方式</div><div class="setting-item-control"><select data-smoke-aggregate data-smoke-control="aggregate"><option value="sum" selected>求和</option><option value="count">计数</option><option value="avg">平均</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">视图</div><div class="setting-item-control"><select data-smoke-visual data-smoke-control="visual"><option value="rank" selected>排行</option><option value="doughnut">占比</option><option value="list">列表</option><option value="chart">图表</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">排序依据</div><div class="setting-item-control"><select data-smoke-sort-by data-smoke-control="sortBy"><option value="value" selected>按数值</option><option value="date">日期</option><option value="updated">最近更新</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">排序方向</div><div class="setting-item-control"><select data-smoke-sort-dir data-smoke-control="sortDir"><option value="desc" selected>降序</option><option value="asc">升序</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">绝对值排序</div><div class="setting-item-control"><select data-smoke-absolute-sort data-smoke-control="absoluteSort"><option value="value" selected>按原值</option><option value="absolute">按绝对值</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">来源显示</div><div class="setting-item-control"><select data-smoke-evidence data-smoke-control="evidence"><option value="default" selected>跟随视图默认</option><option value="inline">在条目内显示</option><option value="panel">显示来源面板</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">标题</div><div class="setting-item-control"><input data-smoke-title data-smoke-control="title" value="标签分布"></div></div>
+              <div class="setting-item"><div class="setting-item-name">数量上限</div><div class="setting-item-control"><input data-smoke-limit data-smoke-control="limit" placeholder="可留空"></div></div>
             </div>
             <div class="atom-prism-builder-candidate-group"><div class="atom-prism-builder-section-title">可用标签</div><div class="atom-prism-builder-candidates"><button class="atom-prism-builder-candidate is-active">已选 #餐饮 (6)</button><button class="atom-prism-builder-candidate">#复盘 (4)</button><button class="atom-prism-builder-candidate">#财务 (3)</button></div></div>
           </div>
@@ -512,6 +513,18 @@ visual: rank</pre></details>
       if (preview) preview.scrollTop = scroll.previewTop;
     }
 
+    const builderState = {
+      groupBy: "tag",
+      aggregate: "sum",
+      visual: "rank",
+      sortBy: "value",
+      sortDir: "desc",
+      absoluteSort: "value",
+      evidence: "default",
+      title: "标签分布",
+      limit: ""
+    };
+
     function groupLabel(groupBy) {
       if (groupBy === "records") return "不聚合";
       if (groupBy === "day") return "按日期";
@@ -519,20 +532,47 @@ visual: rank</pre></details>
       return "按标签";
     }
 
-    function updateBuilderPreview(groupBy) {
+    function aggregateLabel(aggregate) {
+      if (aggregate === "count") return "计数";
+      if (aggregate === "avg") return "平均";
+      return "求和";
+    }
+
+    function defaultTitle(groupBy) {
+      if (groupBy === "link") return "当前项目活动链接";
+      if (groupBy === "day") return "当前项目活动日期";
+      if (groupBy === "records") return "当前项目活动记录";
+      return "当前项目活动标签";
+    }
+
+    function updateBuilderPreview() {
       const summary = document.querySelector("[data-smoke-summary-group]");
       const title = document.querySelector("[data-smoke-preview-title]");
       const source = document.querySelector("[data-smoke-source]");
-      if (summary) summary.textContent = `${groupLabel(groupBy)} · 求和 amount`;
-      if (title) title.textContent = groupBy === "link" ? "当前项目活动链接" : groupBy === "day" ? "当前项目活动日期" : groupBy === "records" ? "当前项目活动记录" : "当前项目活动标签";
-      if (source) source.textContent = `excludeTags: 转账\nfilter.1: amount < 0\ngroupBy: ${groupBy}\nvalueField: amount\nvisual: ${groupBy === "records" ? "list" : "rank"}`;
+      if (summary) summary.textContent = `${groupLabel(builderState.groupBy)} · ${aggregateLabel(builderState.aggregate)} amount`;
+      if (title) title.textContent = builderState.title || defaultTitle(builderState.groupBy);
+      if (source) source.textContent = [
+        "excludeTags: 转账",
+        "filter.1: amount < 0",
+        `groupBy: ${builderState.groupBy}`,
+        `aggregate: ${builderState.aggregate}`,
+        "valueField: amount",
+        `visual: ${builderState.visual}`,
+        `sortBy: ${builderState.sortBy}`,
+        `sortDir: ${builderState.sortDir}`,
+        `absoluteSort: ${builderState.absoluteSort}`,
+        `evidence: ${builderState.evidence}`,
+        builderState.title ? `title: ${builderState.title}` : "",
+        builderState.limit ? `limit: ${builderState.limit}` : ""
+      ].filter(Boolean).join("\n");
     }
 
-    function renderBuilderPreservingScroll(groupBy) {
+    function renderBuilderPreservingScroll(update) {
       const scroll = captureBuilderScroll();
       const config = document.querySelector("[data-smoke-builder-config]");
       const preview = document.querySelector("[data-smoke-builder-preview]");
-      updateBuilderPreview(groupBy);
+      if (typeof update === "function") update();
+      updateBuilderPreview();
       if (config) config.scrollTop = 0;
       if (preview) preview.scrollTop = 0;
       restoreBuilderScroll(scroll);
@@ -546,8 +586,20 @@ visual: rank</pre></details>
 
     const groupBySelect = document.querySelector("[data-smoke-groupby]");
     if (groupBySelect) {
-      groupBySelect.addEventListener("change", () => renderBuilderPreservingScroll(groupBySelect.value));
+      groupBySelect.addEventListener("change", () => renderBuilderPreservingScroll(() => {
+        builderState.groupBy = groupBySelect.value;
+        if (builderState.groupBy === "records" && builderState.visual === "rank") builderState.visual = "list";
+      }));
     }
+
+    document.querySelectorAll("[data-smoke-control]").forEach((control) => {
+      if (control === groupBySelect) return;
+      const key = control.getAttribute("data-smoke-control");
+      const eventName = control.tagName === "INPUT" ? "input" : "change";
+      control.addEventListener(eventName, () => renderBuilderPreservingScroll(() => {
+        builderState[key] = control.value;
+      }));
+    });
 
     document.querySelectorAll("[data-smoke-workflow-pane]").forEach((button) => {
       button.addEventListener("click", () => {

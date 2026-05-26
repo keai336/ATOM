@@ -49,6 +49,7 @@
 | --- | --- | --- | --- |
 | M19 master goal | `0cad08a` | `docs/goals/M19-optimization/M19.1-post-m18-optimization-master-goal.md` | M19 一次性优化路线已定义，要求分切片提交与版本决策 |
 | M19.1 baseline review | 当前提交 | `reports/m19.1-baseline-evidence-review-2026-05-26.zh.md` | beta.8 zip、bundle budget 与 current-line evidence 复核通过，不需要 release prepare 或版本 bump |
+| M19.2 Builder smoke expansion | 当前提交 | `reports/m19.2-prism-builder-smoke-expansion-2026-05-26.zh.md` | Builder 主要配置控件 browser smoke 防跳顶覆盖已扩展到 9 个控件，`npm run smoke:ui` 为 8/8 pass |
 
 ## 4. R1-R5 交付物索引
 
@@ -103,6 +104,7 @@
 | R4 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | docs/test-only |
 | R5 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | docs/test-only evidence hygiene |
 | M19.1 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | docs/evidence review-only |
+| M19.2 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | smoke test/fixture/report-only |
 
 Parser bump 规则：
 

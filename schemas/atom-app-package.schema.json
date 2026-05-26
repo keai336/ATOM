@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atom.local/schemas/atom-app-package.schema.json",
+  "title": "Atom App Package Manifest",
+  "description": "Declarative manifest for built-in or plugin-private Atom app packages.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "id",
+    "title",
+    "version",
+    "description",
+    "atomRefs",
+    "objectRefs",
+    "contracts",
+    "consumes",
+    "resources",
+    "views",
+    "templates",
+    "docs",
+    "relationGraph"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "Lowercase kebab-case app id."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "atomRefs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "objectRefs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "contracts": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "consumes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/consumeBinding" }
+    },
+    "resources": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "views": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "templates": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "prismPresets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/prismPresetV1" }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$"
+      },
+      "uniqueItems": true
+    },
+    "scripts": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/script" }
+    },
+    "docs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$)).+"
+      },
+      "uniqueItems": true
+    },
+    "relationGraph": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "$defs": {
+    "consumeBinding": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["relation", "description"],
+      "properties": {
+        "atomRef": { "type": "string", "minLength": 1 },
+        "objectRef": { "type": "string", "minLength": 1 },
+        "extensionRef": { "type": "string", "minLength": 1 },
+        "resourceRef": { "type": "string", "minLength": 1 },
+        "relation": {
+          "type": "string",
+          "enum": ["any", "linkedToSelf", "resourceOfObject", "extensionOfAtom"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "oneOf": [
+        { "required": ["atomRef"] },
+        { "required": ["objectRef"] },
+        { "required": ["extensionRef"] },
+        { "required": ["resourceRef"] }
+      ]
+    },
+    "script": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id", "path", "kind", "description"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "path": {
+          "type": "string",
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$)).+"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["register", "runtime-contract", "application-contract", "view", "projection", "template", "utility"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "prismPresetV1": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["schema", "id", "appId", "label", "description", "spec"],
+      "properties": {
+        "schema": { "const": "prism-preset@1" },
+        "id": { "type": "string", "minLength": 1 },
+        "appId": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "spec": {
+          "type": "object",
+          "required": ["schema", "source", "transform", "measure", "visual"]
+        },
+        "allowedOverrides": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["scope", "filters", "visual", "title"]
+          },
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}

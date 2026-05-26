@@ -1,0 +1,127 @@
+# Current Line Evidence Index
+
+日期：2026-05-26
+
+当前线：`atom@1.3.0-beta.8`
+
+分支：`codex/prism-builder-v1`
+
+索引性质：当前开发线证据导航，不代表 final release 签发。
+
+## 1. 当前版本状态
+
+| 项 | 当前值 | 证据 |
+| --- | --- | --- |
+| Runtime version | `1.3.0-beta.8` | `package.json` |
+| Parser version | `PARSER_VERSION = 1.0.2` | `src/constants.ts` |
+| Index schema version | `INDEX_SCHEMA_VERSION = 4` | `src/constants.ts` |
+| Latest packaged runtime | `dist/atom-1.3.0-beta.8.zip` | 当前 beta.8 安装包 |
+| Browser smoke | `reports/plugin-ui-browser-smoke-2026-05-26.md` | R1 后新增 |
+| Bundle budget | `../reports/plugin-bundle-budget-1.3.0-beta.8.md` | strict budget audit |
+| UI screenshot audit | `../reports/plugin-ui-parity-screenshot-audit-2026-05-26.md` | strict screenshot audit |
+| JS parity | `../reports/plugin-js-parity-1-3-0-beta-8.md` | beta.8 parity evidence |
+| App export | `../reports/plugin-app-output-2026-05-26.md` | current app export evidence |
+
+说明：
+
+- `1.3.0-beta.8` 是当前活跃 beta 线，不是 `v1.0.0 final`。
+- `v1.0.0 final` 只能由独立 rc/final 证据线人工签发，不能由当前 beta 线自动推断。
+- R1-R5 主要是 guardrail、文档、schema、测试和内部拆分；除 M18.2 已发布为 beta.8 的 runtime lifecycle 修复外，后续切片没有要求新的 runtime bump。
+- R2 重新构建并提交了 `main.js`，但保持 public facade 和用户可见行为不变，因此不生成新 runtime version 或 release package。
+
+## 2. M18 当前线主证据
+
+| 阶段 | 提交 | 证据文件 | 当前结论 |
+| --- | --- | --- | --- |
+| M18.1 全维度审计 | `5fe5884` | `reports/m18-current-codebase-detailed-audit-2026-05-26.zh.md` | 当前代码库可用，但需要补 browser smoke、UICore 拆分、extension schema、script trust 和证据索引 |
+| M18.2 runtime 生命周期修复 | `1867fa6` | `docs/goals/M18-current-state-audit/M18.2-runtime-boundary-and-lifecycle-audit.md` | `cancelScheduledProjectionMaintenance()` 在 shutdown 中覆盖，runtime bump 到 `1.3.0-beta.8` |
+| M18.3 UI budget guardrails | `c815085` | `docs/goals/M18-current-state-audit/M18.3-uicore-and-css-modularization.md` | bundle/CSS budget guard 已落地，不 bump |
+| 路线报告 | `87a09c8` | `reports/m18-follow-up-improvement-roadmap-2026-05-26.zh.md` | 后续按 R1-R5 推进 |
+| R1 Browser UI smoke | `7bf6012` | `reports/m18.4-browser-ui-smoke-2026-05-26.zh.md` | `npm run smoke:ui` 覆盖 Builder、Workflow、App Graph、Settings、Finance |
+| R2 UICore calendar split | `56f3ea5` | `reports/m18.5-uicore-calendar-split-2026-05-26.zh.md` | 日历热力图实现移入内部模块，public `LifeOSUICore` facade 不变 |
+| R3 Extension API schema | `bc18fa3` | `reports/m18.6-extension-api-schema-2026-05-26.zh.md` | Extension API stability docs 与 app package schema 已落地 |
+| R4 Script trust model | `de672da` | `reports/m18.7-script-trust-model-2026-05-26.zh.md` | trusted-local 脚本边界、blocked host capabilities 和 review rule 已文档化 |
+| R5 Evidence index | 当前提交 | `reports/m18.8-current-line-evidence-index-2026-05-26.zh.md` | 当前线证据集中索引，降低后续审计成本 |
+
+## 3. R1-R5 交付物索引
+
+| 类型 | 文件 |
+| --- | --- |
+| 后续路线 | `reports/m18-follow-up-improvement-roadmap-2026-05-26.zh.md` |
+| Browser smoke 脚本 | `scripts/smoke-ui-browser.mjs` |
+| Browser smoke fixture | `scripts/fixtures/prism-ui-evidence.html` |
+| Browser smoke 静态测试 | `tests/ui-browser-smoke.test.ts` |
+| Browser smoke 报告 | `reports/plugin-ui-browser-smoke-2026-05-26.md` / `reports/plugin-ui-browser-smoke-2026-05-26.json` |
+| UICore calendar 内部模块 | `src/view/uicore-calendar.ts` |
+| UICore public facade | `src/view/uicore.ts` |
+| UICore split 静态测试 | `tests/uicore-source-split.test.ts` |
+| UI/CSS ownership | `docs/ui-css-ownership.md` |
+| Extension API 文档 | `docs/extension-api.md` |
+| App package JSON Schema | `schemas/atom-app-package.schema.json` |
+| Extension API schema 测试 | `tests/extension-api-schema.test.ts` |
+| Script trust model 文档 | `docs/script-trust-model.md` |
+| Script trust model 静态测试 | `tests/script-trust-model.test.ts` |
+| Script runner blocked capability 测试 | `tests/script-runner.test.ts` |
+| Current line evidence index | `reports/current-line-evidence-index-2026-05-26.zh.md` |
+
+## 4. 当前推荐验证门禁
+
+日常变更至少运行：
+
+| 命令 | 目的 |
+| --- | --- |
+| `npm run typecheck` | TypeScript 类型边界 |
+| `npm test` | 全量 Node test suite |
+| `npm run smoke:ui` | browser-level 高风险 UI 交互防回归 |
+| `npm run audit:bundle-budget` | runtime bundle、stylesheet、release zip 预算 |
+| `npm run audit:ui-screenshots -- --strict` | UI screenshot/parity strict audit |
+
+发布或证据刷新时额外运行：
+
+| 命令 | 目的 |
+| --- | --- |
+| `npm run export:app` | 生成 app output 当前证据 |
+| `npm run parity:check` | 生成 JS parity 当前证据 |
+| `npm run release:prepare` | 仅在确实要生成新 release package 时运行 |
+
+## 5. 版本决策摘要
+
+| 阶段 | Runtime version | Parser version | Release package | 原因 |
+| --- | --- | --- | --- | --- |
+| M18.2 | bump 到 `1.3.0-beta.8` | 保持 `1.0.2` | 需要 | runtime lifecycle 行为修复 |
+| M18.3 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | docs/tooling/test guardrail |
+| R1 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | browser smoke、fixture、测试和报告 |
+| R2 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | 内部 source split，public facade 和行为不变 |
+| R3 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | docs/schema/test-only |
+| R4 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | docs/test-only |
+| R5 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | docs/test-only evidence hygiene |
+
+Parser bump 规则：
+
+- 只有 parser 输出、atom id、index schema 或可重建事实语义改变时，才评估 `PARSER_VERSION` bump。
+- 当前 R1-R5 没有改变 Markdown 解析输出、atom identity、index schema 或 PrismSpec executor 语义。
+
+## 6. 历史材料边界
+
+以下材料是历史证据，不应被误认为当前 release candidate：
+
+- `dist/atom-1.1.0-*`、`dist/atom-1.2.0-*`、`dist/atom-1.3.0-beta.1` 到 `dist/atom-1.3.0-beta.7`
+- `../reports/*alpha*`
+- `../reports/*v1.0.0-rc.1*`
+- `../reports/legacy-js-*`
+- `docs/goals/v1.0-master.md` 中的旧阶段记录
+
+这些文件可用于追溯，但当前线判断应优先看本索引、M18 报告和 `1.3.0-beta.8` 证据。
+
+## 7. 后续维护规则
+
+每次出现以下情况之一，应更新本索引：
+
+- runtime version bump
+- parser/index schema bump
+- 新 release zip 生成
+- parity、app export、screenshot audit 或 bundle budget 证据刷新
+- 新增或移除当前线关键 guardrail
+- 对 R1-R5 已列交付物做结构性迁移
+
+更新时必须同步说明版本决策，避免只改代码不更新证据口径。

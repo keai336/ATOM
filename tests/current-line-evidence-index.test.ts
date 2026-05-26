@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+
+import { INDEX_SCHEMA_VERSION, PARSER_VERSION } from "../src/constants";
+
+describe("current line evidence index", () => {
+  const indexPath = "reports/current-line-evidence-index-2026-05-26.zh.md";
+  const reportPath = "reports/m18.8-current-line-evidence-index-2026-05-26.zh.md";
+  const index = readFileSync(indexPath, "utf8");
+  const report = readFileSync(reportPath, "utf8");
+  const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as { version?: string };
+
+  it("documents the active runtime, parser, and index line", () => {
+    assert.equal(packageJson.version, "1.3.0-beta.8");
+    assert.equal(PARSER_VERSION, "1.0.2");
+    assert.equal(INDEX_SCHEMA_VERSION, 4);
+
+    assert.match(index, /atom@1\.3\.0-beta\.8/);
+    assert.match(index, /Runtime version\s*\|\s*`1\.3\.0-beta\.8`/);
+    assert.match(index, /PARSER_VERSION = 1\.0\.2/);
+    assert.match(index, /INDEX_SCHEMA_VERSION = 4/);
+    assert.match(index, /dist\/atom-1\.3\.0-beta\.8\.zip/);
+    assert.match(index, /v1\.0\.0 final/);
+    assert.match(index, /不是 `v1\.0\.0 final`/);
+  });
+
+  it("indexes every R1-R5 evidence artifact", () => {
+    const requiredPaths = [
+      "reports/m18-current-codebase-detailed-audit-2026-05-26.zh.md",
+      "reports/m18-follow-up-improvement-roadmap-2026-05-26.zh.md",
+      "reports/m18.4-browser-ui-smoke-2026-05-26.zh.md",
+      "reports/m18.5-uicore-calendar-split-2026-05-26.zh.md",
+      "reports/m18.6-extension-api-schema-2026-05-26.zh.md",
+      "reports/m18.7-script-trust-model-2026-05-26.zh.md",
+      "reports/m18.8-current-line-evidence-index-2026-05-26.zh.md",
+      "reports/plugin-ui-browser-smoke-2026-05-26.md",
+      "scripts/smoke-ui-browser.mjs",
+      "scripts/fixtures/prism-ui-evidence.html",
+      "src/view/uicore-calendar.ts",
+      "docs/ui-css-ownership.md",
+      "docs/extension-api.md",
+      "schemas/atom-app-package.schema.json",
+      "docs/script-trust-model.md",
+      "tests/ui-browser-smoke.test.ts",
+      "tests/uicore-source-split.test.ts",
+      "tests/extension-api-schema.test.ts",
+      "tests/script-trust-model.test.ts",
+      "tests/script-runner.test.ts",
+      indexPath
+    ];
+
+    for (const file of requiredPaths) {
+      assert.ok(existsSync(file), `${file} should exist`);
+      assert.match(index, new RegExp(file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    }
+
+    for (const phase of ["R1", "R2", "R3", "R4", "R5"]) {
+      assert.match(index, new RegExp(phase));
+    }
+  });
+
+  it("records validation gates and version bump rules", () => {
+    for (const command of [
+      "npm run typecheck",
+      "npm test",
+      "npm run smoke:ui",
+      "npm run audit:bundle-budget",
+      "npm run audit:ui-screenshots -- --strict",
+      "npm run export:app",
+      "npm run parity:check"
+    ]) {
+      assert.match(index, new RegExp(command.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    }
+
+    assert.match(index, /Parser bump 规则/);
+    assert.match(index, /parser 输出、atom id、index schema/);
+    assert.match(index, /Release package/);
+    assert.match(report, /docs\/test-only evidence hygiene/);
+    assert.match(report, /保持 `1\.3\.0-beta\.8`/);
+    assert.match(report, /保持 `1\.0\.2`/);
+  });
+});

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { MemoryIndexStore } from "../src/index/memory-index-store";
+import { normalizeSettings } from "../src/plugin/settings-state";
 import { executePrism } from "../src/prism/prism-executor";
-import { parsePrismParams, serializePrismBlock } from "../src/prism/prism-serializer";
+import { USER_PRISM_PRESET_SCHEMA_V1 } from "../src/prism/prism-presets";
+import { parsePrismParams, prismSpecToParams, serializePrismBlock } from "../src/prism/prism-serializer";
 import type { PrismSpecV1 } from "../src/prism/prism-spec";
 import { validatePrismSpec } from "../src/prism/prism-validator";
 import type { AtomLinkRecord, AtomRecord, AtomTagRecord } from "../src/types";
@@ -53,6 +55,51 @@ describe("PrismSpec V1", () => {
     }));
     assert.ok(diagnostics.some((item) => item.code === "group-dimension" && item.severity === "error"));
     assert.ok(diagnostics.some((item) => item.code === "visual" && item.severity === "error"));
+  });
+
+  it("round-trips executable specs back into builder params with visible filters", () => {
+    const params = prismSpecToParams(spec({
+      source: { kind: "atoms", atomType: "bill" },
+      facets: [{ dimension: "tag", exclude: ["转账"], match: "all" }],
+      filters: [{ field: "amount", operator: "<", value: 0 }],
+      transform: { kind: "group", groupBy: "tag" },
+      measure: { kind: "sum", field: "amount" },
+      visual: { kind: "rank", title: "支出标签排行" },
+      limit: 20
+    }));
+
+    assert.equal(params.excludeTags, "转账");
+    assert.equal(params["filter.1"], "amount < 0");
+    assert.equal(params.valueField, "amount");
+    assert.deepEqual(parsePrismParams(params).filters, [{ field: "amount", operator: "<", value: 0 }]);
+  });
+
+  it("normalizes persisted user Prism presets and drops invalid entries", () => {
+    const normalized = normalizeSettings({
+      userPrismPresets: [{
+        schema: USER_PRISM_PRESET_SCHEMA_V1,
+        id: "user.expense",
+        label: "支出观察",
+        spec: spec({
+          source: { kind: "atoms", atomType: "bill" },
+          transform: { kind: "group", groupBy: "tag" },
+          measure: { kind: "sum", field: "amount" },
+          visual: { kind: "rank" }
+        }),
+        createdAt: 10,
+        updatedAt: 20
+      }, {
+        schema: USER_PRISM_PRESET_SCHEMA_V1,
+        id: "",
+        label: "",
+        spec: { bad: true },
+        createdAt: 1,
+        updatedAt: 1
+      } as never]
+    });
+
+    assert.equal(normalized.userPrismPresets?.length, 1);
+    assert.equal(normalized.userPrismPresets?.[0]?.id, "user.expense");
   });
 });
 

@@ -9,5 +9,6 @@ export const DEFAULT_SETTINGS: LifeOSSettings = {
   debugMode: false,
   vaultIndexId: "",
   enableExternalAppPackages: true,
-  externalAppPackagesPath: DEFAULT_EXTERNAL_APP_PACKAGES_PATH
+  externalAppPackagesPath: DEFAULT_EXTERNAL_APP_PACKAGES_PATH,
+  userPrismPresets: []
 };

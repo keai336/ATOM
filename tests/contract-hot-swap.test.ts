@@ -162,7 +162,7 @@ describe("Contract hot-swap", () => {
     source.setSnapshot(second, { mtime: first.stat.mtime + 1, size: second.stat.size });
     indexer.enqueueFile(source.listMarkdownFiles()[0], 30);
 
-    await waitFor(async () => parseCalls.length === 1);
+    await waitFor(async () => (await store.queryExtensions({ namespace: "mood" })).length === 1);
     assert.match(parseCalls[0] ?? "", /MOOD:great/);
     assert.equal((await store.queryExtensions({ namespace: "mood" })).length, 1);
     assert.equal(traceEvents.filter((event) => event === "indexer.debounce.schedule").length, 2);

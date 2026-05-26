@@ -41,7 +41,7 @@ export interface IWizardModal {
   contentEl: HTMLElement;
   close(): void;
   render(): void;
-  openPrismBuilder(): void;
+  openPrismBuilder(presetId?: string): void;
   matchesTemplate(template: { kind: string; target: string }): boolean;
   matchesAction(action: AppActionTemplate): boolean;
 }
@@ -399,6 +399,26 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, contentEl: HTMLEl
       attr: { type: "button" }
     });
     button.addEventListener("click", () => modal.openPrismBuilder());
+    return;
+  }
+
+  const presetEndpoint = selectedItem.recipe?.action.outputs?.find((endpoint) => endpoint.kind === "preset");
+  if (presetEndpoint) {
+    const section = contentEl.createDiv({ cls: "atom-template-insert-section atom-prism-recipe-entry" });
+    section.createDiv({ cls: "atom-template-insert-section-title", text: "棱镜预设" });
+    section.createDiv({
+      cls: "atom-template-insert-section-desc",
+      text: "先载入应用维护的预设，再在构建器中查看条件、调整标签/链接/字段并保存为自己的预设。"
+    });
+    const dimensions = section.createDiv({ cls: "atom-prism-recipe-dimensions" });
+    dimensions.createDiv({ cls: "atom-prism-recipe-dimension", text: selectedItem.label });
+    dimensions.createDiv({ cls: "atom-prism-recipe-dimension", text: "可另存为我的预设" });
+    const button = section.createEl("button", {
+      cls: "mod-cta atom-prism-recipe-open",
+      text: "载入构建器",
+      attr: { type: "button" }
+    });
+    button.addEventListener("click", () => modal.openPrismBuilder(presetEndpoint.id));
     return;
   }
 

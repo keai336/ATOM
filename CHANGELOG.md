@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0-beta.2
+
+### Prism Builder Preset Workflow and Filter Transparency
+
+- Added user-owned Prism presets in plugin settings so Builder configurations can be saved, updated, deleted, and reloaded without changing app-owned manifests.
+- Let the Builder load app-owned presets as editable drafts, including launch from the insert wizard for preset actions.
+- Made active conditions visible in the Builder: selected tag/link chips, scoped link presets, value filters, and dirty preset source state are now surfaced outside the Markdown preview.
+- Replaced the freeform numeric field text box with data-derived field choices and coverage labels while preserving existing serialized `valueField` values.
+- Kept `PARSER_VERSION` at `1.0.2`; this changes only Prism configuration UI and user preset persistence, not parser output, atom ids, or index schema.
+
 ## 1.3.0-beta.1
 
 ### App-Owned Prism Presets and Beta Readiness

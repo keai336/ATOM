@@ -4153,6 +4153,57 @@
   max-width: 100%;
 }
 
+.atom-prism-builder-summary,
+.atom-prism-builder-selected-facets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.atom-prism-builder-chip {
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+
+.atom-prism-builder-chip.is-static {
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.atom-prism-builder-empty-note {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.atom-prism-builder-filter-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 1.2fr) minmax(92px, 1fr) minmax(72px, 0.8fr) auto;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.atom-prism-builder-filter-row select,
+.atom-prism-builder-filter-row input {
+  width: 100%;
+  min-width: 0;
+}
+
+.atom-prism-builder-filter-remove,
+.atom-prism-builder-secondary {
+  min-height: 32px;
+  padding: 4px 9px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+}
+
 .atom-prism-builder-candidates {
   display: flex;
   flex-wrap: wrap;
@@ -4171,6 +4222,12 @@
 
 .atom-prism-builder-candidate:hover {
   border-color: var(--interactive-accent);
+}
+
+.atom-prism-builder-candidate.is-active {
+  border-color: var(--interactive-accent);
+  color: var(--text-accent);
+  background: var(--background-modifier-hover);
 }
 
 .atom-prism-builder-result {
@@ -4201,6 +4258,8 @@
 
 .atom-prism-builder-footer {
   display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
   justify-content: flex-end;
   margin-top: 14px;
   padding-top: 10px;
@@ -4502,6 +4561,18 @@
   .atom-prism-builder-section select,
   .atom-prism-builder-submit {
     width: 100%;
+  }
+
+  .atom-prism-builder-filter-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .atom-prism-builder-chip,
+  .atom-prism-builder-candidate,
+  .atom-prism-builder-secondary,
+  .atom-prism-builder-filter-remove {
+    width: 100%;
+    text-align: left;
   }
 
   .atom-prism-builder-footer {

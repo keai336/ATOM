@@ -90,9 +90,9 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
     updateActionPreview(this, action);
   }
 
-  public openPrismBuilder(): void {
+  public openPrismBuilder(presetId?: string): void {
     this.close();
-    new PrismBuilderModal(this.plugin).open();
+    new PrismBuilderModal(this.plugin, {}, undefined, presetId).open();
   }
 
   public render(): void {

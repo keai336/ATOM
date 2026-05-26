@@ -83,6 +83,35 @@ export function serializePrismBlock(spec: PrismSpecV1): string {
   return lines.join("\n");
 }
 
+export function prismSpecToParams(spec: PrismSpecV1): Record<string, string> {
+  assertValidPrismSpec(spec);
+  const params: Record<string, string> = {
+    schema: spec.schema,
+    source: spec.source.kind,
+    measure: spec.measure.kind,
+    visual: spec.visual.kind
+  };
+  if (spec.source.atomType) params.atomType = spec.source.atomType;
+  if (spec.scope?.kind && spec.scope.kind !== "all") params.scope = spec.scope.kind;
+  if (spec.scope?.target) params.target = spec.scope.target;
+  const tag = spec.facets?.find((facet) => facet.dimension === "tag");
+  const link = spec.facets?.find((facet) => facet.dimension === "link");
+  appendFacetParams(params, "Tags", tag);
+  appendFacetParams(params, "Links", link);
+  const match = tag?.match ?? link?.match;
+  if (match && match !== "all") params.match = match;
+  const linkRole = link?.linkRole ?? spec.transform.linkRole ?? spec.scope?.linkRole;
+  if (linkRole) params.linkRole = linkRole;
+  for (const [index, filter] of (spec.filters ?? []).entries()) {
+    params[`filter.${index + 1}`] = serializeValueFilter(filter);
+  }
+  params.groupBy = spec.transform.kind === "group" && spec.transform.groupBy ? spec.transform.groupBy : "records";
+  if (spec.measure.field) params.valueField = spec.measure.field;
+  if (spec.visual.title) params.title = spec.visual.title;
+  if (spec.limit) params.limit = String(spec.limit);
+  return params;
+}
+
 function parseScope(params: Record<string, string>): PrismSpecV1["scope"] {
   const kind = (params.scope?.trim().toLowerCase() || "all") as NonNullable<PrismSpecV1["scope"]>["kind"];
   if (!["all", "current-file", "linked-to-current", "linked-to-target"].includes(kind)) {
@@ -117,6 +146,11 @@ function parseFacet(
 function appendFacet(lines: string[], suffix: string, facet: PrismFacetFilterV1 | undefined): void {
   if (facet?.include?.length) lines.push(`include${suffix}: ${facet.include.join(", ")}`);
   if (facet?.exclude?.length) lines.push(`exclude${suffix}: ${facet.exclude.join(", ")}`);
+}
+
+function appendFacetParams(params: Record<string, string>, suffix: string, facet: PrismFacetFilterV1 | undefined): void {
+  if (facet?.include?.length) params[`include${suffix}`] = facet.include.join(", ");
+  if (facet?.exclude?.length) params[`exclude${suffix}`] = facet.exclude.join(", ");
 }
 
 function parseGroupBy(value: string | undefined): PrismSpecV1["transform"]["groupBy"] {

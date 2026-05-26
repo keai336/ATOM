@@ -203,21 +203,36 @@
 
     <section class="fixture-surface surface-builder fixture-builder atom-prism-builder-modal">
       <div class="atom-prism-builder-content">
-        <header class="atom-prism-builder-header"><h2>插入棱镜视图</h2><div class="atom-prism-builder-schema">prism@1</div></header>
+        <header class="atom-prism-builder-header"><h2>插入棱镜视图</h2><div class="atom-prism-builder-schema"><span>prism@1</span><span> · 应用预设：支出标签排行（已修改）</span></div></header>
         <nav class="atom-prism-builder-mobile-tabs" aria-label="builder panels"><button class="atom-prism-builder-pane-button is-active">配置</button><button class="atom-prism-builder-pane-button">预览</button></nav>
         <div class="atom-prism-builder-layout is-config">
           <div class="atom-prism-builder-config">
-            <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">数据范围</div>
-              <div class="setting-item"><div class="setting-item-name">原子类型</div><div class="setting-item-control"><select><option>事件</option></select></div></div>
-              <div class="setting-item"><div class="setting-item-name">范围</div><div class="setting-item-control"><select><option>链接到当前文件</option></select></div></div>
+            <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">预设</div>
+              <div class="setting-item"><div class="setting-item-name">应用预设</div><div class="setting-item-control"><select><option>支出标签排行 · 财务分析</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">我的预设</div><div class="setting-item-control"><select><option>月度支出复盘</option></select></div></div>
+            </div>
+            <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">当前条件</div>
+              <div class="atom-prism-builder-summary">
+                <button class="atom-prism-builder-chip is-static">账单</button><button class="atom-prism-builder-chip is-static">不按链接筛选</button><button class="atom-prism-builder-chip is-static">按标签 · 求和 amount</button>
+                <button class="atom-prism-builder-chip">排除 #转账 ×</button><button class="atom-prism-builder-chip">amount &lt; 0 ×</button>
+              </div>
+            </div>
+            <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">数据与关联范围</div>
+              <div class="setting-item"><div class="setting-item-name">原子类型</div><div class="setting-item-control"><select><option>账单</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">关联范围</div><div class="setting-item-control"><select><option>不按链接筛选</option><option>链接到当前文件</option><option>链接到指定页面</option></select></div></div>
               <div class="setting-item"><div class="setting-item-name">链接角色</div><div class="setting-item-control"><select><option>对象</option></select></div></div>
             </div>
-            <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">标签与链接</div>
-              <div class="setting-item"><div class="setting-item-name">包含标签</div><div class="setting-item-control"><input value="会议, 复盘"></div></div>
-              <div class="setting-item"><div class="setting-item-name">包含链接</div><div class="setting-item-control"><input value="[[现金流改造]]"></div></div>
+            <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">标签与链接筛选</div>
+              <div class="atom-prism-builder-selected-facets"><button class="atom-prism-builder-chip">排除 #转账 ×</button><button class="atom-prism-builder-chip">#餐饮 ×</button></div>
+              <div class="setting-item"><div class="setting-item-name">包含标签</div><div class="setting-item-control"><input value="餐饮"></div></div>
+              <div class="setting-item"><div class="setting-item-name">排除标签</div><div class="setting-item-control"><input value="转账"></div></div>
               <div class="setting-item"><div class="setting-item-name">匹配方式</div><div class="setting-item-control"><select><option>同时匹配</option></select></div></div>
             </div>
-            <div class="atom-prism-builder-candidate-group"><div class="atom-prism-builder-section-title">可用标签</div><div class="atom-prism-builder-candidates"><button class="atom-prism-builder-candidate">#会议 (6)</button><button class="atom-prism-builder-candidate">#复盘 (4)</button><button class="atom-prism-builder-candidate">#财务 (3)</button></div></div>
+            <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">字段条件</div>
+              <div class="atom-prism-builder-filter-row"><select><option>amount · 4/4</option></select><select><option>小于</option></select><input value="0"><button class="atom-prism-builder-filter-remove">移除</button></div>
+              <button class="atom-prism-builder-secondary">添加条件</button>
+            </div>
+            <div class="atom-prism-builder-candidate-group"><div class="atom-prism-builder-section-title">可用标签</div><div class="atom-prism-builder-candidates"><button class="atom-prism-builder-candidate is-active">已选 #餐饮 (6)</button><button class="atom-prism-builder-candidate">#复盘 (4)</button><button class="atom-prism-builder-candidate">#财务 (3)</button></div></div>
           </div>
           <div class="atom-prism-builder-preview">
             <div class="atom-prism-builder-section-title">结果预览</div>
@@ -230,12 +245,14 @@
                 </div>
               </article>
             </div>
-            <details class="atom-prism-builder-source"><summary>Markdown</summary><pre>groupBy: tag
-includeLinks: 现金流改造
+            <details class="atom-prism-builder-source"><summary>Markdown</summary><pre>excludeTags: 转账
+filter.1: amount &lt; 0
+groupBy: tag
+valueField: amount
 visual: rank</pre></details>
           </div>
         </div>
-        <footer class="atom-prism-builder-footer"><button class="mod-cta atom-prism-builder-submit" type="button">插入视图</button></footer>
+        <footer class="atom-prism-builder-footer"><button class="atom-prism-builder-secondary" type="button">另存为我的预设</button><button class="atom-prism-builder-secondary" type="button">更新我的预设</button><button class="mod-cta atom-prism-builder-submit" type="button">插入视图</button></footer>
       </div>
     </section>
   </main>

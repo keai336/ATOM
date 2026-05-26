@@ -21,6 +21,26 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /includeTags/);
     assert.match(builder, /includeLinks/);
     assert.match(builder, /atom-prism-builder-candidate/);
+    assert.match(builder, /is-active/);
+    assert.match(builder, /当前条件/);
+  });
+
+  it("surfaces value filters and selectable fields instead of hidden text-only params", () => {
+    assert.match(builder, /字段条件/);
+    assert.match(builder, /getFilters/);
+    assert.match(builder, /setFilters/);
+    assert.match(builder, /numericFieldSelectOptions/);
+    assert.match(builder, /数值字段/);
+  });
+
+  it("loads app presets into the builder and persists user presets", () => {
+    assert.match(templateWizard, /presetEndpoint/);
+    assert.match(templateWizard, /载入构建器/);
+    assert.match(builder, /initialPresetId/);
+    assert.match(builder, /USER_PRISM_PRESET_SCHEMA_V1/);
+    assert.match(builder, /另存为我的预设/);
+    assert.match(builder, /更新我的预设/);
+    assert.match(builder, /删除预设/);
   });
 
   it("loads existing blocks for in-place editing", () => {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0-beta.8
+
+### Runtime Lifecycle Shutdown Guard
+
+- Cancel scheduled projection maintenance timers during runtime shutdown so plugin stop/unload cannot run delayed maintenance against a stopped runtime.
+- Wait for any already-running projection maintenance task before closing the store.
+- Added regression coverage proving shutdown does not emit projection maintenance trace or telemetry after the runtime has stopped.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom ids, index schema, PrismSpec, app-owned presets, and the separate `v1.0.0` final line are unchanged.
+
 ## 1.3.0-beta.7
 
 ### Prism Builder Scroll Stability

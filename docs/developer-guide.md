@@ -152,7 +152,7 @@ Apps publish stable entry points through versioned `PrismPresetV1` metadata in `
 
 `LifeOSUICore.renderCalendarHeatmap()` keeps its existing dual net/focus behavior for application dashboards, and accepts an optional `singleSeries` declaration for generic callers such as Prism. A single-series caller may provide `cellValueLabel` for constrained heatmap cells while preserving the full `valueLabel` in stats, legends, and tooltips. Prism uses these declarations to render exactly the selected measure and connects `onViewChange` / `onDaySelect` to period-scoped source evidence; it does not embed finance or activity semantics into Core.
 
-The current event best-practice baseline is `atom@1.3.0-beta.7` with `PARSER_VERSION = 1.0.2`. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
+The current event best-practice baseline is `atom@1.3.0-beta.8` with `PARSER_VERSION = 1.0.2`. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
 
 ## App Package Organization
 

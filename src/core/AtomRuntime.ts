@@ -74,6 +74,7 @@ export class AtomRuntime {
   private startTask: Promise<void> | null = null;
   private readonly dirtySources = new DirtySourceTracker(AtomRuntime.LAZY_BACKGROUND_FLUSH_MS);
   private lazyFlushTask: Promise<void> | null = null;
+  private projectionMaintenanceTimer: ReturnType<typeof setTimeout> | null = null;
   private projectionMaintenanceTask: Promise<void> | null = null;
   private snapshotManager: IndexSnapshotManager | null = null;
   private vaultEvents: VaultEventController | null = null;
@@ -210,9 +211,11 @@ export class AtomRuntime {
     this.unregisterContractChanges = null;
     this.dirtySources.cancelLazyFlush();
     this.snapshotManager?.cancelScheduledWrite();
+    this.clearProjectionMaintenanceTimer();
     this.clearStatusNotifyTimer();
     await Promise.allSettled([...this.contractChangeTasks, ...this.registryRebuildTasks]);
     if (this.lazyFlushTask) await this.lazyFlushTask.catch(() => undefined);
+    if (this.projectionMaintenanceTask) await this.projectionMaintenanceTask.catch(() => undefined);
     await this.snapshotManager?.waitForPendingWrite();
     await this.store?.close();
     this.started = false;
@@ -563,7 +566,10 @@ export class AtomRuntime {
   }
 
   private scheduleProjectionMaintenance(): void {
-    setTimeout(() => {
+    if (this.projectionMaintenanceTimer || this.projectionMaintenanceTask) return;
+    this.projectionMaintenanceTimer = setTimeout(() => {
+      this.projectionMaintenanceTimer = null;
+      if (!this.started) return;
       if (this.projectionMaintenanceTask) return;
       this.projectionMaintenanceTask = this.compactFinanceProjectionDependencies()
         .catch((error) => {
@@ -574,6 +580,13 @@ export class AtomRuntime {
           this.projectionMaintenanceTask = null;
         });
     }, 1500);
+  }
+
+  private clearProjectionMaintenanceTimer(): void {
+    if (this.projectionMaintenanceTimer) {
+      clearTimeout(this.projectionMaintenanceTimer);
+      this.projectionMaintenanceTimer = null;
+    }
   }
 
   private async compactFinanceProjectionDependencies(): Promise<void> {

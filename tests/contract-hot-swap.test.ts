@@ -556,6 +556,27 @@ describe("Contract hot-swap", () => {
     await runtime.stop();
   });
 
+  it("cancels scheduled projection maintenance during shutdown", async () => {
+    const snapshot = snapshotFromMarkdown("journal/shutdown-maintenance.md", "- [[钱包A]] 停止测试 #记账\n  - -1\n");
+    const runtime = new AtomRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId: `shutdown-maintenance-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
+    });
+    runtime.source = new EventSourceAdapter([snapshot]);
+
+    await runtime.start();
+    await runtime.stop();
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+
+    const debug = runtime.debugSnapshot();
+    assert.equal(debug.trace.some((entry) => entry.scope === "projection" && entry.event.startsWith("maintenance")), false);
+    assert.equal(Object.keys(debug.telemetry).some((key) => key.startsWith("projection.maintenance")), false);
+  });
+
   it("coalesces many file updates into a single drain pass", async () => {
     const store = new CountingMemoryIndexStore();
     await store.open();

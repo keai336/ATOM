@@ -51,6 +51,7 @@
 | M19.1 baseline review | 当前提交 | `reports/m19.1-baseline-evidence-review-2026-05-26.zh.md` | beta.8 zip、bundle budget 与 current-line evidence 复核通过，不需要 release prepare 或版本 bump |
 | M19.2 Builder smoke expansion | 当前提交 | `reports/m19.2-prism-builder-smoke-expansion-2026-05-26.zh.md` | Builder 主要配置控件 browser smoke 防跳顶覆盖已扩展到 9 个控件，`npm run smoke:ui` 为 8/8 pass |
 | M19.3 UICore chart split | 当前提交 | `reports/m19.3-uicore-chart-split-2026-05-26.zh.md` | Chart shell/bar/doughnut/line/dual-axis 实现移入 `src/view/uicore-chart.ts`，public `LifeOSUICore` facade 不变 |
+| M19.4 UICore list split | 当前提交 | `reports/m19.4-uicore-list-rank-split-2026-05-26.zh.md` | Rank/list/compass/record/bounded list primitives 移入 `src/view/uicore-list.ts`，public `LifeOSUICore` facade 不变 |
 
 ## 4. R1-R5 交付物索引
 
@@ -107,6 +108,7 @@
 | M19.1 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | docs/evidence review-only |
 | M19.2 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | smoke test/fixture/report-only |
 | M19.3 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | 内部 chart source split，public facade 和行为不变 |
+| M19.4 | 保持 `1.3.0-beta.8` | 保持 `1.0.2` | 不需要 | 内部 list/rank/record source split，public facade 和行为不变 |
 
 Parser bump 规则：
 

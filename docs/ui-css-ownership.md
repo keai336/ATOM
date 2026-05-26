@@ -7,7 +7,7 @@ This document records the current ownership boundaries for `styles.css` and the 
 | Layer | Owner | Rule |
 | --- | --- | --- |
 | ViewKit | `src/view/view-kit.ts` | Low-level DOM helpers, source links, generic tables, formatting, and mechanical progressive-list helpers. |
-| UICore | `src/view/uicore.ts`, `src/view/uicore-calendar.ts`, `src/view/uicore-chart.ts` | Public reusable UI primitives consumed by apps, query, script, and Prism. `uicore.ts` remains the facade; split modules stay internal. |
+| UICore | `src/view/uicore.ts`, `src/view/uicore-calendar.ts`, `src/view/uicore-chart.ts`, `src/view/uicore-list.ts` | Public reusable UI primitives consumed by apps, query, script, and Prism. `uicore.ts` remains the facade; split modules stay internal. |
 | App views | `src/apps/**/views/**` | App-owned business layout and copy. Prefer UICore primitives before custom DOM. |
 | Plugin shell | `src/plugin/**`, `src/settings/**` | Obsidian commands, modals, workspace views, settings, and status bar. |
 

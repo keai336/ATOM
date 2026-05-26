@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-05-26T12:06:44.039Z",
+  "generatedAt": "2026-05-26T12:23:09.409Z",
   "pluginVersion": "1.3.0-beta.8",
   "strict": true,
   "environment": {
@@ -17,41 +17,41 @@
     "passed": 5,
     "warned": 0,
     "failed": 0,
-    "totalMs": 167.1
+    "totalMs": 177
   },
   "checks": [
     {
       "id": "parse-index",
       "label": "Synthetic vault parse and index",
-      "elapsedMs": 76.7,
+      "elapsedMs": 83.5,
       "maxMs": 1800,
       "status": "pass"
     },
     {
       "id": "projection-rebuild",
       "label": "Projection rebuild",
-      "elapsedMs": 20.5,
+      "elapsedMs": 19.3,
       "maxMs": 1200,
       "status": "pass"
     },
     {
       "id": "consumer-queries",
       "label": "Common consumer queries",
-      "elapsedMs": 11.4,
+      "elapsedMs": 12.3,
       "maxMs": 1200,
       "status": "pass"
     },
     {
       "id": "prism-executor",
       "label": "Prism tag and day aggregation",
-      "elapsedMs": 53.6,
+      "elapsedMs": 56.4,
       "maxMs": 900,
       "status": "pass"
     },
     {
       "id": "uicore-render",
       "label": "UICore large list and rank render smoke",
-      "elapsedMs": 4.9,
+      "elapsedMs": 5.5,
       "maxMs": 700,
       "status": "pass"
     }

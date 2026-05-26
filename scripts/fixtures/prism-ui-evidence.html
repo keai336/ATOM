@@ -60,6 +60,15 @@
       border-radius: 8px;
     }
 
+    .fixture-panel {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: clamp(12px, 2.2vw, 22px);
+      background: var(--background-primary);
+      border: 1px solid var(--background-modifier-border);
+      border-radius: 8px;
+    }
+
     .fixture-builder {
       box-sizing: border-box;
       margin: 0 auto;
@@ -140,19 +149,22 @@
       display: none;
     }
 
-    body.surface-view .fixture-view {
+    body.surface-view .fixture-surface.surface-view {
       display: flex;
     }
 
-    body.surface-heatmap .fixture-heatmap {
+    body.surface-heatmap .fixture-surface.surface-heatmap {
       display: flex;
     }
 
-    body.surface-builder .fixture-builder {
+    body.surface-builder .fixture-surface.surface-builder {
       display: block;
     }
 
-    body.surface-workflow .fixture-workflow {
+    body.surface-workflow .fixture-surface.surface-workflow,
+    body.surface-app-graph .fixture-surface.surface-app-graph,
+    body.surface-settings .fixture-surface.surface-settings,
+    body.surface-finance .fixture-surface.surface-finance {
       display: block;
     }
 
@@ -263,16 +275,16 @@
     <section class="fixture-surface surface-builder fixture-builder atom-prism-builder-modal">
       <div class="atom-prism-builder-content">
         <header class="atom-prism-builder-header"><h2>插入棱镜视图</h2><div class="atom-prism-builder-schema"><span>prism@1</span><span> · 应用预设：支出标签排行（已修改）</span></div></header>
-        <nav class="atom-prism-builder-mobile-tabs" aria-label="builder panels"><button class="atom-prism-builder-pane-button is-active">配置</button><button class="atom-prism-builder-pane-button">预览</button></nav>
-        <div class="atom-prism-builder-layout is-config">
-          <div class="atom-prism-builder-config">
+        <nav class="atom-prism-builder-mobile-tabs" aria-label="builder panels"><button class="atom-prism-builder-pane-button is-active" data-smoke-builder-pane="config">配置</button><button class="atom-prism-builder-pane-button" data-smoke-builder-pane="preview">预览</button></nav>
+        <div class="atom-prism-builder-layout is-config" data-smoke-builder-layout>
+          <div class="atom-prism-builder-config" data-smoke-builder-config>
             <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">预设</div>
               <div class="setting-item"><div class="setting-item-name">应用预设</div><div class="setting-item-control"><select><option>支出标签排行 · 财务分析</option></select></div></div>
               <div class="setting-item"><div class="setting-item-name">我的预设</div><div class="setting-item-control"><select><option>月度支出复盘</option></select></div></div>
             </div>
             <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">当前条件</div>
               <div class="atom-prism-builder-summary">
-                <button class="atom-prism-builder-chip is-static">账单</button><button class="atom-prism-builder-chip is-static">不按链接筛选</button><button class="atom-prism-builder-chip is-static">按标签 · 求和 amount</button>
+                <button class="atom-prism-builder-chip is-static">账单</button><button class="atom-prism-builder-chip is-static">不按链接筛选</button><button class="atom-prism-builder-chip is-static" data-smoke-summary-group>按标签 · 求和 amount</button>
                 <button class="atom-prism-builder-chip">排除 #转账 ×</button><button class="atom-prism-builder-chip">amount &lt; 0 ×</button>
               </div>
             </div>
@@ -291,20 +303,30 @@
               <div class="atom-prism-builder-filter-row"><select><option>amount · 4/4</option></select><select><option>小于</option></select><input value="0"><button class="atom-prism-builder-filter-remove">移除</button></div>
               <button class="atom-prism-builder-secondary">添加条件</button>
             </div>
+            <div class="atom-prism-builder-section" data-smoke-transform-section><div class="atom-prism-builder-section-title">聚合与呈现</div>
+              <div class="setting-item"><div class="setting-item-name">聚合维度</div><div class="setting-item-control"><select data-smoke-groupby><option value="records">不聚合</option><option value="day">日期</option><option value="tag" selected>标签</option><option value="link">链接</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">统计方式</div><div class="setting-item-control"><select><option>求和</option><option>计数</option><option>平均</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">视图</div><div class="setting-item-control"><select><option>排行</option><option>占比</option><option>列表</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">排序依据</div><div class="setting-item-control"><select><option>按数值</option><option>日期</option><option>最近更新</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">排序方向</div><div class="setting-item-control"><select><option>降序</option><option>升序</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">来源显示</div><div class="setting-item-control"><select><option>跟随视图默认</option><option>在条目内显示</option><option>显示来源面板</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">标题</div><div class="setting-item-control"><input value="标签分布"></div></div>
+              <div class="setting-item"><div class="setting-item-name">数量上限</div><div class="setting-item-control"><input placeholder="可留空"></div></div>
+            </div>
             <div class="atom-prism-builder-candidate-group"><div class="atom-prism-builder-section-title">可用标签</div><div class="atom-prism-builder-candidates"><button class="atom-prism-builder-candidate is-active">已选 #餐饮 (6)</button><button class="atom-prism-builder-candidate">#复盘 (4)</button><button class="atom-prism-builder-candidate">#财务 (3)</button></div></div>
           </div>
-          <div class="atom-prism-builder-preview">
+          <div class="atom-prism-builder-preview" data-smoke-builder-preview>
             <div class="atom-prism-builder-section-title">结果预览</div>
             <div class="atom-prism-builder-result atom-prism-view">
               <article class="atom-module">
-                <header class="atom-module-header"><h2 class="atom-module-title">当前项目活动标签</h2><div class="atom-module-meta">13 条</div></header>
+                <header class="atom-module-header"><h2 class="atom-module-title" data-smoke-preview-title>当前项目活动标签</h2><div class="atom-module-meta">13 条</div></header>
                 <div class="atom-uicore-bounded-list atom-rank-list">
                   <div class="atom-rank-row"><div class="atom-rank-index">1</div><div class="atom-rank-main"><div class="atom-rank-name">会议</div><div class="atom-rank-meta">6 条</div><div class="atom-microbar-track atom-rank-bar"><div class="atom-microbar-fill" style="width:100%"></div></div></div><div class="atom-rank-side"><div class="atom-rank-value">6</div></div></div>
                   <div class="atom-rank-row"><div class="atom-rank-index">2</div><div class="atom-rank-main"><div class="atom-rank-name">复盘</div><div class="atom-rank-meta">4 条</div><div class="atom-microbar-track atom-rank-bar"><div class="atom-microbar-fill" style="width:67%"></div></div></div><div class="atom-rank-side"><div class="atom-rank-value">4</div></div></div>
                 </div>
               </article>
             </div>
-            <details class="atom-prism-builder-source"><summary>Markdown</summary><pre>excludeTags: 转账
+            <details class="atom-prism-builder-source"><summary>Markdown</summary><pre data-smoke-source>excludeTags: 转账
 filter.1: amount &lt; 0
 groupBy: tag
 valueField: amount
@@ -317,7 +339,7 @@ visual: rank</pre></details>
 
     <section class="fixture-surface surface-workflow fixture-builder fixture-workflow atom-template-insert-modal">
       <div class="atom-template-insert-modal-content">
-        <div class="atom-template-insert-flow atom-workflow-shell has-work is-work">
+        <div class="atom-template-insert-flow atom-workflow-shell has-work is-work" data-smoke-workflow-shell>
           <header class="atom-template-insert-header">
             <div class="atom-template-insert-title-row">
               <h2>配置原子事实快捷指令</h2>
@@ -333,8 +355,8 @@ visual: rank</pre></details>
             </div>
           </header>
           <nav class="atom-workflow-mobile-tabs" aria-label="工作区切换">
-            <button class="atom-workflow-pane-button" type="button">选择</button>
-            <button class="atom-workflow-pane-button is-active" type="button">配置与预览</button>
+            <button class="atom-workflow-pane-button" data-smoke-workflow-pane="selection" type="button">选择</button>
+            <button class="atom-workflow-pane-button is-active" data-smoke-workflow-pane="work" type="button">配置与预览</button>
           </nav>
           <div class="atom-workflow-shell-toolbar">
             <div class="atom-action-mode-tabs">
@@ -378,10 +400,223 @@ visual: rank</pre></details>
         </div>
       </div>
     </section>
+
+    <section class="fixture-surface surface-app-graph fixture-panel atom-app-graph is-compact" data-smoke-app-graph>
+      <header class="atom-app-graph-header">
+        <div><div class="atom-app-graph-title">应用关系图</div><div class="atom-app-graph-detail">finance app package · actions / presets / views</div></div>
+        <div class="atom-app-graph-metrics"><div class="atom-app-graph-metric"><div class="atom-app-graph-metric-value">8</div><div class="atom-app-graph-metric-label">nodes</div></div><div class="atom-app-graph-metric"><div class="atom-app-graph-metric-value">12</div><div class="atom-app-graph-metric-label">edges</div></div></div>
+      </header>
+      <div class="atom-app-graph-toolbar">
+        <div class="atom-app-graph-selector"><div class="atom-app-graph-selector-label">搜索</div><input data-smoke-app-search type="search" value="" placeholder="搜索 app/action/preset"></div>
+        <div class="atom-app-graph-toolbar-info"><div class="atom-app-graph-toolbar-title">Finance workflow map</div><div class="atom-app-graph-toolbar-detail">搜索 Prism 后应保留 finance preset 节点，点击节点更新 inspector。</div></div>
+      </div>
+      <div class="atom-app-graph-workbench">
+        <div class="atom-app-graph-stage">
+          <svg class="atom-app-graph-svg" viewBox="0 0 680 260" aria-hidden="true"><path class="atom-app-graph-edge is-active" d="M145 64 C220 64 220 124 290 124"></path><path class="atom-app-graph-edge" d="M405 124 C490 124 490 188 560 188"></path></svg>
+          <div class="atom-app-graph-nodes">
+            <button class="atom-app-graph-node kind-app is-selected" data-smoke-app-node="app:finance" data-smoke-label="finance 财务分析" style="left: 18px; top: 34px; width: 132px; height: 68px;"><span class="atom-app-graph-node-kind">app</span><span class="atom-app-graph-node-label">finance</span><span class="atom-app-graph-node-desc">财务分析</span></button>
+            <button class="atom-app-graph-node kind-action" data-smoke-app-node="action:finance.view" data-smoke-label="finance view 打开视图" style="left: 282px; top: 34px; width: 140px; height: 68px;"><span class="atom-app-graph-node-kind">action</span><span class="atom-app-graph-node-label">finance.view</span><span class="atom-app-graph-node-desc">打开分析视图</span></button>
+            <button class="atom-app-graph-node kind-template" data-smoke-app-node="preset:finance.prism-expense-tags" data-smoke-label="prism preset 支出标签排行 finance" style="left: 282px; top: 126px; width: 168px; height: 78px;"><span class="atom-app-graph-node-kind">Prism 预设</span><span class="atom-app-graph-node-label">支出标签排行</span><span class="atom-app-graph-node-desc">groupBy: tag</span></button>
+            <button class="atom-app-graph-node kind-view" data-smoke-app-node="view:finance-analysis" data-smoke-label="finance analysis view" style="left: 538px; top: 126px; width: 132px; height: 68px;"><span class="atom-app-graph-node-kind">view</span><span class="atom-app-graph-node-label">finance-analysis</span><span class="atom-app-graph-node-desc">仪表盘</span></button>
+          </div>
+        </div>
+        <aside class="atom-app-graph-inspector" data-smoke-app-inspector>
+          <div class="atom-app-graph-inspector-section-title">Selected</div>
+          <div class="atom-app-graph-inspector-title">finance</div>
+          <div class="atom-app-graph-inspector-meta">app · owns actions and Prism presets</div>
+          <div class="atom-app-graph-inspector-desc">财务分析应用包。</div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="fixture-surface surface-settings fixture-panel atom-settings-app-surface" data-smoke-settings>
+      <div class="atom-settings-tabs-container">
+        <button class="atom-settings-tab-btn is-active" data-smoke-settings-tab="apps" type="button">应用</button>
+        <button class="atom-settings-tab-btn" data-smoke-settings-tab="contracts" type="button">契约</button>
+        <button class="atom-settings-tab-btn" data-smoke-settings-tab="diagnostics" type="button">诊断</button>
+      </div>
+      <div class="atom-settings-health-strip is-idle" data-smoke-health>运行状态：idle · 索引最新</div>
+      <section data-smoke-settings-panel="apps">
+        <div class="atom-app-graph-toolbar">
+          <div class="atom-app-graph-selector"><div class="atom-app-graph-selector-label">应用筛选</div><input type="search" value="finance"></div>
+          <div class="atom-app-graph-toolbar-info"><div class="atom-app-graph-toolbar-title">App graph host</div><div class="atom-app-graph-toolbar-detail">移动端应收进单列，不产生横向页面溢出。</div></div>
+        </div>
+        <div class="atom-app-graph-metrics"><div class="atom-app-graph-metric"><div class="atom-app-graph-metric-value">4</div><div class="atom-app-graph-metric-label">packages</div></div><div class="atom-app-graph-metric"><div class="atom-app-graph-metric-value">3</div><div class="atom-app-graph-metric-label">Prism 预设</div></div></div>
+      </section>
+      <section class="atom-settings-contract-surface" data-smoke-settings-panel="contracts" hidden>
+        <div class="atom-settings-contract-cards">
+          <article class="atom-settings-contract-card"><div class="atom-settings-contract-card-summary"><div><div class="atom-settings-contract-card-title">finance-analysis</div><div class="atom-settings-contract-namespace">finance · parser 1.0.2</div></div><div class="atom-settings-contract-label">active</div></div><div class="atom-settings-contract-chips"><span class="atom-settings-contract-chip"><strong>views</strong> 2</span><span class="atom-settings-contract-chip"><strong>resources</strong> 4</span></div></article>
+        </div>
+      </section>
+      <section data-smoke-settings-panel="diagnostics" hidden>
+        <div class="atom-settings-status">Diagnostics ready.</div>
+      </section>
+    </section>
+
+    <section class="fixture-surface surface-finance fixture-panel atom-finance-analysis-shell" data-smoke-finance>
+      <div class="atom-finance-dashboard-tabs">
+        <div class="atom-finance-dashboard-tabbar atom-segmented" aria-label="财务分析视图切换">
+          <button class="atom-segment is-active" data-smoke-finance-tab="overview" type="button">总览 <span class="atom-segment-count">14</span></button>
+          <button class="atom-segment" data-smoke-finance-tab="category" type="button">分类 <span class="atom-segment-count">8</span></button>
+          <button class="atom-segment" data-smoke-finance-tab="compare" type="button">对比 <span class="atom-segment-count">6</span></button>
+          <button class="atom-segment" data-smoke-finance-tab="transactions" type="button">交易 <span class="atom-segment-count">14</span></button>
+          <button class="atom-segment" data-smoke-finance-tab="accounts" type="button">钱包 <span class="atom-segment-count">3</span></button>
+        </div>
+        <div class="atom-finance-dashboard-body" data-smoke-finance-body>
+          <div class="atom-finance-overview-grid">
+            <article class="atom-module"><header class="atom-module-header"><h2 class="atom-module-title">本月总览</h2><div class="atom-module-meta">14 笔</div></header><div class="atom-stat-grid"><div class="atom-stat-card"><div class="atom-stat-label">支出</div><div class="atom-stat-value is-expense">-¥780.00</div></div><div class="atom-stat-card"><div class="atom-stat-label">收入</div><div class="atom-stat-value is-income">¥1,200.00</div></div></div></article>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
   <script>
     const surface = new URLSearchParams(location.search).get("surface");
-    document.body.classList.add(surface === "workflow" ? "surface-workflow" : surface === "builder" ? "surface-builder" : surface === "heatmap" ? "surface-heatmap" : "surface-view");
+    const surfaceClass = {
+      workflow: "surface-workflow",
+      builder: "surface-builder",
+      heatmap: "surface-heatmap",
+      "app-graph": "surface-app-graph",
+      settings: "surface-settings",
+      finance: "surface-finance"
+    }[surface] ?? "surface-view";
+    document.body.classList.add(surfaceClass);
+
+    function setBuilderPane(pane) {
+      const layout = document.querySelector("[data-smoke-builder-layout]");
+      if (!layout) return;
+      layout.classList.toggle("is-config", pane === "config");
+      layout.classList.toggle("is-preview", pane === "preview");
+      document.querySelectorAll("[data-smoke-builder-pane]").forEach((button) => {
+        button.classList.toggle("is-active", button.getAttribute("data-smoke-builder-pane") === pane);
+      });
+    }
+
+    function captureBuilderScroll() {
+      const content = document.querySelector(".atom-prism-builder-content");
+      const config = document.querySelector("[data-smoke-builder-config]");
+      const preview = document.querySelector("[data-smoke-builder-preview]");
+      return {
+        contentTop: content ? content.scrollTop : 0,
+        configTop: config ? config.scrollTop : 0,
+        previewTop: preview ? preview.scrollTop : 0
+      };
+    }
+
+    function restoreBuilderScroll(scroll) {
+      const content = document.querySelector(".atom-prism-builder-content");
+      const config = document.querySelector("[data-smoke-builder-config]");
+      const preview = document.querySelector("[data-smoke-builder-preview]");
+      if (content) content.scrollTop = scroll.contentTop;
+      if (config) config.scrollTop = scroll.configTop;
+      if (preview) preview.scrollTop = scroll.previewTop;
+    }
+
+    function groupLabel(groupBy) {
+      if (groupBy === "records") return "不聚合";
+      if (groupBy === "day") return "按日期";
+      if (groupBy === "link") return "按链接";
+      return "按标签";
+    }
+
+    function updateBuilderPreview(groupBy) {
+      const summary = document.querySelector("[data-smoke-summary-group]");
+      const title = document.querySelector("[data-smoke-preview-title]");
+      const source = document.querySelector("[data-smoke-source]");
+      if (summary) summary.textContent = `${groupLabel(groupBy)} · 求和 amount`;
+      if (title) title.textContent = groupBy === "link" ? "当前项目活动链接" : groupBy === "day" ? "当前项目活动日期" : groupBy === "records" ? "当前项目活动记录" : "当前项目活动标签";
+      if (source) source.textContent = `excludeTags: 转账\nfilter.1: amount < 0\ngroupBy: ${groupBy}\nvalueField: amount\nvisual: ${groupBy === "records" ? "list" : "rank"}`;
+    }
+
+    function renderBuilderPreservingScroll(groupBy) {
+      const scroll = captureBuilderScroll();
+      const config = document.querySelector("[data-smoke-builder-config]");
+      const preview = document.querySelector("[data-smoke-builder-preview]");
+      updateBuilderPreview(groupBy);
+      if (config) config.scrollTop = 0;
+      if (preview) preview.scrollTop = 0;
+      restoreBuilderScroll(scroll);
+      requestAnimationFrame(() => restoreBuilderScroll(scroll));
+      setTimeout(() => restoreBuilderScroll(scroll), 0);
+    }
+
+    document.querySelectorAll("[data-smoke-builder-pane]").forEach((button) => {
+      button.addEventListener("click", () => setBuilderPane(button.getAttribute("data-smoke-builder-pane")));
+    });
+
+    const groupBySelect = document.querySelector("[data-smoke-groupby]");
+    if (groupBySelect) {
+      groupBySelect.addEventListener("change", () => renderBuilderPreservingScroll(groupBySelect.value));
+    }
+
+    document.querySelectorAll("[data-smoke-workflow-pane]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const pane = button.getAttribute("data-smoke-workflow-pane");
+        const shell = document.querySelector("[data-smoke-workflow-shell]");
+        if (!shell) return;
+        shell.classList.toggle("is-selection", pane === "selection");
+        shell.classList.toggle("is-work", pane === "work");
+        document.querySelectorAll("[data-smoke-workflow-pane]").forEach((item) => {
+          item.classList.toggle("is-active", item.getAttribute("data-smoke-workflow-pane") === pane);
+        });
+      });
+    });
+
+    const appSearch = document.querySelector("[data-smoke-app-search]");
+    if (appSearch) {
+      appSearch.addEventListener("input", () => {
+        const query = appSearch.value.trim().toLowerCase();
+        document.querySelectorAll("[data-smoke-app-node]").forEach((node) => {
+          const label = (node.getAttribute("data-smoke-label") ?? "").toLowerCase();
+          node.style.display = !query || label.includes(query) ? "" : "none";
+        });
+      });
+    }
+
+    document.querySelectorAll("[data-smoke-app-node]").forEach((node) => {
+      node.addEventListener("click", () => {
+        document.querySelectorAll("[data-smoke-app-node]").forEach((item) => item.classList.remove("is-selected"));
+        node.classList.add("is-selected");
+        const inspector = document.querySelector("[data-smoke-app-inspector]");
+        if (!inspector) return;
+        const nodeId = node.getAttribute("data-smoke-app-node") ?? "";
+        const title = node.querySelector(".atom-app-graph-node-label")?.textContent ?? nodeId;
+        const kind = node.querySelector(".atom-app-graph-node-kind")?.textContent ?? "node";
+        inspector.innerHTML = `<div class="atom-app-graph-inspector-section-title">Selected</div><div class="atom-app-graph-inspector-title">${title}</div><div class="atom-app-graph-inspector-meta">${kind} · ${nodeId}</div><div class="atom-app-graph-inspector-desc">使用 Prism 预设生成可插入的棱镜视图。</div>`;
+      });
+    });
+
+    document.querySelectorAll("[data-smoke-settings-tab]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const tab = button.getAttribute("data-smoke-settings-tab");
+        document.querySelectorAll("[data-smoke-settings-tab]").forEach((item) => item.classList.toggle("is-active", item === button));
+        document.querySelectorAll("[data-smoke-settings-panel]").forEach((panel) => {
+          panel.toggleAttribute("hidden", panel.getAttribute("data-smoke-settings-panel") !== tab);
+        });
+        const health = document.querySelector("[data-smoke-health]");
+        if (health) {
+          health.className = "atom-settings-health-strip is-dirty";
+          health.textContent = `运行状态：dirty · 当前面板 ${tab}`;
+        }
+      });
+    });
+
+    const financeBodies = {
+      overview: '<div class="atom-finance-overview-grid"><article class="atom-module"><header class="atom-module-header"><h2 class="atom-module-title">本月总览</h2><div class="atom-module-meta">14 笔</div></header><div class="atom-stat-grid"><div class="atom-stat-card"><div class="atom-stat-label">支出</div><div class="atom-stat-value is-expense">-¥780.00</div></div><div class="atom-stat-card"><div class="atom-stat-label">收入</div><div class="atom-stat-value is-income">¥1,200.00</div></div></div></article></div>',
+      category: '<div class="atom-finance-pie-grid"><article class="atom-module"><header class="atom-module-header"><h2 class="atom-module-title">支出分类</h2><div class="atom-module-meta">8 类</div></header><div class="atom-uicore-bounded-list atom-rank-list"><div class="atom-rank-row"><div class="atom-rank-index">1</div><div class="atom-rank-main"><div class="atom-rank-name">餐饮</div><div class="atom-rank-meta">6 笔</div></div><div class="atom-rank-side"><div class="atom-rank-value">-¥320</div></div></div></div></article></div>',
+      compare: '<article class="atom-module atom-finance-compare-module"><header class="atom-module-header"><h2 class="atom-module-title">同期对比</h2><div class="atom-module-meta">6 项</div></header><div class="atom-finance-compare-list"><div class="atom-finance-compare-row is-down"><div class="atom-finance-compare-main"><div class="atom-finance-compare-title">支出 · 餐饮</div><div class="atom-finance-compare-meta">本期 ¥320 · 上期 ¥280</div></div><div class="atom-finance-compare-values"><div class="atom-finance-compare-delta is-down">差额 -¥40</div></div></div></div></article>',
+      transactions: '<article class="atom-module atom-finance-all-transactions"><header class="atom-module-header"><h2 class="atom-module-title">全部交易</h2><div class="atom-module-meta">14 笔</div></header><div class="atom-uicore-bounded-list"><div class="atom-transaction-row is-expense"><div class="atom-transaction-main"><div class="atom-transaction-text">支出项目 12</div><div class="atom-transaction-meta"><span>2026-05-15</span><span>#分类12</span></div></div><div class="atom-transaction-amount">-¥120.00</div></div><div class="atom-transaction-row is-income"><div class="atom-transaction-main"><div class="atom-transaction-text">收入项目 1</div><div class="atom-transaction-meta"><span>2026-05-20</span><span>#工资</span></div></div><div class="atom-transaction-amount">¥1,000.00</div></div></div></article>',
+      accounts: '<article class="atom-module"><header class="atom-module-header"><h2 class="atom-module-title">钱包分布</h2><div class="atom-module-meta">3 个钱包</div></header><div class="atom-finance-chart">日常钱包 · 信用卡 · 现金</div></article>'
+    };
+
+    document.querySelectorAll("[data-smoke-finance-tab]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const tab = button.getAttribute("data-smoke-finance-tab") ?? "overview";
+        document.querySelectorAll("[data-smoke-finance-tab]").forEach((item) => item.classList.toggle("is-active", item === button));
+        const body = document.querySelector("[data-smoke-finance-body]");
+        if (body) body.innerHTML = financeBodies[tab] ?? financeBodies.overview;
+      });
+    });
   </script>
 </body>
 </html>

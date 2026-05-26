@@ -1,0 +1,201 @@
+{
+  "generatedAt": "2026-05-26T10:12:30.673Z",
+  "pluginVersion": "1.3.0-beta.8",
+  "fixture": "scripts/fixtures/prism-ui-evidence.html",
+  "browser": {
+    "launcher": "channel",
+    "channel": "msedge"
+  },
+  "summary": {
+    "total": 7,
+    "passed": 7,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "id": "builder.desktop.scroll",
+      "label": "Prism Builder keeps internal scroll after groupBy rerender",
+      "surface": "builder",
+      "viewport": {
+        "width": 1280,
+        "height": 640
+      },
+      "status": "pass",
+      "details": {
+        "before": {
+          "contentTop": 0,
+          "configTop": 180,
+          "previewTop": 0
+        },
+        "after": {
+          "contentTop": 0,
+          "configTop": 180,
+          "previewTop": 0,
+          "summary": "按链接 · 求和 amount",
+          "source": "excludeTags: 转账\nfilter.1: amount < 0\ngroupBy: link\nvalueField: amount\nvisual: rank",
+          "title": "当前项目活动链接",
+          "submitDisabled": false,
+          "overflow": {
+            "innerWidth": 1280,
+            "documentScrollWidth": 1280,
+            "bodyScrollWidth": 1280,
+            "rootScrollWidth": 1078,
+            "rootClientWidth": 1078
+          }
+        }
+      }
+    },
+    {
+      "id": "builder.mobile.panes",
+      "label": "Prism Builder mobile pane switch stays bounded",
+      "surface": "builder",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "layoutClass": "atom-prism-builder-layout is-preview",
+        "configDisplay": "none",
+        "previewDisplay": "block",
+        "active": true,
+        "submitDisabled": false,
+        "overflow": {
+          "innerWidth": 430,
+          "documentScrollWidth": 430,
+          "bodyScrollWidth": 430,
+          "rootScrollWidth": 412,
+          "rootClientWidth": 412
+        }
+      }
+    },
+    {
+      "id": "workflow.desktop.layout",
+      "label": "Workflow shell desktop keeps selection and work panes visible",
+      "surface": "workflow",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "status": "pass",
+      "details": {
+        "selectionDisplay": "grid",
+        "workDisplay": "grid",
+        "ctaDisabled": false,
+        "overflow": {
+          "innerWidth": 1280,
+          "documentScrollWidth": 1280,
+          "bodyScrollWidth": 1280,
+          "rootScrollWidth": 1078,
+          "rootClientWidth": 1078
+        }
+      }
+    },
+    {
+      "id": "workflow.mobile.panes",
+      "label": "Workflow shell mobile pane switch stays bounded",
+      "surface": "workflow",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "selection": {
+          "shellClass": "atom-template-insert-flow atom-workflow-shell has-work is-selection",
+          "selectionDisplay": "grid",
+          "workDisplay": "none",
+          "overflow": {
+            "innerWidth": 430,
+            "documentScrollWidth": 430,
+            "bodyScrollWidth": 430,
+            "rootScrollWidth": 412,
+            "rootClientWidth": 412
+          }
+        },
+        "work": {
+          "shellClass": "atom-template-insert-flow atom-workflow-shell has-work is-work",
+          "selectionDisplay": "none",
+          "workDisplay": "grid",
+          "ctaDisabled": false,
+          "overflow": {
+            "innerWidth": 430,
+            "documentScrollWidth": 430,
+            "bodyScrollWidth": 430,
+            "rootScrollWidth": 412,
+            "rootClientWidth": 412
+          }
+        }
+      }
+    },
+    {
+      "id": "appGraph.mobile.interaction",
+      "label": "App graph search and inspector update stay bounded",
+      "surface": "app-graph",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "visibleNodes": [
+          "preset:finance.prism-expense-tags"
+        ],
+        "selected": "preset:finance.prism-expense-tags",
+        "inspector": "Selected支出标签排行Prism 预设 · preset:finance.prism-expense-tags使用 Prism 预设生成可插入的棱镜视图。",
+        "overflow": {
+          "innerWidth": 430,
+          "documentScrollWidth": 430,
+          "bodyScrollWidth": 430,
+          "rootScrollWidth": 412,
+          "rootClientWidth": 412
+        }
+      }
+    },
+    {
+      "id": "settings.mobile.tabs",
+      "label": "Settings tabs and health strip update without overflow",
+      "surface": "settings",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "active": "contracts",
+        "healthClass": "atom-settings-health-strip is-dirty",
+        "healthText": "运行状态：dirty · 当前面板 contracts",
+        "contractsHidden": false,
+        "appsHidden": true,
+        "overflow": {
+          "innerWidth": 430,
+          "documentScrollWidth": 430,
+          "bodyScrollWidth": 430,
+          "rootScrollWidth": 412,
+          "rootClientWidth": 412
+        }
+      }
+    },
+    {
+      "id": "finance.mobile.tabs",
+      "label": "Finance dashboard tabs switch without overflow",
+      "surface": "finance",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "active": "transactions",
+        "body": "全部交易14 笔支出项目 122026-05-15#分类12-¥120.00收入项目 12026-05-20#工资¥1,000.00",
+        "overflow": {
+          "innerWidth": 430,
+          "documentScrollWidth": 430,
+          "bodyScrollWidth": 430,
+          "rootScrollWidth": 412,
+          "rootClientWidth": 412
+        }
+      }
+    }
+  ]
+}

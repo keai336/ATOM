@@ -1,0 +1,466 @@
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import process from "node:process";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { chromium } from "playwright-core";
+
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const pluginRoot = path.resolve(scriptDir, "..");
+const packageJson = JSON.parse(await readFile(path.join(pluginRoot, "package.json"), "utf8"));
+const args = parseArgs(process.argv.slice(2));
+const generatedAt = new Date().toISOString();
+const date = args.date ?? generatedAt.slice(0, 10);
+const fixturePath = path.resolve(args.fixture ?? path.join(pluginRoot, "scripts", "fixtures", "prism-ui-evidence.html"));
+const fixtureUrl = pathToFileURL(fixturePath).href;
+const jsonOut = path.resolve(args.json ?? path.join(pluginRoot, "reports", `plugin-ui-browser-smoke-${date}.json`));
+const mdOut = path.resolve(args.md ?? path.join(pluginRoot, "reports", `plugin-ui-browser-smoke-${date}.md`));
+
+const checks = [];
+let browser;
+let browserInfo;
+
+try {
+  ({ browser, browserInfo } = await launchBrowser(args));
+
+  await runCheck("builder.desktop.scroll", "Prism Builder keeps internal scroll after groupBy rerender", { width: 1280, height: 640 }, "builder", builderDesktopScrollCheck);
+  await runCheck("builder.mobile.panes", "Prism Builder mobile pane switch stays bounded", { width: 430, height: 860 }, "builder", builderMobilePaneCheck);
+  await runCheck("workflow.desktop.layout", "Workflow shell desktop keeps selection and work panes visible", { width: 1280, height: 720 }, "workflow", workflowDesktopCheck);
+  await runCheck("workflow.mobile.panes", "Workflow shell mobile pane switch stays bounded", { width: 430, height: 860 }, "workflow", workflowMobilePaneCheck);
+  await runCheck("appGraph.mobile.interaction", "App graph search and inspector update stay bounded", { width: 430, height: 860 }, "app-graph", appGraphMobileCheck);
+  await runCheck("settings.mobile.tabs", "Settings tabs and health strip update without overflow", { width: 430, height: 860 }, "settings", settingsMobileCheck);
+  await runCheck("finance.mobile.tabs", "Finance dashboard tabs switch without overflow", { width: 430, height: 860 }, "finance", financeMobileCheck);
+} finally {
+  if (browser) await browser.close();
+}
+
+const summary = {
+  total: checks.length,
+  passed: checks.filter((check) => check.status === "pass").length,
+  failed: checks.filter((check) => check.status === "fail").length
+};
+
+const report = {
+  generatedAt,
+  pluginVersion: packageJson.version,
+  fixture: path.relative(pluginRoot, fixturePath).replace(/\\/g, "/"),
+  browser: browserInfo,
+  summary,
+  checks
+};
+
+await mkdir(path.dirname(jsonOut), { recursive: true });
+await mkdir(path.dirname(mdOut), { recursive: true });
+await writeFile(jsonOut, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+await writeFile(mdOut, renderMarkdown(report), "utf8");
+
+if (summary.failed > 0) {
+  console.error(`UI smoke failed: ${summary.failed}/${summary.total} checks failed`);
+  process.exitCode = 1;
+} else {
+  console.log(`UI smoke passed: ${summary.passed}/${summary.total} checks passed`);
+}
+
+async function runCheck(id, label, viewport, surface, fn) {
+  const context = await browser.newContext({ viewport });
+  const page = await context.newPage();
+  try {
+    await page.goto(`${fixtureUrl}?surface=${encodeURIComponent(surface)}`);
+    await page.waitForLoadState("domcontentloaded");
+    await installPageHelpers(page);
+    const details = await fn(page);
+    checks.push({ id, label, surface, viewport, status: "pass", details });
+  } catch (error) {
+    checks.push({
+      id,
+      label,
+      surface,
+      viewport,
+      status: "fail",
+      error: error instanceof Error ? error.message : String(error)
+    });
+  } finally {
+    await context.close();
+  }
+}
+
+async function installPageHelpers(page) {
+  await page.evaluate(() => {
+    window.required = (selector) => {
+      const element = document.querySelector(selector);
+      if (!element) throw new Error(`Missing required selector ${selector}`);
+      return element;
+    };
+    window.overflowMetrics = (selector) => {
+      const root = document.querySelector(selector) ?? document.documentElement;
+      return {
+        innerWidth: window.innerWidth,
+        documentScrollWidth: document.documentElement.scrollWidth,
+        bodyScrollWidth: document.body.scrollWidth,
+        rootScrollWidth: root.scrollWidth,
+        rootClientWidth: root.clientWidth
+      };
+    };
+    window.assertNoOverflow = (metrics) => {
+      const documentOverflow = Math.max(metrics.documentScrollWidth, metrics.bodyScrollWidth) - metrics.innerWidth;
+      const rootOverflow = metrics.rootScrollWidth - metrics.rootClientWidth;
+      if (documentOverflow > 2) throw new Error(`Document horizontal overflow ${documentOverflow}px`);
+      if (rootOverflow > 2) throw new Error(`Surface horizontal overflow ${rootOverflow}px`);
+    };
+  });
+}
+
+async function builderDesktopScrollCheck(page) {
+  await page.waitForSelector("[data-smoke-groupby]");
+  const details = await page.evaluate(async () => {
+    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const content = required(".atom-prism-builder-content");
+    const config = required("[data-smoke-builder-config]");
+    const preview = required("[data-smoke-builder-preview]");
+    const select = required("[data-smoke-groupby]");
+    const submit = required(".atom-prism-builder-submit");
+
+    if (config.scrollHeight <= config.clientHeight + 40) {
+      throw new Error(`Builder config pane is not scrollable: ${config.scrollHeight}/${config.clientHeight}`);
+    }
+
+    config.scrollTop = Math.min(180, config.scrollHeight - config.clientHeight);
+    preview.scrollTop = Math.min(80, Math.max(0, preview.scrollHeight - preview.clientHeight));
+    content.scrollTop = 0;
+    const before = {
+      contentTop: content.scrollTop,
+      configTop: config.scrollTop,
+      previewTop: preview.scrollTop
+    };
+    if (before.configTop < 40) throw new Error(`Builder config scroll setup failed: ${before.configTop}`);
+
+    select.value = "link";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await delay(40);
+
+    const after = {
+      contentTop: content.scrollTop,
+      configTop: config.scrollTop,
+      previewTop: preview.scrollTop,
+      summary: required("[data-smoke-summary-group]").textContent ?? "",
+      source: required("[data-smoke-source]").textContent ?? "",
+      title: required("[data-smoke-preview-title]").textContent ?? "",
+      submitDisabled: Boolean(submit.disabled),
+      overflow: overflowMetrics(".atom-prism-builder-modal")
+    };
+    if (Math.abs(after.configTop - before.configTop) > 2) {
+      throw new Error(`Builder config scroll changed from ${before.configTop} to ${after.configTop}`);
+    }
+    if (!after.summary.includes("按链接")) throw new Error(`Builder summary did not update: ${after.summary}`);
+    if (!after.source.includes("groupBy: link")) throw new Error(`Builder source did not update: ${after.source}`);
+    if (after.submitDisabled) throw new Error("Builder submit button is disabled");
+    assertNoOverflow(after.overflow);
+    return { before, after };
+  });
+  return details;
+}
+
+async function builderMobilePaneCheck(page) {
+  await page.waitForSelector("[data-smoke-builder-pane='preview']");
+  await page.click("[data-smoke-builder-pane='preview']");
+  await page.waitForTimeout(40);
+  const details = await page.evaluate(() => {
+    const layout = required("[data-smoke-builder-layout]");
+    const config = required("[data-smoke-builder-config]");
+    const preview = required("[data-smoke-builder-preview]");
+    const submit = required(".atom-prism-builder-submit");
+    const active = required("[data-smoke-builder-pane='preview']");
+    const result = {
+      layoutClass: layout.className,
+      configDisplay: getComputedStyle(config).display,
+      previewDisplay: getComputedStyle(preview).display,
+      active: active.classList.contains("is-active"),
+      submitDisabled: Boolean(submit.disabled),
+      overflow: overflowMetrics(".atom-prism-builder-modal")
+    };
+    if (!layout.classList.contains("is-preview")) throw new Error(`Builder mobile layout did not switch: ${result.layoutClass}`);
+    if (result.configDisplay !== "none") throw new Error(`Builder config should be hidden on mobile preview pane: ${result.configDisplay}`);
+    if (result.previewDisplay === "none") throw new Error("Builder preview should be visible on mobile preview pane");
+    if (!result.active) throw new Error("Builder preview pane button is not active");
+    if (result.submitDisabled) throw new Error("Builder submit button is disabled");
+    assertNoOverflow(result.overflow);
+    return result;
+  });
+  return details;
+}
+
+async function workflowDesktopCheck(page) {
+  await page.waitForSelector("[data-smoke-workflow-shell]");
+  const details = await page.evaluate(() => {
+    const selection = required(".atom-workflow-shell-selection");
+    const work = required(".atom-workflow-shell-work");
+    const cta = required(".atom-workflow-shell-cta .mod-cta");
+    const result = {
+      selectionDisplay: getComputedStyle(selection).display,
+      workDisplay: getComputedStyle(work).display,
+      ctaDisabled: Boolean(cta.disabled),
+      overflow: overflowMetrics(".atom-template-insert-modal")
+    };
+    if (result.selectionDisplay === "none") throw new Error("Workflow desktop selection pane is hidden");
+    if (result.workDisplay === "none") throw new Error("Workflow desktop work pane is hidden");
+    if (result.ctaDisabled) throw new Error("Workflow CTA is disabled");
+    assertNoOverflow(result.overflow);
+    return result;
+  });
+  return details;
+}
+
+async function workflowMobilePaneCheck(page) {
+  await page.waitForSelector("[data-smoke-workflow-pane='selection']");
+  await page.click("[data-smoke-workflow-pane='selection']");
+  await page.waitForTimeout(40);
+  const selectionDetails = await page.evaluate(() => {
+    const shell = required("[data-smoke-workflow-shell]");
+    const selection = required(".atom-workflow-shell-selection");
+    const work = required(".atom-workflow-shell-work");
+    const result = {
+      shellClass: shell.className,
+      selectionDisplay: getComputedStyle(selection).display,
+      workDisplay: getComputedStyle(work).display,
+      overflow: overflowMetrics(".atom-template-insert-modal")
+    };
+    if (!shell.classList.contains("is-selection")) throw new Error(`Workflow did not switch to selection: ${result.shellClass}`);
+    if (result.selectionDisplay === "none") throw new Error("Workflow selection pane should be visible");
+    if (result.workDisplay !== "none") throw new Error(`Workflow work pane should be hidden on selection: ${result.workDisplay}`);
+    assertNoOverflow(result.overflow);
+    return result;
+  });
+  await page.click("[data-smoke-workflow-pane='work']");
+  await page.waitForTimeout(40);
+  const workDetails = await page.evaluate(() => {
+    const shell = required("[data-smoke-workflow-shell]");
+    const selection = required(".atom-workflow-shell-selection");
+    const work = required(".atom-workflow-shell-work");
+    const cta = required(".atom-workflow-shell-cta .mod-cta");
+    const result = {
+      shellClass: shell.className,
+      selectionDisplay: getComputedStyle(selection).display,
+      workDisplay: getComputedStyle(work).display,
+      ctaDisabled: Boolean(cta.disabled),
+      overflow: overflowMetrics(".atom-template-insert-modal")
+    };
+    if (!shell.classList.contains("is-work")) throw new Error(`Workflow did not switch to work: ${result.shellClass}`);
+    if (result.selectionDisplay !== "none") throw new Error(`Workflow selection pane should be hidden on work: ${result.selectionDisplay}`);
+    if (result.workDisplay === "none") throw new Error("Workflow work pane should be visible");
+    if (result.ctaDisabled) throw new Error("Workflow CTA is disabled");
+    assertNoOverflow(result.overflow);
+    return result;
+  });
+  return { selection: selectionDetails, work: workDetails };
+}
+
+async function appGraphMobileCheck(page) {
+  await page.waitForSelector("[data-smoke-app-search]");
+  await page.fill("[data-smoke-app-search]", "prism");
+  await page.click("[data-smoke-app-node='preset:finance.prism-expense-tags']");
+  await page.waitForTimeout(40);
+  const details = await page.evaluate(() => {
+    const visibleNodes = [...document.querySelectorAll("[data-smoke-app-node]")]
+      .filter((node) => getComputedStyle(node).display !== "none")
+      .map((node) => node.getAttribute("data-smoke-app-node"));
+    const selected = required(".atom-app-graph-node.is-selected");
+    const inspector = required("[data-smoke-app-inspector]");
+    const result = {
+      visibleNodes,
+      selected: selected.getAttribute("data-smoke-app-node"),
+      inspector: inspector.textContent ?? "",
+      overflow: overflowMetrics("[data-smoke-app-graph]")
+    };
+    if (!visibleNodes.includes("preset:finance.prism-expense-tags")) throw new Error(`Filtered app graph does not include prism preset: ${visibleNodes.join(", ")}`);
+    if (result.selected !== "preset:finance.prism-expense-tags") throw new Error(`Unexpected selected node: ${result.selected}`);
+    if (!result.inspector.includes("支出标签排行")) throw new Error(`Inspector did not update: ${result.inspector}`);
+    assertNoOverflow(result.overflow);
+    return result;
+  });
+  return details;
+}
+
+async function settingsMobileCheck(page) {
+  await page.waitForSelector("[data-smoke-settings-tab='contracts']");
+  await page.click("[data-smoke-settings-tab='contracts']");
+  await page.waitForTimeout(40);
+  const details = await page.evaluate(() => {
+    const active = required("[data-smoke-settings-tab].is-active");
+    const health = required("[data-smoke-health]");
+    const contracts = required("[data-smoke-settings-panel='contracts']");
+    const apps = required("[data-smoke-settings-panel='apps']");
+    const result = {
+      active: active.getAttribute("data-smoke-settings-tab"),
+      healthClass: health.className,
+      healthText: health.textContent ?? "",
+      contractsHidden: contracts.hasAttribute("hidden"),
+      appsHidden: apps.hasAttribute("hidden"),
+      overflow: overflowMetrics("[data-smoke-settings]")
+    };
+    if (result.active !== "contracts") throw new Error(`Settings did not activate contracts tab: ${result.active}`);
+    if (!result.healthClass.includes("is-dirty")) throw new Error(`Settings health strip did not update: ${result.healthClass}`);
+    if (result.contractsHidden) throw new Error("Settings contracts panel is hidden");
+    if (!result.appsHidden) throw new Error("Settings apps panel should be hidden");
+    assertNoOverflow(result.overflow);
+    return result;
+  });
+  return details;
+}
+
+async function financeMobileCheck(page) {
+  await page.waitForSelector("[data-smoke-finance-tab='transactions']");
+  await page.click("[data-smoke-finance-tab='transactions']");
+  await page.waitForTimeout(40);
+  const details = await page.evaluate(() => {
+    const active = required("[data-smoke-finance-tab].is-active");
+    const body = required("[data-smoke-finance-body]");
+    const result = {
+      active: active.getAttribute("data-smoke-finance-tab"),
+      body: body.textContent ?? "",
+      overflow: overflowMetrics("[data-smoke-finance]")
+    };
+    if (result.active !== "transactions") throw new Error(`Finance did not switch to transactions: ${result.active}`);
+    if (!result.body.includes("全部交易")) throw new Error(`Finance body did not update: ${result.body}`);
+    assertNoOverflow(result.overflow);
+    return result;
+  });
+  return details;
+}
+
+function required(selector) {
+  const element = document.querySelector(selector);
+  if (!element) throw new Error(`Missing required selector ${selector}`);
+  return element;
+}
+
+function overflowMetrics(selector) {
+  const root = document.querySelector(selector) ?? document.documentElement;
+  return {
+    innerWidth: window.innerWidth,
+    documentScrollWidth: document.documentElement.scrollWidth,
+    bodyScrollWidth: document.body.scrollWidth,
+    rootScrollWidth: root.scrollWidth,
+    rootClientWidth: root.clientWidth
+  };
+}
+
+function assertNoOverflow(metrics) {
+  const documentOverflow = Math.max(metrics.documentScrollWidth, metrics.bodyScrollWidth) - metrics.innerWidth;
+  const rootOverflow = metrics.rootScrollWidth - metrics.rootClientWidth;
+  if (documentOverflow > 2) throw new Error(`Document horizontal overflow ${documentOverflow}px`);
+  if (rootOverflow > 2) throw new Error(`Surface horizontal overflow ${rootOverflow}px`);
+}
+
+async function launchBrowser(options) {
+  const explicit = options.browserChannel ?? process.env.ATOM_SMOKE_BROWSER_CHANNEL;
+  const channels = unique([explicit, "msedge", "chrome"].filter(Boolean));
+  const attempts = [];
+  for (const channel of channels) {
+    try {
+      return {
+        browser: await chromium.launch({ channel, headless: !options.headed }),
+        browserInfo: { launcher: "channel", channel }
+      };
+    } catch (error) {
+      attempts.push(`${channel}: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
+      if (explicit) break;
+    }
+  }
+
+  const executablePaths = await existingExecutablePaths([
+    path.join(process.env.PROGRAMFILES ?? "", "Microsoft", "Edge", "Application", "msedge.exe"),
+    path.join(process.env["PROGRAMFILES(X86)"] ?? "", "Microsoft", "Edge", "Application", "msedge.exe"),
+    path.join(process.env.LOCALAPPDATA ?? "", "Microsoft", "Edge", "Application", "msedge.exe"),
+    path.join(process.env.PROGRAMFILES ?? "", "Google", "Chrome", "Application", "chrome.exe"),
+    path.join(process.env["PROGRAMFILES(X86)"] ?? "", "Google", "Chrome", "Application", "chrome.exe"),
+    path.join(process.env.LOCALAPPDATA ?? "", "Google", "Chrome", "Application", "chrome.exe")
+  ]);
+
+  for (const executablePath of executablePaths) {
+    try {
+      return {
+        browser: await chromium.launch({ executablePath, headless: !options.headed }),
+        browserInfo: { launcher: "executablePath", executablePath }
+      };
+    } catch (error) {
+      attempts.push(`${executablePath}: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
+    }
+  }
+
+  throw new Error(`Unable to launch a Chromium browser for UI smoke. Attempts:\n${attempts.join("\n")}`);
+}
+
+async function existingExecutablePaths(candidates) {
+  const result = [];
+  for (const candidate of unique(candidates.filter(Boolean))) {
+    try {
+      await access(candidate);
+      result.push(candidate);
+    } catch {
+      // Ignore missing browser install paths.
+    }
+  }
+  return result;
+}
+
+function renderMarkdown(report) {
+  const lines = [
+    "# Plugin UI Browser Smoke Report",
+    "",
+    `- Generated: ${report.generatedAt}`,
+    `- Plugin version: ${report.pluginVersion}`,
+    `- Fixture: \`${report.fixture}\``,
+    `- Browser: ${formatBrowser(report.browser)}`,
+    `- Summary: ${report.summary.passed}/${report.summary.total} pass, ${report.summary.failed} fail`,
+    "",
+    "| Status | Check | Surface | Viewport | Evidence |",
+    "|---|---|---|---|---|"
+  ];
+  for (const check of report.checks) {
+    lines.push([
+      check.status,
+      check.label,
+      check.surface,
+      `${check.viewport.width}x${check.viewport.height}`,
+      check.status === "pass" ? evidenceSummary(check.details) : check.error
+    ].join(" | ").replace(/^/, "| ").replace(/$/, " |"));
+  }
+  lines.push("");
+  return `${lines.join("\n")}\n`;
+}
+
+function evidenceSummary(details) {
+  if (details?.after?.source) return `scroll ${details.before.configTop}->${details.after.configTop}; ${inline(details.after.source)}`;
+  if (details?.active) return `active ${details.active}`;
+  if (details?.selected) return `selected ${details.selected}`;
+  if (details?.work?.shellClass) return inline(details.work.shellClass);
+  return "browser assertions passed";
+}
+
+function inline(value) {
+  return String(value).replace(/\s+/g, " ").trim();
+}
+
+function formatBrowser(browser) {
+  if (!browser) return "unknown";
+  if (browser.channel) return `channel:${browser.channel}`;
+  return `executable:${browser.executablePath}`;
+}
+
+function unique(values) {
+  return [...new Set(values)];
+}
+
+function parseArgs(argv) {
+  const result = { headed: false };
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === "--json") result.json = argv[++index];
+    else if (arg === "--md") result.md = argv[++index];
+    else if (arg === "--fixture") result.fixture = argv[++index];
+    else if (arg === "--date") result.date = argv[++index];
+    else if (arg === "--browser-channel") result.browserChannel = argv[++index];
+    else if (arg === "--headed") result.headed = true;
+  }
+  return result;
+}

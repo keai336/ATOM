@@ -327,7 +327,28 @@ export interface CalendarHeatmapDay {
   count: number;
   totalTime: number;
   net: number;
-  items?: Array<{ sourcePath?: string; line?: number; displayText?: string; cleanText?: string; text?: string; amount?: number; time?: number }>;
+  value?: number;
+  items?: CalendarHeatmapItem[];
+}
+
+export interface CalendarHeatmapItem {
+  sourcePath?: string;
+  line?: number;
+  displayText?: string;
+  cleanText?: string;
+  text?: string;
+  amount?: number;
+  time?: number;
+  seriesValue?: number;
+}
+
+export interface CalendarHeatmapSingleSeriesSpec {
+  label: string;
+  value: (day: CalendarHeatmapDay) => number;
+  valueLabel: (value: number) => string;
+  cellValueLabel?: (value: number) => string;
+  itemValue?: (item: CalendarHeatmapItem) => number;
+  tone?: "diverging" | "intensity";
 }
 
 export interface CalendarHeatmapSpec extends ChartSpec {
@@ -336,9 +357,11 @@ export interface CalendarHeatmapSpec extends ChartSpec {
   initialScope?: "month" | "week" | "year";
   initialGrain?: "day" | "week" | "month";
   initialMode?: "all" | "net" | "time";
+  singleSeries?: CalendarHeatmapSingleSeriesSpec;
   emptyTitle?: string;
   emptyDetail?: string;
   sourceForDay?: (day: CalendarHeatmapDay, series: "net" | "time") => { sourcePath?: string; line?: number } | undefined;
+  onDaySelect?: (day: CalendarHeatmapDay) => void;
   onViewChange?: (view: CalendarHeatmapViewState) => void;
 }
 
@@ -1218,7 +1241,7 @@ export class LifeOSUICore {
       normalizeUICoreCalendarState(state);
       controls.empty();
       stage.empty();
-      renderUICoreCalendarControls(controls, state, render);
+      renderUICoreCalendarControls(controls, state, render, !spec.singleSeries);
       renderUICoreCalendarNavigator(controls, state, render);
       const period = uicoreCalendarPeriod(state);
       const visibleDays = days.filter((day) => isUICoreDayInPeriod(day.day, period));
@@ -1227,9 +1250,14 @@ export class LifeOSUICore {
         spec.onViewChange?.({ ...state, period, visibleDays: [] });
         return;
       }
-      renderUICoreCalendarStats(stage, visibleDays, period);
-      if (state.mode === "all" || state.mode === "net") renderUICoreCalendarSection(stage, spec, "净值热力图", "net", state, visibleDays);
-      if (state.mode === "all" || state.mode === "time") renderUICoreCalendarSection(stage, spec, "专注热力图", "time", state, visibleDays);
+      if (spec.singleSeries) {
+        renderUICoreCalendarSingleSeriesStats(stage, visibleDays, period, spec.singleSeries);
+        renderUICoreCalendarSection(stage, spec, `${spec.singleSeries.label}热力图`, spec.singleSeries, state, visibleDays);
+      } else {
+        renderUICoreCalendarStats(stage, visibleDays, period);
+        if (state.mode === "all" || state.mode === "net") renderUICoreCalendarSection(stage, spec, "净值热力图", "net", state, visibleDays);
+        if (state.mode === "all" || state.mode === "time") renderUICoreCalendarSection(stage, spec, "专注热力图", "time", state, visibleDays);
+      }
       spec.onViewChange?.({ ...state, period, visibleDays });
     };
     render();
@@ -1506,6 +1534,7 @@ type UICoreCalendarScope = "month" | "week" | "year";
 type UICoreCalendarGrain = "day" | "week" | "month";
 type UICoreCalendarMode = "all" | "net" | "time";
 type UICoreCalendarSeries = "net" | "time";
+type UICoreCalendarDisplaySeries = UICoreCalendarSeries | CalendarHeatmapSingleSeriesSpec;
 
 interface UICoreCalendarState {
   scope: UICoreCalendarScope;
@@ -1519,10 +1548,9 @@ interface UICoreCalendarPeriod {
   end: Date;
 }
 
-function renderUICoreCalendarControls(container: HTMLElement, state: UICoreCalendarState, render: () => void): void {
+function renderUICoreCalendarControls(container: HTMLElement, state: UICoreCalendarState, render: () => void, showMode = true): void {
   const scopeHost = container.createDiv();
   const grainHost = container.createDiv();
-  const modeHost = container.createDiv();
   ViewKit.renderSegmentedControl(scopeHost, {
     value: state.scope,
     ariaLabel: "日历热力范围",
@@ -1545,6 +1573,8 @@ function renderUICoreCalendarControls(container: HTMLElement, state: UICoreCalen
       render();
     }
   });
+  if (!showMode) return;
+  const modeHost = container.createDiv();
   ViewKit.renderSegmentedControl(modeHost, {
     value: state.mode,
     ariaLabel: "日历热力模式",
@@ -1581,11 +1611,24 @@ function renderUICoreCalendarStats(container: HTMLElement, days: CalendarHeatmap
   stats.createDiv({ text: `专注 ${formatUICoreCalendarValue(days.reduce((total, day) => total + day.totalTime, 0), "time")}` });
 }
 
+function renderUICoreCalendarSingleSeriesStats(
+  container: HTMLElement,
+  days: CalendarHeatmapDay[],
+  period: UICoreCalendarPeriod,
+  series: CalendarHeatmapSingleSeriesSpec
+): void {
+  const stats = container.createDiv({ cls: "atom-calendar-stats" });
+  const total = days.reduce((sum, day) => sum + uicoreCalendarSeriesValue(day, series), 0);
+  stats.createDiv({ text: `${formatDateKey(period.start)} 至 ${formatDateKey(period.end)}` });
+  stats.createDiv({ text: `${days.length} 天有记录` });
+  stats.createDiv({ text: `${series.label} ${series.valueLabel(total)}` });
+}
+
 function renderUICoreCalendarSection(
   container: HTMLElement,
   spec: CalendarHeatmapSpec,
   title: string,
-  series: UICoreCalendarSeries,
+  series: UICoreCalendarDisplaySeries,
   state: UICoreCalendarState,
   days: CalendarHeatmapDay[]
 ): void {
@@ -1607,7 +1650,7 @@ function renderUICoreCalendarMonthGrid(
   container: HTMLElement,
   spec: CalendarHeatmapSpec,
   days: CalendarHeatmapDay[],
-  series: UICoreCalendarSeries,
+  series: UICoreCalendarDisplaySeries,
   cursor: Date
 ): void {
   const dayMap = new Map(days.map((day) => [day.day, day]));
@@ -1628,7 +1671,7 @@ function renderUICoreCalendarWeekGrid(
   container: HTMLElement,
   spec: CalendarHeatmapSpec,
   days: CalendarHeatmapDay[],
-  series: UICoreCalendarSeries,
+  series: UICoreCalendarDisplaySeries,
   cursor: Date
 ): void {
   const dayMap = new Map(days.map((day) => [day.day, day]));
@@ -1647,7 +1690,7 @@ function renderUICoreCalendarYearGrid(
   container: HTMLElement,
   spec: CalendarHeatmapSpec,
   days: CalendarHeatmapDay[],
-  series: UICoreCalendarSeries,
+  series: UICoreCalendarDisplaySeries,
   year: number
 ): void {
   const dayMap = new Map(days.map((day) => [day.day, day]));
@@ -1672,11 +1715,11 @@ function renderUICoreCalendarYearGrid(
   }
 }
 
-function renderUICoreCalendarBars(container: HTMLElement, days: CalendarHeatmapDay[], series: UICoreCalendarSeries, state: UICoreCalendarState): void {
+function renderUICoreCalendarBars(container: HTMLElement, days: CalendarHeatmapDay[], series: UICoreCalendarDisplaySeries, state: UICoreCalendarState): void {
   const grain = effectiveUICoreCalendarGrain(state);
   const rows = aggregateUICoreCalendarDays(days, grain, series);
   const maxAbs = Math.max(1, ...rows.map((row) => Math.abs(row.value)));
-  const chart = container.createDiv({ cls: `atom-calendar-bars is-${series}` });
+  const chart = container.createDiv({ cls: `atom-calendar-bars is-${typeof series === "string" ? series : "single-series"}` });
   for (const row of rows) {
     const column = chart.createDiv({ cls: "atom-calendar-bar-column" });
     const track = column.createDiv({ cls: "atom-calendar-bar-track" });
@@ -1693,30 +1736,51 @@ function renderUICoreCalendarDayCell(
   spec: CalendarHeatmapSpec,
   dayKey: string,
   bucket: CalendarHeatmapDay | undefined,
-  series: UICoreCalendarSeries,
+  series: UICoreCalendarDisplaySeries,
   maxAbs: number,
   label: string,
   cellClass = "atom-calendar-cell"
 ): void {
   const value = bucket ? uicoreCalendarSeriesValue(bucket, series) : 0;
-  const source = bucket ? spec.sourceForDay?.(bucket, series) ?? defaultUICoreCalendarSource(bucket, series) : undefined;
+  const source = bucket
+    ? (typeof series === "string" ? spec.sourceForDay?.(bucket, series) : undefined) ?? defaultUICoreCalendarSource(bucket, series)
+    : undefined;
   LifeOSUICore.renderHeatmapCell(container, {
     label: label.includes("\n") ? label.split("\n") : [label],
     value,
-    valueLabel: bucket && value !== 0 ? formatUICoreCalendarValue(value, series) : undefined,
+    valueLabel: bucket && value !== 0 ? formatUICoreCalendarCellValue(value, series) : undefined,
     background: uicoreCalendarHeatColor(series, value, maxAbs),
     title: bucket ? uicoreCalendarTooltip(bucket, series) : `${dayKey}: 无记录`,
     className: cellClass,
     labelClassName: "atom-uicore-heatmap-cell-label atom-calendar-cell-label",
     valueClassName: "atom-uicore-heatmap-cell-value atom-calendar-cell-value",
     hasData: Boolean(bucket && value !== 0),
-    onClick: bucket && value !== 0 && source?.sourcePath ? () => {
-      void spec.app.workspace.openLinkText(source.sourcePath!, source.sourcePath!, false, { eState: { line: source.line } });
+    onClick: bucket && value !== 0 && (spec.onDaySelect || source?.sourcePath) ? () => {
+      if (spec.onDaySelect) {
+        spec.onDaySelect(bucket);
+        return;
+      }
+      void spec.app.workspace.openLinkText(source!.sourcePath!, source!.sourcePath!, false, { eState: { line: source!.line } });
     } : undefined
   });
 }
 
-function renderUICoreCalendarLegend(container: HTMLElement, days: CalendarHeatmapDay[], series: UICoreCalendarSeries): void {
+function renderUICoreCalendarLegend(container: HTMLElement, days: CalendarHeatmapDay[], series: UICoreCalendarDisplaySeries): void {
+  if (typeof series !== "string") {
+    if (series.tone === "diverging") {
+      const maxPositive = Math.max(0, ...days.map((day) => uicoreCalendarSeriesValue(day, series)));
+      const maxNegative = Math.max(0, ...days.map((day) => Math.abs(Math.min(0, uicoreCalendarSeriesValue(day, series)))));
+      LifeOSUICore.renderGradientLegend(container, [
+        { label: `${series.label} -`, maxValue: series.valueLabel(-maxNegative), gradientClassName: "atom-calendar-gradient-expense atom-uicore-gradient-expense", className: "atom-calendar-legend-item" },
+        { label: `${series.label} +`, maxValue: series.valueLabel(maxPositive), gradientClassName: "atom-calendar-gradient-income atom-uicore-gradient-income", className: "atom-calendar-legend-item" }
+      ], "atom-calendar-legend");
+      return;
+    }
+    LifeOSUICore.renderGradientLegend(container, [
+      { label: series.label, maxValue: series.valueLabel(Math.max(0, ...days.map((day) => uicoreCalendarSeriesValue(day, series)))), gradientClassName: "atom-calendar-gradient-time atom-uicore-gradient-time", className: "atom-calendar-legend-item" }
+    ], "atom-calendar-legend");
+    return;
+  }
   if (series === "net") {
     const maxIncome = Math.max(0, ...days.map((day) => day.net));
     const maxExpense = Math.max(0, ...days.map((day) => Math.abs(Math.min(0, day.net))));
@@ -1788,36 +1852,46 @@ function isUICoreDayInPeriod(day: string, period: UICoreCalendarPeriod): boolean
   return Boolean(date && date >= period.start && date <= period.end);
 }
 
-function uicoreCalendarSeriesValue(day: CalendarHeatmapDay, series: UICoreCalendarSeries): number {
-  return series === "time" ? day.totalTime : day.net;
+function uicoreCalendarSeriesValue(day: CalendarHeatmapDay, series: UICoreCalendarDisplaySeries): number {
+  const value = typeof series === "string" ? (series === "time" ? day.totalTime : day.net) : series.value(day);
+  return Number.isFinite(value) ? value : 0;
 }
 
-function maxUICoreCalendarAbs(days: CalendarHeatmapDay[], series: UICoreCalendarSeries): number {
+function maxUICoreCalendarAbs(days: CalendarHeatmapDay[], series: UICoreCalendarDisplaySeries): number {
   return Math.max(1, ...days.map((day) => Math.abs(uicoreCalendarSeriesValue(day, series))));
 }
 
-function uicoreCalendarHeatColor(series: UICoreCalendarSeries, value: number, maxAbs: number): string {
+function uicoreCalendarHeatColor(series: UICoreCalendarDisplaySeries, value: number, maxAbs: number): string {
   if (!value) return "var(--background-secondary)";
   const pct = Math.max(12, Math.min(70, 12 + Math.abs(value) / Math.max(1, maxAbs) * 58));
-  const color = series === "time" ? "var(--color-blue)" : value > 0 ? "var(--color-green)" : "var(--color-red)";
+  const color = typeof series === "string"
+    ? series === "time" ? "var(--color-blue)" : value > 0 ? "var(--color-green)" : "var(--color-red)"
+    : series.tone === "diverging" ? value > 0 ? "var(--color-green)" : "var(--color-red)" : "var(--color-blue)";
   return `color-mix(in srgb, ${color} ${pct.toFixed(1)}%, var(--background-secondary))`;
 }
 
-function formatUICoreCalendarValue(value: number, series: UICoreCalendarSeries): string {
-  return series === "time" ? formatSignedNumberLike(value) : formatMoneyLike(value);
+function formatUICoreCalendarValue(value: number, series: UICoreCalendarDisplaySeries): string {
+  return typeof series === "string"
+    ? series === "time" ? formatSignedNumberLike(value) : formatMoneyLike(value)
+    : series.valueLabel(value);
 }
 
-function uicoreCalendarTooltip(bucket: CalendarHeatmapDay, series: UICoreCalendarSeries): string {
+function formatUICoreCalendarCellValue(value: number, series: UICoreCalendarDisplaySeries): string {
+  return typeof series === "string" ? formatUICoreCalendarValue(value, series) : series.cellValueLabel?.(value) ?? series.valueLabel(value);
+}
+
+function uicoreCalendarTooltip(bucket: CalendarHeatmapDay, series: UICoreCalendarDisplaySeries): string {
   const value = uicoreCalendarSeriesValue(bucket, series);
   const samples = (bucket.items ?? [])
-    .filter((item) => Math.abs(series === "time" ? Number(item.time ?? 0) : Number(item.amount ?? 0)) > 0)
+    .filter((item) => Math.abs(uicoreCalendarItemValue(item, series)) > 0)
     .slice(0, 3)
     .map((item) => item.displayText || item.cleanText || item.text)
     .filter(Boolean);
-  return [`${bucket.day}: ${formatUICoreCalendarValue(value, series)}`, `${bucket.count} 条记录`, ...samples.map((sample) => `- ${sample}`)].join("\n");
+  const label = typeof series === "string" ? "" : `${series.label} `;
+  return [`${bucket.day}: ${label}${formatUICoreCalendarValue(value, series)}`, `${bucket.count} 条记录`, ...samples.map((sample) => `- ${sample}`)].join("\n");
 }
 
-function aggregateUICoreCalendarDays(days: CalendarHeatmapDay[], grain: UICoreCalendarGrain, series: UICoreCalendarSeries): Array<{ key: string; label: string; value: number }> {
+function aggregateUICoreCalendarDays(days: CalendarHeatmapDay[], grain: UICoreCalendarGrain, series: UICoreCalendarDisplaySeries): Array<{ key: string; label: string; value: number }> {
   const rows = new Map<string, { label: string; value: number }>();
   for (const day of days) {
     const date = parseDayKey(day.day);
@@ -1831,8 +1905,15 @@ function aggregateUICoreCalendarDays(days: CalendarHeatmapDay[], grain: UICoreCa
   return [...rows.entries()].map(([key, row]) => ({ key, ...row })).sort((left, right) => left.key.localeCompare(right.key));
 }
 
-function defaultUICoreCalendarSource(day: CalendarHeatmapDay, series: UICoreCalendarSeries): { sourcePath?: string; line?: number } | undefined {
-  return (day.items ?? []).find((item) => Math.abs(series === "time" ? Number(item.time ?? 0) : Number(item.amount ?? 0)) > 0) ?? day.items?.[0];
+function defaultUICoreCalendarSource(day: CalendarHeatmapDay, series: UICoreCalendarDisplaySeries): { sourcePath?: string; line?: number } | undefined {
+  return (day.items ?? []).find((item) => Math.abs(uicoreCalendarItemValue(item, series)) > 0) ?? day.items?.[0];
+}
+
+function uicoreCalendarItemValue(item: CalendarHeatmapItem, series: UICoreCalendarDisplaySeries): number {
+  const value = typeof series === "string"
+    ? series === "time" ? Number(item.time ?? 0) : Number(item.amount ?? 0)
+    : series.itemValue ? series.itemValue(item) : Number(item.seriesValue ?? 1);
+  return Number.isFinite(value) ? value : 0;
 }
 
 function addDays(date: Date, days: number): Date {

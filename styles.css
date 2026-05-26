@@ -1931,7 +1931,24 @@
   font-size: 0.84em;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .atom-calendar-month-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .atom-calendar-cell {
+    padding: 4px;
+  }
+
+  .atom-calendar-cell-value {
+    font-size: 0.72em;
+  }
 }
 
 .atom-calendar-year-wrap {

@@ -144,6 +144,10 @@
       display: flex;
     }
 
+    body.surface-heatmap .fixture-heatmap {
+      display: flex;
+    }
+
     body.surface-builder .fixture-builder {
       display: block;
     }
@@ -196,6 +200,57 @@
           <div class="atom-uicore-bounded-list">
             <div class="atom-transaction-row"><div class="atom-transaction-main"><div class="atom-transaction-text">季度预算复核会议</div><div class="atom-transaction-meta"><span class="atom-transaction-date">2026-05-26</span><span class="atom-transaction-tag">#会议</span><span class="atom-transaction-tag">现金流改造</span></div></div></div>
             <div class="atom-transaction-row"><div class="atom-transaction-main"><div class="atom-transaction-text">更新收入预测模型</div><div class="atom-transaction-meta"><span class="atom-transaction-date">2026-05-25</span><span class="atom-transaction-tag">#复盘</span><span class="atom-transaction-tag">现金流改造</span></div></div></div>
+          </div>
+        </article>
+      </section>
+    </section>
+
+    <section class="fixture-surface fixture-heatmap fixture-view atom-prism-view" aria-label="Prism heatmap">
+      <div class="fixture-source">账单原子 / 月度筛选 / 单指标热力</div>
+      <div class="atom-prism-toolbar">
+        <button class="atom-prism-edit-button" type="button">编辑</button>
+      </div>
+      <article class="atom-module">
+        <header class="atom-module-header">
+          <h2 class="atom-module-title">五月支出分布</h2>
+          <div class="atom-module-meta">24 条 · 按 day 聚合 · 金额</div>
+        </header>
+        <div class="atom-calendar-controls">
+          <div><div class="atom-segmented"><button class="atom-segment is-active"><span>月</span></button><button class="atom-segment"><span>周</span></button><button class="atom-segment"><span>年</span></button></div></div>
+          <div><div class="atom-segmented"><button class="atom-segment is-active"><span>日</span></button><button class="atom-segment"><span>周</span></button></div></div>
+          <div class="atom-calendar-nav"><button>上一</button><div class="atom-calendar-nav-label">2026年5月</div><button>下一</button></div>
+        </div>
+        <div class="atom-calendar-stage">
+          <div class="atom-calendar-stats"><div>2026-05-01 至 2026-05-31</div><div>12 天有记录</div><div>金额 -¥2,086.00</div></div>
+          <article class="atom-module">
+            <header class="atom-module-header"><h2 class="atom-module-title">金额热力图</h2><div class="atom-module-meta">12 条 · 月 · 日粒度 · 合计 -¥2,086.00</div></header>
+            <div class="atom-calendar-month-grid">
+              <div class="atom-calendar-dow">一</div><div class="atom-calendar-dow">二</div><div class="atom-calendar-dow">三</div><div class="atom-calendar-dow">四</div><div class="atom-calendar-dow">五</div><div class="atom-calendar-dow">六</div><div class="atom-calendar-dow">日</div>
+              <div class="atom-calendar-cell is-empty"></div><div class="atom-calendar-cell is-empty"></div><div class="atom-calendar-cell is-empty"></div><div class="atom-calendar-cell is-empty"></div>
+              <div class="atom-calendar-cell has-data" style="background: color-mix(in srgb, var(--color-red) 22%, var(--background-secondary));"><div class="atom-calendar-cell-label">1</div><div class="atom-calendar-cell-value">-4.16</div></div>
+              <div class="atom-calendar-cell"><div class="atom-calendar-cell-label">2</div></div><div class="atom-calendar-cell"><div class="atom-calendar-cell-label">3</div></div>
+              <div class="atom-calendar-cell has-data" style="background: color-mix(in srgb, var(--color-red) 37%, var(--background-secondary));"><div class="atom-calendar-cell-label">4</div><div class="atom-calendar-cell-value">-128</div></div>
+              <div class="atom-calendar-cell"><div class="atom-calendar-cell-label">5</div></div>
+              <div class="atom-calendar-cell has-data" style="background: color-mix(in srgb, var(--color-red) 55%, var(--background-secondary));"><div class="atom-calendar-cell-label">6</div><div class="atom-calendar-cell-value">-236</div></div>
+              <div class="atom-calendar-cell"><div class="atom-calendar-cell-label">7</div></div><div class="atom-calendar-cell"><div class="atom-calendar-cell-label">8</div></div>
+              <div class="atom-calendar-cell has-data" style="background: color-mix(in srgb, var(--color-red) 28%, var(--background-secondary));"><div class="atom-calendar-cell-label">9</div><div class="atom-calendar-cell-value">-92</div></div>
+              <div class="atom-calendar-cell"><div class="atom-calendar-cell-label">10</div></div>
+              <div class="atom-calendar-cell has-data" style="background: color-mix(in srgb, var(--color-red) 70%, var(--background-secondary));"><div class="atom-calendar-cell-label">11</div><div class="atom-calendar-cell-value">-420</div></div>
+              <div class="atom-calendar-cell has-data" style="background: color-mix(in srgb, var(--color-red) 31%, var(--background-secondary));"><div class="atom-calendar-cell-label">12</div><div class="atom-calendar-cell-value">-105</div></div>
+              <div class="atom-calendar-cell"><div class="atom-calendar-cell-label">13</div></div><div class="atom-calendar-cell"><div class="atom-calendar-cell-label">14</div></div>
+              <div class="atom-calendar-cell has-data" style="background: color-mix(in srgb, var(--color-red) 45%, var(--background-secondary));"><div class="atom-calendar-cell-label">15</div><div class="atom-calendar-cell-value">-184</div></div>
+              <div class="atom-calendar-cell"><div class="atom-calendar-cell-label">16</div></div><div class="atom-calendar-cell"><div class="atom-calendar-cell-label">17</div></div>
+            </div>
+            <div class="atom-calendar-legend atom-uicore-gradient-legend"><div class="atom-uicore-gradient-legend-item atom-calendar-legend-item"><div>0</div><div class="atom-uicore-gradient-legend-bar atom-calendar-gradient-expense atom-uicore-gradient-expense"></div><div>金额 - -¥420.00</div></div></div>
+          </article>
+        </div>
+      </article>
+      <section class="atom-prism-drilldown atom-prism-period-evidence">
+        <article class="atom-module atom-prism-drilldown-host">
+          <header class="atom-module-header"><h2 class="atom-module-title">2026-05 来源</h2><div class="atom-module-meta">24 条</div></header>
+          <div class="atom-uicore-bounded-list">
+            <div class="atom-transaction-row is-expense"><div class="atom-transaction-main"><div class="atom-transaction-text">通勤与早餐</div><div class="atom-transaction-meta"><span class="atom-transaction-date">2026-05-11</span><span class="atom-transaction-tag">#餐饮</span></div></div><div class="atom-transaction-amount">-¥36.00</div></div>
+            <div class="atom-transaction-row is-expense"><div class="atom-transaction-main"><div class="atom-transaction-text">周末采购</div><div class="atom-transaction-meta"><span class="atom-transaction-date">2026-05-06</span><span class="atom-transaction-tag">#日用</span></div></div><div class="atom-transaction-amount">-¥236.00</div></div>
           </div>
         </article>
       </section>
@@ -257,7 +312,8 @@ visual: rank</pre></details>
     </section>
   </main>
   <script>
-    document.body.classList.add(new URLSearchParams(location.search).get("surface") === "builder" ? "surface-builder" : "surface-view");
+    const surface = new URLSearchParams(location.search).get("surface");
+    document.body.classList.add(surface === "builder" ? "surface-builder" : surface === "heatmap" ? "surface-heatmap" : "surface-view");
   </script>
 </body>
 </html>

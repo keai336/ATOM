@@ -150,7 +150,9 @@ Prism Core must not decide business meanings such as transfer exclusion, wallet 
 
 Apps publish stable entry points through versioned `PrismPresetV1` metadata in `AppPackageManifest.prismPresets`. A preset owns business defaults and serializes to the same generic `atom-view type: prism` block; a matching app action should expose it in the ordinary insertion flow and load it into the Builder before insertion when the user needs to inspect or adjust conditions. The Extension API exposes `appPackages.presets(appId?)` and `appPackages.findPreset(id)`, and external manifests may declare `prismPresets` with `schema: "prism-preset@1"`. User-owned saved presets use `user-prism-preset@1` in plugin settings; they copy a `PrismSpecV1` and must not mutate the app-owned manifest.
 
-The current event best-practice baseline is `atom@1.3.0-beta.3` with `PARSER_VERSION = 1.0.2`. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
+`LifeOSUICore.renderCalendarHeatmap()` keeps its existing dual net/focus behavior for application dashboards, and accepts an optional `singleSeries` declaration for generic callers such as Prism. A single-series caller may provide `cellValueLabel` for constrained heatmap cells while preserving the full `valueLabel` in stats, legends, and tooltips. Prism uses these declarations to render exactly the selected measure and connects `onViewChange` / `onDaySelect` to period-scoped source evidence; it does not embed finance or activity semantics into Core.
+
+The current event best-practice baseline is `atom@1.3.0-beta.5` with `PARSER_VERSION = 1.0.2`. Event semantics, parser boundaries, link-only fallback behavior, and object app consumption rules are documented in [事件契约](./apps/events/contract.md). When changing parser behavior, update that document and rerun the validation examples in [事件文档验证记录](./apps/events/validation.md).
 
 ## App Package Organization
 

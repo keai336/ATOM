@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0-beta.5
+
+### Prism Single-Series Heatmap and Period Evidence
+
+- Added an optional single-series calendar heatmap surface in UICore so Prism displays only its selected measure rather than fixed net/focus controls and summaries.
+- Routed Prism heatmaps through the generic single-series surface for count, amount, time, and custom numeric measures with matching value formatting and intensity/diverging color semantics.
+- Made `evidence: panel` on Prism heatmaps follow the visible month/week/year period and switch to a selected day when the user selects a populated heatmap cell.
+- Added compact heatmap cell value formatting and narrow-screen grid constraints so monetary day cells remain readable on phones while totals and legends keep full formatted values.
+- Delivered the planned beta.4 dynamic-heatmap scope and beta.5 linked-evidence scope together; no separate beta.4 artifact was published.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom ids, index schema, app-owned semantics, and the separate `v1.0.0` final line are unchanged.
+
 ## 1.3.0-beta.3
 
 ### Workflow Shell and Prism Query UX

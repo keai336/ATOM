@@ -1,6 +1,6 @@
 # atom User Guide
 
-This guide describes the atom runtime as implemented in the `1.3.0-beta.3` line.
+This guide describes the atom runtime as implemented in the `1.3.0-beta.5` line.
 
 ## Quick Start
 
@@ -247,7 +247,7 @@ title: 当前页面活动
 ```
 ````
 
-Supported V1 visuals are `list`, `timeline`, `heatmap`, `rank`, `doughnut`, and `line`. `conditionLogic: or` can combine simple `filter.N` rows as an OR group, while omitted logic keeps the legacy AND behavior. `sortBy`, `sortOrder`, and `sortAbs` control rank/list ordering. `evidence` accepts `none`, `selected`, or `panel`; heatmaps and trends default to no appended source panel, rank defaults to inline selected evidence, and list/timeline views default to a source panel. V1 link scope is direct only; it does not traverse relationship graphs.
+Supported V1 visuals are `list`, `timeline`, `heatmap`, `rank`, `doughnut`, and `line`. `conditionLogic: or` can combine simple `filter.N` rows as an OR group, while omitted logic keeps the legacy AND behavior. `sortBy`, `sortOrder`, and `sortAbs` control rank/list ordering. `evidence` accepts `none`, `selected`, or `panel`; heatmaps and trends default to no appended source panel, rank defaults to inline selected evidence, and list/timeline views default to a source panel. A Prism heatmap displays only its configured measure, for example count, amount, time, or another selected numeric field. Money day cells use compact values on narrow screens while the total, legend, and source rows keep complete formatted amounts. When a heatmap uses `evidence: panel`, its source list follows the visible month/week/year range and a selected day. V1 link scope is direct only; it does not traverse relationship graphs.
 
 Use `atom: insert prism view (插入棱镜视图)` or choose `视图快捷指令 -> 棱镜观察视图` from the insertion flow to open the builder. The builder exposes tag and direct-link candidates with current hit counts, previews the result, and inserts a deterministic block. Its condition bar shows the active atom type, link scope, selected tags/links, field filters such as `amount < 0`, AND/OR condition logic, sort choice, and evidence mode; selected candidates remain highlighted. Sum and average views choose from numeric fields observed in the current scope instead of requiring users to guess field names. A rendered Prism view provides `编辑` to reload its specification and update the original block while its Markdown source is the active editor.
 

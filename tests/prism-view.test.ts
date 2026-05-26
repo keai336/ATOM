@@ -55,7 +55,16 @@ describe("Prism view renderer", () => {
 
     assert.ok(container.findByClass("atom-calendar-stage"));
     assert.match(container.textContent, /当前项目活动/);
+    assert.match(container.textContent, /条数热力图/);
+    assert.doesNotMatch(container.textContent, /净值|专注|全部/);
+    assert.match(container.textContent, /2026-05 来源/);
     assert.match(container.textContent, /方案复盘/);
+    assert.doesNotMatch(container.textContent, /旧方案/);
+
+    findButton(container, "上一")?.click();
+    assert.match(container.textContent, /2026-04 来源/);
+    assert.match(container.textContent, /旧方案/);
+    assert.doesNotMatch(container.textContent, /方案复盘/);
   });
 
   it("does not append a heatmap source panel unless evidence is requested", async () => {
@@ -75,8 +84,55 @@ describe("Prism view renderer", () => {
     });
 
     assert.ok(container.findByClass("atom-calendar-stage"));
+    assert.match(container.textContent, /条数热力图/);
+    assert.doesNotMatch(container.textContent, /净值|专注|全部/);
     assert.equal(container.findByClass("atom-prism-drilldown-host"), null);
     assert.doesNotMatch(container.textContent, /方案复盘/);
+  });
+
+  it("renders the selected money measure as the only heatmap series", async () => {
+    const store = await storeWithFacts();
+    const registry = new ViewRegistry();
+    registerPrismView(registry);
+    const container = new FakeElement();
+
+    await registry.render("prism", container as never, context(store), {
+      source: "atoms",
+      atomType: "bill",
+      excludeTags: "转账",
+      groupBy: "day",
+      measure: "sum",
+      valueField: "amount",
+      visual: "heatmap",
+      title: "支出日期分布"
+    });
+
+    assert.match(container.textContent, /金额热力图/);
+    assert.match(container.textContent, /-¥28\.50/);
+    assert.doesNotMatch(container.textContent, /净值|专注|全部/);
+    assert.match(findCell(container, "25")?.textContent ?? "", /-28\.5/);
+  });
+
+  it("switches panel evidence to the selected heatmap day", async () => {
+    const store = await storeWithFacts();
+    const registry = new ViewRegistry();
+    registerPrismView(registry);
+    const container = new FakeElement();
+
+    await registry.render("prism", container as never, context(store), {
+      source: "atoms",
+      atomType: "event",
+      scope: "linked-to-current",
+      groupBy: "day",
+      measure: "count",
+      visual: "heatmap",
+      evidence: "panel",
+      title: "当前项目活动"
+    });
+
+    findCell(container, "26")?.click();
+    assert.match(container.textContent, /2026-05-26 来源/);
+    assert.match(container.textContent, /方案复盘/);
   });
 
   it("round-trips a rendered prism block into the edit callback", async () => {
@@ -108,13 +164,27 @@ describe("Prism view renderer", () => {
 async function storeWithFacts(): Promise<MemoryIndexStore> {
   const store = new MemoryIndexStore();
   await store.open();
-  store.atoms.set("coffee", atom("coffee", "bill", "咖啡", -28, "2026-05-25", "Daily/2026-05-25.md"));
+  store.atoms.set("coffee", atom("coffee", "bill", "咖啡", -28.5, "2026-05-25", "Daily/2026-05-25.md"));
   store.atoms.set("transfer", atom("transfer", "bill", "转账支出", -100, "2026-05-25", "Daily/2026-05-25.md"));
   store.atoms.set("review", atom("review", "event", "方案复盘", 0, "2026-05-26", "Daily/2026-05-26.md"));
+  store.atoms.set("old-review", atom("old-review", "event", "旧方案", 0, "2026-04-14", "Daily/2026-04-14.md"));
   store.atomTags.set("coffee-tag", tag("coffee-tag", "coffee", "餐饮"));
   store.atomTags.set("transfer-tag", tag("transfer-tag", "transfer", "转账"));
   store.atomLinks.set("review-link", link("review-link", "review", "Projects/Alpha.md", "Alpha", "object"));
+  store.atomLinks.set("old-review-link", link("old-review-link", "old-review", "Projects/Alpha.md", "Alpha", "object"));
   return store;
+}
+
+function findButton(root: FakeElement, label: string): FakeElement | undefined {
+  return descendants(root).find((item) => item.tagName === "button" && item.textContent === label);
+}
+
+function findCell(root: FakeElement, label: string): FakeElement | undefined {
+  return descendants(root).find((item) => item.classes.has("atom-calendar-cell") && item.textContent.startsWith(label));
+}
+
+function descendants(root: FakeElement): FakeElement[] {
+  return [root, ...root.children.flatMap((child) => descendants(child))];
 }
 
 function context(store: MemoryIndexStore, editPrism?: (params: Record<string, string>) => void) {

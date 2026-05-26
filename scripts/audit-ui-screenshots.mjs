@@ -127,6 +127,16 @@ const pluginOnlyViews = [
   },
   {
     priority: "P0",
+    id: "prism-heatmap",
+    label: "Prism Heatmap",
+    file: "prism-heatmap.jpg",
+    requiresTablet: true,
+    requiresMobile: true,
+    allowVerticalScrollbar: true,
+    purpose: "Single-series heatmap with visible-period source evidence."
+  },
+  {
+    priority: "P0",
     id: "prism-builder",
     label: "Prism Builder",
     file: "prism-builder.jpg",

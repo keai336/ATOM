@@ -120,5 +120,6 @@ title: 关联页面活动排行
 - App-owned Prism presets 与 beta readiness 在 `1.3.0-beta.1` 交付。
 - Builder 条件透明化、字段候选和用户自定义预设在 `1.3.0-beta.2` 交付。
 - Workflow Shell 起步、条件逻辑、排序、来源显隐和防回顶交互在 `1.3.0-beta.3` 交付。
+- 单指标 heatmap 与跟随 period/day 的来源面板在 `1.3.0-beta.5` 交付；原计划 `beta.4` 的动态热力图范围随本切片一并发布，未单独产出 artifact。
 - Parser 输出、atom identity 与 index schema 不改变时，`PARSER_VERSION` 保持 `1.0.2`。
 - `v1.0.0` final 不属于此能力线。

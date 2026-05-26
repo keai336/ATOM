@@ -3,7 +3,7 @@ import { executePrism } from "../../prism/prism-executor";
 import { parsePrismParams } from "../../prism/prism-serializer";
 import type { PrismAggregateBucketV1, PrismEvidenceModeV1, PrismExecutionResultV1, PrismFacetedAtomV1, PrismSpecV1 } from "../../prism/prism-spec";
 import { formatMoney, formatSignedNumber } from "../view-kit";
-import { LifeOSUICore, type CalendarHeatmapDay } from "../uicore";
+import { LifeOSUICore, type CalendarHeatmapDay, type CalendarHeatmapViewState } from "../uicore";
 import type { ViewContext, ViewRegistry } from "../view-registry";
 
 export function registerPrismView(registry: ViewRegistry): void {
@@ -45,8 +45,8 @@ export function renderPrismResult(container: HTMLElement, app: App, result: Pris
       renderTimeline(container, app, result.records, spec);
       return;
     case "heatmap":
-      renderHeatmap(container, app, result, spec);
-      break;
+      renderHeatmap(container, app, result, spec, evidence);
+      return;
     case "rank":
       renderRank(container, app, result, spec, evidence);
       break;
@@ -138,17 +138,51 @@ function renderDoughnut(container: HTMLElement, app: App, result: PrismExecution
   void app;
 }
 
-function renderHeatmap(container: HTMLElement, app: App, result: PrismExecutionResultV1, spec: PrismSpecV1): void {
+function renderHeatmap(container: HTMLElement, app: App, result: PrismExecutionResultV1, spec: PrismSpecV1, evidence: PrismEvidenceModeV1): void {
+  let period: CalendarHeatmapViewState | undefined;
+  let selectedDay = "";
+  let evidenceHost: HTMLElement | undefined;
+  const renderEvidence = () => {
+    if (!evidenceHost || !period) return;
+    const keys = new Set(selectedDay ? [selectedDay] : period.visibleDays.map((day) => day.day));
+    const items = uniqueItems(result.buckets.filter((bucket) => keys.has(bucket.key)).flatMap((bucket) => bucket.items));
+    evidenceHost.empty();
+    renderRecordList(evidenceHost, app, items, {
+      ...spec,
+      visual: { kind: "list", title: `${heatmapEvidenceRange(period, selectedDay)} 来源` }
+    });
+  };
   LifeOSUICore.renderCalendarHeatmap(container, {
     app,
     title: spec.visual.title ?? "棱镜热力图",
     count: result.buckets.length,
     detail: traceDetail(result.records.length, spec),
     days: result.buckets.map((bucket) => dayBucket(bucket, spec)),
-    initialMode: spec.measure.field === "time" ? "time" : "net",
+    singleSeries: {
+      label: measureLabel(spec),
+      value: (day) => Number(day.value ?? 0),
+      valueLabel: (value) => formatMeasure(value, spec),
+      cellValueLabel: (value) => formatHeatmapCellMeasure(value, spec),
+      itemValue: (item) => Number(item.seriesValue ?? 0),
+      tone: spec.measure.kind === "count" || spec.measure.field === "time" ? "intensity" : "diverging"
+    },
     emptyTitle: "暂无热力数据",
-    emptyDetail: "当前棱镜规格没有找到可按日呈现的记录。"
+    emptyDetail: "当前棱镜规格没有找到可按日呈现的记录。",
+    onViewChange: evidence === "panel" ? (view) => {
+      period = view;
+      if (selectedDay && !view.visibleDays.some((day) => day.day === selectedDay)) selectedDay = "";
+      renderEvidence();
+    } : undefined,
+    onDaySelect: evidence === "panel" ? (day) => {
+      selectedDay = day.day;
+      renderEvidence();
+    } : undefined
   });
+  if (evidence === "panel") {
+    const shell = container.createDiv({ cls: "atom-prism-drilldown atom-prism-period-evidence" });
+    evidenceHost = shell.createDiv({ cls: "atom-prism-drilldown-host" });
+    renderEvidence();
+  }
 }
 
 function renderLine(container: HTMLElement, result: PrismExecutionResultV1, spec: PrismSpecV1): void {
@@ -197,6 +231,7 @@ function dayBucket(bucket: PrismAggregateBucketV1, spec: PrismSpecV1): CalendarH
   return {
     day: bucket.key,
     count: bucket.count,
+    value: bucket.value,
     net: spec.measure.field === "time" ? 0 : bucket.value,
     totalTime: spec.measure.field === "time" ? bucket.value : 0,
     items: bucket.items.map((item) => ({
@@ -204,7 +239,8 @@ function dayBucket(bucket: PrismAggregateBucketV1, spec: PrismSpecV1): CalendarH
       line: item.line,
       displayText: item.displayText,
       amount: finiteValue(item.value.amount),
-      time: finiteValue(item.value.time)
+      time: finiteValue(item.value.time),
+      seriesValue: measuredItemValue(item, spec)
     }))
   };
 }
@@ -222,9 +258,49 @@ function formatMeasure(value: number, spec: PrismSpecV1): string {
   return spec.measure.field === "amount" ? formatMoney(value) : formatSignedNumber(value);
 }
 
+function formatHeatmapCellMeasure(value: number, spec: PrismSpecV1): string {
+  if (spec.measure.field !== "amount") return formatMeasure(value, spec);
+  const absolute = Math.abs(value);
+  if (absolute >= 10000) return `${value < 0 ? "-" : ""}${trimCompactNumber(absolute / 10000)}w`;
+  if (absolute >= 1000) return `${value < 0 ? "-" : ""}${trimCompactNumber(absolute / 1000)}k`;
+  return String(Number(value.toFixed(2)));
+}
+
+function trimCompactNumber(value: number): string {
+  return String(Number(value.toFixed(1)));
+}
+
 function finiteValue(value: unknown): number | undefined {
   const number = Number(value);
   return Number.isFinite(number) && number !== 0 ? number : undefined;
+}
+
+function measuredItemValue(item: PrismFacetedAtomV1, spec: PrismSpecV1): number {
+  if (spec.measure.kind === "count") return 1;
+  const value = Number(item.value[spec.measure.field ?? ""] ?? 0);
+  return Number.isFinite(value) ? value : 0;
+}
+
+function uniqueItems(items: PrismFacetedAtomV1[]): PrismFacetedAtomV1[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if (seen.has(item.atomId)) return false;
+    seen.add(item.atomId);
+    return true;
+  });
+}
+
+function heatmapEvidenceRange(view: CalendarHeatmapViewState, selectedDay: string): string {
+  if (selectedDay) return selectedDay;
+  const start = dayKey(view.period.start);
+  const end = dayKey(view.period.end);
+  if (view.scope === "month") return start.slice(0, 7);
+  if (view.scope === "year") return start.slice(0, 4);
+  return `${start} 至 ${end}`;
+}
+
+function dayKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function evidenceMode(spec: PrismSpecV1): PrismEvidenceModeV1 {

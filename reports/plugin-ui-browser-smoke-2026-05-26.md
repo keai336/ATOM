@@ -1,6 +1,6 @@
 # Plugin UI Browser Smoke Report
 
-- Generated: 2026-05-26T11:59:16.361Z
+- Generated: 2026-05-26T12:13:54.447Z
 - Plugin version: 1.3.0-beta.8
 - Fixture: `scripts/fixtures/prism-ui-evidence.html`
 - Browser: channel:msedge

@@ -1,5 +1,4 @@
 import type {
-  AppPackageGraph,
   AppPackageGraphEdge,
   AppPackageGraphNode,
   AppPackageManifest,
@@ -7,6 +6,24 @@ import type {
 } from "./app-registry";
 import type { AppActionEndpoint, AppActionTemplate } from "./app-actions";
 import { appActionEndpointLabel, summarizeAppActionWorkflow } from "./app-action-workflow";
+import {
+  APP_GRAPH_COLUMN_GAP,
+  APP_GRAPH_KIND_LAYERS,
+  APP_GRAPH_LAYER_LABELS,
+  APP_GRAPH_NODE_WIDTH,
+  APP_GRAPH_PADDING,
+  appGraphSearchText,
+  appGraphWarningNodeIndex,
+  appIdFromGraphNode,
+  buildAppWorkflowGraph,
+  connectedAppGraphNodeIds,
+  groupAppGraphOverviewApps,
+  layoutAppGraph,
+  nodeKindLayer,
+  pruneAppGraph,
+  type AppGraphLayout,
+  type AppGraphLayoutNode
+} from "./app-graph-model";
 
 export interface AppGraphRendererOptions {
   title?: string;
@@ -18,39 +35,6 @@ export interface AppGraphRendererOptions {
   onOpenApp?: (appId: string) => void;
   onOpenAction?: (actionId: string, appId: string) => void;
 }
-
-interface LayoutNode extends AppPackageGraphNode {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  warning?: string;
-}
-
-interface GraphLayout {
-  nodes: LayoutNode[];
-  edges: AppPackageGraphEdge[];
-  width: number;
-  height: number;
-}
-
-const NODE_WIDTH = 168;
-const NODE_HEIGHT = 70;
-const COMPACT_NODE_WIDTH = 148;
-const COMPACT_NODE_HEIGHT = 62;
-const COLUMN_GAP = 72;
-const ROW_GAP = 18;
-const PADDING = 18;
-
-const KIND_LAYERS: Array<AppPackageGraphNode["kind"][]> = [
-  ["atom", "object"],
-  ["app"],
-  ["action", "contract", "resource"],
-  ["view", "template", "preset"],
-  ["script", "doc"]
-];
-
-const LAYER_LABELS = ["来源", "应用", "能力", "展示", "支撑"];
 
 export function renderAppGraphOverview(container: HTMLElement, registry: AppPackageRegistry, options: AppGraphRendererOptions = {}): void {
   const apps = registry.list();
@@ -86,12 +70,12 @@ export function renderAppGraphOverview(container: HTMLElement, registry: AppPack
   const render = () => {
     list.empty();
     const query = state.query.trim().toLowerCase();
-    const visible = apps.filter((app) => appSearchText(app, registry.actions(app.id)).includes(query));
+    const visible = apps.filter((app) => appGraphSearchText(app, registry.actions(app.id)).includes(query));
     if (!visible.length) {
       renderGraphEmptyState(list, "未找到匹配的应用", "换一个应用名、标识或能力关键词再试。");
       return;
     }
-    const groups = groupedApps(visible);
+    const groups = groupAppGraphOverviewApps(visible);
     for (const group of groups) {
       const groupEl = list.createDiv({ cls: "atom-app-overview-group" });
       const groupHead = groupEl.createDiv({ cls: "atom-app-overview-group-head" });
@@ -210,10 +194,10 @@ export function renderAppGraphExplorer(container: HTMLElement, registry: AppPack
     inspector.empty();
     const graph = mode === "developer" || mode === "advanced"
       ? pruneAppGraph(registry.graph(state.focusAppId), state.focusAppId)
-      : buildWorkflowGraph(registry, state.focusAppId);
+      : buildAppWorkflowGraph(registry, state.focusAppId);
     const diagnostics = registry.diagnostics(state.focusAppId);
-    const warningByNode = warningNodeIndex(diagnostics.warnings);
-    const layout = layoutGraph(graph, warningByNode, options.compact === true);
+    const warningByNode = appGraphWarningNodeIndex(diagnostics.warnings);
+    const layout = layoutAppGraph(graph, warningByNode, options.compact === true);
     renderGraphStage(stage, layout, state.selectedId, mode, (id) => {
       state.selectedId = id;
       render();
@@ -246,18 +230,18 @@ function renderGraphEmptyState(container: HTMLElement, title: string, detail?: s
   if (detail) empty.createDiv({ cls: "atom-empty-detail", text: detail });
 }
 
-function renderGraphStage(container: HTMLElement, layout: GraphLayout, selectedId: string, mode: AppGraphRendererOptions["mode"], onSelect: (id: string) => void): void {
-  const selected = connectedNodeIds(layout.edges, selectedId);
+function renderGraphStage(container: HTMLElement, layout: AppGraphLayout, selectedId: string, mode: AppGraphRendererOptions["mode"], onSelect: (id: string) => void): void {
+  const selected = connectedAppGraphNodeIds(layout.edges, selectedId);
   const lanes = container.createDiv({ cls: "atom-app-graph-lanes" });
   lanes.style.width = `${layout.width}px`;
   lanes.style.height = `${layout.height}px`;
-  for (let index = 0; index < KIND_LAYERS.length; index += 1) {
-    if (!layout.nodes.some((node) => layerForKind(node.kind) === index)) continue;
+  for (let index = 0; index < APP_GRAPH_KIND_LAYERS.length; index += 1) {
+    if (!layout.nodes.some((node) => nodeKindLayer(node.kind) === index)) continue;
     const lane = lanes.createDiv({ cls: "atom-app-graph-lane" });
-    lane.style.left = `${PADDING + index * ((layout.nodes[0]?.width ?? NODE_WIDTH) + COLUMN_GAP)}px`;
-    lane.style.width = `${layout.nodes[0]?.width ?? NODE_WIDTH}px`;
+    lane.style.left = `${APP_GRAPH_PADDING + index * ((layout.nodes[0]?.width ?? APP_GRAPH_NODE_WIDTH) + APP_GRAPH_COLUMN_GAP)}px`;
+    lane.style.width = `${layout.nodes[0]?.width ?? APP_GRAPH_NODE_WIDTH}px`;
     lane.style.height = `${layout.height}px`;
-    lane.createDiv({ cls: "atom-app-graph-lane-label", text: LAYER_LABELS[index] ?? "Layer" });
+    lane.createDiv({ cls: "atom-app-graph-lane-label", text: APP_GRAPH_LAYER_LABELS[index] ?? "Layer" });
   }
   const svg = appendSvg(container, "svg");
   svg.addClass?.("atom-app-graph-svg");
@@ -307,7 +291,7 @@ function renderGraphStage(container: HTMLElement, layout: GraphLayout, selectedI
   }
 }
 
-function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selectedId: string, warnings: string[], options: AppGraphRendererOptions = {}, registry?: AppPackageRegistry): void {
+function renderGraphInspector(container: HTMLElement, layout: AppGraphLayout, selectedId: string, warnings: string[], options: AppGraphRendererOptions = {}, registry?: AppPackageRegistry): void {
   const node = layout.nodes.find((item) => item.id === selectedId) ?? layout.nodes[0];
   if (!node) {
     container.createDiv({ cls: "atom-empty-detail", text: "No app graph nodes." });
@@ -316,7 +300,7 @@ function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selec
   container.createDiv({ cls: "atom-app-graph-inspector-title", text: node.label });
   if (options.mode === "developer") container.createDiv({ cls: "atom-app-graph-inspector-meta", text: `${node.kind} / ${node.id}` });
   if (node.description) container.createDiv({ cls: "atom-app-graph-inspector-desc", text: node.description });
-  const appId = appIdFromNode(node.id, layout.edges);
+  const appId = appIdFromGraphNode(node.id, layout.edges);
   const app = registry?.get(appId);
   if (node.kind === "app" || node.kind === "action") {
     const actions = node.kind === "action"
@@ -366,7 +350,7 @@ function renderGraphInspector(container: HTMLElement, layout: GraphLayout, selec
   }
 }
 
-function renderInspectorPackageContext(container: HTMLElement, app: AppPackageManifest | null | undefined, node: LayoutNode, selectedAction?: AppActionTemplate): void {
+function renderInspectorPackageContext(container: HTMLElement, app: AppPackageManifest | null | undefined, node: AppGraphLayoutNode, selectedAction?: AppActionTemplate): void {
   if (!app) return;
   const templateRefs = selectedAction?.templateId
     ? [selectedAction.templateId, ...app.templates.filter((item) => item !== selectedAction.templateId)]
@@ -401,215 +385,6 @@ function renderInspectorPackageContext(container: HTMLElement, app: AppPackageMa
   }
 }
 
-function appSearchText(app: AppPackageManifest, actions: AppActionTemplate[]): string {
-  return [
-    app.id,
-    app.title,
-    app.description,
-    app.relationGraph,
-    ...app.atomRefs,
-    ...app.objectRefs,
-    ...app.contracts,
-    ...app.resources,
-    ...app.views,
-    ...app.templates,
-    ...(app.prismPresets ?? []).flatMap((preset) => [preset.id, preset.label, preset.description]),
-    ...app.docs,
-    ...actions.flatMap((action) => [
-      action.id,
-      action.label,
-      action.description,
-      action.category,
-      action.templateId ?? "",
-      ...endpointSearchText(action.inputs),
-      ...endpointSearchText(action.outputs),
-      ...(action.impactPath ?? [])
-    ])
-  ].join(" ").toLowerCase();
-}
-
-interface AppOverviewGroup {
-  id: string;
-  label: string;
-  detail: string;
-  apps: AppPackageManifest[];
-}
-
-function groupedApps(apps: AppPackageManifest[]): AppOverviewGroup[] {
-  const order = ["object", "finance", "activity", "system"];
-  const groups = new Map<string, AppOverviewGroup>();
-  for (const app of apps) {
-    const meta = appGroupFor(app);
-    const group = groups.get(meta.id) ?? { ...meta, apps: [] };
-    group.apps.push(app);
-    groups.set(meta.id, group);
-  }
-  return [...groups.values()]
-    .sort((left, right) => {
-      const leftIndex = order.indexOf(left.id);
-      const rightIndex = order.indexOf(right.id);
-      const normalizedLeft = leftIndex >= 0 ? leftIndex : order.length;
-      const normalizedRight = rightIndex >= 0 ? rightIndex : order.length;
-      return normalizedLeft - normalizedRight || left.label.localeCompare(right.label, "zh-CN");
-    })
-    .map((group) => ({
-      ...group,
-      apps: group.apps.sort((left, right) => left.title.localeCompare(right.title, "zh-CN"))
-    }));
-}
-
-function appGroupFor(app: AppPackageManifest): Pick<AppOverviewGroup, "id" | "label" | "detail"> {
-  const refs = new Set([...app.objectRefs, ...app.atomRefs, app.id]);
-  if ([...refs].some((item) => ["person", "project", "task"].includes(item))) {
-    return { id: "object", label: "对象与任务", detail: "创建身份对象、项目和任务页面。" };
-  }
-  if ([...refs].some((item) => ["wallet", "finance", "finance-suite", "living-cost", "bill"].includes(item))) {
-    return { id: "finance", label: "财务与成本", detail: "记账、钱包、订阅和生活成本分析。" };
-  }
-  if ([...refs].some((item) => ["event", "diary", "activity"].includes(item))) {
-    return { id: "activity", label: "活动与时间", detail: "事件流、日记画像、热力图和情绪趋势。" };
-  }
-  return { id: "system", label: "系统与扩展", detail: "契约、资源、视图和开发者扩展面。" };
-}
-
-function pruneAppGraph(graph: AppPackageGraph, focusAppId: string): AppPackageGraph {
-  const appId = `app:${focusAppId}`;
-  const allowed = new Set<string>([appId]);
-  for (const edge of graph.edges) {
-    if (edge.from === appId) allowed.add(edge.to);
-    if (edge.to === appId) allowed.add(edge.from);
-  }
-  return {
-    nodes: graph.nodes.filter((node) => allowed.has(node.id)),
-    edges: graph.edges.filter((edge) => allowed.has(edge.from) && allowed.has(edge.to))
-  };
-}
-
-function buildWorkflowGraph(registry: AppPackageRegistry, focusAppId: string): AppPackageGraph {
-  const app = registry.get(focusAppId);
-  if (!app) return { nodes: [], edges: [] };
-  const nodes: AppPackageGraphNode[] = [{
-    id: `app:${app.id}`,
-    kind: "app",
-    label: app.title,
-    description: app.description
-  }];
-  const edges: AppPackageGraphEdge[] = [];
-  const knownNodeIds = new Set(nodes.map((node) => node.id));
-  const pushNode = (node: AppPackageGraphNode) => {
-    if (knownNodeIds.has(node.id)) return;
-    knownNodeIds.add(node.id);
-    nodes.push(node);
-  };
-  const pushEdge = (from: string, to: string, kind: AppPackageGraphEdge["kind"], label: string) => {
-    edges.push({ from, to, kind, label });
-  };
-  for (const atomRef of app.atomRefs) {
-    const atom = registry.listAtoms().find((item) => item.id === atomRef);
-    pushNode({
-      id: `atom:${atomRef}`,
-      kind: "atom",
-      label: atom?.label ?? atomRef,
-      description: atom?.description ?? `${atomRef} atom`
-    });
-    pushEdge(`atom:${atomRef}`, `app:${app.id}`, "references-atom", "source");
-  }
-  for (const objectRef of app.objectRefs) {
-    const object = registry.listObjects().find((item) => item.id === objectRef);
-    pushNode({
-      id: `object:${objectRef}`,
-      kind: "object",
-      label: object?.label ?? objectRef,
-      description: object?.description ?? `${objectRef} object`
-    });
-    pushEdge(`object:${objectRef}`, `app:${app.id}`, "references-object", "identity");
-  }
-  const actions = registry.actions(app.id);
-  const outputRefs = new Set<string>();
-  for (const action of actions) {
-    pushNode({
-      id: `action:${action.id}`,
-      kind: "action",
-      label: action.label,
-      description: action.description
-    });
-    pushEdge(`app:${app.id}`, `action:${action.id}`, "offers-action", action.category);
-    for (const input of resolveActionEndpoints(action.inputs, app)) {
-      pushNode(input.node);
-      pushEdge(input.node.id, `action:${action.id}`, "consumes", input.label);
-    }
-    for (const output of resolveActionEndpoints(action.outputs, app)) {
-      outputRefs.add(output.node.id);
-      pushNode(output.node);
-      pushEdge(`action:${action.id}`, output.node.id, output.edgeKind, output.label);
-    }
-  }
-  for (const view of app.views) {
-    if (outputRefs.has(`view:${view}`)) continue;
-    pushNode({ id: `view:${view}`, kind: "view", label: view, description: "Application view output." });
-    pushEdge(`app:${app.id}`, `view:${view}`, "owns-view", "view");
-  }
-  for (const resource of app.resources) {
-    if (outputRefs.has(`resource:${resource}`)) continue;
-    pushNode({ id: `resource:${resource}`, kind: "resource", label: resource, description: "Projection-backed or runtime resource." });
-    pushEdge(`app:${app.id}`, `resource:${resource}`, "owns-resource", "resource");
-  }
-  for (const template of app.templates) {
-    if (outputRefs.has(`template:${template}`)) continue;
-    pushNode({ id: `template:${template}`, kind: "template", label: template, description: "App-owned Markdown template." });
-    pushEdge(`app:${app.id}`, `template:${template}`, "owns-template", "template");
-  }
-  for (const preset of app.prismPresets ?? []) {
-    if (outputRefs.has(`preset:${preset.id}`)) continue;
-    pushNode({ id: `preset:${preset.id}`, kind: "preset", label: preset.label, description: preset.description });
-    pushEdge(`app:${app.id}`, `preset:${preset.id}`, "owns-preset", preset.schema);
-  }
-  return { nodes, edges };
-}
-
-function appIdFromNode(nodeId: string, edges: AppPackageGraphEdge[]): string {
-  if (nodeId.startsWith("app:")) return nodeId.slice(4);
-  const edge = edges.find((item) => item.to === nodeId && item.from.startsWith("app:"));
-  if (edge) return edge.from.slice(4);
-  const actionEdge = edges.find((item) => item.to === nodeId && item.from.startsWith("action:"));
-  const appEdge = actionEdge ? edges.find((item) => item.to === actionEdge.from && item.from.startsWith("app:")) : undefined;
-  return appEdge?.from.slice(4) ?? "";
-}
-
-function layoutGraph(graph: AppPackageGraph, warningByNode: Map<string, string>, compact: boolean): GraphLayout {
-  const width = compact ? COMPACT_NODE_WIDTH : NODE_WIDTH;
-  const height = compact ? COMPACT_NODE_HEIGHT : NODE_HEIGHT;
-  const columns = new Map<number, AppPackageGraphNode[]>();
-  for (const node of graph.nodes) {
-    const layer = layerForKind(node.kind);
-    columns.set(layer, [...(columns.get(layer) ?? []), node]);
-  }
-  const layoutNodes: LayoutNode[] = [];
-  let maxHeight = 0;
-  for (const [layer, rawNodes] of [...columns.entries()].sort((left, right) => left[0] - right[0])) {
-    const nodes = rawNodes.sort(compareNodes);
-    const x = PADDING + layer * (width + COLUMN_GAP);
-    nodes.forEach((node, index) => {
-      const y = PADDING + index * (height + ROW_GAP);
-      maxHeight = Math.max(maxHeight, y + height + PADDING);
-      layoutNodes.push({
-        ...node,
-        x,
-        y,
-        width,
-        height,
-        warning: warningByNode.get(node.id)
-      });
-    });
-  }
-  return {
-    nodes: layoutNodes,
-    edges: [...graph.edges].sort((left, right) => `${left.from}:${left.to}`.localeCompare(`${right.from}:${right.to}`)),
-    width: PADDING * 2 + KIND_LAYERS.length * width + (KIND_LAYERS.length - 1) * COLUMN_GAP,
-    height: Math.max(220, maxHeight)
-  };
-}
-
 function appendSvg(parent: HTMLElement, tag: string): HTMLElement {
   if (typeof document !== "undefined" && typeof document.createElementNS === "function" && typeof parent.appendChild === "function") {
     const node = document.createElementNS("http://www.w3.org/2000/svg", tag) as unknown as HTMLElement;
@@ -617,33 +392,6 @@ function appendSvg(parent: HTMLElement, tag: string): HTMLElement {
     return node;
   }
   return parent.createEl(tag as keyof HTMLElementTagNameMap);
-}
-
-function connectedNodeIds(edges: AppPackageGraphEdge[], selectedId: string): Set<string> {
-  const ids = new Set<string>(selectedId ? [selectedId] : []);
-  for (const edge of edges) {
-    if (edge.from === selectedId) ids.add(edge.to);
-    if (edge.to === selectedId) ids.add(edge.from);
-  }
-  return ids;
-}
-
-function warningNodeIndex(warnings: string[]): Map<string, string> {
-  const index = new Map<string, string>();
-  for (const warning of warnings) {
-    const appId = warning.match(/^([^:]+):/)?.[1]?.trim().toLowerCase();
-    if (appId) index.set(`app:${appId}`, warning);
-  }
-  return index;
-}
-
-function layerForKind(kind: AppPackageGraphNode["kind"]): number {
-  const index = KIND_LAYERS.findIndex((layer) => layer.includes(kind));
-  return index >= 0 ? index : KIND_LAYERS.length - 1;
-}
-
-function compareNodes(left: AppPackageGraphNode, right: AppPackageGraphNode): number {
-  return left.kind.localeCompare(right.kind) || left.label.localeCompare(right.label, "zh-CN") || left.id.localeCompare(right.id);
 }
 
 function nodeKindLabel(kind: AppPackageGraphNode["kind"], mode: AppGraphRendererOptions["mode"]): string {
@@ -716,72 +464,4 @@ function renderImpactPathSection(container: HTMLElement, impactPath: string[]): 
   container.createDiv({ cls: "atom-app-graph-inspector-section-title", text: "影响路径" });
   const path = container.createDiv({ cls: "atom-app-graph-impact-path" });
   for (const item of impactPath) path.createDiv({ cls: "atom-app-graph-impact-step", text: item });
-}
-
-function resolveActionEndpoints(
-  endpoints: AppActionEndpoint[] | undefined,
-  app: AppPackageManifest
-): Array<{ node: AppPackageGraphNode; edgeKind: AppPackageGraphEdge["kind"]; label: string }> {
-  const resolved: Array<{ node: AppPackageGraphNode; edgeKind: AppPackageGraphEdge["kind"]; label: string }> = [];
-  const seen = new Set<string>();
-  for (const endpoint of endpoints ?? []) {
-    const node = endpointNode(endpoint, app);
-    if (seen.has(node.id)) continue;
-    seen.add(node.id);
-    resolved.push({
-      node,
-      edgeKind: endpoint.kind === "view"
-        ? "renders-view"
-        : endpoint.kind === "resource"
-          ? "backed-by-resource"
-          : endpoint.kind === "template"
-            ? "generates-template"
-            : endpoint.kind === "preset"
-              ? "uses-preset"
-            : endpoint.kind === "object"
-              ? "produces-object"
-              : "produces-atom",
-      label: appActionEndpointLabel(endpoint, true)
-    });
-  }
-  return resolved;
-}
-
-function endpointNode(endpoint: AppActionEndpoint, app: AppPackageManifest): AppPackageGraphNode {
-  switch (endpoint.kind) {
-    case "atom":
-      return { id: `atom:${endpoint.id}`, kind: "atom", label: endpoint.label ?? endpoint.id, description: endpoint.label ?? `${endpoint.id} atom` };
-    case "object":
-      return { id: `object:${endpoint.id}`, kind: "object", label: endpoint.label ?? endpoint.id, description: endpoint.label ?? `${endpoint.id} object` };
-    case "extension":
-      return { id: `contract:${endpoint.id}`, kind: "contract", label: endpoint.label ?? endpoint.id, description: endpoint.label ?? `${endpoint.id} extension` };
-    case "resource":
-      return { id: `resource:${endpoint.id}`, kind: "resource", label: endpoint.label ?? endpoint.id, description: endpoint.label ?? `${endpoint.id} resource` };
-    case "template":
-      return { id: `template:${templateNodeId(endpoint.id)}`, kind: "template", label: endpoint.label ?? templateNodeId(endpoint.id), description: endpoint.label ?? `${endpoint.id} template` };
-    case "view":
-      return {
-        id: `view:${endpoint.id}`,
-        kind: "view",
-        label: endpoint.label ?? endpoint.id,
-        description: app.views.includes(endpoint.id) ? endpoint.label ?? `${endpoint.id} view` : `${endpoint.label ?? endpoint.id} (not registered in manifest)`
-      };
-    case "preset":
-      return {
-        id: `preset:${endpoint.id}`,
-        kind: "preset",
-        label: endpoint.label ?? endpoint.id,
-        description: app.prismPresets?.some((preset) => preset.id === endpoint.id)
-          ? endpoint.label ?? `${endpoint.id} Prism preset`
-          : `${endpoint.label ?? endpoint.id} (not registered in manifest)`
-      };
-  }
-}
-
-function endpointSearchText(endpoints?: AppActionEndpoint[]): string[] {
-  return (endpoints ?? []).flatMap((endpoint) => [endpoint.kind, endpoint.id, endpoint.label ?? ""]).filter(Boolean);
-}
-
-function templateNodeId(templateId: string): string {
-  return templateId.includes(":") ? templateId.split(":").slice(1).join(":") : templateId;
 }

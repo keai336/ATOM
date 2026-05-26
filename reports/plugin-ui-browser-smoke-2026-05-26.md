@@ -1,10 +1,10 @@
 # Plugin UI Browser Smoke Report
 
-- Generated: 2026-05-26T12:54:11.099Z
-- Plugin version: 1.3.0-beta.9
+- Generated: 2026-05-26T13:30:32.520Z
+- Plugin version: 1.3.0-beta.10
 - Fixture: `scripts/fixtures/prism-ui-evidence.html`
 - Browser: channel:msedge
-- Summary: 8/8 pass, 0 fail
+- Summary: 9/9 pass, 0 fail
 
 | Status | Check | Surface | Viewport | Evidence |
 |---|---|---|---|---|
@@ -12,6 +12,7 @@
 | pass | Prism Builder preserves scroll across every primary control | builder | 1280x640 | 9 controls; scroll 210->210 |
 | pass | Prism Builder mobile pane switch stays bounded | builder | 430x860 | active true |
 | pass | Workflow shell desktop keeps selection and work panes visible | workflow | 1280x720 | browser assertions passed |
+| pass | Workflow shell preserves pane scroll across selection rerenders | workflow | 1280x720 | workflow scroll 160/220->160/220 |
 | pass | Workflow shell mobile pane switch stays bounded | workflow | 430x860 | atom-template-insert-flow atom-workflow-shell has-work is-work |
 | pass | App graph search and inspector update stay bounded | app-graph | 430x860 | selected preset:finance.prism-expense-tags |
 | pass | Settings tabs and health strip update without overflow | settings | 430x860 | active contracts |

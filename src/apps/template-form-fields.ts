@@ -40,7 +40,7 @@ export function renderActionField(modal: IWizardModal, contentEl: HTMLElement, a
       dropdown.setValue(String(current ?? field.options?.[0]?.value ?? ""));
       dropdown.onChange((value) => {
         modal.params[field.key] = value;
-        modal.render();
+        modal.renderPreservingScroll();
       });
     });
     return;
@@ -50,7 +50,7 @@ export function renderActionField(modal: IWizardModal, contentEl: HTMLElement, a
       toggle.setValue(Boolean(current));
       toggle.onChange((value) => {
         modal.params[field.key] = value;
-        modal.render();
+        modal.renderPreservingScroll();
       });
     });
     return;
@@ -61,7 +61,7 @@ export function renderActionField(modal: IWizardModal, contentEl: HTMLElement, a
     text.onChange((value) => {
       modal.params[field.key] = field.type === "number" ? Number(value) : value;
       if (action.fields.some((item) => item.visibleWhen?.[field.key] !== undefined)) {
-        modal.render();
+        modal.renderPreservingScroll();
       } else {
         // 调用 modal 暴露的 updateActionPreview 方法进行增量更新
         const updater = modal as unknown as { updateActionPreview(act: AppActionTemplate): void };

@@ -24,6 +24,7 @@ describe("browser UI smoke contract", () => {
       "builder.desktop.controls",
       "builder.mobile.panes",
       "workflow.desktop.layout",
+      "workflow.desktop.scroll",
       "workflow.mobile.panes",
       "appGraph.mobile.interaction",
       "settings.mobile.tabs",
@@ -61,6 +62,8 @@ describe("browser UI smoke contract", () => {
       "data-smoke-limit",
       "data-smoke-builder-pane",
       "data-smoke-workflow-pane",
+      "data-smoke-workflow-mode",
+      "data-smoke-workflow-action",
       "data-smoke-app-search",
       "data-smoke-app-node",
       "data-smoke-settings-tab",
@@ -69,6 +72,7 @@ describe("browser UI smoke contract", () => {
       assert.match(fixture, new RegExp(selector));
     }
     assert.match(fixture, /renderBuilderPreservingScroll/);
+    assert.match(fixture, /renderWorkflowPreservingScroll/);
     assert.match(fixture, /data-smoke-summary-group/);
     assert.match(fixture, /data-smoke-source/);
   });

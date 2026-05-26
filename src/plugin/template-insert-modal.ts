@@ -35,6 +35,12 @@ import {
 import type AtomPlugin from "../main";
 import { PrismBuilderModal } from "./prism-builder-modal";
 
+interface TemplateWorkflowScrollState {
+  contentTop: number;
+  selectionTop: number;
+  workTop: number;
+}
+
 export class TemplateInsertModal extends Modal implements IWizardModal {
   public selectedAppId = "";
   public selectedContractId = "";
@@ -153,7 +159,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
         this.selectedInsertCategory = "";
         this.params = {};
         this.workflowPane = "selection";
-        this.render();
+        this.renderPreservingScroll();
       };
       const contract = this.plugin.runtime.applicationContracts.list().find(c => c.id === this.selectedContractId);
       subtitle = contract ? `创建快捷指令：${contract.label}` : "创建快捷指令";
@@ -166,7 +172,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
         this.selectedInsertCategory = "";
         this.params = {};
         this.workflowPane = "selection";
-        this.render();
+        this.renderPreservingScroll();
       };
       subtitle = "创建快捷指令";
     } else if (!isCreate && this.selectedInsertCategory) {
@@ -177,7 +183,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
         this.mode = "app";
         this.params = {};
         this.workflowPane = "selection";
-        this.render();
+        this.renderPreservingScroll();
       };
       subtitle = this.selectedInsertCategory === "fact" ? "原子事实快捷指令" : "共享视图快捷指令";
     } else if (this.mode === "app" && this.selectedActionId) {
@@ -187,7 +193,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
         this.selectedTemplateId = "";
         this.selectedInsertCategory = "";
         this.workflowPane = "selection";
-        this.render();
+        this.renderPreservingScroll();
       };
       subtitle = isCreate ? "创建快捷指令" : "插入快捷指令";
     }
@@ -200,7 +206,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
       onBack,
       onPaneChange: (pane) => {
         this.workflowPane = pane;
-        this.render();
+        this.renderPreservingScroll();
       }
     });
 
@@ -277,7 +283,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
             this.selectedContractId = value;
             this.selectedTemplateId = "";
             this.params = {};
-            this.render();
+            this.renderPreservingScroll();
           });
         });
 
@@ -289,7 +295,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
           dropdown.onChange((value) => {
             this.selectedTemplateId = value;
             this.params = {};
-            this.render();
+            this.renderPreservingScroll();
           });
         });
     }
@@ -300,5 +306,29 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
     renderTemplateFields(this, fieldsSection, selectedTemplate, selectedResolvedTemplate.id);
     const previewSection = renderTemplateWorkflowSection(shell.work, "preview", "预览确认");
     renderPreviewAndAction(this, previewSection, selectedResolvedTemplate);
+  }
+
+  public renderPreservingScroll(): void {
+    const scroll = this.captureScrollState();
+    this.render();
+    this.restoreScrollState(scroll);
+    requestAnimationFrame(() => this.restoreScrollState(scroll));
+    setTimeout(() => this.restoreScrollState(scroll), 0);
+  }
+
+  private captureScrollState(): TemplateWorkflowScrollState {
+    return {
+      contentTop: this.contentEl.scrollTop,
+      selectionTop: this.contentEl.querySelector<HTMLElement>(".atom-workflow-shell-selection")?.scrollTop ?? 0,
+      workTop: this.contentEl.querySelector<HTMLElement>(".atom-workflow-shell-work")?.scrollTop ?? 0
+    };
+  }
+
+  private restoreScrollState(scroll: TemplateWorkflowScrollState): void {
+    this.contentEl.scrollTop = scroll.contentTop;
+    const selection = this.contentEl.querySelector<HTMLElement>(".atom-workflow-shell-selection");
+    const work = this.contentEl.querySelector<HTMLElement>(".atom-workflow-shell-work");
+    if (selection) selection.scrollTop = scroll.selectionTop;
+    if (work) work.scrollTop = scroll.workTop;
   }
 }

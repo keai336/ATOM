@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-05-26T12:54:11.099Z",
-  "pluginVersion": "1.3.0-beta.9",
+  "generatedAt": "2026-05-26T13:30:32.520Z",
+  "pluginVersion": "1.3.0-beta.10",
   "fixture": "scripts/fixtures/prism-ui-evidence.html",
   "browser": {
     "launcher": "channel",
     "channel": "msedge"
   },
   "summary": {
-    "total": 8,
-    "passed": 8,
+    "total": 9,
+    "passed": 9,
     "failed": 0
   },
   "checks": [
@@ -200,6 +200,41 @@
           "bodyScrollWidth": 1280,
           "rootScrollWidth": 1078,
           "rootClientWidth": 1078
+        }
+      }
+    },
+    {
+      "id": "workflow.desktop.scroll",
+      "label": "Workflow shell preserves pane scroll across selection rerenders",
+      "surface": "workflow",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "status": "pass",
+      "details": {
+        "before": {
+          "selectionTop": 160,
+          "workTop": 220
+        },
+        "afterMode": {
+          "selectionTop": 160,
+          "workTop": 220,
+          "summary": "写入事实 · bill · advanced",
+          "activeMode": "advanced"
+        },
+        "afterAction": {
+          "selectionTop": 160,
+          "workTop": 220,
+          "summary": "写入事实 · subscription · advanced",
+          "selectedAction": "subscription",
+          "overflow": {
+            "innerWidth": 1280,
+            "documentScrollWidth": 1280,
+            "bodyScrollWidth": 1280,
+            "rootScrollWidth": 1078,
+            "rootClientWidth": 1078
+          }
         }
       }
     },

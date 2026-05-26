@@ -710,7 +710,7 @@ export class PrismBuilderModal extends Modal {
     this.sourceLabel = `应用预设：${preset.label}`;
     this.dirty = false;
     this.normalize();
-    if (rerender) this.render();
+    if (rerender) this.renderPreservingScroll();
   }
 
   private loadUserPreset(id: string): void {
@@ -722,7 +722,7 @@ export class PrismBuilderModal extends Modal {
     this.sourceLabel = `我的预设：${preset.label}`;
     this.dirty = false;
     this.normalize();
-    this.render();
+    this.renderPreservingScroll();
   }
 
   private async updateOrSaveUserPreset(): Promise<void> {
@@ -742,7 +742,7 @@ export class PrismBuilderModal extends Modal {
       this.sourceLabel = `我的预设：${preset.label}`;
       this.dirty = false;
       new Notice(`已更新 Prism 预设：${preset.label}`);
-      this.render();
+      this.renderPreservingScroll();
     } catch (error) {
       new Notice(error instanceof Error ? error.message : String(error));
     }
@@ -772,7 +772,7 @@ export class PrismBuilderModal extends Modal {
       this.sourceLabel = `我的预设：${preset.label}`;
       this.dirty = false;
       new Notice(`已保存 Prism 预设：${preset.label}`);
-      this.render();
+      this.renderPreservingScroll();
     } catch (error) {
       new Notice(error instanceof Error ? error.message : String(error));
     }
@@ -788,7 +788,7 @@ export class PrismBuilderModal extends Modal {
     this.sourceLabel = this.activeAppPresetId ? this.appPresetSourceLabel(this.activeAppPresetId) : "空白配置";
     this.dirty = true;
     new Notice(`已删除 Prism 预设：${preset.label}`);
-    this.render();
+    this.renderPreservingScroll();
   }
 
   private staticChip(container: HTMLElement, label: string): void {

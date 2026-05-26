@@ -26,6 +26,7 @@ try {
   await runCheck("builder.desktop.controls", "Prism Builder preserves scroll across every primary control", { width: 1280, height: 640 }, "builder", builderDesktopControlsCheck);
   await runCheck("builder.mobile.panes", "Prism Builder mobile pane switch stays bounded", { width: 430, height: 860 }, "builder", builderMobilePaneCheck);
   await runCheck("workflow.desktop.layout", "Workflow shell desktop keeps selection and work panes visible", { width: 1280, height: 720 }, "workflow", workflowDesktopCheck);
+  await runCheck("workflow.desktop.scroll", "Workflow shell preserves pane scroll across selection rerenders", { width: 1280, height: 720 }, "workflow", workflowDesktopScrollCheck);
   await runCheck("workflow.mobile.panes", "Workflow shell mobile pane switch stays bounded", { width: 430, height: 860 }, "workflow", workflowMobilePaneCheck);
   await runCheck("appGraph.mobile.interaction", "App graph search and inspector update stay bounded", { width: 430, height: 860 }, "app-graph", appGraphMobileCheck);
   await runCheck("settings.mobile.tabs", "Settings tabs and health strip update without overflow", { width: 430, height: 860 }, "settings", settingsMobileCheck);
@@ -282,6 +283,72 @@ async function workflowDesktopCheck(page) {
   return details;
 }
 
+async function workflowDesktopScrollCheck(page) {
+  await page.waitForSelector("[data-smoke-workflow-mode='advanced']");
+  const details = await page.evaluate(async () => {
+    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const selection = required(".atom-workflow-shell-selection");
+    const work = required(".atom-workflow-shell-work");
+    const advanced = required("[data-smoke-workflow-mode='advanced']");
+    const subscription = required("[data-smoke-workflow-action='subscription']");
+
+    if (selection.scrollHeight <= selection.clientHeight + 40) {
+      throw new Error(`Workflow selection pane is not scrollable: ${selection.scrollHeight}/${selection.clientHeight}`);
+    }
+    if (work.scrollHeight <= work.clientHeight + 40) {
+      throw new Error(`Workflow work pane is not scrollable: ${work.scrollHeight}/${work.clientHeight}`);
+    }
+
+    selection.scrollTop = Math.min(160, selection.scrollHeight - selection.clientHeight);
+    work.scrollTop = Math.min(220, work.scrollHeight - work.clientHeight);
+    const before = {
+      selectionTop: selection.scrollTop,
+      workTop: work.scrollTop
+    };
+    if (before.selectionTop < 40) throw new Error(`Workflow selection scroll setup failed: ${before.selectionTop}`);
+    if (before.workTop < 40) throw new Error(`Workflow work scroll setup failed: ${before.workTop}`);
+
+    advanced.click();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await delay(40);
+    const afterMode = {
+      selectionTop: selection.scrollTop,
+      workTop: work.scrollTop,
+      summary: required("[data-smoke-workflow-current]").textContent ?? "",
+      activeMode: required("[data-smoke-workflow-mode].is-active").getAttribute("data-smoke-workflow-mode")
+    };
+    if (Math.abs(afterMode.selectionTop - before.selectionTop) > 2) {
+      throw new Error(`Workflow mode changed selection scroll from ${before.selectionTop} to ${afterMode.selectionTop}`);
+    }
+    if (Math.abs(afterMode.workTop - before.workTop) > 2) {
+      throw new Error(`Workflow mode changed work scroll from ${before.workTop} to ${afterMode.workTop}`);
+    }
+    if (afterMode.activeMode !== "advanced") throw new Error(`Workflow mode did not update: ${afterMode.activeMode}`);
+
+    subscription.click();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await delay(40);
+    const afterAction = {
+      selectionTop: selection.scrollTop,
+      workTop: work.scrollTop,
+      summary: required("[data-smoke-workflow-current]").textContent ?? "",
+      selectedAction: required("[data-smoke-workflow-action].is-selected").getAttribute("data-smoke-workflow-action"),
+      overflow: overflowMetrics(".atom-template-insert-modal")
+    };
+    if (Math.abs(afterAction.selectionTop - before.selectionTop) > 2) {
+      throw new Error(`Workflow action changed selection scroll from ${before.selectionTop} to ${afterAction.selectionTop}`);
+    }
+    if (Math.abs(afterAction.workTop - before.workTop) > 2) {
+      throw new Error(`Workflow action changed work scroll from ${before.workTop} to ${afterAction.workTop}`);
+    }
+    if (afterAction.selectedAction !== "subscription") throw new Error(`Workflow action did not update: ${afterAction.selectedAction}`);
+    if (!afterAction.summary.includes("subscription")) throw new Error(`Workflow summary did not update: ${afterAction.summary}`);
+    assertNoOverflow(afterAction.overflow);
+    return { before, afterMode, afterAction };
+  });
+  return details;
+}
+
 async function workflowMobilePaneCheck(page) {
   await page.waitForSelector("[data-smoke-workflow-pane='selection']");
   await page.click("[data-smoke-workflow-pane='selection']");
@@ -504,6 +571,7 @@ function renderMarkdown(report) {
 function evidenceSummary(details) {
   if (details?.after?.source) return `scroll ${details.before.configTop}->${details.after.configTop}; ${inline(details.after.source)}`;
   if (details?.controls?.length) return `${details.controls.length} controls; scroll ${details.initialTop}->${details.controls.at(-1).configTop}`;
+  if (details?.afterAction?.selectionTop !== undefined) return `workflow scroll ${details.before.selectionTop}/${details.before.workTop}->${details.afterAction.selectionTop}/${details.afterAction.workTop}`;
   if (details?.active) return `active ${details.active}`;
   if (details?.selected) return `selected ${details.selected}`;
   if (details?.work?.shellClass) return inline(details.work.shellClass);

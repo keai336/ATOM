@@ -79,5 +79,6 @@ describe("Prism builder UI contract", () => {
     assert.ok(builder.includes('querySelector<HTMLElement>(".atom-prism-builder-preview")?.scrollTop'));
     assert.match(builder, /if \(config\) config\.scrollTop = scroll\.configTop/);
     assert.match(builder, /if \(preview\) preview\.scrollTop = scroll\.previewTop/);
+    assert.doesNotMatch(builder, /if \(rerender\) this\.render\(\)/);
   });
 });

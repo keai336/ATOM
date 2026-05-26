@@ -48,6 +48,7 @@ export interface IWizardModal {
   contentEl: HTMLElement;
   close(): void;
   render(): void;
+  renderPreservingScroll(): void;
   openPrismBuilder(presetId?: string): void;
   matchesTemplate(template: { kind: string; target: string }): boolean;
   matchesAction(action: AppActionTemplate): boolean;
@@ -109,7 +110,7 @@ export function renderWizard(modal: IWizardModal, contentEl: HTMLElement): void 
         modal.selectedInsertCategory = "";
         modal.params = {};
         modal.workflowPane = "work";
-        modal.render();
+        modal.renderPreservingScroll();
       });
     });
   } else {
@@ -158,7 +159,7 @@ export function renderWizard(modal: IWizardModal, contentEl: HTMLElement): void 
         modal.selectedTemplateId = "";
         modal.params = {};
         modal.workflowPane = "work";
-        modal.render();
+        modal.renderPreservingScroll();
       });
     });
   }
@@ -180,7 +181,7 @@ export function renderAppModeTabs(modal: IWizardModal, contentEl: HTMLElement): 
     button.addEventListener("click", () => {
       modal.actionMode = mode;
       modal.params = {};
-      modal.render();
+      modal.renderPreservingScroll();
     });
   }
 }
@@ -219,7 +220,7 @@ export function renderAppActionWizard(modal: IWizardModal, shell: TemplateWorkfl
       modal.selectedActionId = recipe.actionId;
       modal.params = {};
       modal.workflowPane = "work";
-      modal.render();
+      modal.renderPreservingScroll();
     });
   }
   const summarySection = renderTemplateWorkflowSection(shell.work, "summary", recipeSummaryLabel());
@@ -302,7 +303,7 @@ export function renderAppSelectors(
         modal.selectedAppId = value;
         modal.selectedTemplateId = "";
         modal.params = {};
-        modal.render();
+        modal.renderPreservingScroll();
       });
     });
 
@@ -314,7 +315,7 @@ export function renderAppSelectors(
       dropdown.onChange((value) => {
         modal.selectedTemplateId = value;
         modal.params = {};
-        modal.render();
+        modal.renderPreservingScroll();
       });
     });
 }
@@ -379,7 +380,7 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, shell: TemplateWo
         modal.kind = undefined;
       }
       modal.workflowPane = "work";
-      modal.render();
+      modal.renderPreservingScroll();
     });
   }
 
@@ -456,7 +457,7 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, shell: TemplateWo
           modal.selectedContractId = value;
           modal.selectedTemplateId = "";
           modal.params = {};
-          modal.render();
+          modal.renderPreservingScroll();
         });
       });
 
@@ -468,7 +469,7 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, shell: TemplateWo
         dropdown.onChange((value) => {
           modal.selectedTemplateId = value;
           modal.params = {};
-          modal.render();
+          modal.renderPreservingScroll();
         });
       });
 

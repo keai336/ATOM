@@ -2,7 +2,7 @@
 
 日期：2026-05-26
 
-当前线：`atom@1.3.0-beta.9`
+当前线：`atom@1.3.0-beta.10`
 
 分支：`codex/prism-builder-v1`
 
@@ -12,14 +12,14 @@
 
 | 项 | 当前值 | 证据 |
 | --- | --- | --- |
-| Runtime version | `1.3.0-beta.9` | `package.json` |
+| Runtime version | `1.3.0-beta.10` | `package.json` |
 | Parser version | `PARSER_VERSION = 1.0.2` | `src/constants.ts` |
 | Index schema version | `INDEX_SCHEMA_VERSION = 4` | `src/constants.ts` |
-| Latest packaged runtime | `dist/atom-1.3.0-beta.9.zip` | M20.4 生成的 beta.9 安装包 |
-| Browser smoke | `reports/plugin-ui-browser-smoke-2026-05-26.md` | M20.6 beta.9 gate，8/8 pass |
-| Bundle budget | `../reports/plugin-bundle-budget-1.3.0-beta.9.md` | strict budget audit |
-| Release package audit | `../reports/plugin-release-package-1.3.0-beta.9.md` | M20.5 static release package audit |
-| Performance budget | `reports/plugin-performance-budget-1.3.0-beta.9.md` | M20.6 beta.9 gate，5/5 pass |
+| Latest packaged runtime | `dist/atom-1.3.0-beta.10.zip` | workflow scroll fix beta.10 安装包 |
+| Browser smoke | `reports/plugin-ui-browser-smoke-2026-05-26.md` | workflow scroll gate，9/9 pass |
+| Bundle budget | `../reports/plugin-bundle-budget-1.3.0-beta.10.md` | strict budget audit |
+| Release package audit | `../reports/plugin-release-package-1.3.0-beta.10.md` | static release package audit |
+| Performance budget | `reports/plugin-performance-budget-1.3.0-beta.10.md` | performance budget gate，5/5 pass |
 | UI screenshot audit | `../reports/plugin-ui-parity-screenshot-audit-2026-05-26.md` | strict screenshot audit |
 | JS parity | `../reports/plugin-js-parity-1-3-0-beta-9.md` | M20.6 beta.9 gate，26 checks pass |
 | App export | `../reports/plugin-app-output-2026-05-26.md` | current app export evidence |
@@ -27,10 +27,11 @@
 
 说明：
 
-- `1.3.0-beta.9` 是当前活跃 beta 线，不是 `v1.0.0 final`。
+- `1.3.0-beta.10` 是当前活跃 beta 线，不是 `v1.0.0 final`。
 - `v1.0.0 final` 只能由独立 rc/final 证据线人工签发，不能由当前 beta 线自动推断。
 - M19 主要是 guardrail、tooling、测试和内部拆分；没有刷新同版本 beta.8 artifact。
 - M20 通过明确 release decision 把 M19 后源码交付为 `1.3.0-beta.9` 可安装 beta artifact。
+- 当前 beta.10 线用于交付模板插入工作流滚动保持修复，parser/index schema 不变。
 
 ## 2. M18 当前线主证据
 
@@ -67,6 +68,7 @@
 | M20.5 Release package static audit | 当前提交 | `reports/m20.5-release-package-static-audit-2026-05-26.zh.md` | 新增 `npm run audit:release-package`，真实 beta.9 zip 静态审计 10/10 pass |
 | M20.6 Install-ready gate | 当前提交 | `reports/m20.6-install-ready-gate-2026-05-26.zh.md` | typecheck/test/build/smoke/bundle/release/perf/screenshot/export/parity/validator 全部通过 |
 | M20.7 Release readiness | 当前提交 | `reports/m20-release-readiness-2026-05-26.zh.md` | M20 完成，latest packaged runtime 为 `dist/atom-1.3.0-beta.9.zip`，不是 final |
+| Workflow scroll fix | 当前提交 | `src/plugin/template-insert-modal.ts` / `scripts/smoke-ui-browser.mjs` | 模板插入工作流 selection/work 滚动保存恢复，runtime bump 到 `1.3.0-beta.10` |
 
 ## 4. R1-R5 交付物索引
 
@@ -141,11 +143,12 @@
 | M20.5 | 保持 `1.3.0-beta.9` | 保持 `1.0.2` | 保持 beta.9 zip | release package static audit tooling/test/evidence，真实 zip 10/10 pass |
 | M20.6 | 保持 `1.3.0-beta.9` | 保持 `1.0.2` | 保持 beta.9 zip | install-ready gate 全部通过，性能预算单独运行 5/5 pass |
 | M20.7 | 保持 `1.3.0-beta.9` | 保持 `1.0.2` | latest packaged runtime | release readiness/docs/evidence-only，M20 收口完成 |
+| Workflow scroll fix | bump 到 `1.3.0-beta.10` | 保持 `1.0.2` | 需要 | 修复模板插入工作流选择后跳顶，生成 `dist/atom-1.3.0-beta.10.zip` |
 
 Parser bump 规则：
 
 - 只有 parser 输出、atom id、index schema 或可重建事实语义改变时，才评估 `PARSER_VERSION` bump。
-- 当前 R1-R5 没有改变 Markdown 解析输出、atom identity、index schema 或 PrismSpec executor 语义。
+- 当前 workflow scroll fix 没有改变 Markdown 解析输出、atom identity、index schema 或 PrismSpec executor 语义。
 
 ## 7. 历史材料边界
 
@@ -157,7 +160,7 @@ Parser bump 规则：
 - `../reports/legacy-js-*`
 - `docs/goals/v1.0-master.md` 中的旧阶段记录
 
-这些文件可用于追溯，但当前线判断应优先看本索引、M20 报告和 `1.3.0-beta.9` 证据。
+这些文件可用于追溯，但当前线判断应优先看本索引、M20 报告和 `1.3.0-beta.10` 证据。
 
 ## 8. 后续维护规则
 

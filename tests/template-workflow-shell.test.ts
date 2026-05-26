@@ -6,6 +6,7 @@ describe("template workflow shell", () => {
   const shell = readFileSync("src/apps/template-workflow-shell.ts", "utf8");
   const modal = readFileSync("src/plugin/template-insert-modal.ts", "utf8");
   const renderer = readFileSync("src/apps/template-wizard-renderer.ts", "utf8");
+  const fields = readFileSync("src/apps/template-form-fields.ts", "utf8");
   const preview = readFileSync("src/apps/template-preview.ts", "utf8");
   const styles = readFileSync("styles.css", "utf8");
 
@@ -31,5 +32,15 @@ describe("template workflow shell", () => {
     assert.match(styles, /\.atom-workflow-shell-selection,[\s\S]*overflow-y: auto/);
     assert.match(styles, /\.atom-workflow-shell-cta[\s\S]*position: sticky/);
     assert.match(preview, /settingEl\.addClass\("atom-workflow-shell-cta"\)/);
+  });
+
+  it("preserves workflow pane scroll across structural rerenders", () => {
+    assert.match(modal, /public renderPreservingScroll\(\): void/);
+    assert.ok(modal.includes('querySelector<HTMLElement>(".atom-workflow-shell-selection")?.scrollTop'));
+    assert.ok(modal.includes('querySelector<HTMLElement>(".atom-workflow-shell-work")?.scrollTop'));
+    assert.match(modal, /if \(selection\) selection\.scrollTop = scroll\.selectionTop/);
+    assert.match(modal, /if \(work\) work\.scrollTop = scroll\.workTop/);
+    assert.doesNotMatch(renderer, /modal\.render\(\)/);
+    assert.doesNotMatch(fields, /modal\.render\(\)/);
   });
 });

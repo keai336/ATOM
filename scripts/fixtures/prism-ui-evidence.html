@@ -361,9 +361,9 @@ visual: rank</pre></details>
           </nav>
           <div class="atom-workflow-shell-toolbar">
             <div class="atom-action-mode-tabs">
-              <button class="atom-action-mode-tab is-active" type="button">普通</button>
-              <button class="atom-action-mode-tab" type="button">高级</button>
-              <button class="atom-action-mode-tab" type="button">开发者</button>
+              <button class="atom-action-mode-tab is-active" data-smoke-workflow-mode="simple" type="button">普通</button>
+              <button class="atom-action-mode-tab" data-smoke-workflow-mode="advanced" type="button">高级</button>
+              <button class="atom-action-mode-tab" data-smoke-workflow-mode="developer" type="button">开发者</button>
             </div>
           </div>
           <div class="atom-workflow-shell-body">
@@ -372,9 +372,13 @@ visual: rank</pre></details>
                 <div class="atom-template-insert-section-title">选择快捷指令</div>
                 <div class="atom-template-insert-section-desc">选择一个快捷指令后，摘要、字段和预览会按顺序展开。</div>
                 <div class="atom-action-picker">
-                  <button class="atom-action-choice is-selected" type="button"><span class="atom-action-choice-label">记一笔账</span><span class="atom-action-choice-desc">写入账单事实并更新钱包统计。</span></button>
-                  <button class="atom-action-choice" type="button"><span class="atom-action-choice-label">记录订阅</span><span class="atom-action-choice-desc">写入周期性支出记录。</span></button>
-                  <button class="atom-action-choice" type="button"><span class="atom-action-choice-label">记录事件</span><span class="atom-action-choice-desc">写入事件与专注状态。</span></button>
+                  <button class="atom-action-choice is-selected" data-smoke-workflow-action="bill" type="button"><span class="atom-action-choice-label">记一笔账</span><span class="atom-action-choice-desc">写入账单事实并更新钱包统计。</span></button>
+                  <button class="atom-action-choice" data-smoke-workflow-action="subscription" type="button"><span class="atom-action-choice-label">记录订阅</span><span class="atom-action-choice-desc">写入周期性支出记录。</span></button>
+                  <button class="atom-action-choice" data-smoke-workflow-action="event" type="button"><span class="atom-action-choice-label">记录事件</span><span class="atom-action-choice-desc">写入事件与专注状态。</span></button>
+                  <button class="atom-action-choice" data-smoke-workflow-action="project" type="button"><span class="atom-action-choice-label">项目支出</span><span class="atom-action-choice-desc">写入项目维度的成本记录。</span></button>
+                  <button class="atom-action-choice" data-smoke-workflow-action="income" type="button"><span class="atom-action-choice-label">收款记录</span><span class="atom-action-choice-desc">写入收入事实并关联来源。</span></button>
+                  <button class="atom-action-choice" data-smoke-workflow-action="task" type="button"><span class="atom-action-choice-label">任务进展</span><span class="atom-action-choice-desc">写入任务状态和推进记录。</span></button>
+                  <button class="atom-action-choice" data-smoke-workflow-action="person" type="button"><span class="atom-action-choice-label">人物状态</span><span class="atom-action-choice-desc">写入人物互动和关系状态。</span></button>
                 </div>
               </section>
             </div>
@@ -382,7 +386,7 @@ visual: rank</pre></details>
               <section class="atom-template-insert-section" data-workflow-section="summary">
                 <div class="atom-template-insert-section-title">执行摘要</div>
                 <div class="atom-action-execution-summary">
-                  <div class="atom-action-summary-item"><div class="atom-action-summary-label">指令类型</div><div class="atom-action-summary-value">写入事实</div></div>
+                  <div class="atom-action-summary-item"><div class="atom-action-summary-label">指令类型</div><div class="atom-action-summary-value" data-smoke-workflow-current>写入事实 · 普通</div></div>
                   <div class="atom-action-summary-item"><div class="atom-action-summary-label">写入位置</div><div class="atom-action-summary-value">当前光标</div></div>
                 </div>
               </section>
@@ -390,6 +394,13 @@ visual: rank</pre></details>
                 <div class="atom-template-insert-section-title">参数填写</div>
                 <div class="setting-item"><div class="setting-item-name">金额</div><div class="setting-item-control"><input value="-28.50"></div></div>
                 <div class="setting-item"><div class="setting-item-name">钱包</div><div class="setting-item-control"><select><option>日常钱包</option></select></div></div>
+                <div class="setting-item"><div class="setting-item-name">分类</div><div class="setting-item-control"><select><option>餐饮</option><option>交通</option></select></div></div>
+                <div class="setting-item"><div class="setting-item-name">日期</div><div class="setting-item-control"><input value="2026-05-26"></div></div>
+                <div class="setting-item"><div class="setting-item-name">标签</div><div class="setting-item-control"><input value="#餐饮"></div></div>
+                <div class="setting-item"><div class="setting-item-name">项目</div><div class="setting-item-control"><input value="LifeOS"></div></div>
+                <div class="setting-item"><div class="setting-item-name">来源</div><div class="setting-item-control"><input value="当前光标"></div></div>
+                <div class="setting-item"><div class="setting-item-name">备注</div><div class="setting-item-control"><input value="午餐"></div></div>
+                <div class="setting-item"><div class="setting-item-name">复核</div><div class="setting-item-control"><select><option>无需复核</option><option>需要复核</option></select></div></div>
               </section>
               <section class="atom-template-insert-section" data-workflow-section="preview">
                 <div class="atom-template-insert-section-title">预览确认</div>
@@ -513,6 +524,26 @@ visual: rank</pre></details>
       if (preview) preview.scrollTop = scroll.previewTop;
     }
 
+    function captureWorkflowScroll() {
+      const content = document.querySelector(".atom-template-insert-modal-content");
+      const selection = document.querySelector(".atom-workflow-shell-selection");
+      const work = document.querySelector(".atom-workflow-shell-work");
+      return {
+        contentTop: content ? content.scrollTop : 0,
+        selectionTop: selection ? selection.scrollTop : 0,
+        workTop: work ? work.scrollTop : 0
+      };
+    }
+
+    function restoreWorkflowScroll(scroll) {
+      const content = document.querySelector(".atom-template-insert-modal-content");
+      const selection = document.querySelector(".atom-workflow-shell-selection");
+      const work = document.querySelector(".atom-workflow-shell-work");
+      if (content) content.scrollTop = scroll.contentTop;
+      if (selection) selection.scrollTop = scroll.selectionTop;
+      if (work) work.scrollTop = scroll.workTop;
+    }
+
     const builderState = {
       groupBy: "tag",
       aggregate: "sum",
@@ -580,6 +611,31 @@ visual: rank</pre></details>
       setTimeout(() => restoreBuilderScroll(scroll), 0);
     }
 
+    const workflowState = {
+      mode: "simple",
+      action: "bill"
+    };
+
+    function updateWorkflowSummary() {
+      const summary = document.querySelector("[data-smoke-workflow-current]");
+      if (summary) summary.textContent = `写入事实 · ${workflowState.action} · ${workflowState.mode}`;
+    }
+
+    function renderWorkflowPreservingScroll(update) {
+      const scroll = captureWorkflowScroll();
+      const content = document.querySelector(".atom-template-insert-modal-content");
+      const selection = document.querySelector(".atom-workflow-shell-selection");
+      const work = document.querySelector(".atom-workflow-shell-work");
+      if (typeof update === "function") update();
+      updateWorkflowSummary();
+      if (content) content.scrollTop = 0;
+      if (selection) selection.scrollTop = 0;
+      if (work) work.scrollTop = 0;
+      restoreWorkflowScroll(scroll);
+      requestAnimationFrame(() => restoreWorkflowScroll(scroll));
+      setTimeout(() => restoreWorkflowScroll(scroll), 0);
+    }
+
     document.querySelectorAll("[data-smoke-builder-pane]").forEach((button) => {
       button.addEventListener("click", () => setBuilderPane(button.getAttribute("data-smoke-builder-pane")));
     });
@@ -612,6 +668,24 @@ visual: rank</pre></details>
           item.classList.toggle("is-active", item.getAttribute("data-smoke-workflow-pane") === pane);
         });
       });
+    });
+
+    document.querySelectorAll("[data-smoke-workflow-mode]").forEach((button) => {
+      button.addEventListener("click", () => renderWorkflowPreservingScroll(() => {
+        workflowState.mode = button.getAttribute("data-smoke-workflow-mode") ?? "simple";
+        document.querySelectorAll("[data-smoke-workflow-mode]").forEach((item) => {
+          item.classList.toggle("is-active", item === button);
+        });
+      }));
+    });
+
+    document.querySelectorAll("[data-smoke-workflow-action]").forEach((button) => {
+      button.addEventListener("click", () => renderWorkflowPreservingScroll(() => {
+        workflowState.action = button.getAttribute("data-smoke-workflow-action") ?? "bill";
+        document.querySelectorAll("[data-smoke-workflow-action]").forEach((item) => {
+          item.classList.toggle("is-selected", item === button);
+        });
+      }));
     });
 
     const appSearch = document.querySelector("[data-smoke-app-search]");

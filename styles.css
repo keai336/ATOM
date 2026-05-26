@@ -4303,12 +4303,12 @@
    ========================================================================== */
 
 .atom-template-insert-flow {
-  display: grid;
-  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
-  align-items: start;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
   margin-top: 12px;
   min-width: 0;
+  height: min(74vh, 760px);
   max-height: min(74vh, 760px);
   overflow: hidden;
 }
@@ -4316,7 +4316,6 @@
 .atom-template-insert-header {
   display: grid;
   gap: 8px;
-  grid-column: 1 / -1;
   min-width: 0;
 }
 
@@ -4341,6 +4340,70 @@
   overflow-wrap: anywhere;
 }
 
+.atom-workflow-stepbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.atom-workflow-step {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  padding: 3px 7px;
+  color: var(--text-muted);
+  font-size: 0.76em;
+  line-height: 1.25;
+}
+
+.atom-workflow-step.is-current {
+  border-color: var(--interactive-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  color: var(--text-normal);
+}
+
+.atom-workflow-mobile-tabs {
+  display: none;
+}
+
+.atom-workflow-shell-toolbar:empty {
+  display: none;
+}
+
+.atom-workflow-shell-body {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  flex: 1 1 auto;
+  gap: 12px;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.atom-workflow-shell-selection,
+.atom-workflow-shell-work {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+
+.atom-workflow-shell.is-entry {
+  height: auto;
+}
+
+.atom-workflow-shell.is-entry .atom-workflow-shell-body {
+  display: block;
+  max-height: min(62vh, 640px);
+}
+
+.atom-workflow-shell.is-entry .atom-workflow-shell-work {
+  display: none;
+}
+
 .atom-template-insert-section {
   display: grid;
   gap: 10px;
@@ -4349,9 +4412,8 @@
   border-radius: 8px;
   background: var(--background-primary);
   min-width: 0;
-  max-height: min(62vh, 640px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  max-height: none;
+  overflow: visible;
 }
 
 .atom-template-insert-section-title {
@@ -4553,6 +4615,22 @@
   overscroll-behavior: contain;
 }
 
+.atom-workflow-shell-selection .atom-action-picker,
+.atom-workflow-shell-selection .atom-quick-action-actions-grid {
+  max-height: none;
+  overflow: visible;
+  padding-right: 0;
+}
+
+.atom-workflow-shell-cta {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: 0;
+  padding-top: 10px;
+  background: var(--background-primary);
+}
+
 @media (max-width: 640px) {
   .atom-prism-builder-modal,
   .modal.atom-prism-builder-modal {
@@ -4628,7 +4706,7 @@
   .atom-template-insert-modal-content {
     max-height: calc(100vh - 88px);
     padding-inline: 10px;
-    overflow-y: auto;
+    overflow-y: hidden;
     overflow-x: hidden;
   }
 
@@ -4640,14 +4718,51 @@
   }
 
   .atom-template-insert-flow {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    max-height: none;
-    overflow: visible;
+    height: calc(100vh - 106px);
+    max-height: calc(100vh - 106px);
+    overflow: hidden;
   }
 
-  .atom-template-insert-header {
-    grid-column: auto;
+  .atom-workflow-shell.is-entry {
+    height: auto;
+  }
+
+  .atom-workflow-mobile-tabs {
+    display: flex;
+    gap: 6px;
+  }
+
+  .atom-workflow-pane-button {
+    flex: 1 1 0;
+    min-height: 36px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 6px;
+    background: var(--background-secondary);
+    color: var(--text-muted);
+  }
+
+  .atom-workflow-pane-button.is-active {
+    border-color: var(--interactive-accent);
+    background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+    color: var(--text-normal);
+  }
+
+  .atom-workflow-shell-body {
+    display: block;
+    min-height: 0;
+  }
+
+  .atom-workflow-shell-selection,
+  .atom-workflow-shell-work {
+    height: 100%;
+    max-height: none;
+    overflow-y: auto;
+    padding-right: 0;
+  }
+
+  .atom-workflow-shell.has-work.is-selection .atom-workflow-shell-work,
+  .atom-workflow-shell.has-work.is-work .atom-workflow-shell-selection {
+    display: none;
   }
 
   .atom-template-insert-section,

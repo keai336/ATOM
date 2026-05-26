@@ -65,7 +65,7 @@ describe("Prism builder UI contract", () => {
   it("keeps the builder bounded and provides a compact mobile pane switch", () => {
     assert.match(styles, /\.atom-prism-builder-layout[\s\S]*grid-template-columns/);
     assert.match(styles, /\.atom-prism-builder-preview[\s\S]*overflow-y: auto/);
-    assert.match(styles, /\.atom-template-insert-flow[\s\S]*grid-template-columns: minmax\(280px, 360px\) minmax\(0, 1fr\)/);
+    assert.match(styles, /\.atom-workflow-shell-body[\s\S]*grid-template-columns: minmax\(260px, 340px\) minmax\(0, 1fr\)/);
     assert.match(styles, /\.atom-action-picker[\s\S]*max-height/);
     assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-prism-builder-mobile-tabs[\s\S]*display: flex/);
     assert.match(styles, /\.atom-prism-builder-layout\.is-config \.atom-prism-builder-preview/);

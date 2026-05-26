@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0-beta.6
+
+### Shared Insert/Create Workflow Shell
+
+- Added a shared Workflow Shell renderer for insert/create modals so header state, step labels, selection pane, work pane, and mobile pane switching are owned by one UI boundary.
+- Routed app actions, direct create actions, advanced app templates, contract templates, Prism recipe entry, and unified insert choices through explicit selection/work hosts instead of relying on DOM-order grid placement.
+- Kept submit actions sticky inside the work pane and bounded pane scrolling on desktop, tablet, and mobile so long action lists no longer turn the whole modal into one page scroll.
+- Added strict UI screenshot evidence for the Workflow Shell surface across desktop, tablet, and mobile, expanding plugin-only feature coverage from 3 to 4 surfaces.
+- Kept `PARSER_VERSION` at `1.0.2`; parser output, atom ids, index schema, app-owned semantics, and the separate `v1.0.0` final line are unchanged.
+
 ## 1.3.0-beta.5
 
 ### Prism Single-Series Heatmap and Period Evidence

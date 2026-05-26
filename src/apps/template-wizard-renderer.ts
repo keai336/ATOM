@@ -24,6 +24,12 @@ import {
 } from "./template-constants";
 import { renderTemplateFields, renderActionFields } from "./template-form-fields";
 import { renderPreviewAndAction, renderActionPreviewAndButton } from "./template-preview";
+import {
+  type TemplateWorkflowPane,
+  type TemplateWorkflowShellHosts,
+  renderTemplateWorkflowSection,
+  renderTemplateWorkflowShell
+} from "./template-workflow-shell";
 
 export interface IWizardModal {
   plugin: AtomPlugin;
@@ -38,6 +44,7 @@ export interface IWizardModal {
   params: Record<string, unknown>;
   selectedWizardAppId: string;
   selectedInsertCategory: "fact" | "view" | "";
+  workflowPane: TemplateWorkflowPane;
   contentEl: HTMLElement;
   close(): void;
   render(): void;
@@ -49,7 +56,6 @@ export interface IWizardModal {
 export function renderWizard(modal: IWizardModal, contentEl: HTMLElement): void {
   contentEl.empty();
   const isCreate = modal.target === "new-note";
-  const flow = contentEl.createDiv({ cls: "atom-template-insert-flow" });
   const flowPlan = describeTemplateInsertFlow({
     isCreate,
     mode: modal.mode,
@@ -57,41 +63,19 @@ export function renderWizard(modal: IWizardModal, contentEl: HTMLElement): void 
     selectedActionId: modal.selectedActionId,
     selectedInsertCategory: modal.selectedInsertCategory
   });
-
-  const header = flow.createDiv({ cls: "atom-template-insert-header" });
-  const titleRow = header.createDiv({ cls: "atom-template-insert-title-row" });
-  titleRow.createEl("h2", { text: flowPlan.title });
-  if (flowPlan.backLabel) {
-    const backBtn = titleRow.createEl("button", {
-      cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
-      text: flowPlan.backLabel,
-      attr: { type: "button" }
-    });
-    backBtn.addEventListener("click", () => {
-      if (isCreate) {
-        modal.selectedContractId = "";
-        modal.selectedTemplateId = "";
-        modal.selectedActionId = "";
-        modal.selectedAppId = "";
-        modal.selectedInsertCategory = "";
-        modal.mode = "app";
-      } else {
-        modal.selectedContractId = "";
-        modal.selectedTemplateId = "";
-        modal.selectedInsertCategory = "";
-        modal.selectedActionId = "";
-        modal.selectedAppId = "";
-        modal.mode = "app";
-      }
-      modal.params = {};
-      modal.render();
-    });
-  }
+  const shell = renderTemplateWorkflowShell(contentEl, {
+    plan: flowPlan,
+    pane: "selection",
+    hasWork: false
+  });
 
   if (isCreate) {
-    const section = flow.createDiv({ cls: "atom-template-insert-section" });
-    section.createDiv({ cls: "atom-template-insert-section-title", text: "选择创建类型" });
-    section.createDiv({ cls: "atom-template-insert-section-desc", text: "先选创建快捷指令，再进入参数填写与预览确认。" });
+    const section = renderTemplateWorkflowSection(
+      shell.selection,
+      "selection",
+      "选择创建类型",
+      "先选创建快捷指令，再进入参数填写与预览确认。"
+    );
     const grid = section.createDiv({ cls: "atom-quick-action-actions-grid" });
 
     const createRecipes = appRecipes(appActions(modal), { kind: "create", target: "new-note" });
@@ -124,13 +108,17 @@ export function renderWizard(modal: IWizardModal, contentEl: HTMLElement): void 
         modal.selectedTemplateId = "";
         modal.selectedInsertCategory = "";
         modal.params = {};
+        modal.workflowPane = "work";
         modal.render();
       });
     });
   } else {
-    const section = flow.createDiv({ cls: "atom-template-insert-section" });
-    section.createDiv({ cls: "atom-template-insert-section-title", text: "选择插入类型" });
-    section.createDiv({ cls: "atom-template-insert-section-desc", text: "先选事实或视图快捷指令，再继续确认字段与预览。" });
+    const section = renderTemplateWorkflowSection(
+      shell.selection,
+      "selection",
+      "选择插入类型",
+      "先选事实或视图快捷指令，再继续确认字段与预览。"
+    );
     const grid = section.createDiv({ cls: "atom-quick-action-actions-grid" });
 
     const wizardItems = [
@@ -169,6 +157,7 @@ export function renderWizard(modal: IWizardModal, contentEl: HTMLElement): void 
         modal.selectedContractId = "";
         modal.selectedTemplateId = "";
         modal.params = {};
+        modal.workflowPane = "work";
         modal.render();
       });
     });
@@ -196,10 +185,10 @@ export function renderAppModeTabs(modal: IWizardModal, contentEl: HTMLElement): 
   }
 }
 
-export function renderAppActionWizard(modal: IWizardModal, contentEl: HTMLElement): void {
+export function renderAppActionWizard(modal: IWizardModal, shell: TemplateWorkflowShellHosts): void {
   const recipes = appRecipes(appActions(modal).filter((action) => modal.matchesAction(action)));
   if (!recipes.length) {
-    contentEl.createDiv({ text: "没有匹配的快捷指令。" });
+    shell.work.createDiv({ text: "没有匹配的快捷指令。" });
     return;
   }
   const kindOrder: AppRecipeDescriptor["kind"][] = ["create", "fact", "view"];
@@ -212,9 +201,12 @@ export function renderAppActionWizard(modal: IWizardModal, contentEl: HTMLElemen
   const selectedRecipe = recipes.find((recipe) => recipe.actionId === modal.selectedActionId) ?? recipes[0];
   if (!selectedRecipe) return;
   const selectedAction = selectedRecipe.action;
-  const chooser = contentEl.createDiv({ cls: "atom-template-insert-section" });
-  chooser.createDiv({ cls: "atom-template-insert-section-title", text: recipeSelectionLabel() });
-  chooser.createDiv({ cls: "atom-template-insert-section-desc", text: "选择一个快捷指令后，摘要、字段和预览会按顺序展开。" });
+  const chooser = renderTemplateWorkflowSection(
+    shell.selection,
+    "selection",
+    recipeSelectionLabel(),
+    "选择一个快捷指令后，摘要、字段和预览会按顺序展开。"
+  );
   const grouped = chooser.createDiv({ cls: "atom-action-picker" });
   for (const recipe of recipes) {
     const button = grouped.createEl("button", {
@@ -226,40 +218,40 @@ export function renderAppActionWizard(modal: IWizardModal, contentEl: HTMLElemen
     button.addEventListener("click", () => {
       modal.selectedActionId = recipe.actionId;
       modal.params = {};
+      modal.workflowPane = "work";
       modal.render();
     });
   }
-  const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-  summarySection.createDiv({ cls: "atom-template-insert-section-title", text: recipeSummaryLabel() });
+  const summarySection = renderTemplateWorkflowSection(shell.work, "summary", recipeSummaryLabel());
   renderActionInfo(modal, summarySection, selectedAction);
 
-  const fieldsSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-  fieldsSection.createDiv({ cls: "atom-template-insert-section-title", text: "参数填写" });
+  const fieldsSection = renderTemplateWorkflowSection(shell.work, "fields", "参数填写");
   renderActionFields(modal, fieldsSection, selectedAction);
 
-  const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-  previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
+  const previewSection = renderTemplateWorkflowSection(shell.work, "preview", "预览确认");
   renderActionPreviewAndButton(modal, previewSection, selectedAction);
 }
 
-export function renderDirectActionFlow(modal: IWizardModal, contentEl: HTMLElement, action: AppActionTemplate): void {
-  const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-  summarySection.createDiv({ cls: "atom-template-insert-section-title", text: recipeSummaryLabel() });
+export function renderDirectActionFlow(modal: IWizardModal, shell: TemplateWorkflowShellHosts, action: AppActionTemplate): void {
+  const selectionSection = renderTemplateWorkflowSection(shell.selection, "selection", "已选创建类型");
+  const selected = selectionSection.createDiv({ cls: "atom-action-choice is-selected" });
+  selected.createDiv({ cls: "atom-action-choice-label", text: action.label });
+  selected.createDiv({ cls: "atom-action-choice-desc", text: action.description });
+
+  const summarySection = renderTemplateWorkflowSection(shell.work, "summary", recipeSummaryLabel());
   renderActionInfo(modal, summarySection, action);
 
-  const fieldsSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-  fieldsSection.createDiv({ cls: "atom-template-insert-section-title", text: "参数填写" });
+  const fieldsSection = renderTemplateWorkflowSection(shell.work, "fields", "参数填写");
   renderActionFields(modal, fieldsSection, action);
 
-  const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-  previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
+  const previewSection = renderTemplateWorkflowSection(shell.work, "preview", "预览确认");
   renderActionPreviewAndButton(modal, previewSection, action);
 }
 
-export function renderAppTemplateAdvanced(modal: IWizardModal, contentEl: HTMLElement): void {
+export function renderAppTemplateAdvanced(modal: IWizardModal, shell: TemplateWorkflowShellHosts): void {
   const availableTemplates = modal.plugin.runtime.appPackages.templates().filter((template) => modal.matchesTemplate(template));
   if (!availableTemplates.length) {
-    contentEl.createDiv({ text: "没有匹配的应用模板。" });
+    shell.work.createDiv({ text: "没有匹配的应用模板。" });
     return;
   }
   const appIds = [...new Set(availableTemplates.map((template) => template.appId))];
@@ -273,21 +265,21 @@ export function renderAppTemplateAdvanced(modal: IWizardModal, contentEl: HTMLEl
   }
   const selectedTemplate = appTemplates.find((template) => template.id === modal.selectedTemplateId) ?? appTemplates[0];
   if (!selectedTemplate) return;
-  const selectorSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-  selectorSection.createDiv({ cls: "atom-template-insert-section-title", text: "开发者模板选择" });
-  selectorSection.createDiv({ cls: "atom-template-insert-section-desc", text: "开发者模式下可直接切换应用和模板，再逐步填写参数。" });
+  const selectorSection = renderTemplateWorkflowSection(
+    shell.selection,
+    "selection",
+    "开发者模板选择",
+    "开发者模式下可直接切换应用和模板，再逐步填写参数。"
+  );
   renderAppSelectors(modal, selectorSection, appIds, appTemplates, selectedTemplate);
 
-  const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-  summarySection.createDiv({ cls: "atom-template-insert-section-title", text: "模板摘要（开发者）" });
+  const summarySection = renderTemplateWorkflowSection(shell.work, "summary", "模板摘要（开发者）");
   renderTemplateInfo(modal, summarySection, selectedTemplate, modal.actionMode === "developer");
 
-  const fieldsSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-  fieldsSection.createDiv({ cls: "atom-template-insert-section-title", text: "参数填写" });
+  const fieldsSection = renderTemplateWorkflowSection(shell.work, "fields", "参数填写");
   renderTemplateFields(modal, fieldsSection, selectedTemplate, selectedTemplate.id);
 
-  const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-  previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
+  const previewSection = renderTemplateWorkflowSection(shell.work, "preview", "预览确认");
   renderPreviewAndAction(modal, previewSection, selectedTemplate);
 }
 
@@ -327,7 +319,7 @@ export function renderAppSelectors(
     });
 }
 
-export function renderUnifiedInsertWizard(modal: IWizardModal, contentEl: HTMLElement): void {
+export function renderUnifiedInsertWizard(modal: IWizardModal, shell: TemplateWorkflowShellHosts): void {
   interface VirtualActionItem {
     id: string;
     label: string;
@@ -355,9 +347,12 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, contentEl: HTMLEl
   const selectedItem = items.find((item) => item.id === modal.selectedActionId) ?? items[0];
   if (!selectedItem) return;
 
-  const chooser = contentEl.createDiv({ cls: "atom-template-insert-section" });
-  chooser.createDiv({ cls: "atom-template-insert-section-title", text: recipeSelectionLabel() });
-  chooser.createDiv({ cls: "atom-template-insert-section-desc", text: "先选插入快捷指令，再继续查看摘要、填写参数和预览。" });
+  const chooser = renderTemplateWorkflowSection(
+    shell.selection,
+    "selection",
+    recipeSelectionLabel(),
+    "先选插入快捷指令，再继续查看摘要、填写参数和预览。"
+  );
   const grouped = chooser.createDiv({ cls: "atom-action-picker" });
   for (const item of items) {
     const button = grouped.createEl("button", {
@@ -383,13 +378,13 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, contentEl: HTMLEl
         modal.mode = "app";
         modal.kind = undefined;
       }
+      modal.workflowPane = "work";
       modal.render();
     });
   }
 
   if (selectedItem.id === "insert-prism-view") {
-    const section = contentEl.createDiv({ cls: "atom-template-insert-section atom-prism-recipe-entry" });
-    section.createDiv({ cls: "atom-template-insert-section-title", text: "棱镜观察视图" });
+    const section = renderTemplateWorkflowSection(shell.work, "preview", "棱镜观察视图", undefined, "atom-prism-recipe-entry");
     const dimensions = section.createDiv({ cls: "atom-prism-recipe-dimensions" });
     dimensions.createDiv({ cls: "atom-prism-recipe-dimension", text: "# 标签" });
     dimensions.createDiv({ cls: "atom-prism-recipe-dimension", text: "[[链接]]" });
@@ -404,12 +399,13 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, contentEl: HTMLEl
 
   const presetEndpoint = selectedItem.recipe?.action.outputs?.find((endpoint) => endpoint.kind === "preset");
   if (presetEndpoint) {
-    const section = contentEl.createDiv({ cls: "atom-template-insert-section atom-prism-recipe-entry" });
-    section.createDiv({ cls: "atom-template-insert-section-title", text: "棱镜预设" });
-    section.createDiv({
-      cls: "atom-template-insert-section-desc",
-      text: "先载入应用维护的预设，再在构建器中查看条件、调整标签/链接/字段并保存为自己的预设。"
-    });
+    const section = renderTemplateWorkflowSection(
+      shell.work,
+      "preview",
+      "棱镜预设",
+      "先载入应用维护的预设，再在构建器中查看条件、调整标签/链接/字段并保存为自己的预设。",
+      "atom-prism-recipe-entry"
+    );
     const dimensions = section.createDiv({ cls: "atom-prism-recipe-dimensions" });
     dimensions.createDiv({ cls: "atom-prism-recipe-dimension", text: selectedItem.label });
     dimensions.createDiv({ cls: "atom-prism-recipe-dimension", text: "可另存为我的预设" });
@@ -427,7 +423,7 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, contentEl: HTMLEl
       contract.templates.some((template) => modal.matchesTemplate(template))
     );
     if (!contracts.length) {
-      contentEl.createDiv({ text: "没有匹配的契约模板。" });
+      shell.work.createDiv({ text: "没有匹配的契约模板。" });
       return;
     }
     if (!modal.selectedContractId || !contracts.some((contract) => contract.id === modal.selectedContractId)) {
@@ -444,9 +440,12 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, contentEl: HTMLEl
     const selectedResolvedTemplate = resolvedTemplate(selectedContract.id, selectedTemplate);
     selectedResolvedTemplate.contractLabel = selectedContract.label;
 
-    const selectorSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    selectorSection.createDiv({ cls: "atom-template-insert-section-title", text: "模板选择" });
-    selectorSection.createDiv({ cls: "atom-template-insert-section-desc", text: "先确认所属契约和模板，再继续填写字段与预览。" });
+    const selectorSection = renderTemplateWorkflowSection(
+      shell.selection,
+      "selection",
+      "模板选择",
+      "先确认所属契约和模板，再继续填写字段与预览。"
+    );
 
     new Setting(selectorSection)
       .setName("Contract (所属契约)")
@@ -473,31 +472,25 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, contentEl: HTMLEl
         });
       });
 
-    const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    summarySection.createDiv({ cls: "atom-template-insert-section-title", text: "模板摘要（开发者）" });
+    const summarySection = renderTemplateWorkflowSection(shell.work, "summary", "模板摘要（开发者）");
     renderTemplateInfo(modal, summarySection, selectedResolvedTemplate, modal.actionMode === "developer");
 
-    const fieldsSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    fieldsSection.createDiv({ cls: "atom-template-insert-section-title", text: "参数填写" });
+    const fieldsSection = renderTemplateWorkflowSection(shell.work, "fields", "参数填写");
     renderTemplateFields(modal, fieldsSection, selectedTemplate, selectedResolvedTemplate.id);
 
-    const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
+    const previewSection = renderTemplateWorkflowSection(shell.work, "preview", "预览确认");
     renderPreviewAndAction(modal, previewSection, selectedResolvedTemplate);
   } else {
     const selectedAction = selectedItem.recipe?.action;
     if (!selectedAction) return;
 
-    const summarySection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    summarySection.createDiv({ cls: "atom-template-insert-section-title", text: recipeSummaryLabel() });
+    const summarySection = renderTemplateWorkflowSection(shell.work, "summary", recipeSummaryLabel());
     renderActionInfo(modal, summarySection, selectedAction);
 
-    const fieldsSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    fieldsSection.createDiv({ cls: "atom-template-insert-section-title", text: "参数填写" });
+    const fieldsSection = renderTemplateWorkflowSection(shell.work, "fields", "参数填写");
     renderActionFields(modal, fieldsSection, selectedAction);
 
-    const previewSection = contentEl.createDiv({ cls: "atom-template-insert-section" });
-    previewSection.createDiv({ cls: "atom-template-insert-section-title", text: "预览确认" });
+    const previewSection = renderTemplateWorkflowSection(shell.work, "preview", "预览确认");
     renderActionPreviewAndButton(modal, previewSection, selectedAction);
   }
 }

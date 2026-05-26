@@ -30,8 +30,9 @@ export function renderPreviewAndAction(modal: IWizardModal, contentEl: HTMLEleme
 
   void updatePreview(modal, template.id);
 
-  new Setting(contentEl)
-    .addButton((button) => button
+  const actionSetting = new Setting(contentEl);
+  actionSetting.settingEl.addClass("atom-workflow-shell-cta");
+  actionSetting.addButton((button) => button
       .setButtonText(template.target === "new-note" || modal.target === "new-note" ? "创建页面" : "插入到当前光标")
       .setCta()
       .onClick(async () => {
@@ -47,8 +48,9 @@ export function renderActionPreviewAndButton(modal: IWizardModal, contentEl: HTM
   const preview = details.createEl("pre", { cls: "atom-contract-template-preview" });
   preview.setAttribute("data-action-preview", action.id);
   updateActionPreview(modal, action);
-  new Setting(contentEl)
-    .addButton((button) => button
+  const actionSetting = new Setting(contentEl);
+  actionSetting.settingEl.addClass("atom-workflow-shell-cta");
+  actionSetting.addButton((button) => button
       .setButtonText(action.target === "new-note" ? "创建页面" : "插入到当前光标")
       .setCta()
       .onClick(async () => {

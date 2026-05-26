@@ -27,6 +27,11 @@ import {
   updatePreview,
   updateActionPreview
 } from "../apps/template-preview";
+import {
+  type TemplateWorkflowPane,
+  renderTemplateWorkflowSection,
+  renderTemplateWorkflowShell
+} from "../apps/template-workflow-shell";
 import type AtomPlugin from "../main";
 import { PrismBuilderModal } from "./prism-builder-modal";
 
@@ -39,6 +44,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
   public params: Record<string, unknown> = {};
   public selectedWizardAppId = "";
   public selectedInsertCategory: "fact" | "view" | "" = "";
+  public workflowPane: TemplateWorkflowPane = "selection";
 
   constructor(
     public readonly plugin: AtomPlugin,
@@ -51,6 +57,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
     super(plugin.app);
     this.selectedActionId = initialActionId ?? "";
     this.selectedAppId = initialAppId ?? "";
+    this.workflowPane = initialActionId ? "work" : "selection";
     if (initialAppId) {
       this.selectedWizardAppId = initialAppId;
       this.selectedContractId = initialAppId;
@@ -100,15 +107,14 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
     contentEl.empty();
 
     const isCreate = this.target === "new-note";
-    const flow = contentEl.createDiv({ cls: "atom-template-insert-flow" });
 
     if (isCreate && !this.selectedContractId && !(this.mode === "app" && this.selectedActionId)) {
-      renderWizard(this, flow);
+      renderWizard(this, contentEl);
       return;
     }
 
     if (!isCreate && !this.selectedInsertCategory) {
-      renderWizard(this, flow);
+      renderWizard(this, contentEl);
       return;
     }
 
@@ -127,7 +133,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
     }
 
     if (this.mode === "app" && !this.selectedActionId) {
-      renderWizard(this, flow);
+      renderWizard(this, contentEl);
       return;
     }
 
@@ -138,71 +144,65 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
       selectedActionId: this.selectedActionId,
       selectedInsertCategory: this.selectedInsertCategory
     });
-    const header = flow.createDiv({ cls: "atom-template-insert-header" });
-    const titleRow = header.createDiv({ cls: "atom-template-insert-title-row" });
-    titleRow.createEl("h2", { text: flowPlan.title });
-
+    let subtitle: string | undefined;
+    let onBack: (() => void) | undefined;
     if (isCreate && this.selectedContractId) {
-      const backBtn = titleRow.createEl("button", {
-        cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
-        text: "返回选择",
-        attr: { type: "button" }
-      });
-      backBtn.addEventListener("click", () => {
+      onBack = () => {
         this.selectedContractId = "";
         this.selectedTemplateId = "";
         this.selectedInsertCategory = "";
         this.params = {};
+        this.workflowPane = "selection";
         this.render();
-      });
+      };
       const contract = this.plugin.runtime.applicationContracts.list().find(c => c.id === this.selectedContractId);
-      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: contract ? `创建快捷指令：${contract.label}` : "创建快捷指令" });
+      subtitle = contract ? `创建快捷指令：${contract.label}` : "创建快捷指令";
     } else if (isCreate && this.mode === "app" && this.selectedActionId) {
-      const backBtn = titleRow.createEl("button", {
-        cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
-        text: "返回选择",
-        attr: { type: "button" }
-      });
-      backBtn.addEventListener("click", () => {
+      onBack = () => {
         this.selectedActionId = "";
         this.selectedAppId = "";
         this.selectedContractId = "";
         this.selectedTemplateId = "";
         this.selectedInsertCategory = "";
         this.params = {};
+        this.workflowPane = "selection";
         this.render();
-      });
-      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: "创建快捷指令" });
+      };
+      subtitle = "创建快捷指令";
     } else if (!isCreate && this.selectedInsertCategory) {
-      const backBtn = titleRow.createEl("button", {
-        cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
-        text: "返回向导",
-        attr: { type: "button" }
-      });
-      backBtn.addEventListener("click", () => {
+      onBack = () => {
         this.selectedInsertCategory = "";
         this.selectedActionId = "";
         this.selectedAppId = "";
         this.mode = "app";
         this.params = {};
+        this.workflowPane = "selection";
         this.render();
-      });
-      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: this.selectedInsertCategory === "fact" ? "原子事实快捷指令" : "共享视图快捷指令" });
+      };
+      subtitle = this.selectedInsertCategory === "fact" ? "原子事实快捷指令" : "共享视图快捷指令";
     } else if (this.mode === "app" && this.selectedActionId) {
-      const backBtn = titleRow.createEl("button", {
-        cls: "atom-quick-action-back-btn atom-template-insert-back-btn",
-        text: "返回",
-        attr: { type: "button" }
-      });
-      backBtn.addEventListener("click", () => {
+      onBack = () => {
         this.selectedActionId = "";
         this.selectedContractId = "";
         this.selectedTemplateId = "";
         this.selectedInsertCategory = "";
+        this.workflowPane = "selection";
         this.render();
-      });
-      titleRow.createDiv({ cls: "atom-template-insert-subtitle", text: isCreate ? "创建快捷指令" : "插入快捷指令" });
+      };
+      subtitle = isCreate ? "创建快捷指令" : "插入快捷指令";
     }
+    const shell = renderTemplateWorkflowShell(contentEl, {
+      plan: flowPlan,
+      subtitle,
+      pane: this.workflowPane,
+      hasWork: true,
+      backLabel: flowPlan.backLabel ?? (isCreate && this.selectedContractId ? "返回选择" : undefined),
+      onBack,
+      onPaneChange: (pane) => {
+        this.workflowPane = pane;
+        this.render();
+      }
+    });
 
     const selectedRecipe = this.selectedActionId
       ? findAppRecipe(this.plugin.runtime.appPackages.actions(), this.selectedActionId)
@@ -211,27 +211,27 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
     if (directCreateSelected) {
       const action = selectedRecipe.action;
       this.selectedAppId = action.appId;
-      renderAppModeTabs(this, flow);
-      renderDirectActionFlow(this, flow, action);
+      renderAppModeTabs(this, shell.toolbar);
+      renderDirectActionFlow(this, shell, action);
       return;
     }
 
     if (!isCreate && this.selectedInsertCategory) {
-      renderAppModeTabs(this, flow);
+      renderAppModeTabs(this, shell.toolbar);
       if (this.actionMode === "simple") {
-        renderUnifiedInsertWizard(this, flow);
+        renderUnifiedInsertWizard(this, shell);
       } else {
-        renderAppTemplateAdvanced(this, flow);
+        renderAppTemplateAdvanced(this, shell);
       }
       return;
     }
 
     if (this.mode === "app") {
-      renderAppModeTabs(this, flow);
+      renderAppModeTabs(this, shell.toolbar);
       if (this.actionMode === "simple") {
-        renderAppActionWizard(this, flow);
+        renderAppActionWizard(this, shell);
       } else {
-        renderAppTemplateAdvanced(this, flow);
+        renderAppTemplateAdvanced(this, shell);
       }
       return;
     }
@@ -240,7 +240,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
       contract.templates.some((template) => this.matchesTemplate(template))
     );
     if (!contracts.length) {
-      flow.createDiv({ text: "没有匹配的契约模板。" });
+      shell.work.createDiv({ text: "没有匹配的契约模板。" });
       return;
     }
     if (!this.selectedContractId || !contracts.some((contract) => contract.id === this.selectedContractId)) {
@@ -257,8 +257,18 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
     const selectedResolvedTemplate = resolvedTemplate(selectedContract.id, selectedTemplate);
     selectedResolvedTemplate.contractLabel = selectedContract.label;
 
-    if (!isCreate) {
-      new Setting(flow)
+    const selectorSection = renderTemplateWorkflowSection(
+      shell.selection,
+      "selection",
+      isCreate ? "已选创建类型" : "模板选择",
+      isCreate ? undefined : "先确认所属契约和模板，再继续填写字段与预览。"
+    );
+    if (isCreate) {
+      const selected = selectorSection.createDiv({ cls: "atom-action-choice is-selected" });
+      selected.createDiv({ cls: "atom-action-choice-label", text: selectedContract.label });
+      selected.createDiv({ cls: "atom-action-choice-desc", text: selectedTemplate.label });
+    } else {
+      new Setting(selectorSection)
         .setName("Contract")
         .addDropdown((dropdown) => {
           for (const contract of contracts) dropdown.addOption(contract.id, contract.label);
@@ -271,7 +281,7 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
           });
         });
 
-      new Setting(flow)
+      new Setting(selectorSection)
         .setName("Template")
         .addDropdown((dropdown) => {
           for (const template of templates) dropdown.addOption(template.id, `${template.label} (${template.kind})`);
@@ -284,8 +294,11 @@ export class TemplateInsertModal extends Modal implements IWizardModal {
         });
     }
 
-    renderTemplateInfo(this, flow, selectedResolvedTemplate, this.actionMode === "developer");
-    renderTemplateFields(this, flow, selectedTemplate, selectedResolvedTemplate.id);
-    renderPreviewAndAction(this, flow, selectedResolvedTemplate);
+    const summarySection = renderTemplateWorkflowSection(shell.work, "summary", "模板摘要");
+    renderTemplateInfo(this, summarySection, selectedResolvedTemplate, this.actionMode === "developer");
+    const fieldsSection = renderTemplateWorkflowSection(shell.work, "fields", "参数填写");
+    renderTemplateFields(this, fieldsSection, selectedTemplate, selectedResolvedTemplate.id);
+    const previewSection = renderTemplateWorkflowSection(shell.work, "preview", "预览确认");
+    renderPreviewAndAction(this, previewSection, selectedResolvedTemplate);
   }
 }

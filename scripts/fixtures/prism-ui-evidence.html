@@ -152,6 +152,10 @@
       display: block;
     }
 
+    body.surface-workflow .fixture-workflow {
+      display: block;
+    }
+
     @media (max-width: 640px) {
       .fixture-shell {
         padding: 8px;
@@ -310,10 +314,74 @@ visual: rank</pre></details>
         <footer class="atom-prism-builder-footer"><button class="atom-prism-builder-secondary" type="button">另存为我的预设</button><button class="atom-prism-builder-secondary" type="button">更新我的预设</button><button class="mod-cta atom-prism-builder-submit" type="button">插入视图</button></footer>
       </div>
     </section>
+
+    <section class="fixture-surface surface-workflow fixture-builder fixture-workflow atom-template-insert-modal">
+      <div class="atom-template-insert-modal-content">
+        <div class="atom-template-insert-flow atom-workflow-shell has-work is-work">
+          <header class="atom-template-insert-header">
+            <div class="atom-template-insert-title-row">
+              <h2>配置原子事实快捷指令</h2>
+              <button class="atom-quick-action-back-btn atom-template-insert-back-btn" type="button">返回向导</button>
+              <div class="atom-template-insert-subtitle">原子事实快捷指令</div>
+            </div>
+            <div class="atom-workflow-stepbar">
+              <div class="atom-workflow-step" data-workflow-step="selection">选择与切换</div>
+              <div class="atom-workflow-step is-current" data-workflow-step="summary">执行摘要</div>
+              <div class="atom-workflow-step is-current" data-workflow-step="fields">参数填写</div>
+              <div class="atom-workflow-step is-current" data-workflow-step="preview">预览确认</div>
+              <div class="atom-workflow-step is-current" data-workflow-step="cta">执行</div>
+            </div>
+          </header>
+          <nav class="atom-workflow-mobile-tabs" aria-label="工作区切换">
+            <button class="atom-workflow-pane-button" type="button">选择</button>
+            <button class="atom-workflow-pane-button is-active" type="button">配置与预览</button>
+          </nav>
+          <div class="atom-workflow-shell-toolbar">
+            <div class="atom-action-mode-tabs">
+              <button class="atom-action-mode-tab is-active" type="button">普通</button>
+              <button class="atom-action-mode-tab" type="button">高级</button>
+              <button class="atom-action-mode-tab" type="button">开发者</button>
+            </div>
+          </div>
+          <div class="atom-workflow-shell-body">
+            <div class="atom-workflow-shell-selection">
+              <section class="atom-template-insert-section" data-workflow-section="selection">
+                <div class="atom-template-insert-section-title">选择快捷指令</div>
+                <div class="atom-template-insert-section-desc">选择一个快捷指令后，摘要、字段和预览会按顺序展开。</div>
+                <div class="atom-action-picker">
+                  <button class="atom-action-choice is-selected" type="button"><span class="atom-action-choice-label">记一笔账</span><span class="atom-action-choice-desc">写入账单事实并更新钱包统计。</span></button>
+                  <button class="atom-action-choice" type="button"><span class="atom-action-choice-label">记录订阅</span><span class="atom-action-choice-desc">写入周期性支出记录。</span></button>
+                  <button class="atom-action-choice" type="button"><span class="atom-action-choice-label">记录事件</span><span class="atom-action-choice-desc">写入事件与专注状态。</span></button>
+                </div>
+              </section>
+            </div>
+            <div class="atom-workflow-shell-work">
+              <section class="atom-template-insert-section" data-workflow-section="summary">
+                <div class="atom-template-insert-section-title">执行摘要</div>
+                <div class="atom-action-execution-summary">
+                  <div class="atom-action-summary-item"><div class="atom-action-summary-label">指令类型</div><div class="atom-action-summary-value">写入事实</div></div>
+                  <div class="atom-action-summary-item"><div class="atom-action-summary-label">写入位置</div><div class="atom-action-summary-value">当前光标</div></div>
+                </div>
+              </section>
+              <section class="atom-template-insert-section" data-workflow-section="fields">
+                <div class="atom-template-insert-section-title">参数填写</div>
+                <div class="setting-item"><div class="setting-item-name">金额</div><div class="setting-item-control"><input value="-28.50"></div></div>
+                <div class="setting-item"><div class="setting-item-name">钱包</div><div class="setting-item-control"><select><option>日常钱包</option></select></div></div>
+              </section>
+              <section class="atom-template-insert-section" data-workflow-section="preview">
+                <div class="atom-template-insert-section-title">预览确认</div>
+                <details class="atom-preview-source-details atom-action-preview-details" open><summary>预览将写入的 Markdown</summary><pre class="atom-contract-template-preview">- 账单 -28.50 [[日常钱包]] #餐饮</pre></details>
+                <div class="setting-item atom-workflow-shell-cta"><button class="mod-cta" type="button">插入到当前光标</button></div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
   <script>
     const surface = new URLSearchParams(location.search).get("surface");
-    document.body.classList.add(surface === "builder" ? "surface-builder" : surface === "heatmap" ? "surface-heatmap" : "surface-view");
+    document.body.classList.add(surface === "workflow" ? "surface-workflow" : surface === "builder" ? "surface-builder" : surface === "heatmap" ? "surface-heatmap" : "surface-view");
   </script>
 </body>
 </html>

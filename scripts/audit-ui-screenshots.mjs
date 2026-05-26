@@ -143,6 +143,15 @@ const pluginOnlyViews = [
     requiresTablet: true,
     requiresMobile: true,
     purpose: "New guided tag/link filter and aggregation configuration surface."
+  },
+  {
+    priority: "P0",
+    id: "workflow-shell",
+    label: "Insert/Create Workflow Shell",
+    file: "workflow-shell.jpg",
+    requiresTablet: true,
+    requiresMobile: true,
+    purpose: "Shared bounded selection and configuration shell for insert and create workflows."
   }
 ];
 
@@ -814,7 +823,7 @@ function renderNextSteps({
     steps.push("archive the current plugin diagnostics companion file");
   }
   if (missingFeatureDesktop.length || missingFeatureTablet.length || missingFeatureMobile.length) {
-    steps.push("capture Prism view and Builder plugin-only desktop/tablet/mobile evidence");
+    steps.push("capture plugin-only feature desktop/tablet/mobile evidence");
   }
   return steps.length ? `${formatSentenceList(steps)}.` : "review the generated audit for any residual blocked evidence.";
 }

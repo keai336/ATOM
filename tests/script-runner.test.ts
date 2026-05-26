@@ -219,6 +219,27 @@ container.createDiv({ cls: "money", text: formatMoney(-12345.6) });
     assert.match(container.textContent, /import/);
   });
 
+  it("blocks high-risk host capabilities before script execution", async () => {
+    const store = await seededStore();
+    const cases: Array<[string, RegExp]> = [
+      [`import("x")`, /import/],
+      [`require("fs")`, /require/],
+      [`eval("1")`, /eval/],
+      [`Function("return 1")()`, /Function/],
+      [`fetch("https://example.invalid")`, /window\.fetch/],
+      [`new XMLHttpRequest()`, /XMLHttpRequest/],
+      [`navigator.sendBeacon("/x", "body")`, /navigator\.sendBeacon/]
+    ];
+
+    for (const [code, expected] of cases) {
+      const container = new FakeElement();
+      await new ScriptBlockRunner().execute(code, testContext(store, container));
+      assert.ok(container.findByClass("atom-script-error-panel"), code);
+      assert.match(container.textContent, /SecurityViolation/, code);
+      assert.match(container.textContent, expected, code);
+    }
+  });
+
   it("renders a SyntaxError panel for invalid JavaScript", async () => {
     const store = await seededStore();
     const container = new FakeElement();

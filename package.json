@@ -1,6 +1,6 @@
 {
   "name": "atom",
-  "version": "1.3.0-rc.12",
+  "version": "1.3.0-rc.13",
   "private": true,
   "description": "atom is a local rebuildable IndexedDB runtime for Markdown-based systems.",
   "main": "main.js",
@@ -16,6 +16,7 @@
     "audit:release-package": "node scripts/audit-release-package.mjs --strict",
     "audit:install-simulation": "node scripts/audit-install-simulation.mjs --strict",
     "audit:acceptance-install": "node scripts/audit-acceptance-vault-install.mjs --strict",
+    "audit:real-vault-acceptance": "node --import tsx scripts/audit-real-vault-acceptance.mjs --strict",
     "audit:perf-budget": "node --import tsx scripts/audit-performance-budget.mjs --strict",
     "audit:semantic-boundary": "node scripts/audit-semantic-boundary.mjs --strict",
     "validate:app-package": "node scripts/validate-app-package.mjs",

@@ -2,9 +2,9 @@
 
 日期：2026-05-26
 
-当前线：`atom@1.3.0-rc.12` M17.7 Prism Builder 90 分交互打磨线；M22.40 Projection Payload Signoff 仍是上一条 persisted payload 签发基线，M22.41-M22.46 evidence/compatibility migration 继续保留为历史源码续线证据
+当前线：`atom@1.3.0-rc.13` M23 Product Readiness 线；M22.40 Projection Payload Signoff 仍是上一条 persisted payload 签发基线，M22.41-M22.46 evidence/compatibility migration 继续保留为历史源码续线证据
 
-分支：`codex/prism-builder-v1`
+分支：`codex/m23-product-readiness`
 
 索引性质：当前开发线证据导航，不代表 final release 签发。
 
@@ -12,23 +12,25 @@
 
 | 项 | 当前值 | 证据 |
 | --- | --- | --- |
-| Runtime version | `1.3.0-rc.12` | `package.json` / `manifest.json` / `src/core/version.ts` |
+| Runtime version | `1.3.0-rc.13` | `package.json` / `manifest.json` / `src/core/version.ts` |
 | Parser version | `PARSER_VERSION = 1.0.2` | `src/constants.ts` |
 | Index schema version | `INDEX_SCHEMA_VERSION = 4` | `src/constants.ts` |
 | Projection source versions | `walletSummary@10` / `personSummary@8` / `projectSummary@12` / `taskSummary@7` / `financeDailySummary@7` / `financeCategorySummary@3` / `livingCostSummary@7` | M22.39 V2 dual-write，并由 M22.40 纳入 rc11 artifact |
-| Latest packaged runtime | `dist/atom-1.3.0-rc.12.zip` | M17.7 Prism Builder UI polish 安装包；继承 rc11 persisted payload/rebuild 基线；parser/index/projection/Prism schema 不变 |
-| Browser smoke | `reports/plugin-ui-browser-smoke-2026-05-27.md` | RC workflow/prism/settings/app graph/finance smoke，9/9 pass，包含 Prism Builder sticky/token/date range/enum token/semantic trace checks |
-| Bundle budget | `../reports/plugin-bundle-budget-1.3.0-rc.11.md` | pass with warning：2/3 pass、1 warn、0 fail；UTF-8 bundle `main.js` 835160 bytes，低于 870400 hard max |
-| Release package audit | `../reports/plugin-release-package-1.3.0-rc.11.md` | RC11 static release package audit，13/13 pass；zip 416369 bytes |
-| Install simulation | `reports/plugin-install-simulation-1.3.0-rc.11.md` | RC11 fresh/upgrade install simulation，19/19 pass |
-| Acceptance vault install | `reports/plugin-acceptance-vault-install-1.3.0-rc.11.md` | RC11 real acceptance vault install，12/12 pass；rc10 到 rc11 升级验证 |
-| Performance budget | `reports/plugin-performance-budget-1.3.0-rc.11.md` | 独立权威运行 5/5 pass，137.8ms total |
-| UI screenshot audit | `../reports/plugin-ui-parity-screenshot-audit-2026-05-27.md` | strict screenshot audit COMPLETE；plugin/new feature/legacy required coverage、diff notes 与 diagnostics companion 内容一致性均满足 |
+| Latest packaged runtime | `dist/atom-1.3.0-rc.13.zip` | M23 product readiness 安装包；继承 rc12 Builder polish 与 rc11 persisted payload/rebuild 基线；parser/index/projection/Prism schema 不变 |
+| Source/artifact status | source = artifact | rc13 源码线已重新打包并通过 release/install/acceptance/perf/smoke/semantic/screenshot gates |
+| Browser smoke | `reports/plugin-ui-browser-smoke-2026-05-28.md` | M23 workflow/prism/settings/app graph/finance smoke，9/9 pass，包含 Prism Builder sticky/token/date range/enum token/advanced trace disclosure checks |
+| Bundle budget | `../reports/plugin-bundle-budget-1.3.0-rc.13.md` | rc13 bundle/stylesheet/zip budget evidence |
+| Release package audit | `../reports/plugin-release-package-1.3.0-rc.13.md` | rc13 static release package audit，必需文件、版本一致、bundle version 与 dev materials 排除 |
+| Install simulation | `reports/plugin-install-simulation-1.3.0-rc.13.md` | rc13 fresh/upgrade install simulation |
+| Acceptance vault install | `reports/plugin-acceptance-vault-install-1.3.0-rc.13.md` | rc13 acceptance vault plugin directory install validation |
+| Performance budget | `reports/plugin-performance-budget-1.3.0-rc.13.md` | rc13 synthetic index/query/Prism/UICore performance budget |
+| Real vault acceptance | `reports/m23.1-real-vault-acceptance-2026-05-28.zh.md` | M23 near-real local vault gate，覆盖钱包/项目共享账单、Prism direct-link/date/token/object identity 与交互预算 |
+| UI screenshot audit | `../reports/plugin-ui-parity-screenshot-audit-2026-05-28.md` | rc13 strict screenshot audit COMPLETE；plugin/new feature/legacy required coverage、diff notes 与 diagnostics companion 内容一致性均满足 |
 | JS parity | `../reports/plugin-js-parity-2026-05-12.md` | current JS parity gate，26/26 pass |
 | App export | `../reports/plugin-app-output-2026-05-27.md` | current app export evidence |
-| Diagnostics companion | `../reports/plugin-ui-parity/plugin/diagnostics-1-3-0-rc-11.json` | rc11 screenshot audit companion evidence；M22.41 strict gate 已自动核验 runtime/source/app-output snapshot/V2 schema/projection versions |
+| Diagnostics companion | `../reports/plugin-ui-parity/plugin/diagnostics-1-3-0-rc-13.json` | rc13 screenshot audit companion evidence；strict gate 已自动核验 runtime/source/app-output snapshot/V2 schema/projection versions |
 | Release readiness | `reports/m22.40-rc11-projection-payload-signoff-2026-05-27.zh.md` | RC11 payload/rebuild 签发与 release gate 报告 |
-| Semantic boundary audit | `../reports/plugin-semantic-boundary-1.3.0-rc.11.md` | pass with warning：7/10 pass、3 warn、0 fail；warning 是已登记 compatibility debt |
+| Semantic boundary audit | `../reports/plugin-semantic-boundary-1.3.0-rc.13.md` | rc13 semantic boundary strict evidence；已登记 compatibility warning 仍不伪装成 fail |
 | Graph Query RFC | `docs/rfcs/graph-query-v1.md` / `reports/m22.8-graph-query-rfc-2026-05-27.zh.md` | M22.8 docs-first RFC，独立 `graph-query@1`、direct-link scope 不变 |
 | Semantic residual register | `scripts/semantic-boundary-residuals.json` / `reports/m22.9-semantic-residual-register-2026-05-27.zh.md` | 已知 parser 业务残留登记，带 reason 和 migration target；runtime finance projection maintenance residual 已由 M22.23 迁出 |
 | Parser object definition ownership | `scripts/semantic-boundary-residuals.json` / `reports/m22.10-parser-object-definition-ownership-2026-05-27.zh.md` | `wallet/person/project/task` 默认对象定义独立登记；新增 parser-owned object definition 未登记会 fail |
@@ -73,10 +75,11 @@
 | Projection Payload Mirror-only Inventory | `src/projection/projection-payload.ts` / `reports/projection-payload-mirror-only-inventory-2026-05-27.json` / `tests/projection-payload-mirror-inventory.test.ts` / `reports/m22.44-projection-payload-mirror-only-inventory-2026-05-27.zh.md` | M22.44 机器可读盘点七个 builtin namespace 的 mirror-only 字段：48 个 namespace/field pair、16 个 unique fields、0 个未声明字段；不改变 persisted writer，不删除 mirror，不刷新 rc11 zip |
 | Projection Payload Compatibility Deprecation Policy | `src/projection/projection-payload-compatibility-policy.ts` / `tests/projection-payload-compatibility-policy.test.ts` / `reports/m22.45-projection-payload-compatibility-deprecation-policy-2026-05-27.zh.md` | M22.45 澄清当前没有自动化 fail；`semantic-boundary` / `bundle-budget` warning 是已登记兼容债或容量预警，并固化 mirror removal readiness policy |
 | Projection Payload Runtime Compatibility Adapter Coverage | `src/projection/projection-payload.ts` / `reports/projection-payload-runtime-compatibility-coverage-2026-05-27.json` / `tests/projection-payload-runtime-compatibility-adapter.test.ts` / `reports/m22.46-projection-payload-runtime-compatibility-adapter-coverage-2026-05-27.zh.md` | M22.46 验证 no-legacy runtime adapter 覆盖范围：global summaries 已覆盖，object summaries 仍有 48 个 requires-persisted-legacy-mirror pair；不删除 mirror，不刷新 rc11 zip |
+| M23 Product Readiness | `docs/goals/M23-product-readiness/M23.1-product-readiness-ui-vault-release-goal.md` / `scripts/audit-real-vault-acceptance.mjs` / `tests/real-vault-acceptance.test.ts` / `reports/m23.1-real-vault-acceptance-2026-05-28.zh.md` | UI 默认降噪、debug 分层、近真实 vault 端到端验收与 release/evidence 纪律收口；runtime bump 到 rc13，parser/index/projection/Prism schema 不变 |
 
 说明：
 
-- `1.3.0-rc.12` 是当前 Prism Builder UI polish runtime 线，不是 `v1.0.0 final`；rc11 继续作为 M22.39 payload/rebuild 签发基线保留。
+- `1.3.0-rc.13` 是当前 Product Readiness runtime 线，不是 `v1.0.0 final`；rc11 继续作为 M22.39 payload/rebuild 签发基线保留。
 - `v1.0.0 final` 只能由独立 final 证据线人工签发，不能由当前 RC 线自动推断。
 - M19 主要是 guardrail、tooling、测试和内部拆分；没有刷新同版本 beta.8 artifact。
 - M20 通过明确 release decision 把 M19 后源码交付为 `1.3.0-beta.9` 可安装 beta artifact。
@@ -254,6 +257,7 @@
 | `npm run audit:release-package` | release zip 必需文件、版本一致、打包 main 版本、changelog 和开发材料排除 |
 | `npm run audit:install-simulation` | fresh/upgrade install simulation 与插件私有数据保留 |
 | `npm run audit:acceptance-install` | RC zip 到真实 acceptance vault 插件目录的安装验收 |
+| `npm run audit:real-vault-acceptance` | M23 近真实 vault 钱包/项目/Prism/date/token/object identity 端到端验收 |
 | `npm run audit:perf-budget` | parse/index、projection、consumer、Prism、UICore render 性能预算 |
 | `npm run audit:semantic-boundary` | Prism Core/App 语义边界、parser protocol 文档、projection/contract version coverage 与 app-owned preset 边界 |
 | `npm run audit:ui-screenshots -- --strict` | UI screenshot/parity strict audit |
@@ -272,6 +276,7 @@
 | `node --test --import tsx tests/graph-query-runtime.test.ts tests/script-runner.test.ts tests/application-contracts.test.ts` | M22.30 app-owned relation provider、trusted script relation injection 与 contract relation inventory 验收 |
 | `node --test --import tsx tests/prism-builder-ui.test.ts` | M22.31 Builder 固定语义摘要、tag/link 原生化候选输入和移动端布局静态验收 |
 | `node --test --import tsx tests/profile-explanation-ui.test.ts tests/consumer-debug-trace.test.ts` | M22.32 Profile explanation UI 与既有 debugTrace 纳入原因验收 |
+| `node --test --import tsx tests/real-vault-acceptance.test.ts tests/prism-builder-ui.test.ts tests/profile-explanation-ui.test.ts tests/current-line-evidence-index.test.ts` | M23 Product Readiness：debug-only UI、advanced trace disclosure、近真实 vault 验收与 current-line evidence 一致性 |
 
 发布或证据刷新时额外运行：
 
@@ -364,6 +369,7 @@
 | M22.45 | 保持 `1.3.0-rc.11` 源码续线 | 保持 `1.0.2` | 不刷新 | Projection payload compatibility deprecation policy；固化 warning/fail 口径和 mirror removal readiness，不改变 persisted writer 或默认 compatibility surface |
 | M22.46 | 保持 `1.3.0-rc.11` 源码续线 | 保持 `1.0.2` | 不刷新 | Projection payload runtime compatibility adapter coverage；验证 no-legacy adapter 覆盖缺口，不改变 persisted writer 或默认 compatibility surface |
 | M17.7 | bump 到 `1.3.0-rc.12` | 保持 `1.0.2` | 需要 | Prism Builder 90 分交互打磨；只改变 Builder UI/UX、field catalog 排序和 smoke fixture，parser/index/projection/Prism schema 不变 |
+| M23.1 | bump 到 `1.3.0-rc.13` | 保持 `1.0.2` | 需要 | Product readiness：profile explanation debug-only、Builder sample trace 高级排查、近真实 vault acceptance gate、release/evidence 纪律；parser/index/projection/Prism schema 不变 |
 
 Parser bump 规则：
 
@@ -378,6 +384,7 @@ Parser bump 规则：
 - M22.45 仅新增 compatibility policy helper/test/report；不改变 default compatibility surface、persisted writer、projection versions、parser/index/Prism schema。
 - M22.46 仅新增 no-legacy runtime adapter helper、coverage helper/test/report/json；不改变 default compatibility surface、persisted writer、projection versions、parser/index/Prism schema。
 - M17.7 仅改变 Prism Builder UI/UX、字段展示排序、smoke fixture 和版本线；不改变 parser 输出、atom identity、index schema、projection persisted payload 或 PrismSpec 持久 schema。
+- M23.1 仅改变 UI 默认可见性、Builder trace 入口文案、验收 tooling/docs/evidence 和版本线；不改变 parser 输出、atom identity、index schema、projection persisted payload 或 PrismSpec 持久 schema。
 
 ## 7. 历史材料边界
 
@@ -389,7 +396,7 @@ Parser bump 规则：
 - `../reports/legacy-js-*`
 - `docs/goals/v1.0-master.md` 中的旧阶段记录
 
-这些文件可用于追溯，但当前线判断应优先看本索引、M17.7 Prism Builder goal、M22 语义优化 goal、M22.39 payload migration 报告、M22.40 signoff 报告、M22.41 evidence hardening 报告、M22.42 compatibility proof 报告、M22.43 public compatibility migration surface 报告、M22.44 mirror-only inventory 报告、M22.45 compatibility deprecation policy 报告、M22.46 runtime compatibility adapter coverage 报告，以及 `1.3.0-rc.12` artifact 证据。
+这些文件可用于追溯，但当前线判断应优先看本索引、M23 Product Readiness goal、M17.7 Prism Builder goal、M22 语义优化 goal、M22.39 payload migration 报告、M22.40 signoff 报告、M22.41 evidence hardening 报告、M22.42 compatibility proof 报告、M22.43 public compatibility migration surface 报告、M22.44 mirror-only inventory 报告、M22.45 compatibility deprecation policy 报告、M22.46 runtime compatibility adapter coverage 报告，以及 `1.3.0-rc.13` artifact 证据。
 
 ## 8. 后续维护规则
 

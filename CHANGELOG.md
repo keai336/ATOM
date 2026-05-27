@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0-rc.13
+
+### M23 Product Readiness
+
+- Moved profile explanation surfaces behind explicit `debug: true` mode and marked Prism Builder sample trace as an advanced troubleshooting disclosure instead of ordinary preview content.
+- Added `npm run audit:real-vault-acceptance`, a repeatable near-real vault acceptance gate covering wallet/project shared bills, Prism direct-link scopes, current-file scope, date conditions, Obsidian-like tag/link tokens, object identity ambiguity, and interactive timing.
+- Added the M23 product readiness goal and release/evidence discipline for distinguishing docs/test-only changes, source runtime changes, and signed release artifact changes.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, existing `PROJECTION_VERSIONS` unchanged, and `PRISM_SCHEMA_V1` at `prism@1`; this RC changes UI visibility, validation tooling, docs, and release evidence only.
+
 ## 1.3.0-rc.12
 
 ### Prism Builder 90 Point UI Polish

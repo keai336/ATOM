@@ -75,6 +75,7 @@ describe("current line evidence index", () => {
       "npm run audit:bundle-budget",
       "npm run audit:release-package",
       "npm run audit:install-simulation",
+      "npm run audit:real-vault-acceptance",
       "npm run audit:semantic-boundary",
       "npm run audit:ui-screenshots -- --strict",
       "node --test --import tsx tests/graph-query-rfc.test.ts",
@@ -89,6 +90,9 @@ describe("current line evidence index", () => {
     assert.match(index, /Parser bump 规则/);
     assert.match(index, /parser 输出、atom id、index schema/);
     assert.match(index, /Release package/);
+    assert.match(index, /Source\/artifact status/);
+    assert.match(index, /source = artifact/);
+    assert.match(index, /M23 Product Readiness/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

@@ -1130,8 +1130,11 @@ export class PrismBuilderModal extends Modal {
   private renderSemanticTrace(container: HTMLElement, result: PrismExecutionResultV1): void {
     const traces = result.trace.recordTraces.slice(0, 8);
     if (!traces.length) return;
-    const details = container.createEl("details", { cls: "atom-prism-builder-trace" });
-    details.createEl("summary", { text: "语义解释" });
+    const details = container.createEl("details", {
+      cls: "atom-prism-builder-trace",
+      attr: { "data-debug-surface": "prism-sample-trace" }
+    });
+    details.createEl("summary", { text: "高级排查：样本解释" });
     const list = details.createDiv({ cls: "atom-prism-builder-trace-list" });
     for (const trace of traces) {
       const row = list.createDiv({ cls: `atom-prism-builder-trace-row ${trace.included ? "is-included" : "is-excluded"}` });

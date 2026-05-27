@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-05-27T16:59:11.372Z",
+  "pluginVersion": "1.3.0-rc.13",
+  "strict": true,
+  "fixtureType": "near-real-local-vault",
+  "sample": {
+    "files": 7,
+    "wallets": 3,
+    "projects": 2,
+    "sharedWalletProjectBill": true,
+    "duplicateWalletBasename": true
+  },
+  "timings": {
+    "index-near-real-vault": 9.9,
+    "projection-rebuild": 4.4,
+    "prism-wallet-supertag": 5.4
+  },
+  "summary": {
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "totalMs": 45.4
+  },
+  "checks": [
+    {
+      "id": "wallet-profile-default-shape",
+      "label": "Wallet profile keeps the wallet perspective while retaining debug trace for explicit diagnostics.",
+      "status": "pass",
+      "elapsedMs": 19.1
+    },
+    {
+      "id": "project-profile-direct-link",
+      "label": "Project profile includes directly linked wallet bills without changing Prism direct-link semantics.",
+      "status": "pass",
+      "elapsedMs": 1
+    },
+    {
+      "id": "shared-bill-dual-context",
+      "label": "The same bill can appear in wallet and project profiles while each profile explains its own inclusion.",
+      "status": "pass",
+      "elapsedMs": 0.1
+    },
+    {
+      "id": "prism-wallet-supertag-scope",
+      "label": "Prism linked-to-supertag=钱包 selects wallet-linked bills and does not silently exclude project links.",
+      "status": "pass",
+      "elapsedMs": 5.5
+    },
+    {
+      "id": "prism-current-file-vs-linked-target",
+      "label": "Current-file scope and linked-target scope remain separate conditions.",
+      "status": "pass",
+      "elapsedMs": 1.5
+    },
+    {
+      "id": "prism-date-condition-day-match",
+      "label": "Date conditions match calendar days and do not require exact midnight timestamps.",
+      "status": "pass",
+      "elapsedMs": 1
+    },
+    {
+      "id": "obsidian-like-token-input",
+      "label": "Tag and link token helpers accept Obsidian-like include/exclude notation.",
+      "status": "pass",
+      "elapsedMs": 1.3
+    },
+    {
+      "id": "object-identity-ambiguity-visible",
+      "label": "Ambiguous object names produce diagnostics and match-basis trace instead of silent selection.",
+      "status": "pass",
+      "elapsedMs": 0.5
+    },
+    {
+      "id": "near-real-performance-budget",
+      "label": "Near-real acceptance scenario remains inside the interactive budget.",
+      "status": "pass",
+      "elapsedMs": 0
+    }
+  ]
+}

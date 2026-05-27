@@ -9,7 +9,7 @@ const pluginRoot = path.resolve(scriptDir, "..");
 const packageJson = JSON.parse(await readFile(path.join(pluginRoot, "package.json"), "utf8"));
 const args = parseArgs(process.argv.slice(2));
 const generatedAt = new Date().toISOString();
-const date = args.date ?? generatedAt.slice(0, 10);
+const date = args.date ?? localDateKey();
 const fixturePath = path.resolve(args.fixture ?? path.join(pluginRoot, "scripts", "fixtures", "prism-ui-evidence.html"));
 const fixtureUrl = pathToFileURL(fixturePath).href;
 const jsonOut = path.resolve(args.json ?? path.join(pluginRoot, "reports", `plugin-ui-browser-smoke-${date}.json`));
@@ -148,7 +148,7 @@ async function builderDesktopScrollCheck(page) {
     }
     if (getComputedStyle(dateRange).gridTemplateColumns === "none") throw new Error("Builder date range is not laid out as a range control");
     if (getComputedStyle(tokenBox).flexWrap !== "wrap") throw new Error("Builder token input does not wrap chips");
-    if (!(trace.textContent ?? "").includes("语义解释")) throw new Error("Builder semantic trace is not visible in preview metadata");
+    if (!(trace.textContent ?? "").includes("高级排查：样本解释")) throw new Error("Builder semantic trace is not available through the advanced preview disclosure");
     if (getComputedStyle(enumTokenBox).flexWrap !== "wrap") throw new Error("Builder enum multi-value token input does not wrap chips");
 
     select.value = "link";
@@ -603,6 +603,11 @@ function evidenceSummary(details) {
 
 function inline(value) {
   return String(value).replace(/\s+/g, " ").trim();
+}
+
+function localDateKey() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
 function formatBrowser(browser) {

@@ -60,7 +60,8 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /执行链路/);
     assert.match(builder, /renderPreviewSemantics/);
     assert.match(builder, /renderSemanticTrace/);
-    assert.match(builder, /语义解释/);
+    assert.match(builder, /高级排查：样本解释/);
+    assert.match(builder, /data-debug-surface/);
     assert.match(builder, /\.\.\.trace\.provenance/);
     assert.match(builder, /stage === "provenance"/);
     assert.match(builder, /return "解析"/);

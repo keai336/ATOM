@@ -262,3 +262,15 @@ npm run release:prepare
 ```
 
 Use focused tests for parser/contract/projection changes, and full runtime tests for consumer and view contracts. For release evidence, also run app export, parity, and screenshot audit scripts.
+
+## Release Evidence Discipline
+
+Classify changes before bumping or packaging:
+
+| Change type | Version | Package | Required evidence |
+| --- | --- | --- | --- |
+| `docs/test only` | Keep current runtime version | Do not package | Focused tests or static docs tests |
+| `source runtime change` | Bump to the next beta/RC if user-visible or bundle-shipped | Package only when signing an installable artifact | Typecheck, tests, build, current-line evidence update |
+| `release artifact change` | Bump or preserve the already-bumped target version | Run `npm run release:prepare` | Release package, install/acceptance, bundle, performance, semantic boundary, smoke gates |
+
+The current-line evidence index must state the source runtime version, latest packaged runtime, whether the source line is ahead of the artifact, and which gates are still required before installation. Do not refresh a zip for report-only work, and do not claim a source change is install-ready until the release artifact gates have run for that version.

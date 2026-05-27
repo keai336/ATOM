@@ -55,7 +55,7 @@ const {
   renderFilterableTransactionSection,
   renderObjectIdentityModule,
   renderProfileActivitySections,
-  renderProfileExplanationModule,
+  renderProfileExplanationIfDebugRequested,
   renderRankModule,
   renderTimelineModule,
   renderTransactionModule,
@@ -96,7 +96,7 @@ export function registerWalletProfileView(
         未来流出: formatMoney(summary.futureOutflow ?? 0),
         交易数: transactions.length
       });
-      renderProfileExplanationModule(container, context, dataset);
+      renderProfileExplanationIfDebugRequested(container, context, params, dataset);
       renderWalletProfileSections(container, context, profile as WalletProfileModel);
       renderDebugPanelIfRequested(container, params, dataset, "WalletProfile Debug");
     });

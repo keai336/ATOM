@@ -53,7 +53,7 @@ const {
   renderFilterableTransactionSection,
   renderObjectIdentityModule,
   renderProfileActivitySections,
-  renderProfileExplanationModule,
+  renderProfileExplanationIfDebugRequested,
   renderRankModule,
   renderTimelineModule,
   renderTransactionModule,
@@ -84,7 +84,7 @@ export function registerTaskProfileView(
       });
       renderObjectIdentityModule(container, context, profile, "任务画像");
       renderConfigModule(container, profile, "任务属性");
-      renderProfileExplanationModule(container, context, dataset);
+      renderProfileExplanationIfDebugRequested(container, context, params, dataset);
       renderProfileActivitySections(container, context, profile, {
         kind: "task-profile",
         title: "任务活动",

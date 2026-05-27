@@ -53,7 +53,7 @@ const {
   renderFilterableTransactionSection,
   renderObjectIdentityModule,
   renderProfileActivitySections,
-  renderProfileExplanationModule,
+  renderProfileExplanationIfDebugRequested,
   renderRankModule,
   renderTimelineModule,
   renderTransactionModule,
@@ -82,7 +82,7 @@ export function registerProjectProfileView(
         预算: formatMoney(profile.config?.budget ?? profile.config?.["预算"] ?? 0),
         进度: `${formatSignedNumber(profile.config?.progress ?? profile.config?.["进度"] ?? 0)}%`
       });
-      renderProfileExplanationModule(container, context, dataset);
+      renderProfileExplanationIfDebugRequested(container, context, params, dataset);
       renderProfileActivitySections(container, context, profile as ProfileActivityModel, {
         kind: "project-profile",
         title: "项目活动",

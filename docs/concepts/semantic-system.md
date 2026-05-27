@@ -151,7 +151,7 @@ M22.27 让 Contract Explorer 图谱也消费 semantic conflicts。契约关系�
 
 M22.31 让 Prism Builder 顶部固定显示当前语义摘要，并把条件拆成范围、面、字段和输出四层。标签和链接输入继续沿用 Obsidian 风格的 `#标签`、`!#排除标签`、`[[页面]]`、`![[排除页面]]` token，并在输入行下方显示带 owner/path/objectType/supertag/conflict metadata 的候选按钮。这只改善用户理解与输入体验，不改变 Prism executor、parser 输出或持久 schema。
 
-M22.32 把 profile `debugTrace` 产品化为默认可见的画像解释模块。对象、项目、人物、任务和钱包 profile 会显示对象解析、数据来源、direct-link 纳入范围、协议 token owner 和少量纳入样本。它解释 wallet/project profile 为什么纳入同一条记录，但不改变任何 profile 纳入规则。
+M22.32 把 profile `debugTrace` 产品化为画像解释模块。当前对象、项目、人物、任务和钱包 profile 只在 `debug: true` 诊断模式下显示对象解析、数据来源、direct-link 纳入范围、协议 token owner 和少量纳入样本；普通视图保持业务内容优先。它解释 wallet/project profile 为什么纳入同一条记录，但不改变任何 profile 纳入规则。
 
 M22.33 形成 [Projection Payload Split V1 RFC](../rfcs/projection-payload-split-v1.md)。当前 `walletSummary/personSummary/projectSummary/taskSummary` 仍保留 legacy flattened payload，Field Catalog 继续用 owner/applicability metadata 解释字段；未来 `projection-payload@2` 会把 `common` activity、`app.wallet`、`app.project`、`app.livingCost`、`facets` 和迁移期 `legacy` mirror 分层。M22.33 不改变 `PROJECTION_VERSIONS`、projection payload、parser/index schema 或 Prism 持久 schema；真正双写或迁移时必须先做 projection version 与 cache rebuild 决策。
 

@@ -8,39 +8,46 @@ import { ViewRegistry } from "../src/view/view-registry";
 import { FakeElement } from "./test-utils";
 
 describe("profile explanation UI", () => {
-  it("renders project profile inclusion explanations without requiring debug mode", async () => {
+  it("keeps project profile inclusion explanations hidden unless debug mode is enabled", async () => {
     const registry = new ViewRegistry();
     registerProjectProfileView(registry);
     const container = new FakeElement();
+    const debugContainer = new FakeElement();
     const atom = activityAtom("atom:bill", "项目付款", "bill");
     const object = profileObject("project", "项目", "华鼎装饰", "04 项目/华鼎装饰.md");
-
-    await registry.render("project-profile", container as never, {
+    const context = {
       app: fakeApp("04 项目/华鼎装饰.md"),
       consumers: {
         project: {
           profile: async () => profileDataset("project.profile", object, [atom], "object:华鼎装饰", "#记账 -> wallet/#记账")
         }
       }
-    } as never);
+    } as never;
 
-    assert.match(container.textContent, /解释 \/ 排查/);
-    assert.match(container.textContent, /项目 · 华鼎装饰/);
-    assert.match(container.textContent, /纳入范围/);
-    assert.match(container.textContent, /object:华鼎装饰/);
-    assert.match(container.textContent, /协议归属/);
-    assert.match(container.textContent, /#记账 -> wallet\/#记账/);
-    const explanation = container.findByClass("atom-profile-explanation");
+    await registry.render("project-profile", container as never, context);
+
+    assert.doesNotMatch(container.textContent, /解释 \/ 排查/);
+    assert.equal(container.findByClass("atom-profile-explanation"), null);
+
+    await registry.render("project-profile", debugContainer as never, context, { debug: "true" });
+
+    assert.match(debugContainer.textContent, /解释 \/ 排查/);
+    assert.match(debugContainer.textContent, /项目 · 华鼎装饰/);
+    assert.match(debugContainer.textContent, /纳入范围/);
+    assert.match(debugContainer.textContent, /object:华鼎装饰/);
+    assert.match(debugContainer.textContent, /协议归属/);
+    assert.match(debugContainer.textContent, /#记账 -> wallet\/#记账/);
+    const explanation = debugContainer.findByClass("atom-profile-explanation");
     assert.ok(explanation);
     assert.equal(explanation.tagName, "details");
     assert.equal(explanation.getAttribute("open"), null);
     assert.equal(explanation.getAttribute("data-profile-explanation"), "collapsed");
-    assert.ok(container.findByClass("atom-profile-explanation-toggle"));
-    assert.ok(container.findByClass("atom-profile-explanation-summary"));
-    assert.ok(container.findByClass("atom-profile-explanation-record"));
+    assert.ok(debugContainer.findByClass("atom-profile-explanation-toggle"));
+    assert.ok(debugContainer.findByClass("atom-profile-explanation-summary"));
+    assert.ok(debugContainer.findByClass("atom-profile-explanation-record"));
   });
 
-  it("renders wallet profile explanations with wallet-specific link and protocol reasons", async () => {
+  it("renders wallet profile explanations with wallet-specific link and protocol reasons in debug mode", async () => {
     const registry = new ViewRegistry();
     registerWalletProfileView(registry);
     const container = new FakeElement();
@@ -54,7 +61,7 @@ describe("profile explanation UI", () => {
           profile: async () => walletProfileDataset(object, [atom], "wallet:中国银行", "BILL=2026-05-20 -> wallet/BILL")
         }
       }
-    } as never);
+    } as never, { debug: "true" });
 
     assert.match(container.textContent, /解释 \/ 排查/);
     assert.match(container.textContent, /钱包 · 中国银行/);

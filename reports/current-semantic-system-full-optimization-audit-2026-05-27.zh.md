@@ -43,7 +43,7 @@ Markdown 事实源
 | Parser | 中 | 输出稳定，但协议词、fallback object registry 仍是兼容旧债 |
 | Application Contract | 中高 | semantic definitions、projection fields、maintenance、conflict diagnostics 已建立 |
 | Projection | 高 | `projection-payload@2` dual-write/rebuild 已由 rc11 签发；M22.42 已证明 declared fields 可脱离 mirror 读取，M22.43 已新增显式 owned 读取 surface，M22.44 已机器可读盘点 mirror-only 字段，M22.45 已固化 compatibility deprecation policy，M22.46 已证明当前 no-legacy runtime adapter 对 object summary 仍不完整；后续只在真实迁移或发版前处理 writer/version 或 deprecation window 与 removal signoff |
-| Consumer/Profile | 中高 | debugTrace 已产品化为默认可见画像解释；更深的排除/差异解释仍可继续补 |
+| Consumer/Profile | 中高 | debugTrace 已产品化为 debug-only 画像解释；更深的排除/差异解释仍可继续补 |
 | Prism | 中高 | direct-link scope、typed condition、sample trace、shared operators 已落地 |
 | Query/Script | 中高 | 适合作复杂业务出口；Graph Query read-only runtime 已进入 trusted script |
 | Graph Query | 中高 | runtime 有 atom-object/source-evidence edge；app-owned relation provider 已有 object-prop 第一版，graph inspector 和 object-object provider 待补 |
@@ -475,7 +475,7 @@ Graph Query 已返回 path trace，但还没有产品级 inspector。没有 insp
 
 优先级：P1
 
-当前状态：M22.32 已交付第一版 profile explanation productization。对象、项目、人物、任务和钱包 profile 默认消费 `LifeOSDataset.debugTrace`，展示对象解析、数据来源、direct-link 纳入范围、protocol owner 和少量纳入样本；debug panel 仍保留完整 trace。
+当前状态：M22.32 已交付第一版 profile explanation productization。对象、项目、人物、任务和钱包 profile 在 `debug: true` 下消费 `LifeOSDataset.debugTrace`，展示对象解析、数据来源、direct-link 纳入范围、protocol owner 和少量纳入样本；普通 profile 默认隐藏该诊断模块，debug panel 仍保留完整 trace。
 
 交付：
 

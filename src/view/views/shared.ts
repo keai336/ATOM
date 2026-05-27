@@ -672,6 +672,17 @@ export function renderDebugPanelIfRequested(container: HTMLElement, params: Reco
   });
 }
 
+export function renderProfileExplanationIfDebugRequested(
+  container: HTMLElement,
+  context: { app: App },
+  params: Record<string, string>,
+  dataset: Pick<LifeOSDataset, "debugTrace" | "source">,
+  title?: string
+): void {
+  if (!isDebugEnabled(params.debug)) return;
+  renderProfileExplanationModule(container, context, dataset, title);
+}
+
 export function isDebugEnabled(value: string | undefined): boolean {
   return /^(1|true|yes|on)$/i.test(String(value ?? "").trim());
 }

@@ -10,6 +10,11 @@ import type {
   ProjectionQuery,
   ProjectionRecord
 } from "../types";
+import {
+  projectionRecordWithOwnedPayloadForNamespace,
+  projectionRecordWithReadablePayload,
+  type ProjectionPayloadFieldResolver
+} from "../projection/projection-payload";
 
 export class AtomQueryService {
   constructor(private readonly store: IndexStore) {}
@@ -95,13 +100,26 @@ export class ExtensionQueryService {
 }
 
 export class ProjectionQueryService {
-  constructor(private readonly store: IndexStore) {}
-  query(query: ProjectionQuery = {}) {
-    return this.store.queryProjections(query);
+  constructor(
+    private readonly store: IndexStore,
+    private readonly projectionFields: ProjectionPayloadFieldResolver = () => []
+  ) {}
+
+  async query(query: ProjectionQuery = {}) {
+    return (await this.store.queryProjections(query)).map(projectionRecordWithReadablePayload);
   }
 
-  byNamespace(namespace: string): Promise<ProjectionRecord[]> {
-    return this.store.queryProjections({ namespace });
+  async byNamespace(namespace: string): Promise<ProjectionRecord[]> {
+    return (await this.store.queryProjections({ namespace })).map(projectionRecordWithReadablePayload);
+  }
+
+  async queryOwned(query: ProjectionQuery = {}) {
+    return (await this.store.queryProjections(query))
+      .map((projection) => projectionRecordWithOwnedPayloadForNamespace(projection, this.projectionFields));
+  }
+
+  async byNamespaceOwned(namespace: string): Promise<ProjectionRecord[]> {
+    return this.queryOwned({ namespace });
   }
 }
 

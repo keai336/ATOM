@@ -1,0 +1,138 @@
+{
+  "schema": "semantic-boundary-residuals@1",
+  "allowedPrismMirrors": [
+    {
+      "id": "prism-provenance-journal-tag",
+      "path": "src/prism/prism-executor.ts",
+      "contains": "命中 #记账 标签",
+      "reason": "Parser provenance mirror only; explains existing atomType inference and must not participate in Prism filtering or grouping.",
+      "migrationTarget": "Keep as non-persistent trace until parser provenance has a dedicated neutral token model."
+    },
+    {
+      "id": "prism-provenance-wallet-object-role-warning",
+      "path": "src/prism/prism-executor.ts",
+      "contains": "目标是钱包对象但 role=",
+      "reason": "Parser provenance mirror only; explains link role/order mismatch for user diagnostics.",
+      "migrationTarget": "Replace with neutral objectType/role mismatch diagnostic when parser provenance is externalized."
+    },
+    {
+      "id": "prism-provenance-journal-tag-regex",
+      "path": "src/prism/prism-executor.ts",
+      "contains": "#记账(?=",
+      "reason": "Parser provenance mirror helper for existing #记账 atomType explanation.",
+      "migrationTarget": "Move to parser provenance helper once provenance leaves Prism executor."
+    }
+  ],
+  "parserObjectDefinitions": [
+    {
+      "id": "parser-wallet-object-definition",
+      "path": "src/parser/registries.ts",
+      "contains": "objectType: \"wallet\", supertags: [\"钱包\"]",
+      "objectType": "wallet",
+      "supertags": ["钱包"],
+      "reason": "Default parser object definition preserves existing wallet object page recognition.",
+      "migrationTarget": "Move wallet object definition to app-owned object definition registry and let parser consume registered definitions."
+    },
+    {
+      "id": "parser-person-object-definition",
+      "path": "src/parser/registries.ts",
+      "contains": "objectType: \"person\", supertags: [\"人物\", \"人\"]",
+      "objectType": "person",
+      "supertags": ["人物", "人"],
+      "reason": "Default parser object definition preserves existing person object page recognition.",
+      "migrationTarget": "Move person object definition to app-owned object definition registry and let parser consume registered definitions."
+    },
+    {
+      "id": "parser-project-object-definition",
+      "path": "src/parser/registries.ts",
+      "contains": "objectType: \"project\", supertags: [\"项目\"]",
+      "objectType": "project",
+      "supertags": ["项目"],
+      "reason": "Default parser object definition preserves existing project object page recognition.",
+      "migrationTarget": "Move project object definition to app-owned object definition registry and let parser consume registered definitions."
+    },
+    {
+      "id": "parser-task-object-definition",
+      "path": "src/parser/registries.ts",
+      "contains": "objectType: \"task\", supertags: [\"任务\"]",
+      "objectType": "task",
+      "supertags": ["任务"],
+      "reason": "Default parser object definition preserves existing task object page recognition.",
+      "migrationTarget": "Move task object definition to app-owned object definition registry and let parser consume registered definitions."
+    }
+  ],
+  "parserProtocolTokens": [
+    {
+      "id": "parser-journal-tag-protocol-token",
+      "path": "src/parser/markdown-parser.ts",
+      "contains": "\\u8bb0\\u8d26",
+      "token": "#记账",
+      "aliases": ["#记账", "\\u8bb0\\u8d26"],
+      "reason": "Legacy journal tag signal makes parser infer bill atoms from finance-style notes.",
+      "migrationTarget": "Register journal tag as app-owned protocol tag metadata and let parser expose neutral tag/provenance only."
+    },
+    {
+      "id": "parser-bill-protocol-token",
+      "path": "src/parser/markdown-parser.ts",
+      "contains": "BILL",
+      "token": "BILL",
+      "aliases": ["BILL"],
+      "reason": "Legacy BILL directive carries bill date and can trigger bill atom inference.",
+      "migrationTarget": "Move BILL interpretation to contract-owned protocol metadata while preserving parser extraction compatibility."
+    },
+    {
+      "id": "parser-life-protocol-token",
+      "path": "src/parser/markdown-parser.ts",
+      "contains": "LIFE",
+      "token": "LIFE",
+      "aliases": ["LIFE"],
+      "reason": "Legacy LIFE directive carries living-cost service period data for finance contracts.",
+      "migrationTarget": "Move LIFE interpretation to living-cost contract protocol metadata while parser only preserves neutral protocol text."
+    },
+    {
+      "id": "parser-multi-protocol-token",
+      "path": "src/parser/markdown-parser.ts",
+      "contains": "MULTI",
+      "token": "MULTI",
+      "aliases": ["MULTI"],
+      "reason": "Legacy MULTI directive carries installment count data for wallet contracts.",
+      "migrationTarget": "Move MULTI interpretation to wallet contract protocol metadata while parser only preserves neutral protocol text."
+    },
+    {
+      "id": "parser-source-protocol-token",
+      "path": "src/parser/markdown-parser.ts",
+      "contains": "SOURCE",
+      "token": "SOURCE",
+      "aliases": ["SOURCE"],
+      "reason": "Legacy SOURCE directive marks evidence links and affects parser linkRole assignment.",
+      "migrationTarget": "Move SOURCE protocol role interpretation to neutral parser provenance plus contract/app-owned evidence relation metadata."
+    },
+    {
+      "id": "parser-repay-protocol-token",
+      "path": "src/parser/markdown-parser.ts",
+      "contains": "(?:REPAY|还款)",
+      "token": "REPAY/还款",
+      "aliases": ["REPAY", "还款"],
+      "reason": "Legacy REPAY/还款 directive line is suppressed as protocol-only repayment data.",
+      "migrationTarget": "Register REPAY/还款 as contract-owned protocol metadata while parser only preserves neutral protocol text."
+    }
+  ],
+  "legacyBusinessResiduals": [
+    {
+      "id": "parser-project-frontmatter",
+      "path": "src/parser/markdown-parser.ts",
+      "contains": "readFrontmatter(frontmatter, [\"项目\", \"projects\", \"project\"])",
+      "layer": "parser",
+      "reason": "Legacy frontmatter compatibility for project-linked events.",
+      "migrationTarget": "Move project relation interpretation to project contract/app-owned relation metadata."
+    },
+    {
+      "id": "parser-repayment-frontmatter",
+      "path": "src/parser/markdown-parser.ts",
+      "contains": "readFrontmatter(frontmatter, [\"还款信息\", \"repaymentInfo\"])",
+      "layer": "parser",
+      "reason": "Legacy repayment protocol extraction for wallet contracts.",
+      "migrationTarget": "Extract neutral protocol token and let wallet/living-cost contracts interpret repayment semantics."
+    }
+  ]
+}

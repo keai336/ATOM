@@ -115,6 +115,7 @@ function validateManifestShape(value) {
   validateConsumes(errors, record.consumes);
   validateScripts(errors, record.scripts);
   validatePrismPresets(errors, record.prismPresets);
+  validateSemanticDefinitions(errors, record.semanticDefinitions);
   validatePathArray(errors, "docs", record.docs);
   return errors;
 }
@@ -182,6 +183,48 @@ function validatePrismPresets(errors, presets) {
       }
     }
   });
+}
+
+function validateSemanticDefinitions(errors, semanticDefinitions) {
+  if (semanticDefinitions === undefined) return;
+  if (!semanticDefinitions || typeof semanticDefinitions !== "object" || Array.isArray(semanticDefinitions)) {
+    errors.push("semanticDefinitions must be an object when present");
+    return;
+  }
+  if (semanticDefinitions.objectDefinitions !== undefined) {
+    if (!Array.isArray(semanticDefinitions.objectDefinitions)) errors.push("semanticDefinitions.objectDefinitions must be an array");
+    else {
+      semanticDefinitions.objectDefinitions.forEach((definition, index) => {
+        if (!definition || typeof definition !== "object" || Array.isArray(definition)) {
+          errors.push(`semanticDefinitions.objectDefinitions[${index}] must be an object`);
+          return;
+        }
+        if (!isNonEmptyString(definition.objectType)) errors.push(`semanticDefinitions.objectDefinitions[${index}].objectType is required`);
+        if (!Array.isArray(definition.supertags) || !definition.supertags.length || definition.supertags.some((tag) => !isNonEmptyString(tag))) {
+          errors.push(`semanticDefinitions.objectDefinitions[${index}].supertags must be a non-empty string array`);
+        }
+        if (!isNonEmptyString(definition.description)) errors.push(`semanticDefinitions.objectDefinitions[${index}].description is required`);
+      });
+    }
+  }
+  if (semanticDefinitions.protocolTokens !== undefined) {
+    if (!Array.isArray(semanticDefinitions.protocolTokens)) errors.push("semanticDefinitions.protocolTokens must be an array");
+    else {
+      const tokenKinds = ["tag", "directive", "link-role", "protocol-line"];
+      semanticDefinitions.protocolTokens.forEach((definition, index) => {
+        if (!definition || typeof definition !== "object" || Array.isArray(definition)) {
+          errors.push(`semanticDefinitions.protocolTokens[${index}] must be an object`);
+          return;
+        }
+        if (!isNonEmptyString(definition.token)) errors.push(`semanticDefinitions.protocolTokens[${index}].token is required`);
+        if (!Array.isArray(definition.aliases) || !definition.aliases.length || definition.aliases.some((alias) => !isNonEmptyString(alias))) {
+          errors.push(`semanticDefinitions.protocolTokens[${index}].aliases must be a non-empty string array`);
+        }
+        if (!tokenKinds.includes(String(definition.kind ?? ""))) errors.push(`semanticDefinitions.protocolTokens[${index}].kind is invalid`);
+        if (!isNonEmptyString(definition.description)) errors.push(`semanticDefinitions.protocolTokens[${index}].description is required`);
+      });
+    }
+  }
 }
 
 function validatePathArray(errors, key, values) {

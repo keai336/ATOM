@@ -8,6 +8,7 @@ import { describe, it } from "node:test";
 describe("bundle and CSS budget guardrails", () => {
   const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as { scripts?: Record<string, string> };
   const script = readFileSync("scripts/audit-bundle-budget.mjs", "utf8");
+  const buildConfig = readFileSync("esbuild.config.mjs", "utf8");
   const ownership = readFileSync("docs/ui-css-ownership.md", "utf8");
 
   it("exposes a strict budget audit command", () => {
@@ -17,6 +18,7 @@ describe("bundle and CSS budget guardrails", () => {
     assert.match(script, /release-zip/);
     assert.match(script, /850 \* 1024/);
     assert.match(script, /130 \* 1024/);
+    assert.match(buildConfig, /charset:\s*"utf8"/);
   });
 
   it("generates a machine-readable budget report within current limits", () => {

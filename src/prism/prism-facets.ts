@@ -1,4 +1,5 @@
 import type { IndexStore } from "../index/index-store";
+import { resolveAtomLinkObjectIdentity } from "../core/object-identity";
 import type { AtomLinkRecord, AtomRecord, AtomTagRecord } from "../types";
 import type {
   PrismFacetBucketV1,
@@ -7,6 +8,8 @@ import type {
   PrismLinkFacetV1
 } from "./prism-spec";
 
+type PrismBucketAccumulator = { label: string; items: PrismFacetedAtomV1[]; itemIds: Set<string> };
+
 export async function hydratePrismFacets(store: IndexStore, atoms: AtomRecord[]): Promise<PrismFacetedAtomV1[]> {
   if (!atoms.length) return [];
   const atomIds = atoms.map((atom) => atom.atomId);
@@ -14,12 +17,13 @@ export async function hydratePrismFacets(store: IndexStore, atoms: AtomRecord[])
     store.queryTags({ atomIds }),
     store.queryLinks({ atomIds })
   ]);
+  const objects = links.length ? await store.queryObjects({}) : [];
   const tagsByAtom = groupBy(tags, (tag) => tag.atomId);
   const linksByAtom = groupBy(links, (link) => link.atomId);
   return atoms.map((atom) => ({
     ...atom,
     facetTags: unique((tagsByAtom.get(atom.atomId) ?? []).map((tag) => displayTag(tag))),
-    facetLinks: uniqueLinks((linksByAtom.get(atom.atomId) ?? []).map(toLinkFacet))
+    facetLinks: uniqueLinks((linksByAtom.get(atom.atomId) ?? []).map((link) => toLinkFacet(link, objects)))
   }));
 }
 
@@ -28,8 +32,8 @@ export function filterPrismFacets(items: PrismFacetedAtomV1[], facets: PrismFace
 }
 
 export function collectPrismFacetBuckets(items: PrismFacetedAtomV1[]): PrismFacetBucketV1[] {
-  const tagBuckets = new Map<string, { label: string; items: PrismFacetedAtomV1[] }>();
-  const linkBuckets = new Map<string, { label: string; items: PrismFacetedAtomV1[] }>();
+  const tagBuckets = new Map<string, PrismBucketAccumulator>();
+  const linkBuckets = new Map<string, PrismBucketAccumulator>();
   for (const item of items) {
     for (const tag of item.facetTags) {
       pushBucket(tagBuckets, normalizeTag(tag), tag, item);
@@ -50,12 +54,12 @@ export function relevantLinks(item: PrismFacetedAtomV1, role?: AtomLinkRecord["r
 
 export function prismItemMatchesLink(item: PrismFacetedAtomV1, value: string, role?: AtomLinkRecord["role"]): boolean {
   const targets = targetCandidates(value);
+  return prismItemMatchesLinkTargets(item, targets, role);
+}
+
+export function prismItemMatchesLinkTargets(item: PrismFacetedAtomV1, targets: Set<string>, role?: AtomLinkRecord["role"]): boolean {
   return relevantLinks(item, role).some((link) => {
-    const values = [link.targetPath, link.targetName, link.alias].filter((candidate): candidate is string => !!candidate);
-    return values.some((candidate) => {
-      const normalized = normalizeTarget(candidate);
-      return targets.has(normalized) || targets.has(basenameTarget(normalized));
-    });
+    return prismLinkMatchesTargets(link, targets);
   });
 }
 
@@ -71,6 +75,34 @@ export function prismLinkBucket(item: PrismFacetedAtomV1, role?: AtomLinkRecord[
   return relevantLinks(item, role);
 }
 
+export function targetCandidatesForValues(values: string[]): Set<string> {
+  const result = new Set<string>();
+  for (const value of values) {
+    for (const candidate of targetCandidates(value)) result.add(candidate);
+  }
+  return result;
+}
+
+export function prismLinkMatchesTargets(link: PrismLinkFacetV1, targets: Set<string>): boolean {
+  return !!prismLinkMatchBasis(link, targets);
+}
+
+export function prismLinkMatchBasis(link: PrismLinkFacetV1, targets: Set<string>): PrismLinkFacetV1["objectMatchBasis"] | undefined {
+  const values = [link.targetPath, link.targetName, link.alias].filter((candidate): candidate is string => !!candidate);
+  for (const candidate of values) {
+    const normalized = normalizeTarget(candidate);
+    if (targets.has(normalized)) {
+      if (candidate === link.targetPath) return "targetPath";
+      if (candidate === link.targetName) return "targetName";
+      return "alias";
+    }
+  }
+  for (const candidate of values) {
+    if (targets.has(basenameTarget(normalizeTarget(candidate)))) return "basename";
+  }
+  return undefined;
+}
+
 function facetMatches(item: PrismFacetedAtomV1, facet: PrismFacetFilterV1): boolean {
   const required = facet.include ?? [];
   const excluded = facet.exclude ?? [];
@@ -82,16 +114,24 @@ function facetMatches(item: PrismFacetedAtomV1, facet: PrismFacetFilterV1): bool
   return includes && !excluded.some(matches);
 }
 
-function toLinkFacet(link: AtomLinkRecord): PrismLinkFacetV1 {
+function toLinkFacet(link: AtomLinkRecord, objects: Awaited<ReturnType<IndexStore["queryObjects"]>> = []): PrismLinkFacetV1 {
   const preferred = link.targetPath || link.targetName || link.alias || "unknown";
   const label = link.alias?.trim() || link.targetName?.trim() || basenameTarget(preferred) || preferred;
+  const objectMatches = resolveAtomLinkObjectIdentity(link, objects);
+  const objectMatch = objectMatches[0];
   return {
     key: `${link.role}:${normalizeTarget(preferred)}`,
     label,
     targetPath: link.targetPath,
     targetName: link.targetName,
     alias: link.alias,
-    role: link.role
+    role: link.role,
+    objectId: objectMatch?.object.objectId,
+    objectSourcePath: objectMatch?.object.sourcePath,
+    objectType: objectMatch?.object.objectType,
+    supertag: objectMatch?.object.supertag,
+    objectMatchBasis: objectMatch?.basis,
+    objectCandidateCount: objectMatches.length || undefined
   };
 }
 
@@ -127,24 +167,32 @@ function uniqueLinks(links: PrismLinkFacetV1[]): PrismLinkFacetV1[] {
 
 function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
   const rows = new Map<string, T[]>();
-  for (const item of items) rows.set(key(item), [...(rows.get(key(item)) ?? []), item]);
+  for (const item of items) {
+    const itemKey = key(item);
+    const row = rows.get(itemKey);
+    if (row) row.push(item);
+    else rows.set(itemKey, [item]);
+  }
   return rows;
 }
 
 function pushBucket(
-  buckets: Map<string, { label: string; items: PrismFacetedAtomV1[] }>,
+  buckets: Map<string, PrismBucketAccumulator>,
   key: string,
   label: string,
   item: PrismFacetedAtomV1
 ): void {
-  const bucket = buckets.get(key) ?? { label, items: [] };
-  if (!bucket.items.some((current) => current.atomId === item.atomId)) bucket.items.push(item);
+  const bucket = buckets.get(key) ?? { label, items: [], itemIds: new Set<string>() };
+  if (!bucket.itemIds.has(item.atomId)) {
+    bucket.itemIds.add(item.atomId);
+    bucket.items.push(item);
+  }
   buckets.set(key, bucket);
 }
 
 function bucketRows(
   dimension: PrismFacetBucketV1["dimension"],
-  buckets: Map<string, { label: string; items: PrismFacetedAtomV1[] }>
+  buckets: Map<string, PrismBucketAccumulator>
 ): PrismFacetBucketV1[] {
   return [...buckets.entries()]
     .map(([key, bucket]) => ({ dimension, key, label: bucket.label, count: bucket.items.length, items: bucket.items }))

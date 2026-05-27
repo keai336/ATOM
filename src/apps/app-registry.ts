@@ -1,4 +1,10 @@
-import type { ContractTemplateSpec, LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
+import {
+  preflightSemanticDefinitions,
+  type ContractSemanticDefinitionsSpec,
+  type ContractSemanticPreflightIssue,
+  type ContractTemplateSpec,
+  type LifeOSApplicationContractDefinition
+} from "../contracts/application-contracts";
 import type { AtomTypeDefinition, ObjectTypeDefinition } from "../parser/registries";
 import type { PrismPresetV1 } from "../prism/prism-presets";
 import { validatePrismPreset } from "../prism/prism-presets";
@@ -96,6 +102,7 @@ export interface AppPackageManifest {
   templates: string[];
   prismPresets?: PrismPresetV1[];
   actions?: string[];
+  semanticDefinitions?: ContractSemanticDefinitionsSpec;
   scripts?: AppPackageScript[];
   docs: string[];
   relationGraph: string;
@@ -134,6 +141,12 @@ export interface AppPackageDiagnosticsSnapshot {
   queryPlanCount: number;
   warningCount: number;
   warnings: string[];
+  semanticPreflightIssueCount: number;
+  semanticPreflightIssues: AppPackageSemanticPreflightIssue[];
+}
+
+export interface AppPackageSemanticPreflightIssue extends ContractSemanticPreflightIssue {
+  packageId: string;
 }
 
 export interface AppPackageGraph {
@@ -359,6 +372,7 @@ export class AppPackageRegistry {
   diagnostics(appId?: string): AppPackageDiagnosticsSnapshot {
     const packages = appId ? [this.get(appId)].filter(Boolean) as AppPackageManifest[] : this.list();
     const warnings = packages.flatMap((app) => this.warnings.get(app.id) ?? []);
+    const semanticPreflightIssues = packages.flatMap((app) => packageSemanticPreflightIssues(app, this.contractIndex));
     const registeredActionCount = packages.reduce((sum, app) => sum + this.actions(app.id).length, 0);
     return {
       appCount: packages.length,
@@ -372,7 +386,9 @@ export class AppPackageRegistry {
       consumeBindingCount: packages.reduce((sum, app) => sum + app.consumes.length, 0),
       queryPlanCount: this.queryPlans(appId).length,
       warningCount: warnings.length,
-      warnings
+      warnings,
+      semanticPreflightIssueCount: semanticPreflightIssues.length,
+      semanticPreflightIssues
     };
   }
 
@@ -564,7 +580,27 @@ function validatePackage(
     warnings.push(...validatePrismPreset(preset, manifest.id).map((warning) => `${manifest.id}: ${warning}`));
   }
   warnings.push(...validateAppActionCatalog(manifest, contracts, actions));
+  for (const issue of packageSemanticPreflightIssues(manifest, contracts)) {
+    warnings.push(`${manifest.id}: semantic preflight ${issue.severity}: ${issue.conflict.message}`);
+  }
   return warnings;
+}
+
+function packageSemanticPreflightIssues(
+  manifest: AppPackageManifest,
+  contracts: Map<string, LifeOSApplicationContractDefinition>
+): AppPackageSemanticPreflightIssue[] {
+  if (!manifest.semanticDefinitions) return [];
+  const result = preflightSemanticDefinitions([...contracts.values()], {
+    id: manifest.id,
+    label: manifest.title,
+    namespace: manifest.id,
+    semanticDefinitions: manifest.semanticDefinitions
+  });
+  return result.issues.map((issue) => ({
+    ...issue,
+    packageId: manifest.id
+  }));
 }
 
 function validateAppActionCatalog(

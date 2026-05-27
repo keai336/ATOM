@@ -1,6 +1,6 @@
 import type { App } from "obsidian";
 import { renderAppGraphExplorer, renderAppGraphOverview } from "../../apps/app-graph-renderer";
-import type { ApplicationContractRegistry, ContractExplorerInventory, LifeOSApplicationContractDefinition } from "../../contracts/application-contracts";
+import type { ApplicationContractRegistry, ContractExplorerInventory, ContractSemanticConflict, LifeOSApplicationContractDefinition } from "../../contracts/application-contracts";
 import type { ViewRegistry } from "../view-registry";
 import * as Shared from "./shared";
 
@@ -101,7 +101,7 @@ export function registerDiagnosticsViews(
         renderRuntimeTrace(container, snapshot);
       }
       if (snapshot.applicationContracts) {
-        panel.createEl("div", { text: `application contracts ${snapshot.applicationContracts.contractCount}; templates ${snapshot.applicationContracts.templateCount}; views ${snapshot.applicationContracts.viewCount}; warnings ${snapshot.applicationContracts.warningCount}` });
+        panel.createEl("div", { text: `application contracts ${snapshot.applicationContracts.contractCount}; templates ${snapshot.applicationContracts.templateCount}; views ${snapshot.applicationContracts.viewCount}; warnings ${snapshot.applicationContracts.warningCount}; semantic conflicts ${snapshot.applicationContracts.semanticConflictCount ?? 0}` });
       }
       if (snapshot.applicationPackages) {
         panel.createEl("div", { text: `application packages ${snapshot.applicationPackages.appCount}; atom defs ${snapshot.applicationPackages.atomDefinitionCount}; object defs ${snapshot.applicationPackages.objectDefinitionCount}; query plans ${snapshot.applicationPackages.queryPlanCount}; warnings ${snapshot.applicationPackages.warningCount}` });
@@ -176,7 +176,8 @@ function renderContractExplorer(container: HTMLElement, registry: ApplicationCon
     templates: diagnostics.templateCount,
     views: diagnostics.viewCount,
     resources: diagnostics.resourceCount,
-    warnings: diagnostics.warningCount
+    warnings: diagnostics.warningCount,
+    semanticConflicts: diagnostics.semanticConflictCount
   });
 
   const tabs = container.createDiv({ cls: "atom-contract-tabs" });
@@ -199,7 +200,7 @@ function renderContractExplorer(container: HTMLElement, registry: ApplicationCon
     } else if (state.tab === "apps") {
       renderAppPackageGraph(body, inventory);
     } else if (state.tab === "contract") {
-      renderContractDetail(body, registry.get(state.contractId) ?? registry.list()[0] ?? null);
+      renderContractDetail(body, registry, registry.get(state.contractId) ?? registry.list()[0] ?? null);
     } else if (state.tab === "templates") {
       renderTemplateCatalog(body, registry);
     } else {
@@ -1051,18 +1052,23 @@ function renderAppPackageGraphExplorer(container: HTMLElement, packages?: Contra
 }
 
 function renderContractGraph(container: HTMLElement, registry: ApplicationContractRegistry): void {
+  const semanticConflicts = registry.semanticConflicts();
   const body = ViewKit.renderModuleShell(container, {
     title: "契约关系图",
     count: registry.list().length,
-    detail: "绑定 -> 契约 -> 资源 -> 表面"
+    detail: `绑定 -> 契约 -> 资源 -> 表面；语义冲突 ${semanticConflicts.length}`
   });
   const canvas = body.createDiv({ cls: "atom-contract-graph-canvas" });
   const lanes = canvas.createDiv({ cls: "atom-contract-graph-lanes" });
-  for (const lane of ["绑定", "契约", "资源", "表面"]) {
+  for (const lane of ["绑定", "契约", "资源", "表面", "语义冲突"]) {
     lanes.createDiv({ cls: "atom-contract-graph-lane-title", text: lane });
   }
   for (const contract of registry.list()) {
-    const row = canvas.createEl("div", { cls: "atom-contract-graph-row", attr: { "data-contract-id": contract.id } });
+    const conflicts = registry.semanticConflicts(contract.id);
+    const row = canvas.createEl("div", {
+      cls: `atom-contract-graph-row${conflicts.length ? " has-semantic-conflict" : ""}`,
+      attr: { "data-contract-id": contract.id }
+    });
     renderContractGraphStack(row, "bindings", bindingLabels(contract));
     const contractNode = row.createDiv({ cls: "atom-contract-graph-node is-contract" });
     contractNode.createDiv({ cls: "atom-contract-graph-node-title", text: contract.label });
@@ -1073,7 +1079,9 @@ function renderContractGraph(container: HTMLElement, registry: ApplicationContra
       ...contract.templates.map((item) => `template:${item.id}`),
       `docs:${contract.docs.summary}`
     ]);
+    renderContractGraphStack(row, "conflicts", conflicts.map(contractSemanticConflictLabel));
   }
+  renderContractSemanticConflictGraph(body, semanticConflicts);
 }
 
 function renderContractGraphStack(container: HTMLElement, kind: string, items: string[]): void {
@@ -1088,7 +1096,7 @@ function renderContractGraphStack(container: HTMLElement, kind: string, items: s
   if (items.length > 5) stack.createDiv({ cls: "atom-contract-graph-chip is-more", text: `+${items.length - 5}` });
 }
 
-function renderContractDetail(container: HTMLElement, contract: LifeOSApplicationContractDefinition | null): void {
+function renderContractDetail(container: HTMLElement, registry: ApplicationContractRegistry, contract: LifeOSApplicationContractDefinition | null): void {
   if (!contract) {
     ViewKit.renderEmptyState(container, "未选择契约");
     return;
@@ -1109,6 +1117,7 @@ function renderContractDetail(container: HTMLElement, contract: LifeOSApplicatio
   renderKeyValueList(body, "模板", contract.templates.map((item) => `${item.id}: ${item.description}`));
   renderKeyValueList(body, "文档字段", contract.docs.fields.map((item) => `${item.name}: ${item.description}`));
   renderKeyValueList(body, "语义", contract.docs.semantics);
+  renderKeyValueList(body, "语义冲突", registry.semanticConflicts(contract.id).map(contractSemanticConflictLabel));
   renderKeyValueList(body, "注意事项", contract.docs.pitfalls.map((item) => `${item.title}: ${item.description}`));
 }
 
@@ -1135,13 +1144,48 @@ function renderContractDiagnostics(container: HTMLElement, registry: Application
   const body = ViewKit.renderModuleShell(container, {
     title: "契约诊断",
     count: snapshot.warningCount,
-    detail: "元数据校验"
+    detail: `元数据校验；语义冲突 ${snapshot.semanticConflictCount}`
   });
   if (!snapshot.warnings.length) {
     ViewKit.renderEmptyState(body, "没有契约元数据警告");
     return;
   }
-  for (const warning of snapshot.warnings) body.createDiv({ cls: "atom-warning", text: warning });
+  if (snapshot.semanticConflicts.length) {
+    body.createDiv({ cls: "atom-section-title", text: "语义冲突" });
+    renderContractSemanticConflictList(body, snapshot.semanticConflicts);
+  }
+  const conflictMessages = new Set(snapshot.semanticConflicts.map((conflict) => conflict.message));
+  const metadataWarnings = snapshot.warnings.filter((warning) => !conflictMessages.has(warning));
+  if (metadataWarnings.length) body.createDiv({ cls: "atom-section-title", text: "元数据警告" });
+  for (const warning of metadataWarnings) body.createDiv({ cls: "atom-warning", text: warning });
+}
+
+function renderContractSemanticConflictGraph(container: HTMLElement, conflicts: ContractSemanticConflict[]): void {
+  const host = container.createDiv({ cls: "atom-contract-semantic-conflicts" });
+  host.createDiv({ cls: "atom-section-title", text: "语义冲突边" });
+  if (!conflicts.length) {
+    host.createDiv({ cls: "atom-empty-detail", text: "没有 object/protocol owner 冲突。" });
+    return;
+  }
+  renderContractSemanticConflictList(host, conflicts);
+}
+
+function renderContractSemanticConflictList(container: HTMLElement, conflicts: ContractSemanticConflict[]): void {
+  for (const conflict of conflicts) {
+    const item = container.createDiv({
+      cls: "atom-contract-semantic-conflict",
+      attr: { "data-conflict-kind": conflict.kind, "data-conflict-key": conflict.key }
+    });
+    item.createDiv({
+      cls: "atom-contract-semantic-conflict-title",
+      text: `${conflict.ownerApps.join(" ↔ ")} · ${conflict.kind} · ${conflict.key}`
+    });
+    item.createDiv({ cls: "atom-contract-semantic-conflict-message", text: conflict.message });
+  }
+}
+
+function contractSemanticConflictLabel(conflict: ContractSemanticConflict): string {
+  return `${conflict.kind}:${conflict.key} · ${conflict.ownerApps.join("/")}`;
 }
 
 function renderKeyValueList(container: HTMLElement, title: string, values: string[]): void {

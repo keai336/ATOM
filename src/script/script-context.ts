@@ -1,4 +1,5 @@
 import { LifeOSConsumers } from "../consumer/consumers";
+import { semanticCompare, semanticDateDayKey, semanticSortCompare } from "../core/semantic-operators";
 import type { IndexStore } from "../index/index-store";
 import type { AtomQuery, AtomRecord, ExtensionQuery, ExtensionRecord, ObjectQuery, ObjectRecord, ProjectionQuery, ProjectionRecord } from "../types";
 import { ChartAdapter } from "../view/chart-adapter";
@@ -16,6 +17,13 @@ import { readQueryField, type QueryRecord } from "../query/query-executor";
 import { executePrism } from "../prism/prism-executor";
 import type { PrismExecutionResultV1, PrismSpecV1 } from "../prism/prism-spec";
 import { renderPrismResult } from "../view/views/prism";
+import { executeGraphQuery, type GraphQueryResultV1, type GraphQuerySpecV1 } from "../graph/graph-query";
+import type { ContractOwnedRelation } from "../contracts/application-contracts";
+import {
+  projectionRecordWithOwnedPayloadForNamespace,
+  projectionRecordWithReadablePayload,
+  type ProjectionPayloadFieldResolver
+} from "../projection/projection-payload";
 
 export interface ScriptQueryFilter {
   where?: Record<string, ScriptWhereValue>;
@@ -37,6 +45,8 @@ export type ScriptWhereValue =
     lte?: unknown;
     contains?: unknown;
     startsWith?: unknown;
+    isEmpty?: unknown;
+    isNotEmpty?: unknown;
   };
 
 export interface ScriptContext {
@@ -45,6 +55,8 @@ export interface ScriptContext {
     objects(spec?: ScriptQueryFilter): Promise<ObjectRecord[]>;
     extensions(spec?: ScriptQueryFilter): Promise<ExtensionRecord[]>;
     projections(spec?: ScriptQueryFilter): Promise<ProjectionRecord[]>;
+    projectionsOwned(spec?: ScriptQueryFilter): Promise<ProjectionRecord[]>;
+    graph(spec: GraphQuerySpecV1): Promise<GraphQueryResultV1>;
   };
   prism: ScriptPrismFacade;
   views: ScriptViewFacade;
@@ -138,11 +150,17 @@ export interface CreateScriptContextOptions {
   store: IndexStore;
   consumers: LifeOSConsumers;
   container: HTMLElement;
+  applicationContracts?: { relations(): ContractOwnedRelation[] };
+  graphRelations?: ContractOwnedRelation[];
+  projectionFields?: ProjectionPayloadFieldResolver;
 }
 
 export function createScriptContext(options: CreateScriptContextOptions): ScriptContext {
   return {
-    query: createScriptQuery(options.store),
+    query: createScriptQuery(options.store, {
+      relations: options.graphRelations ?? options.applicationContracts?.relations(),
+      projectionFields: options.projectionFields
+    }),
     prism: createScriptPrism(options),
     views: createScriptViews(options),
     consumers: options.consumers,
@@ -247,12 +265,18 @@ export function createScriptViews(options: CreateScriptContextOptions): ScriptVi
   };
 }
 
-export function createScriptQuery(store: IndexStore): ScriptContext["query"] {
+export function createScriptQuery(
+  store: IndexStore,
+  options: { relations?: ContractOwnedRelation[]; projectionFields?: ProjectionPayloadFieldResolver } = {}
+): ScriptContext["query"] {
   return {
     atoms: async (spec) => applyScriptFilter(await store.queryAtoms(buildScriptPushdownQuery(spec, "atoms")), spec) as AtomRecord[],
     objects: async (spec) => applyScriptFilter(await store.queryObjects(buildScriptPushdownQuery(spec, "objects")), spec) as ObjectRecord[],
     extensions: async (spec) => applyScriptFilter(await store.queryExtensions(buildScriptPushdownQuery(spec, "extensions")), spec) as ExtensionRecord[],
-    projections: async (spec) => applyScriptFilter(await store.queryProjections(buildScriptPushdownQuery(spec, "projections")), spec) as ProjectionRecord[]
+    projections: async (spec) => applyScriptFilter((await store.queryProjections(buildScriptPushdownQuery(spec, "projections"))).map(projectionRecordWithReadablePayload), spec) as ProjectionRecord[],
+    projectionsOwned: async (spec) => applyScriptFilter((await store.queryProjections(buildScriptPushdownQuery(spec, "projections")))
+      .map((projection) => projectionRecordWithOwnedPayloadForNamespace(projection, options.projectionFields ?? (() => []))), spec) as ProjectionRecord[],
+    graph: async (spec) => executeGraphQuery(store, spec, { relations: options.relations })
   };
 }
 
@@ -296,7 +320,9 @@ export function buildScriptPushdownQuery(spec?: ScriptQueryFilter, source?: Scri
     if ("occurredAt" in where) {
       const val = where.occurredAt;
       if (val && typeof val === "object") {
-        if ("gte" in val && typeof val.gte === "number") {
+        if ("eq" in val) {
+          assignOccurredAtDayPushdown(atomQuery, val.eq);
+        } else if ("gte" in val && typeof val.gte === "number") {
           atomQuery.occurredAfter = val.gte;
         } else if ("gt" in val && typeof val.gt === "number") {
           atomQuery.occurredAfter = val.gt;
@@ -306,9 +332,8 @@ export function buildScriptPushdownQuery(spec?: ScriptQueryFilter, source?: Scri
         } else if ("lt" in val && typeof val.lt === "number") {
           atomQuery.occurredBefore = val.lt;
         }
-      } else if (typeof val === "number") {
-        atomQuery.occurredAfter = val;
-        atomQuery.occurredBefore = val;
+      } else {
+        assignOccurredAtDayPushdown(atomQuery, val);
       }
     }
   } else if (source === "objects") {
@@ -374,6 +399,21 @@ export function buildScriptPushdownQuery(spec?: ScriptQueryFilter, source?: Scri
   return query;
 }
 
+function assignOccurredAtDayPushdown(query: AtomQuery, value: unknown): void {
+  const range = occurredAtDayRange(value);
+  if (!range) return;
+  query.occurredAfter = range.start;
+  query.occurredBefore = range.end;
+}
+
+function occurredAtDayRange(value: unknown): { start: number; end: number } | null {
+  const day = semanticDateDayKey(value);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const start = Date.parse(`${day}T00:00:00.000Z`);
+  if (!Number.isFinite(start)) return null;
+  return { start, end: start + 86_400_000 - 1 };
+}
+
 export function applyScriptFilter<T extends QueryRecord>(items: T[], spec: ScriptQueryFilter = {}): T[] {
   const filtered = items.filter((item) => matchesWhere(item, spec.where ?? {}));
   const sorted = spec.sort?.field
@@ -384,29 +424,33 @@ export function applyScriptFilter<T extends QueryRecord>(items: T[], spec: Scrip
 }
 
 function matchesWhere(item: QueryRecord, where: Record<string, ScriptWhereValue>): boolean {
-  return Object.entries(where).every(([field, expected]) => compareWhereValue(readQueryField(item, field), expected));
+  return Object.entries(where).every(([field, expected]) => compareWhereValue(readQueryField(item, field), expected, field));
 }
 
-function compareWhereValue(actual: unknown, expected: ScriptWhereValue): boolean {
-  if (!isOperatorObject(expected)) return normalizeComparable(actual) === normalizeComparable(expected);
+function compareWhereValue(actual: unknown, expected: ScriptWhereValue, field: string): boolean {
+  if (!isOperatorObject(expected)) return semanticCompare(actual, "=", expected, { field });
   return Object.entries(expected).every(([operator, value]) => {
     switch (operator) {
       case "eq":
-        return normalizeComparable(actual) === normalizeComparable(value);
+        return semanticCompare(actual, "=", value, { field });
       case "ne":
-        return normalizeComparable(actual) !== normalizeComparable(value);
+        return semanticCompare(actual, "!=", value, { field });
       case "gt":
-        return numeric(actual) > numeric(value);
+        return semanticCompare(actual, ">", value, { field });
       case "gte":
-        return numeric(actual) >= numeric(value);
+        return semanticCompare(actual, ">=", value, { field });
       case "lt":
-        return numeric(actual) < numeric(value);
+        return semanticCompare(actual, "<", value, { field });
       case "lte":
-        return numeric(actual) <= numeric(value);
+        return semanticCompare(actual, "<=", value, { field });
       case "contains":
-        return String(actual ?? "").toLowerCase().includes(String(value ?? "").toLowerCase());
+        return semanticCompare(actual, "contains", value, { field });
       case "startsWith":
-        return String(actual ?? "").toLowerCase().startsWith(String(value ?? "").toLowerCase());
+        return semanticCompare(actual, "startsWith", value, { field });
+      case "isEmpty":
+        return semanticCompare(actual, "isEmpty", null, { field }) === Boolean(value);
+      case "isNotEmpty":
+        return semanticCompare(actual, "isNotEmpty", null, { field }) === Boolean(value);
       default:
         return false;
     }
@@ -414,26 +458,11 @@ function compareWhereValue(actual: unknown, expected: ScriptWhereValue): boolean
 }
 
 function compareForSort(left: unknown, right: unknown, direction: "asc" | "desc"): number {
-  const leftNumber = numeric(left);
-  const rightNumber = numeric(right);
-  const result = Number.isFinite(leftNumber) && Number.isFinite(rightNumber)
-    ? leftNumber - rightNumber
-    : String(left ?? "").localeCompare(String(right ?? ""), "zh-CN");
-  return direction === "asc" ? result : -result;
+  return semanticSortCompare(left, right, direction);
 }
 
 function isOperatorObject(value: ScriptWhereValue): value is Exclude<ScriptWhereValue, string | number | boolean | null> {
-  return !!value && typeof value === "object" && ["eq", "ne", "gt", "gte", "lt", "lte", "contains", "startsWith"].some((key) => key in value);
-}
-
-function numeric(value: unknown): number {
-  if (typeof value === "number") return value;
-  if (typeof value === "string" && value.trim()) return Number(value);
-  return Number.NaN;
-}
-
-function normalizeComparable(value: unknown): string {
-  return value === null || value === undefined ? "" : String(value).toLowerCase();
+  return !!value && typeof value === "object" && ["eq", "ne", "gt", "gte", "lt", "lte", "contains", "startsWith", "isEmpty", "isNotEmpty"].some((key) => key in value);
 }
 
 function defaultScriptListItem(item: Record<string, unknown>): ListItemView {

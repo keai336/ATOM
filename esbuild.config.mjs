@@ -17,6 +17,7 @@ const context = await esbuild.context({
   external: ["obsidian", "electron", "@codemirror/*", ...builtins],
   format: "cjs",
   target: "es2022",
+  charset: "utf8",
   logLevel: "info",
   minify: !watch,
   sourcemap: watch ? "inline" : false,

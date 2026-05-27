@@ -1,5 +1,5 @@
 export type QuerySource = "atoms" | "objects" | "extensions" | "projections";
-export type QueryOperator = "=" | "!=" | ">" | "<" | ">=" | "<=" | "contains" | "startsWith";
+export type QueryOperator = "=" | "!=" | ">" | "<" | ">=" | "<=" | "contains" | "startsWith" | "isEmpty" | "isNotEmpty";
 export type QueryDisplay = "table" | "list" | "cards" | "timeline";
 
 export interface QueryWhereClause {
@@ -31,6 +31,7 @@ export class QueryParseError extends Error {
 
 const SOURCES = new Set<QuerySource>(["atoms", "objects", "extensions", "projections"]);
 const DISPLAYS = new Set<QueryDisplay>(["table", "list", "cards", "timeline"]);
+const WHERE_EMPTY_PATTERN = /^([A-Za-z0-9_.-]+)\s*(isEmpty|isNotEmpty)\s*$/i;
 const WHERE_PATTERN = /^([A-Za-z0-9_.-]+)\s*(>=|<=|!=|=|>|<|contains|startsWith)\s*(.+)$/i;
 
 export function parseQueryBlock(source: string): QuerySpec {
@@ -94,6 +95,8 @@ function parseDisplay(value: string, line: number): QueryDisplay {
 }
 
 function parseWhere(value: string, line: number): QueryWhereClause {
+  const emptyMatch = value.match(WHERE_EMPTY_PATTERN);
+  if (emptyMatch) return { field: emptyMatch[1], operator: normalizeOperator(emptyMatch[2]), value: null };
   const match = value.match(WHERE_PATTERN);
   if (!match) throw new QueryParseError("Invalid where clause.", line);
   const operator = normalizeOperator(match[2]);
@@ -101,7 +104,11 @@ function parseWhere(value: string, line: number): QueryWhereClause {
 }
 
 function normalizeOperator(value: string): QueryOperator {
-  return value.toLowerCase() === "startswith" ? "startsWith" : value as QueryOperator;
+  const lower = value.toLowerCase();
+  if (lower === "startswith") return "startsWith";
+  if (lower === "isempty") return "isEmpty";
+  if (lower === "isnotempty") return "isNotEmpty";
+  return value as QueryOperator;
 }
 
 function parseSort(value: string, line: number): QuerySort {

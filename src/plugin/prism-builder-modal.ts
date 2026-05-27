@@ -284,27 +284,7 @@ export class PrismBuilderModal extends Modal {
   }
 
   private renderConditionSummary(container: HTMLElement): void {
-    const section = container.createDiv({ cls: "atom-prism-builder-condition-bar" });
-    section.createDiv({ cls: "atom-prism-builder-section-title", text: "当前条件" });
-    const chips = section.createDiv({ cls: "atom-prism-builder-summary" });
-    this.staticChip(chips, this.atomTypeLabel(this.params.atomType));
-    this.staticChip(chips, this.scopeLabel(this.params.scope));
-    this.staticChip(chips, this.groupLabel());
-    for (const tag of splitValues(this.params.includeTags)) this.removableChip(chips, `包含 #${tag}`, () => this.removeValue("includeTags", tag));
-    for (const tag of splitValues(this.params.excludeTags)) this.removableChip(chips, `排除 #${tag}`, () => this.removeValue("excludeTags", tag));
-    for (const link of splitValues(this.params.includeLinks)) this.removableChip(chips, `包含 [[${link}]]`, () => this.removeValue("includeLinks", link));
-    for (const link of splitValues(this.params.excludeLinks)) this.removableChip(chips, `排除 [[${link}]]`, () => this.removeValue("excludeLinks", link));
-    this.getConditions().forEach((condition, index) => this.removableChip(chips, this.conditionChipLabel(condition), () => {
-      const next = this.getConditions();
-      next.splice(index, 1);
-      this.setConditions(next);
-      this.renderPreservingScroll();
-    }));
-    const conditions = this.getConditions();
-    if (conditions.length > 1 || this.conditionLogic() === "or") {
-      this.staticChip(chips, this.conditionLogic() === "or" ? "任一条件满足" : "全部条件满足");
-    }
-    if (chips.children.length <= 3) section.createDiv({ cls: "atom-prism-builder-empty-note", text: "未选择标签、链接或字段条件。" });
+    const section = container.createDiv({ cls: "atom-prism-builder-context-panel" });
     this.renderExecutionFlow(section);
     this.renderSemanticWarnings(section);
   }
@@ -392,11 +372,11 @@ export class PrismBuilderModal extends Modal {
         value: item.label,
         label: this.objectScopeSuggestionOptionLabel(item)
       })), true);
-      section.createDiv({ cls: "atom-prism-builder-empty-note", text: "按被链接对象的 supertag 或 objectType 筛选；它不是 linkRole，也不会排除同一记录上的其他对象链接。" });
+      section.createDiv({ cls: "atom-prism-builder-inline-note", text: "按对象标签/类型筛；不会排除同一记录上的其他对象链接。" });
     } else if (this.params.scope === "linked-to-current") {
-      section.createDiv({ cls: "atom-prism-builder-empty-note", text: "这是动态范围：目标始终是当前打开的文件；和下方“包含链接”不是同一个条件。" });
+      section.createDiv({ cls: "atom-prism-builder-inline-note", text: "动态范围；和下方“包含链接”不是同一个条件。" });
     } else if (this.params.scope === "current-file") {
-      section.createDiv({ cls: "atom-prism-builder-empty-note", text: "只读取当前文件里的原子，不要求这些原子链接到当前文件。" });
+      section.createDiv({ cls: "atom-prism-builder-inline-note", text: "只读取当前文件里的原子，不要求链接到当前文件。" });
     }
     if (this.linkRoleApplies()) {
       this.dropdown(section, "链接角色（高级）", "linkRole", [
@@ -406,7 +386,7 @@ export class PrismBuilderModal extends Modal {
         ["unknown", "未分类"],
         ["source", "来源证据"]
       ], true);
-      section.createDiv({ cls: "atom-prism-builder-empty-note", text: "一般不用改。它描述链接在记录里的用途；目标对象是否是钱包/项目应使用“记录链接了某类对象”。" });
+      section.createDiv({ cls: "atom-prism-builder-inline-note", text: "高级项。目标是否为钱包/项目请用“记录链接了某类对象”。" });
     }
   }
 
@@ -490,10 +470,42 @@ export class PrismBuilderModal extends Modal {
       input.value = "";
       this.renderPreservingScroll();
     };
+    const suggestionButtons = this.renderFacetTokenSuggestions(row, key, dimension);
+    let activeSuggestionIndex = -1;
+    const setActiveSuggestion = (nextIndex: number) => {
+      activeSuggestionIndex = suggestionButtons.length ? (nextIndex + suggestionButtons.length) % suggestionButtons.length : -1;
+      suggestionButtons.forEach((button, index) => {
+        button.toggleClass("is-active", index === activeSuggestionIndex);
+        button.setAttr("aria-selected", index === activeSuggestionIndex ? "true" : "false");
+      });
+    };
+    const commitActiveSuggestion = (): boolean => {
+      const button = suggestionButtons[activeSuggestionIndex];
+      const token = button?.dataset.prismToken;
+      if (!token) return false;
+      this.addFacetTokenText(key, dimension, token);
+      input.value = "";
+      this.renderPreservingScroll();
+      return true;
+    };
     input.addEventListener("keydown", (event) => {
+      if ((event.key === "ArrowDown" || event.key === "ArrowUp") && suggestionButtons.length) {
+        event.preventDefault();
+        setActiveSuggestion(activeSuggestionIndex + (event.key === "ArrowDown" ? 1 : -1));
+        return;
+      }
       if (event.key === "Enter" || event.key === "," || event.key === "，") {
         event.preventDefault();
+        if (event.key === "Enter" && commitActiveSuggestion()) return;
         commit();
+      }
+      if (event.key === "Escape" && activeSuggestionIndex >= 0) {
+        event.preventDefault();
+        suggestionButtons.forEach((button) => {
+          button.removeClass("is-active");
+          button.setAttr("aria-selected", "false");
+        });
+        activeSuggestionIndex = -1;
       }
       if (event.key === " " && dimension === "tag") {
         event.preventDefault();
@@ -510,34 +522,41 @@ export class PrismBuilderModal extends Modal {
     });
     input.addEventListener("blur", commit);
     input.addEventListener("paste", () => setTimeout(commit, 0));
-    this.renderFacetTokenSuggestions(row, key, dimension);
   }
 
   private renderFacetTokenSuggestions(
     container: HTMLElement,
     key: "includeTags" | "excludeTags" | "includeLinks" | "excludeLinks",
     dimension: "tag" | "link"
-  ): void {
+  ): HTMLButtonElement[] {
     const selected = new Set(splitValues(this.params[key]).map(normalizeFacetValue));
     const suggestions = dimension === "tag"
       ? this.tagSuggestions.filter((suggestion) => !selected.has(normalizeFacetValue(suggestion.label))).slice(0, 8)
       : this.linkSuggestions.filter((suggestion) => !selected.has(normalizeFacetValue(suggestion.value))).slice(0, 8);
-    if (!suggestions.length) return;
+    if (!suggestions.length) return [];
     const row = container.createDiv({ cls: `atom-prism-builder-token-suggestions is-${dimension}` });
+    const buttons: HTMLButtonElement[] = [];
     for (const suggestion of suggestions) {
       const value = dimension === "tag"
         ? (suggestion as PrismBuilderTagSuggestion).label
         : (suggestion as PrismBuilderLinkSuggestion).value;
+      const tokenText = this.facetSuggestionTokenText(key, dimension, value);
       const button = row.createEl("button", {
         cls: "atom-prism-builder-token-suggestion",
         text: this.facetSuggestionButtonLabel(dimension, suggestion),
-        attr: { type: "button" }
+        attr: { type: "button", "data-prism-token": tokenText, "aria-selected": "false" }
+      });
+      button.addEventListener("mouseenter", () => {
+        buttons.forEach((item) => item.removeClass("is-active"));
+        button.addClass("is-active");
       });
       button.addEventListener("click", () => {
-        this.addFacetTokenText(key, dimension, this.facetSuggestionTokenText(key, dimension, value));
+        this.addFacetTokenText(key, dimension, tokenText);
         this.renderPreservingScroll();
       });
+      buttons.push(button);
     }
+    return buttons;
   }
 
   private facetSuggestionButtonLabel(
@@ -1498,13 +1517,7 @@ export class PrismBuilderModal extends Modal {
 
   private builderFieldOptionLabel(option: PrismFieldCatalogOption): string {
     const name = option.label && option.label !== option.field ? `${option.label} (${option.field})` : option.field;
-    const scope = option.applicableAtomTypes.length
-      ? `适用 ${option.applicableAtomTypes.map((type) => this.atomTypeLabel(type)).join("/")}`
-      : option.applicableObjectTypes.length
-        ? `适用 ${option.applicableObjectTypes.join("/")}`
-        : "";
-    const owner = option.ownerApp && option.ownerApp !== "core" && option.ownerApp !== "parser" ? option.ownerApp : "";
-    return [name, fieldKindLabel(option.kind), scope, owner].filter(Boolean).join(" · ");
+    return `${name} · ${fieldKindLabel(option.kind)}`;
   }
 
   private defaultNumericField(): string {
@@ -1539,10 +1552,11 @@ export class PrismBuilderModal extends Modal {
     const mode = prismBuilderValueMode(operator);
     if (mode === "none") return { kind: "field", field: condition.field, operator };
     if (mode === "range") {
+      const startValue = this.conditionValueOrFallback(condition.value, fallbackValue, option);
       return {
         ...base,
-        value: condition.value || fallbackValue,
-        valueEnd: condition.valueEnd || condition.value || (option.kind === "number" ? "0" : this.todayInput())
+        value: startValue,
+        valueEnd: this.conditionValueOrFallback(condition.valueEnd ?? condition.value, option.kind === "number" ? "0" : this.todayInput(), option)
       };
     }
     if (mode === "multi") {
@@ -1555,11 +1569,22 @@ export class PrismBuilderModal extends Modal {
     }
     return {
       ...base,
-      value: condition.value ?? fallbackValue,
+      value: this.conditionValueOrFallback(condition.value, fallbackValue, option),
       valueEnd: undefined,
       values: undefined,
       days: undefined
     };
+  }
+
+  private conditionValueOrFallback(
+    value: string | undefined,
+    fallback: string,
+    option: PrismFieldCatalogOption
+  ): string {
+    const raw = value ?? "";
+    if (option.kind === "date") return this.conditionInputValue(raw, option) ? raw : fallback;
+    if (option.kind === "number") return raw.trim() && Number.isFinite(Number(raw)) ? raw : fallback;
+    return value ?? fallback;
   }
 
   private singleConditionInputType(

@@ -20,8 +20,10 @@ import {
   groupBy,
   sortByRecent,
   startOfDay,
-  atomFacetSummary
+  atomFacetSummary,
+  buildObjectProfileDebugTrace
 } from "./consumer-utils";
+import { projectionRecordWithReadablePayload } from "../projection/projection-payload";
 
 export interface WalletCollectionDataset extends LifeOSDataset<ProjectionRecord["payload"]> {
   cashBalance: number;
@@ -83,7 +85,8 @@ export class WalletConsumer {
 
   async profile(selector: ObjectSelectorInput): Promise<LifeOSDataset> {
     const object = await resolveObject(this.store, selector, "wallet");
-    const projection = object ? (await this.store.queryProjections({ namespace: "walletSummary", ownerId: object.objectId }))[0] ?? null : null;
+    const rawProjection = object ? (await this.store.queryProjections({ namespace: "walletSummary", ownerId: object.objectId }))[0] ?? null : null;
+    const projection = rawProjection ? projectionRecordWithReadablePayload(rawProjection) : null;
     const atoms = object ? await linkedAtomsForObject(this.store, object) : await atomsForSelector(this.store, selector);
     const atomExtensions = atoms.length ? await this.store.queryExtensions({ ownerType: "atom", ownerIds: atoms.map((atom) => atom.atomId) }) : [];
     const objectExtensions = object ? await this.store.queryExtensions({ ownerType: "object", ownerId: object.objectId }) : [];
@@ -132,7 +135,20 @@ export class WalletConsumer {
         relatedEvents: enrichedAtoms.filter((atom) => atom.atomType === "event"),
         extensions: [...objectExtensions, ...atomExtensions]
       }],
-      source: projection ? "projection" : "query"
+      source: projection ? "projection" : "query",
+      debugTrace: buildObjectProfileDebugTrace({
+        kind: "wallet.profile",
+        selector,
+        object,
+        projection,
+        atoms,
+        atomExtensions,
+        objectExtensions,
+        tags,
+        links,
+        configNamespace: "walletConfig",
+        source: projection ? "projection" : "query"
+      })
     };
   }
 }

@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-05-27T03:24:21.223Z",
+  "pluginVersion": "1.3.0-rc.6",
+  "strict": true,
+  "acceptanceVault": "C:\\Users\\keai3\\Desktop\\keai - 副本 (2)\\Plugin-Acceptance-Vault",
+  "pluginDir": "C:\\Users\\keai3\\Desktop\\keai - 副本 (2)\\Plugin-Acceptance-Vault\\.obsidian\\plugins\\atom",
+  "zipPath": "dist/atom-1.3.0-rc.6.zip",
+  "previousVersion": "1.3.0-rc.5",
+  "hashes": {
+    "zip": "CB80E7A00F991BB15E6687EF3BB44100E0A4BFB69B46A55EE43302E8C688D6E1",
+    "packageMain": "D1ECF6CD5F5F9D630DFDA89450899A8450E93F37B225E85232F2A4619546B7BC"
+  },
+  "summary": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "id": "zip-exists",
+      "status": "pass",
+      "detail": "Found dist/atom-1.3.0-rc.6.zip (394457 bytes)."
+    },
+    {
+      "id": "previous-version",
+      "status": "pass",
+      "detail": "Previous installed version: 1.3.0-rc.5."
+    },
+    {
+      "id": "manifest.json:present",
+      "status": "pass",
+      "detail": "manifest.json size is 245 bytes."
+    },
+    {
+      "id": "main.js:present",
+      "status": "pass",
+      "detail": "main.js size is 808875 bytes."
+    },
+    {
+      "id": "styles.css:present",
+      "status": "pass",
+      "detail": "styles.css size is 113627 bytes."
+    },
+    {
+      "id": "package.json:present",
+      "status": "pass",
+      "detail": "package.json size is 2106 bytes."
+    },
+    {
+      "id": "version-match",
+      "status": "pass",
+      "detail": "manifest=1.3.0-rc.6, package=1.3.0-rc.6, expected=1.3.0-rc.6."
+    },
+    {
+      "id": "manifest-id",
+      "status": "pass",
+      "detail": "manifest.id=atom, expected=atom."
+    },
+    {
+      "id": "main-bundle-version",
+      "status": "pass",
+      "detail": "main.js contains 1.3.0-rc.6."
+    },
+    {
+      "id": "main-hash-match",
+      "status": "pass",
+      "detail": "installed=D1ECF6CD5F5F9D630DFDA89450899A8450E93F37B225E85232F2A4619546B7BC, package=D1ECF6CD5F5F9D630DFDA89450899A8450E93F37B225E85232F2A4619546B7BC."
+    },
+    {
+      "id": "package-files-present",
+      "status": "pass",
+      "detail": "All 167 package files are present."
+    },
+    {
+      "id": "no-extra-install-files",
+      "status": "pass",
+      "detail": "No zip-external install files found outside private .atom data."
+    }
+  ]
+}

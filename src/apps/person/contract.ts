@@ -23,6 +23,15 @@ export function createPersonApplicationContract(input: ContractRegistryInput = {
     docs: appDocs("Person", "Person pages are object identities; related atoms provide activity.", "---\ntags: [人物]\n---\n# Example Person", [
       appDocField("tags", "array", true, "Must include 人物."),
       appDocField("status", "string", false, "Operational status.")
-    ], ["Person summaries are rebuildable from object frontmatter and linked atoms."])
+    ], ["Person summaries are rebuildable from object frontmatter and linked atoms."]),
+    semanticDefinitions: {
+      objectDefinitions: [{
+        objectType: "person",
+        supertags: ["人物", "人"],
+        source: "parser-compat",
+        description: "Person object identity recognized from frontmatter tags.",
+        migrationTarget: "Parser should consume app-owned person object definitions instead of owning the default person supertags."
+      }]
+    }
   };
 }

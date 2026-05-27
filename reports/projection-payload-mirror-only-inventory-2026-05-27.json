@@ -1,0 +1,435 @@
+{
+  "schema": "projection-mirror-only-inventory@1",
+  "stage": "M22.44",
+  "date": "2026-05-27",
+  "source": "builtin projection registry fixture",
+  "decision": {
+    "defaultCompatibilitySwitch": "no-go",
+    "legacyMirrorRemoval": "no-go",
+    "reason": "Mirror-only fields are flattened compatibility leaks; callers must migrate to explicit owned read surfaces before removal."
+  },
+  "summary": {
+    "namespacesAudited": 7,
+    "namespacesWithMirrorOnlyFields": 4,
+    "namespaceFieldPairs": 48,
+    "uniqueFields": 16
+  },
+  "namespaces": [
+    {
+      "namespace": "financeCategorySummary",
+      "fields": []
+    },
+    {
+      "namespace": "financeDailySummary",
+      "fields": []
+    },
+    {
+      "namespace": "livingCostSummary",
+      "fields": []
+    },
+    {
+      "namespace": "personSummary",
+      "fields": [
+        {
+          "field": "availableCredit",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "balance",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "creditLimit",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "currentBalance",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "debt",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "expectedCost",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["projectSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "expectedEffort",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["projectSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "futureBillCount",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "futureInflow",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "futureOutflow",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "initialBalance",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "liabilities",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "netWorth",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "positiveBalance",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "projectTag",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["projectSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "totalAmount",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "declaredInNamespaces": ["livingCostSummary", "projectSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        }
+      ]
+    },
+    {
+      "namespace": "projectSummary",
+      "fields": [
+        {
+          "field": "availableCredit",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "balance",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "creditLimit",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "currentBalance",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "debt",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "futureBillCount",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "futureInflow",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "futureOutflow",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "initialBalance",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "liabilities",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "netWorth",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "positiveBalance",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        }
+      ]
+    },
+    {
+      "namespace": "taskSummary",
+      "fields": [
+        {
+          "field": "availableCredit",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "balance",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "creditLimit",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "currentBalance",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "debt",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "expectedCost",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["projectSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "expectedEffort",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["projectSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "futureBillCount",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "futureInflow",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "futureOutflow",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "initialBalance",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "liabilities",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "netWorth",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "positiveBalance",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["walletSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "projectTag",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["projectSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "totalAmount",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "declaredInNamespaces": ["livingCostSummary", "projectSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        }
+      ]
+    },
+    {
+      "namespace": "walletSummary",
+      "fields": [
+        {
+          "field": "expectedCost",
+          "recordKeys": ["wallet:main"],
+          "ownerIds": ["wallet:main"],
+          "declaredInNamespaces": ["projectSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "expectedEffort",
+          "recordKeys": ["wallet:main"],
+          "ownerIds": ["wallet:main"],
+          "declaredInNamespaces": ["projectSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "projectTag",
+          "recordKeys": ["wallet:main"],
+          "ownerIds": ["wallet:main"],
+          "declaredInNamespaces": ["projectSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        },
+        {
+          "field": "totalAmount",
+          "recordKeys": ["wallet:main"],
+          "ownerIds": ["wallet:main"],
+          "declaredInNamespaces": ["livingCostSummary", "projectSummary"],
+          "classification": "declared-elsewhere-compatibility-leak",
+          "migrationAction": "keep-default-compatibility-and-migrate-callers-to-owned-surface-before-removal"
+        }
+      ]
+    }
+  ]
+}

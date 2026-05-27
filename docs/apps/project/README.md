@@ -16,7 +16,7 @@
 ## 当前契约
 
 - `projectConfig@2` 由项目对象 frontmatter 生成，包含 `status`、`goal`、`budget`、`progress`、`projectTag`、`expectedEffort`、`expectedCost`。
-- `projectSummary@11` 汇总项目关联原子，并把 `项目标签` / `projectTag` 等显式字段作为项目业务标签。
+- `projectSummary@12` 汇总项目关联原子，将项目字段持久写入 `projection-payload@2` 的 `app.project` 层，并把 `项目标签` / `projectTag` 等显式字段作为项目业务标签。
 - `tags` / `标签` 中的 `项目` 只作为身份标签；若要在标签数组里表达业务标签，应写成 `标签: [项目, 健康]`，投影会跳过身份标签取 `健康`。
 - `类型` / `type` 只用于 facet，不作为项目业务标签。
 

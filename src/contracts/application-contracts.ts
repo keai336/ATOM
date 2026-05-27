@@ -3,6 +3,7 @@ import { createBuiltInAppApplicationContracts } from "../apps/application-contra
 import type { AppPackageRegistry } from "../apps/app-registry";
 import type { AtomTypeDefinition, ObjectTypeDefinition } from "../parser/registries";
 import type { ProjectionDefinition } from "../projection/projection-engine";
+import type { ProjectionDateStorage, ProjectionFieldDefinition, ProjectionFieldKind } from "../projection/projection-field-metadata";
 
 export type ContractResourceScope = "global" | "object" | "time-window" | "parameterized";
 export type ContractCacheScope = "runtime" | "session" | "rebuildable-index";
@@ -10,6 +11,10 @@ export type ContractTemplateKind = "atom" | "object" | "view" | "example" | "mig
 export type ContractTemplateTarget = "editor" | "new-note" | "clipboard";
 export type ContractFieldType = "string" | "number" | "boolean" | "date" | "select" | "markdown";
 export type ContractViewOwner = "contract" | "infrastructure";
+export type ContractProjectionFieldKind = ProjectionFieldKind;
+export type ContractProjectionDateStorage = ProjectionDateStorage;
+export type ContractRelationEndpointKind = "object";
+export type ContractRelationSourceKind = "object-prop";
 
 export interface ContractTemplateField {
   name: string;
@@ -88,7 +93,10 @@ export interface ContractResourceSpec {
     scope: ContractResourceScope;
     owner?: "contract";
     description: string;
+    fields?: ContractProjectionFieldSpec[];
   }>;
+  projectionMaintenance?: ContractProjectionMaintenanceSpec[];
+  relations?: ContractRelationSpec[];
   caches?: Array<{
     namespace: string;
     scope: ContractCacheScope;
@@ -106,6 +114,39 @@ export interface ContractResourceSpec {
     unit?: "ms" | "count" | "boolean" | "string";
     description: string;
   }>;
+}
+
+export interface ContractProjectionFieldSpec extends ProjectionFieldDefinition {}
+
+export interface ContractProjectionMaintenanceSpec {
+  id: string;
+  description: string;
+  metaKey: string;
+  version: number;
+  rebuildNamespaces: string[];
+}
+
+export interface ContractRelationEndpointSpec {
+  kind: ContractRelationEndpointKind;
+  objectTypes?: string[];
+  supertags?: string[];
+}
+
+export interface ContractRelationObjectPropSourceSpec {
+  kind: ContractRelationSourceKind;
+  field: string;
+  multiple?: boolean;
+}
+
+export interface ContractRelationSpec {
+  id: string;
+  label: string;
+  description: string;
+  namespace?: string;
+  relation: string;
+  from: ContractRelationEndpointSpec;
+  to: ContractRelationEndpointSpec;
+  source: ContractRelationObjectPropSourceSpec;
 }
 
 export interface ContractViewSpec {
@@ -166,6 +207,71 @@ export interface ContractInvalidationSpec {
   notes?: string;
 }
 
+export type ContractSemanticDefinitionSource = "app-contract" | "runtime-contract" | "parser-compat";
+export type ContractProtocolTokenKind = "tag" | "directive" | "link-role" | "protocol-line";
+
+export interface ContractSemanticObjectDefinition {
+  objectType: string;
+  supertags: string[];
+  source?: ContractSemanticDefinitionSource;
+  description: string;
+  migrationTarget?: string;
+}
+
+export interface ContractSemanticProtocolToken {
+  token: string;
+  aliases: string[];
+  kind: ContractProtocolTokenKind;
+  source?: ContractSemanticDefinitionSource;
+  appliesToAtomTypes?: string[];
+  description: string;
+  migrationTarget?: string;
+}
+
+export interface ContractSemanticDefinitionsSpec {
+  objectDefinitions?: ContractSemanticObjectDefinition[];
+  protocolTokens?: ContractSemanticProtocolToken[];
+}
+
+export type ContractSemanticConflictKind = "object-type" | "object-supertag" | "protocol-token" | "protocol-alias";
+export type ContractSemanticConflictSeverity = "fail" | "warn" | "shadowed";
+
+export interface ContractSemanticConflict {
+  kind: ContractSemanticConflictKind;
+  key: string;
+  severity: ContractSemanticConflictSeverity;
+  ownerApps: string[];
+  contractIds: string[];
+  message: string;
+}
+
+export interface ContractSemanticPreflightCandidate {
+  id: string;
+  label?: string;
+  namespace?: string;
+  semanticDefinitions?: ContractSemanticDefinitionsSpec;
+}
+
+export interface ContractSemanticPreflightIssue {
+  severity: ContractSemanticConflictSeverity;
+  code: ContractSemanticConflictKind;
+  message: string;
+  conflict: ContractSemanticConflict;
+}
+
+export interface ContractSemanticPreflightResult {
+  candidateId: string;
+  accepted: boolean;
+  summary: {
+    total: number;
+    failed: number;
+    warned: number;
+    shadowed: number;
+  };
+  issues: ContractSemanticPreflightIssue[];
+  semanticConflicts: ContractSemanticConflict[];
+}
+
 export interface LifeOSApplicationContractDefinition {
   id: string;
   label: string;
@@ -179,12 +285,13 @@ export interface LifeOSApplicationContractDefinition {
   docs: ContractDocsSpec;
   diagnostics?: ContractDiagnosticsSpec;
   invalidation?: ContractInvalidationSpec;
+  semanticDefinitions?: ContractSemanticDefinitionsSpec;
 }
 
 export interface ContractResourceStatus {
   contractId: string;
   namespace: string;
-  kind: "projection" | "cache" | "index" | "metric";
+  kind: "projection" | "cache" | "index" | "metric" | "maintenance" | "relation";
   version?: string;
   dirty?: boolean;
   count?: number;
@@ -198,6 +305,8 @@ export interface ContractDiagnosticsSnapshot {
   resourceCount: number;
   warningCount: number;
   warnings: string[];
+  semanticConflictCount: number;
+  semanticConflicts: ContractSemanticConflict[];
   contracts: Array<{
     id: string;
     label: string;
@@ -217,6 +326,44 @@ export interface ContractExplorerInventory {
   projections: ProjectionDefinition[];
   appPackages?: AppPackageRegistry;
   views: Array<{ id: string; owner: ContractViewOwner; contractId?: string; label?: string; description?: string }>;
+}
+
+export interface ContractOwnedSemanticObjectDefinition extends ContractSemanticObjectDefinition {
+  contractId: string;
+  namespace: string;
+  ownerApp: string;
+}
+
+export interface ContractOwnedProtocolToken extends ContractSemanticProtocolToken {
+  contractId: string;
+  namespace: string;
+  ownerApp: string;
+}
+
+export interface ContractOwnedProjectionField extends ContractProjectionFieldSpec {
+  contractId: string;
+  namespace: string;
+  ownerApp: string;
+  projectionNamespace: string;
+  projectionVersion: string;
+  scope: ContractResourceScope;
+}
+
+export interface ContractOwnedProjectionMaintenance extends ContractProjectionMaintenanceSpec {
+  contractId: string;
+  namespace: string;
+  ownerApp: string;
+}
+
+export interface ContractOwnedRelation extends ContractRelationSpec {
+  contractId: string;
+  namespace: string;
+  ownerApp: string;
+}
+
+export interface ContractSemanticDefinitionInventory {
+  objectDefinitions: ContractOwnedSemanticObjectDefinition[];
+  protocolTokens: ContractOwnedProtocolToken[];
 }
 
 export interface ContractRegistryInput {
@@ -286,9 +433,77 @@ export class ApplicationContractRegistry {
     return contracts.flatMap(contractResourceStatuses);
   }
 
+  semanticDefinitions(id?: string): ContractSemanticDefinitionInventory {
+    const contracts = id ? [this.get(id)].filter(Boolean) as LifeOSApplicationContractDefinition[] : this.list();
+    return {
+      objectDefinitions: contracts.flatMap((contract) => (contract.semanticDefinitions?.objectDefinitions ?? []).map((definition) => ({
+        ...definition,
+        contractId: contract.id,
+        namespace: contract.namespace,
+        ownerApp: contract.id
+      }))).sort((left, right) => left.objectType.localeCompare(right.objectType) || left.contractId.localeCompare(right.contractId)),
+      protocolTokens: contracts.flatMap((contract) => (contract.semanticDefinitions?.protocolTokens ?? []).map((definition) => ({
+        ...definition,
+        contractId: contract.id,
+        namespace: contract.namespace,
+        ownerApp: contract.id
+      }))).sort((left, right) => left.token.localeCompare(right.token) || left.contractId.localeCompare(right.contractId))
+    };
+  }
+
+  projectionFields(id?: string): ContractOwnedProjectionField[] {
+    const contracts = id ? [this.get(id)].filter(Boolean) as LifeOSApplicationContractDefinition[] : this.list();
+    return contracts.flatMap((contract) => (contract.resources.projections ?? []).flatMap((projection) => (projection.fields ?? []).map((field) => ({
+      ...field,
+      contractId: contract.id,
+      namespace: contract.namespace,
+      ownerApp: contract.id,
+      projectionNamespace: projection.namespace,
+      projectionVersion: projection.version,
+      scope: projection.scope
+    })))).sort((left, right) => left.field.localeCompare(right.field) || left.projectionNamespace.localeCompare(right.projectionNamespace));
+  }
+
+  projectionMaintenance(id?: string): ContractOwnedProjectionMaintenance[] {
+    const contracts = id ? [this.get(id)].filter(Boolean) as LifeOSApplicationContractDefinition[] : this.list();
+    return contracts.flatMap((contract) => (contract.resources.projectionMaintenance ?? []).map((task) => ({
+      ...task,
+      contractId: contract.id,
+      namespace: contract.namespace,
+      ownerApp: contract.id
+    }))).sort((left, right) => left.id.localeCompare(right.id) || left.contractId.localeCompare(right.contractId));
+  }
+
+  relations(id?: string): ContractOwnedRelation[] {
+    const contracts = id ? [this.get(id)].filter(Boolean) as LifeOSApplicationContractDefinition[] : this.list();
+    return contracts.flatMap((contract) => (contract.resources.relations ?? []).map((relation) => ({
+      ...relation,
+      namespace: relation.namespace || contract.namespace,
+      contractId: contract.id,
+      ownerApp: contract.id
+    }))).sort((left, right) => left.namespace.localeCompare(right.namespace) || left.relation.localeCompare(right.relation) || left.id.localeCompare(right.id));
+  }
+
+  semanticConflicts(id?: string): ContractSemanticConflict[] {
+    const conflicts = semanticDefinitionConflicts(this.list());
+    if (!id) return conflicts;
+    const contractId = normalizeId(id);
+    return conflicts.filter((conflict) => conflict.contractIds.includes(contractId));
+  }
+
+  preflight(definition: LifeOSApplicationContractDefinition): ContractSemanticPreflightResult {
+    const normalized = normalizeDefinition(definition);
+    const existing = this.list().filter((contract) => contract.id !== normalized.id);
+    return preflightSemanticDefinitions(existing, normalized);
+  }
+
   diagnostics(id?: string): ContractDiagnosticsSnapshot {
     const contracts = id ? [this.get(id)].filter(Boolean) as LifeOSApplicationContractDefinition[] : this.list();
-    const warnings = contracts.flatMap((contract) => this.warnings.get(contract.id) ?? []);
+    const semanticConflicts = this.semanticConflicts(id);
+    const warnings = [
+      ...contracts.flatMap((contract) => this.warnings.get(contract.id) ?? []),
+      ...semanticConflicts.map((conflict) => `${conflict.severity}: ${conflict.message}`)
+    ];
     return {
       contractCount: contracts.length,
       templateCount: contracts.reduce((sum, contract) => sum + contract.templates.length, 0),
@@ -296,6 +511,8 @@ export class ApplicationContractRegistry {
       resourceCount: contracts.reduce((sum, contract) => sum + contractResourceStatuses(contract).length, 0),
       warningCount: warnings.length,
       warnings,
+      semanticConflictCount: semanticConflicts.length,
+      semanticConflicts,
       contracts: contracts.map((contract) => ({
         id: contract.id,
         label: contract.label,
@@ -315,6 +532,32 @@ export function createDefaultApplicationContractRegistry(input: ContractRegistry
   const registry = new ApplicationContractRegistry();
   for (const definition of builtInApplicationContracts(input)) registry.register(definition);
   return registry;
+}
+
+export function preflightSemanticDefinitions(
+  existingContracts: LifeOSApplicationContractDefinition[],
+  candidate: ContractSemanticPreflightCandidate
+): ContractSemanticPreflightResult {
+  const normalizedCandidate = semanticPreflightContract(candidate);
+  const existing = existingContracts
+    .filter((contract) => normalizeId(contract.id) !== normalizedCandidate.id)
+    .map(normalizeDefinition);
+  const conflicts = semanticDefinitionConflicts([...existing, normalizedCandidate])
+    .filter((conflict) => conflict.contractIds.includes(normalizedCandidate.id));
+  const issues = conflicts.map((conflict) => preflightIssueForConflict(conflict, normalizedCandidate.id));
+  const summary = {
+    total: issues.length,
+    failed: issues.filter((issue) => issue.severity === "fail").length,
+    warned: issues.filter((issue) => issue.severity === "warn").length,
+    shadowed: issues.filter((issue) => issue.severity === "shadowed").length
+  };
+  return {
+    candidateId: normalizedCandidate.id,
+    accepted: summary.failed === 0,
+    summary,
+    issues,
+    semanticConflicts: conflicts
+  };
 }
 
 export function builtInApplicationContracts(input: ContractRegistryInput = {}): LifeOSApplicationContractDefinition[] {
@@ -342,7 +585,17 @@ export function builtInApplicationContracts(input: ContractRegistryInput = {}): 
       views: [],
       docs: docs("Source Evidence", "SOURCE keeps evidence links visible without storing semantic state in IndexedDB.", "SOURCE:[[?????]]", [
         docField("source", "link", true, "Evidence note link.")
-      ], ["Evidence links stay Markdown-first and can be rebuilt."])
+      ], ["Evidence links stay Markdown-first and can be rebuilt."]),
+      semanticDefinitions: {
+        protocolTokens: [{
+          token: "SOURCE",
+          aliases: ["SOURCE"],
+          kind: "link-role",
+          source: "parser-compat",
+          description: "Evidence link role directive preserved by parser compatibility; source contract owns the evidence-link semantics.",
+          migrationTarget: "Parser should expose neutral protocol/link-role provenance while source contract owns SOURCE semantics."
+        }]
+      }
     }),
     infrastructureContract("calendar-heatmap", "Calendar Heatmap", ["calendar-heatmap"], "Calendar density visualization over indexed activity."),
     infrastructureContract("emotion-chart", "Emotion Chart", ["emotion-chart"], "Emotion trend visualization over indexed event atoms.")
@@ -522,7 +775,319 @@ function validateDefinition(definition: LifeOSApplicationContractDefinition): st
     }
   }
   if (!bindingCount(definition.bindings)) warnings.push(`${definition.id}: at least one binding is expected.`);
+  warnings.push(...validateProjectionFields(definition));
+  warnings.push(...validateProjectionMaintenance(definition));
+  warnings.push(...validateRelations(definition));
+  warnings.push(...validateSemanticDefinitions(definition));
   return warnings;
+}
+
+function validateProjectionFields(definition: LifeOSApplicationContractDefinition): string[] {
+  const warnings: string[] = [];
+  for (const projection of definition.resources.projections ?? []) {
+    for (const field of projection.fields ?? []) {
+      if (!field.field) warnings.push(`${definition.id}.${projection.namespace}: projection field needs field.`);
+      if (!field.kind) warnings.push(`${definition.id}.${projection.namespace}.${field.field}: projection field needs kind.`);
+      if (!field.description) warnings.push(`${definition.id}.${projection.namespace}.${field.field}: projection field needs description.`);
+    }
+  }
+  return warnings;
+}
+
+function validateProjectionMaintenance(definition: LifeOSApplicationContractDefinition): string[] {
+  const warnings: string[] = [];
+  for (const task of definition.resources.projectionMaintenance ?? []) {
+    if (!task.id) warnings.push(`${definition.id}: projection maintenance task needs id.`);
+    if (!task.description) warnings.push(`${definition.id}.${task.id}: projection maintenance task needs description.`);
+    if (!task.metaKey) warnings.push(`${definition.id}.${task.id}: projection maintenance task needs metaKey.`);
+    if (!Number.isFinite(task.version) || task.version < 1) warnings.push(`${definition.id}.${task.id}: projection maintenance task needs positive version.`);
+    if (!Array.isArray(task.rebuildNamespaces) || !task.rebuildNamespaces.length) warnings.push(`${definition.id}.${task.id}: projection maintenance task needs rebuildNamespaces.`);
+  }
+  return warnings;
+}
+
+function validateRelations(definition: LifeOSApplicationContractDefinition): string[] {
+  const warnings: string[] = [];
+  const ids = new Set<string>();
+  for (const relation of definition.resources.relations ?? []) {
+    if (!relation.id) warnings.push(`${definition.id}: relation needs id.`);
+    if (relation.id && ids.has(relation.id)) warnings.push(`${definition.id}: duplicate relation ${relation.id}.`);
+    if (relation.id) ids.add(relation.id);
+    if (!relation.label) warnings.push(`${definition.id}.${relation.id}: relation needs label.`);
+    if (!relation.description) warnings.push(`${definition.id}.${relation.id}: relation needs description.`);
+    if (!relation.relation) warnings.push(`${definition.id}.${relation.id}: relation needs relation.`);
+    if (relation.from?.kind !== "object") warnings.push(`${definition.id}.${relation.id}: relation from.kind must be object.`);
+    if (relation.to?.kind !== "object") warnings.push(`${definition.id}.${relation.id}: relation to.kind must be object.`);
+    if (relation.source?.kind !== "object-prop") warnings.push(`${definition.id}.${relation.id}: relation source.kind must be object-prop.`);
+    if (!relation.source?.field) warnings.push(`${definition.id}.${relation.id}: relation source.field is required.`);
+  }
+  return warnings;
+}
+
+function validateSemanticDefinitions(definition: LifeOSApplicationContractDefinition): string[] {
+  const warnings: string[] = [];
+  for (const item of definition.semanticDefinitions?.objectDefinitions ?? []) {
+    if (!item.objectType) warnings.push(`${definition.id}: semantic object definition needs objectType.`);
+    if (!Array.isArray(item.supertags) || !item.supertags.length) warnings.push(`${definition.id}.${item.objectType}: semantic object definition needs supertags.`);
+    if (!item.description) warnings.push(`${definition.id}.${item.objectType}: semantic object definition needs description.`);
+  }
+  for (const item of definition.semanticDefinitions?.protocolTokens ?? []) {
+    if (!item.token) warnings.push(`${definition.id}: semantic protocol token needs token.`);
+    if (!Array.isArray(item.aliases) || !item.aliases.length) warnings.push(`${definition.id}.${item.token}: semantic protocol token needs aliases.`);
+    if (!item.kind) warnings.push(`${definition.id}.${item.token}: semantic protocol token needs kind.`);
+    if (!item.description) warnings.push(`${definition.id}.${item.token}: semantic protocol token needs description.`);
+  }
+  return warnings;
+}
+
+function semanticDefinitionConflicts(contracts: LifeOSApplicationContractDefinition[]): ContractSemanticConflict[] {
+  const objectTypeGroups = new Map<string, SemanticObjectClaim[]>();
+  const supertagGroups = new Map<string, SemanticObjectClaim[]>();
+  const protocolTokenGroups = new Map<string, SemanticProtocolClaim[]>();
+  const protocolAliasGroups = new Map<string, SemanticProtocolClaim[]>();
+
+  for (const contract of contracts) {
+    for (const definition of contract.semanticDefinitions?.objectDefinitions ?? []) {
+      const objectType = normalizeSemanticKey(definition.objectType);
+      if (!objectType) continue;
+      const supertags = uniqueSorted((definition.supertags ?? []).map(normalizeSemanticKey).filter(Boolean));
+      const claim: SemanticObjectClaim = {
+        contractId: contract.id,
+        ownerApp: contract.id,
+        objectType,
+        supertags
+      };
+      pushGrouped(objectTypeGroups, objectType, claim);
+      for (const supertag of supertags) pushGrouped(supertagGroups, supertag, claim);
+    }
+
+    for (const definition of contract.semanticDefinitions?.protocolTokens ?? []) {
+      const token = normalizeProtocolKey(definition.token);
+      if (!token) continue;
+      const baseClaim: SemanticProtocolClaim = {
+        contractId: contract.id,
+        ownerApp: contract.id,
+        token,
+        kind: definition.kind
+      };
+      pushGrouped(protocolTokenGroups, token, baseClaim);
+
+      const seenAliases = new Set<string>();
+      for (const alias of definition.aliases ?? []) {
+        const key = normalizeProtocolKey(alias);
+        if (!key || seenAliases.has(key)) continue;
+        seenAliases.add(key);
+        pushGrouped(protocolAliasGroups, key, baseClaim);
+      }
+    }
+  }
+
+  const conflicts: ContractSemanticConflict[] = [];
+  for (const [key, claims] of objectTypeGroups) {
+    const uniqueClaims = uniqueObjectClaims(claims);
+    const supertagSets = uniqueSorted(uniqueClaims.map((claim) => claim.supertags.join("|")));
+    if (uniqueSorted(uniqueClaims.map((claim) => claim.ownerApp)).length > 1 || supertagSets.length > 1) {
+      conflicts.push(semanticConflict(
+        "object-type",
+        key,
+        objectTypeConflictSeverity(uniqueClaims),
+        uniqueClaims,
+        `Semantic conflict: objectType "${key}" is declared by ${ownerLabel(uniqueClaims)} with supertags ${supertagSetLabel(uniqueClaims)}.`
+      ));
+    }
+  }
+
+  for (const [key, claims] of supertagGroups) {
+    const uniqueClaims = uniqueObjectClaims(claims);
+    if (uniqueSorted(uniqueClaims.map((claim) => claim.ownerApp)).length > 1 || uniqueSorted(uniqueClaims.map((claim) => claim.objectType)).length > 1) {
+      conflicts.push(semanticConflict(
+        "object-supertag",
+        key,
+        objectSupertagConflictSeverity(uniqueClaims),
+        uniqueClaims,
+        `Semantic conflict: supertag "${key}" is claimed by objectTypes ${uniqueSorted(uniqueClaims.map((claim) => claim.objectType)).join(", ")} across ${ownerLabel(uniqueClaims)}.`
+      ));
+    }
+  }
+
+  for (const [key, claims] of protocolTokenGroups) {
+    const uniqueClaims = uniqueProtocolClaims(claims);
+    if (hasProtocolConflict(uniqueClaims)) {
+      conflicts.push(semanticConflict(
+        "protocol-token",
+        key,
+        protocolConflictSeverity(uniqueClaims),
+        uniqueClaims,
+        `Semantic conflict: protocol token "${key}" is declared by ${protocolOwnerLabel(uniqueClaims)}.`
+      ));
+    }
+  }
+
+  for (const [key, claims] of protocolAliasGroups) {
+    const uniqueClaims = uniqueProtocolClaims(claims);
+    if (hasProtocolConflict(uniqueClaims)) {
+      conflicts.push(semanticConflict(
+        "protocol-alias",
+        key,
+        protocolConflictSeverity(uniqueClaims),
+        uniqueClaims,
+        `Semantic conflict: protocol alias "${key}" is shared by ${protocolOwnerLabel(uniqueClaims)}.`
+      ));
+    }
+  }
+
+  return conflicts.sort((left, right) =>
+    left.kind.localeCompare(right.kind)
+    || left.key.localeCompare(right.key)
+    || left.contractIds.join(",").localeCompare(right.contractIds.join(","))
+  );
+}
+
+interface SemanticClaimBase {
+  contractId: string;
+  ownerApp: string;
+}
+
+interface SemanticObjectClaim extends SemanticClaimBase {
+  objectType: string;
+  supertags: string[];
+}
+
+interface SemanticProtocolClaim extends SemanticClaimBase {
+  token: string;
+  kind: ContractProtocolTokenKind;
+}
+
+function semanticConflict(
+  kind: ContractSemanticConflictKind,
+  key: string,
+  severity: ContractSemanticConflictSeverity,
+  claims: SemanticClaimBase[],
+  message: string
+): ContractSemanticConflict {
+  return {
+    kind,
+    key,
+    severity,
+    ownerApps: uniqueSorted(claims.map((claim) => claim.ownerApp)),
+    contractIds: uniqueSorted(claims.map((claim) => claim.contractId)),
+    message
+  };
+}
+
+function semanticPreflightContract(candidate: ContractSemanticPreflightCandidate): LifeOSApplicationContractDefinition {
+  return normalizeDefinition({
+    id: candidate.id,
+    label: candidate.label || candidate.id,
+    namespace: candidate.namespace || candidate.id,
+    version: PARSER_VERSION,
+    description: "Semantic preflight candidate.",
+    bindings: {},
+    resources: {},
+    templates: [],
+    views: [],
+    docs: {
+      summary: "Semantic preflight candidate.",
+      mentalModel: "",
+      syntax: "",
+      fields: [],
+      semantics: [],
+      examples: [],
+      pitfalls: []
+    },
+    semanticDefinitions: candidate.semanticDefinitions
+  });
+}
+
+function preflightIssueForConflict(conflict: ContractSemanticConflict, candidateId: string): ContractSemanticPreflightIssue {
+  const severity = conflict.severity === "warn" && conflict.contractIds.some((contractId) => contractId !== candidateId)
+    ? "shadowed"
+    : conflict.severity;
+  const code = conflict.kind;
+  return {
+    severity,
+    code,
+    message: `${severity}: ${conflict.message}`,
+    conflict: { ...conflict, severity }
+  };
+}
+
+function objectTypeConflictSeverity(claims: SemanticObjectClaim[]): ContractSemanticConflictSeverity {
+  const supertagSets = uniqueSorted(claims.map((claim) => claim.supertags.join("|")));
+  return supertagSets.length > 1 ? "fail" : "warn";
+}
+
+function objectSupertagConflictSeverity(claims: SemanticObjectClaim[]): ContractSemanticConflictSeverity {
+  const objectTypes = uniqueSorted(claims.map((claim) => claim.objectType));
+  return objectTypes.length > 1 ? "fail" : "warn";
+}
+
+function protocolConflictSeverity(claims: SemanticProtocolClaim[]): ContractSemanticConflictSeverity {
+  const tokens = uniqueSorted(claims.map((claim) => claim.token));
+  const kinds = uniqueSorted(claims.map((claim) => claim.kind));
+  return tokens.length > 1 || kinds.length > 1 ? "fail" : "warn";
+}
+
+function pushGrouped<T>(groups: Map<string, T[]>, key: string, value: T): void {
+  const existing = groups.get(key);
+  if (existing) existing.push(value);
+  else groups.set(key, [value]);
+}
+
+function uniqueObjectClaims(claims: SemanticObjectClaim[]): SemanticObjectClaim[] {
+  const seen = new Set<string>();
+  const values: SemanticObjectClaim[] = [];
+  for (const claim of claims) {
+    const key = `${claim.contractId}\0${claim.objectType}\0${claim.supertags.join("|")}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    values.push(claim);
+  }
+  return values;
+}
+
+function uniqueProtocolClaims(claims: SemanticProtocolClaim[]): SemanticProtocolClaim[] {
+  const seen = new Set<string>();
+  const values: SemanticProtocolClaim[] = [];
+  for (const claim of claims) {
+    const key = `${claim.contractId}\0${claim.token}\0${claim.kind}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    values.push(claim);
+  }
+  return values;
+}
+
+function hasProtocolConflict(claims: SemanticProtocolClaim[]): boolean {
+  if (claims.length < 2) return false;
+  return uniqueSorted(claims.map((claim) => claim.ownerApp)).length > 1
+    || uniqueSorted(claims.map((claim) => claim.contractId)).length > 1
+    || uniqueSorted(claims.map((claim) => claim.token)).length > 1
+    || uniqueSorted(claims.map((claim) => claim.kind)).length > 1;
+}
+
+function ownerLabel(claims: SemanticClaimBase[]): string {
+  return uniqueSorted(claims.map((claim) => `${claim.ownerApp}/${claim.contractId}`)).join(", ");
+}
+
+function protocolOwnerLabel(claims: SemanticProtocolClaim[]): string {
+  return uniqueSorted(claims.map((claim) => `${claim.ownerApp}/${claim.token}:${claim.kind}`)).join(", ");
+}
+
+function supertagSetLabel(claims: SemanticObjectClaim[]): string {
+  return uniqueSorted(claims.map((claim) => `[${claim.supertags.join(", ")}]`)).join(", ");
+}
+
+function normalizeSemanticKey(value: string | undefined): string {
+  return String(value ?? "").trim().replace(/^#/, "").toLowerCase();
+}
+
+function normalizeProtocolKey(value: string | undefined): string {
+  return normalizeSemanticKey(value);
+}
+
+function uniqueSorted(values: string[]): string[] {
+  return [...new Set(values.filter(Boolean))].sort((left, right) => left.localeCompare(right));
 }
 
 function docsReady(docsSpec: ContractDocsSpec): boolean {
@@ -556,6 +1121,12 @@ function contractResourceStatuses(contract: LifeOSApplicationContractDefinition)
   }
   for (const item of contract.resources.metrics ?? []) {
     resources.push({ contractId: contract.id, namespace: item.key, kind: "metric", description: item.description });
+  }
+  for (const item of contract.resources.projectionMaintenance ?? []) {
+    resources.push({ contractId: contract.id, namespace: item.id, kind: "maintenance", description: item.description });
+  }
+  for (const item of contract.resources.relations ?? []) {
+    resources.push({ contractId: contract.id, namespace: item.namespace || contract.namespace, kind: "relation", description: item.description });
   }
   return resources;
 }

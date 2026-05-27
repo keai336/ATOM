@@ -97,6 +97,72 @@ export function renderConfigModule(container: HTMLElement, profile: ProfileActiv
   }
 }
 
+export function renderProfileExplanationModule(
+  container: HTMLElement,
+  context: { app: App },
+  dataset: Pick<LifeOSDataset, "debugTrace" | "source">,
+  title = "解释 / 排查"
+): void {
+  const trace = dataset.debugTrace;
+  if (!trace) return;
+  const objectLabel = trace.object
+    ? `${objectTypeLabel(trace.object.objectType)} · ${trace.object.name}`
+    : "按选择器匹配";
+  const details = container.createEl("details", {
+    cls: "atom-profile-explanation",
+    attr: { "data-profile-explanation": "collapsed" }
+  });
+  const toggle = details.createEl("summary", { cls: "atom-profile-explanation-toggle" });
+  toggle.createEl("span", { cls: "atom-profile-explanation-toggle-title", text: title });
+  toggle.createEl("span", {
+    cls: "atom-profile-explanation-toggle-meta",
+    text: `${trace.records.length} 条 · ${objectLabel} · ${profileSourceLabel(trace.source ?? dataset.source)}`
+  });
+  const body = details.createDiv({ cls: "atom-profile-explanation-body" });
+  const summary = body.createDiv({ cls: "atom-profile-explanation-summary" });
+  for (const step of trace.steps.filter(isProfileExplanationStep).slice(0, 6)) {
+    renderProfileExplanationStep(summary, step);
+  }
+  const records = trace.records.filter((record) => record.included).slice(0, 5);
+  if (!records.length) return;
+  const sample = body.createEl("details", { cls: "atom-profile-explanation-records" });
+  sample.createEl("summary", { text: `纳入样本 ${records.length}/${trace.records.length}` });
+  const list = sample.createDiv({ cls: "atom-profile-explanation-record-list" });
+  for (const record of records) renderProfileExplanationRecord(list, context, record);
+}
+
+function renderProfileExplanationStep(container: HTMLElement, step: NonNullable<LifeOSDataset["debugTrace"]>["steps"][number]): void {
+  const item = container.createDiv({ cls: `atom-profile-explanation-step is-${step.stage}` });
+  item.createDiv({ cls: "atom-profile-explanation-stage", text: profileStageLabel(step.stage) });
+  item.createDiv({ cls: "atom-profile-explanation-label", text: step.label });
+  if (step.detail) item.createDiv({ cls: "atom-profile-explanation-detail", text: step.detail });
+  if (typeof step.count === "number") item.createDiv({ cls: "atom-profile-explanation-count", text: String(step.count) });
+}
+
+function renderProfileExplanationRecord(
+  container: HTMLElement,
+  context: { app: App },
+  record: NonNullable<LifeOSDataset["debugTrace"]>["records"][number]
+): void {
+  const item = container.createDiv({ cls: "atom-profile-explanation-record" });
+  const head = item.createDiv({ cls: "atom-profile-explanation-record-head" });
+  head.createEl("span", { cls: "atom-profile-explanation-record-status", text: "纳入" });
+  head.createEl("span", { cls: "atom-profile-explanation-record-title", text: record.displayText || record.atomId });
+  if (record.sourcePath) {
+    const source = head.createEl("span", { cls: "atom-profile-explanation-record-source" });
+    ViewKit.renderSourceRef(context.app, source, {
+      sourcePath: record.sourcePath,
+      line: record.line
+    });
+  }
+  const reasons = item.createDiv({ cls: "atom-profile-explanation-reasons" });
+  for (const reason of record.reasons.filter(isRecordExplanationReason).slice(0, 4)) {
+    const row = reasons.createDiv({ cls: `atom-profile-explanation-reason is-${reason.stage}` });
+    row.createEl("span", { cls: "atom-profile-explanation-reason-stage", text: profileStageLabel(reason.stage) });
+    row.createEl("span", { cls: "atom-profile-explanation-reason-text", text: reason.detail ? `${reason.label} · ${reason.detail}` : reason.label });
+  }
+}
+
 export function renderProfileActivitySections(
   container: HTMLElement,
   context: { app: App },
@@ -171,6 +237,43 @@ export function objectTypeLabel(type: unknown): string {
     default:
       return "对象";
   }
+}
+
+function profileSourceLabel(source: string): string {
+  return source === "projection" ? "projection + profile trace" : "live query + profile trace";
+}
+
+function profileStageLabel(stage: string): string {
+  switch (stage) {
+    case "selector":
+      return "对象解析";
+    case "target-candidates":
+      return "链接候选";
+    case "projection":
+      return "数据来源";
+    case "link-scope":
+      return "纳入范围";
+    case "facets":
+      return "标签/链接";
+    case "protocol":
+      return "协议归属";
+    case "extensions":
+      return "扩展";
+    case "config":
+      return "对象属性";
+    case "atom":
+      return "记录";
+    default:
+      return stage;
+  }
+}
+
+function isProfileExplanationStep(step: NonNullable<LifeOSDataset["debugTrace"]>["steps"][number]): boolean {
+  return ["selector", "projection", "link-scope", "protocol", "facets", "config"].includes(step.stage);
+}
+
+function isRecordExplanationReason(step: NonNullable<LifeOSDataset["debugTrace"]>["steps"][number]): boolean {
+  return ["link-scope", "protocol", "atom", "facets"].includes(step.stage) && (Boolean(step.detail) || Number(step.count ?? 0) > 0);
 }
 
 export function renderFilterableAggregate(

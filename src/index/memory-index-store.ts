@@ -120,22 +120,47 @@ export class MemoryIndexStore implements IndexStore {
   }
 
   async queryObjects(query: ObjectQuery = {}): Promise<ObjectRecord[]> {
+    if (query.objectIds?.length) {
+      const objectIds = new Set(query.objectIds);
+      const narrowed = { ...query, objectIds: undefined };
+      return Array.from(this.objects.values()).filter((record) => objectIds.has(record.objectId) && matchObject(record, narrowed));
+    }
     return Array.from(this.objects.values()).filter((record) => matchObject(record, query));
   }
 
   async queryAtoms(query: AtomQuery = {}): Promise<AtomRecord[]> {
+    if (query.atomIds?.length) {
+      const atomIds = new Set(query.atomIds);
+      const narrowed = { ...query, atomIds: undefined };
+      return Array.from(this.atoms.values()).filter((record) => atomIds.has(record.atomId) && matchAtom(record, narrowed));
+    }
     return Array.from(this.atoms.values()).filter((record) => matchAtom(record, query));
   }
 
   async queryLinks(query: LinkQuery = {}): Promise<AtomLinkRecord[]> {
+    if (query.atomIds?.length) {
+      const atomIds = new Set(query.atomIds);
+      const narrowed = { ...query, atomIds: undefined };
+      return Array.from(this.atomLinks.values()).filter((record) => atomIds.has(record.atomId) && matchLink(record, narrowed));
+    }
     return Array.from(this.atomLinks.values()).filter((record) => matchLink(record, query));
   }
 
   async queryTags(query: TagQuery = {}): Promise<AtomTagRecord[]> {
+    if (query.atomIds?.length) {
+      const atomIds = new Set(query.atomIds);
+      const narrowed = { ...query, atomIds: undefined };
+      return Array.from(this.atomTags.values()).filter((record) => atomIds.has(record.atomId) && matchTag(record, narrowed));
+    }
     return Array.from(this.atomTags.values()).filter((record) => matchTag(record, query));
   }
 
   async queryExtensions(query: ExtensionQuery = {}): Promise<ExtensionRecord[]> {
+    if (query.ownerIds?.length) {
+      const ownerIds = new Set(query.ownerIds);
+      const narrowed = { ...query, ownerIds: undefined };
+      return Array.from(this.extensions.values()).filter((record) => ownerIds.has(record.ownerId) && matchExtension(record, narrowed));
+    }
     return Array.from(this.extensions.values()).filter((record) => matchExtension(record, query));
   }
 

@@ -276,31 +276,47 @@
       <div class="atom-prism-builder-content">
         <header class="atom-prism-builder-header"><h2>插入棱镜视图</h2><div class="atom-prism-builder-schema"><span>prism@1</span><span> · 应用预设：支出标签排行（已修改）</span></div></header>
         <nav class="atom-prism-builder-mobile-tabs" aria-label="builder panels"><button class="atom-prism-builder-pane-button is-active" data-smoke-builder-pane="config">配置</button><button class="atom-prism-builder-pane-button" data-smoke-builder-pane="preview">预览</button></nav>
+        <div class="atom-prism-builder-global-summary" data-smoke-global-summary>
+          <div class="atom-prism-builder-global-summary-title">当前条件</div>
+          <div class="atom-prism-builder-summary-groups">
+            <div class="atom-prism-builder-summary-group"><div class="atom-prism-builder-summary-label">范围</div><div class="atom-prism-builder-summary-chips"><button class="atom-prism-builder-chip is-static">账单</button><button class="atom-prism-builder-chip is-static">链接到 钱包 对象</button></div></div>
+            <div class="atom-prism-builder-summary-group"><div class="atom-prism-builder-summary-label">面</div><div class="atom-prism-builder-summary-chips"><button class="atom-prism-builder-chip is-static">包含 #餐饮</button><button class="atom-prism-builder-chip is-static">排除 #转账</button></div></div>
+            <div class="atom-prism-builder-summary-group"><div class="atom-prism-builder-summary-label">字段</div><div class="atom-prism-builder-summary-chips"><button class="atom-prism-builder-chip is-static">全部条件满足 AND</button><button class="atom-prism-builder-chip is-static">金额 介于 -500 至 0</button><button class="atom-prism-builder-chip is-static">发生日期 介于 2026-05-01 至 2026-05-31</button></div></div>
+            <div class="atom-prism-builder-summary-group"><div class="atom-prism-builder-summary-label">输出</div><div class="atom-prism-builder-summary-chips"><button class="atom-prism-builder-chip is-static" data-smoke-summary-group>按标签 · 求和 amount</button><button class="atom-prism-builder-chip is-static">排行</button></div></div>
+          </div>
+        </div>
         <div class="atom-prism-builder-layout is-config" data-smoke-builder-layout>
           <div class="atom-prism-builder-config" data-smoke-builder-config>
             <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">预设</div>
               <div class="setting-item"><div class="setting-item-name">应用预设</div><div class="setting-item-control"><select><option>支出标签排行 · 财务分析</option></select></div></div>
               <div class="setting-item"><div class="setting-item-name">我的预设</div><div class="setting-item-control"><select><option>月度支出复盘</option></select></div></div>
             </div>
-            <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">当前条件</div>
-              <div class="atom-prism-builder-summary">
-                <button class="atom-prism-builder-chip is-static">账单</button><button class="atom-prism-builder-chip is-static">不按链接筛选</button><button class="atom-prism-builder-chip is-static" data-smoke-summary-group>按标签 · 求和 amount</button>
-                <button class="atom-prism-builder-chip">排除 #转账 ×</button><button class="atom-prism-builder-chip">amount &lt; 0 ×</button>
-              </div>
+            <div class="atom-prism-builder-context-panel">
+              <div class="atom-prism-builder-execution-flow" data-smoke-execution-flow><div class="atom-prism-builder-flow-title">执行链路</div><div class="atom-prism-builder-flow-steps"><span class="atom-prism-builder-flow-step">账单</span><span class="atom-prism-builder-flow-separator">-&gt;</span><span class="atom-prism-builder-flow-step">链接到 钱包 对象</span><span class="atom-prism-builder-flow-separator">-&gt;</span><span class="atom-prism-builder-flow-step">标签: 排除 #转账</span><span class="atom-prism-builder-flow-separator">-&gt;</span><span class="atom-prism-builder-flow-step">3 个字段条件 · AND</span><span class="atom-prism-builder-flow-separator">-&gt;</span><span class="atom-prism-builder-flow-step">按标签 · 求和 amount</span></div></div>
+              <div class="atom-prism-builder-semantic-warnings"><div class="atom-prism-builder-semantic-warning">对象范围只要求记录直接链接到这类对象；同一条记录仍可同时链接项目、人物或其他对象。</div></div>
             </div>
             <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">数据与关联范围</div>
               <div class="setting-item"><div class="setting-item-name">原子类型</div><div class="setting-item-control"><select><option>账单</option></select></div></div>
-              <div class="setting-item"><div class="setting-item-name">关联范围</div><div class="setting-item-control"><select><option>不按链接筛选</option><option>链接到当前文件</option><option>链接到指定页面</option></select></div></div>
-              <div class="setting-item"><div class="setting-item-name">链接角色</div><div class="setting-item-control"><select><option>对象</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">关联范围</div><div class="setting-item-control"><select><option>全部记录</option><option>记录链接了当前文件</option><option>记录链接了指定页面</option><option selected>记录链接了某类对象</option></select></div></div>
+              <div class="setting-item"><div class="setting-item-name">对象类型或标签</div><div class="setting-item-control"><input list="smoke-object-tags" value="钱包"></div></div>
+              <datalist id="smoke-object-tags"><option value="钱包"></option><option value="项目"></option><option value="人物"></option></datalist>
+              <div class="atom-prism-builder-inline-note">按对象标签/类型筛；不会排除同一记录上的其他对象链接。</div>
             </div>
             <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">标签与链接筛选</div>
               <div class="atom-prism-builder-selected-facets"><button class="atom-prism-builder-chip">排除 #转账 ×</button><button class="atom-prism-builder-chip">#餐饮 ×</button></div>
-              <div class="setting-item"><div class="setting-item-name">包含标签</div><div class="setting-item-control"><input value="餐饮"></div></div>
-              <div class="setting-item"><div class="setting-item-name">排除标签</div><div class="setting-item-control"><input value="转账"></div></div>
+              <div class="atom-prism-builder-token-row"><div class="atom-prism-builder-token-label">包含标签</div><div class="atom-prism-builder-token-box is-tag" data-smoke-token-box><button class="atom-prism-builder-chip atom-prism-builder-token is-include">#餐饮 ×</button><input class="atom-prism-builder-token-input" value="" placeholder="输入 #标签，空格或回车确认" list="smoke-tags"></div></div>
+              <div class="atom-prism-builder-token-row"><div class="atom-prism-builder-token-label">排除标签</div><div class="atom-prism-builder-token-box is-tag"><button class="atom-prism-builder-chip atom-prism-builder-token is-exclude">#转账 ×</button><input class="atom-prism-builder-token-input" value="" placeholder="输入 !#标签 或标签，回车确认" list="smoke-tags"></div></div>
+              <div class="atom-prism-builder-token-row"><div class="atom-prism-builder-token-label">包含链接</div><div class="atom-prism-builder-token-box is-link"><button class="atom-prism-builder-chip atom-prism-builder-token is-include">[[中国银行]] ×</button><input class="atom-prism-builder-token-input" value="" placeholder="输入 [[页面]] 或页面名，回车确认" list="smoke-links"></div></div>
+              <datalist id="smoke-tags"><option value="#餐饮" label="6 条"></option><option value="#会议" label="4 条"></option><option value="#转账" label="2 条"></option></datalist>
+              <datalist id="smoke-links"><option value="[[中国银行]]" label="3 条"></option><option value="[[04 项目/FSWB]]" label="2 条"></option></datalist>
+              <div class="atom-prism-builder-empty-note">可像 Obsidian 一样粘贴多个：#餐饮 #会议 !#转账，或 [[页面]] ![[页面|显示文本]]。</div>
               <div class="setting-item"><div class="setting-item-name">匹配方式</div><div class="setting-item-control"><select><option>同时匹配</option></select></div></div>
             </div>
             <div class="atom-prism-builder-section"><div class="atom-prism-builder-section-title">字段条件</div>
-              <div class="atom-prism-builder-filter-row"><select><option>amount · 4/4</option></select><select><option>小于</option></select><input value="0"><button class="atom-prism-builder-filter-remove">移除</button></div>
+              <div class="atom-prism-builder-filter-row" data-smoke-number-range><select><option>金额 (amount) · 数值</option></select><select><option>介于区间</option></select><div class="atom-prism-builder-condition-range"><input type="number" value="-500"><input type="number" value="0"></div><button class="atom-prism-builder-filter-remove">移除</button></div>
+              <div class="atom-prism-builder-filter-row" data-smoke-date-filter><select><option>发生日期 (occurredAt) · 日期</option></select><select><option>日期区间</option><option>日期为</option><option>早于</option><option>晚于</option></select><div class="atom-prism-builder-condition-range"><input type="date" value="2026-05-01"><input type="date" value="2026-05-31"></div><button class="atom-prism-builder-filter-remove">移除</button></div>
+              <div class="atom-prism-builder-filter-row" data-smoke-enum-filter><select><option>原子类型 (atomType) · 枚举</option></select><select><option>属于任一</option><option>不属于这些</option></select><div class="atom-prism-builder-condition-token-box" data-smoke-enum-token-box><button class="atom-prism-builder-chip atom-prism-builder-token">bill ×</button><button class="atom-prism-builder-chip atom-prism-builder-token">event ×</button><input class="atom-prism-builder-token-input" value="" placeholder="输入枚举值" list="smoke-atom-types"></div><button class="atom-prism-builder-filter-remove">移除</button></div>
+              <datalist id="smoke-atom-types"><option value="bill"></option><option value="event"></option><option value="task"></option></datalist>
               <button class="atom-prism-builder-secondary">添加条件</button>
             </div>
             <div class="atom-prism-builder-section" data-smoke-transform-section><div class="atom-prism-builder-section-title">聚合与呈现</div>
@@ -318,6 +334,7 @@
           </div>
           <div class="atom-prism-builder-preview" data-smoke-builder-preview>
             <div class="atom-prism-builder-section-title">结果预览</div>
+            <div class="atom-prism-builder-preview-meta"><div class="atom-prism-builder-step-counts" data-smoke-step-counts><div class="atom-prism-builder-step-count"><span class="atom-prism-builder-step-count-label">源</span><span class="atom-prism-builder-step-count-value">1803 条</span></div><div class="atom-prism-builder-step-count"><span class="atom-prism-builder-step-count-label">范围</span><span class="atom-prism-builder-step-count-value">441 条</span></div><div class="atom-prism-builder-step-count"><span class="atom-prism-builder-step-count-label">候选面</span><span class="atom-prism-builder-step-count-value">32 桶</span></div><div class="atom-prism-builder-step-count"><span class="atom-prism-builder-step-count-label">条件后</span><span class="atom-prism-builder-step-count-value">30 条</span></div><div class="atom-prism-builder-step-count"><span class="atom-prism-builder-step-count-label">输出</span><span class="atom-prism-builder-step-count-value">8 桶</span></div></div><div class="atom-prism-builder-preview-notes"><div class="atom-prism-builder-preview-note">执行顺序：账单 -&gt; 链接到 钱包 对象 -&gt; 标签: 排除 #转账 -&gt; 按标签 · 求和 amount</div></div><details class="atom-prism-builder-trace" data-smoke-trace><summary>语义解释</summary><div class="atom-prism-builder-trace-list"><div class="atom-prism-builder-trace-row is-included"><div class="atom-prism-builder-trace-header"><span class="atom-prism-builder-trace-status">包含</span><span class="atom-prism-builder-trace-title">华鼎装饰付款</span></div><div class="atom-prism-builder-trace-meta">Daily/2026-04-25.md:12</div><div class="atom-prism-builder-trace-reasons"><div class="atom-prism-builder-trace-reason is-matched"><span class="atom-prism-builder-trace-stage">范围</span><span class="atom-prism-builder-trace-label">链接到 钱包 对象 · 中国银行 (wallet) -&gt; 中国银行 · 钱包/wallet</span></div><div class="atom-prism-builder-trace-reason is-matched"><span class="atom-prism-builder-trace-stage">解析</span><span class="atom-prism-builder-trace-label">链接角色来源 · [[中国银行]]: bill 第一普通链接 -&gt; wallet</span></div><div class="atom-prism-builder-trace-reason is-matched"><span class="atom-prism-builder-trace-stage">标签/链接</span><span class="atom-prism-builder-trace-label">标签条件 · 排除 #转账；命中 无</span></div></div></div></div></details></div>
             <div class="atom-prism-builder-result atom-prism-view">
               <article class="atom-module">
                 <header class="atom-module-header"><h2 class="atom-module-title" data-smoke-preview-title>当前项目活动标签</h2><div class="atom-module-meta">13 条</div></header>
@@ -328,7 +345,10 @@
               </article>
             </div>
             <details class="atom-prism-builder-source"><summary>Markdown</summary><pre data-smoke-source>excludeTags: 转账
-filter.1: amount &lt; 0
+filter.1: amount &gt;= -500
+filter.2: amount &lt;= 0
+filter.3: occurredAt &gt;= 1777593600000
+filter.4: occurredAt &lt; 1780272000000
 groupBy: tag
 valueField: amount
 visual: rank</pre></details>
@@ -584,7 +604,10 @@ visual: rank</pre></details>
       if (title) title.textContent = builderState.title || defaultTitle(builderState.groupBy);
       if (source) source.textContent = [
         "excludeTags: 转账",
-        "filter.1: amount < 0",
+        "filter.1: amount >= -500",
+        "filter.2: amount <= 0",
+        "filter.3: occurredAt >= 1777593600000",
+        "filter.4: occurredAt < 1780272000000",
         `groupBy: ${builderState.groupBy}`,
         `aggregate: ${builderState.aggregate}`,
         "valueField: amount",

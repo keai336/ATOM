@@ -1,7 +1,7 @@
 import type { PrismDiagnosticV1, PrismSpecV1 } from "./prism-spec";
 import { PRISM_SCHEMA_V1 } from "./prism-spec";
 
-const SCOPE_KINDS = new Set(["all", "current-file", "linked-to-current", "linked-to-target"]);
+const SCOPE_KINDS = new Set(["all", "current-file", "linked-to-current", "linked-to-target", "linked-to-supertag"]);
 const LINK_ROLES = new Set(["object", "wallet", "source", "unknown"]);
 const FACET_DIMENSIONS = new Set(["tag", "link"]);
 const FACET_MATCHES = new Set(["any", "all"]);
@@ -9,7 +9,7 @@ const TRANSFORM_KINDS = new Set(["records", "group"]);
 const GROUP_DIMENSIONS = new Set(["day", "tag", "link"]);
 const MEASURE_KINDS = new Set(["count", "sum", "average"]);
 const VISUAL_KINDS = new Set(["list", "timeline", "heatmap", "rank", "doughnut", "line"]);
-const FILTER_OPERATORS = new Set(["=", "!=", ">", "<", ">=", "<=", "contains", "startsWith"]);
+const FILTER_OPERATORS = new Set(["=", "!=", ">", "<", ">=", "<=", "contains", "startsWith", "isEmpty", "isNotEmpty"]);
 const CONDITION_KINDS = new Set(["rule", "group"]);
 const CONDITION_LOGICS = new Set(["and", "or"]);
 const EVIDENCE_MODES = new Set(["none", "selected", "panel"]);
@@ -39,6 +39,9 @@ export function validatePrismSpec(spec: PrismSpecV1): PrismDiagnosticV1[] {
   }
   if (spec.scope?.kind === "linked-to-target" && !spec.scope.target?.trim()) {
     diagnostics.push(error("scope-target", "linked-to-target scope requires a target."));
+  }
+  if (spec.scope?.kind === "linked-to-supertag" && !spec.scope.target?.trim()) {
+    diagnostics.push(error("scope-target", "linked-to-supertag scope requires a target supertag or object type."));
   }
   if (spec.scope?.linkRole && !LINK_ROLES.has(String(spec.scope.linkRole))) {
     diagnostics.push(error("scope-role", `Unsupported Prism linkRole "${String(spec.scope.linkRole)}".`));

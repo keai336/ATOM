@@ -7,6 +7,8 @@ import { ObjectConsumer } from "./object-consumer";
 import { FinanceConsumer } from "./finance-consumer";
 import { LivingCostConsumer } from "./living-cost-consumer";
 import { ActivityConsumer } from "./activity-consumer";
+import { ProjectionQueryService } from "./query-services";
+import type { ProjectionPayloadFieldResolver } from "../projection/projection-payload";
 
 export { WalletConsumer } from "./wallet-consumer";
 export { PersonConsumer } from "./person-consumer";
@@ -17,6 +19,7 @@ export { FinanceConsumer } from "./finance-consumer";
 export { LivingCostConsumer } from "./living-cost-consumer";
 export { ActivityConsumer } from "./activity-consumer";
 export type { ObjectSelector, ObjectSelectorInput } from "./consumer-utils";
+export { ProjectionQueryService } from "./query-services";
 
 export class LifeOSConsumers {
   readonly wallet: WalletConsumer;
@@ -27,8 +30,9 @@ export class LifeOSConsumers {
   readonly finance: FinanceConsumer;
   readonly livingCost: LivingCostConsumer;
   readonly activity: ActivityConsumer;
+  readonly projection: ProjectionQueryService;
 
-  constructor(store: IndexStore) {
+  constructor(store: IndexStore, projectionFields: ProjectionPayloadFieldResolver = () => []) {
     this.wallet = new WalletConsumer(store);
     this.person = new PersonConsumer(store);
     this.project = new ProjectConsumer(store);
@@ -37,5 +41,6 @@ export class LifeOSConsumers {
     this.finance = new FinanceConsumer(store);
     this.livingCost = new LivingCostConsumer(store);
     this.activity = new ActivityConsumer(store);
+    this.projection = new ProjectionQueryService(store, projectionFields);
   }
 }

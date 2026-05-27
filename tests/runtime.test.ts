@@ -7,6 +7,7 @@ import { IndexedDbIndexStore } from "../src/index/indexeddb-index-store";
 import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markdown-parser";
 import { createDefaultProjectionRegistry } from "../src/projection/builtin-projections";
 import { ProjectionEngine } from "../src/projection/projection-engine";
+import { projectionPayloadLegacyView } from "../src/projection/projection-payload";
 import { LifeOSConsumers } from "../src/consumer/consumers";
 import { registerDefaultViews } from "../src/view/views";
 import { ViewRegistry } from "../src/view/view-registry";
@@ -360,10 +361,11 @@ tags: [钱包]
 
     const projections = await store.queryProjections({ namespace: "walletSummary" });
     const walletSummary = projections.find((projection) => projection.ownerId === parsed.objects[0]?.objectId)?.payload;
-    assert.equal(walletSummary?.initialBalance, 1000);
-    assert.equal(walletSummary?.positiveBalance, 1000);
-    assert.equal(walletSummary?.currentBalance, 1000);
-    assert.equal(walletSummary?.availableCredit, 13000);
+    const readableSummary = walletSummary ? projectionPayloadLegacyView(walletSummary) : undefined;
+    assert.equal(readableSummary?.initialBalance, 1000);
+    assert.equal(readableSummary?.positiveBalance, 1000);
+    assert.equal(readableSummary?.currentBalance, 1000);
+    assert.equal(readableSummary?.availableCredit, 13000);
 
     const profile = await new LifeOSConsumers(store).wallet.profile({ path: snapshot.path });
     const summary = (profile.items[0] as Record<string, unknown>).summary as Record<string, unknown>;
@@ -409,7 +411,9 @@ tags: [钱包]
     await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
 
     const projections = await store.queryProjections({ namespace: "walletSummary" });
-    const walletSummary = projections.find((projection) => projection.payload.sourcePath === walletSnapshot.path)?.payload;
+    const walletSummary = projections
+      .map((projection) => projectionPayloadLegacyView(projection.payload))
+      .find((payload) => payload.sourcePath === walletSnapshot.path);
     assert.equal(walletSummary?.creditLimit, 12000);
     assert.equal(walletSummary?.positiveBalance, -6200);
     assert.equal(walletSummary?.debt, -1100);

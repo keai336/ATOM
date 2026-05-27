@@ -18,8 +18,13 @@ import type { ContractDefinition } from "./contracts/contract-registry";
 import type { AtomRuntime } from "./core/AtomRuntime";
 import type { IndexStore } from "./index/index-store";
 import type { ProjectionDefinition } from "./projection/projection-engine";
+import {
+  projectionRecordWithOwnedPayloadForNamespace,
+  projectionRecordWithReadablePayload,
+  type ProjectionPayloadFieldResolver
+} from "./projection/projection-payload";
 import type { AtomTypeDefinition, ObjectTypeDefinition } from "./parser/registries";
-import type { DiagnosticsSnapshot } from "./types";
+import type { DiagnosticsSnapshot, ProjectionQuery, ProjectionRecord } from "./types";
 import type { AtomViewExtension, AtomViewExtensionOptions } from "./view/view-registry";
 
 export type ReadonlyIndexStore = Pick<IndexStore,
@@ -33,7 +38,9 @@ export type ReadonlyIndexStore = Pick<IndexStore,
   | "queryExtensions"
   | "queryProjections"
   | "stats"
->;
+> & {
+  queryOwnedProjections(query?: ProjectionQuery): Promise<ProjectionRecord[]>;
+};
 
 export interface AtomExtensionAPI {
   readonly consumers: LifeOSConsumers;
@@ -89,7 +96,7 @@ export function createAtomExtensionAPI(runtime: AtomRuntime): AtomExtensionAPI {
       return startedRuntime().consumers;
     },
     get store() {
-      return createReadonlyStore(startedRuntime().store);
+      return createReadonlyStore(startedRuntime().store, (namespace) => startedRuntime().projectionFields(namespace));
     },
     get contracts() {
       return createContractAPI(runtime);
@@ -142,7 +149,10 @@ function createContractAPI(runtime: AtomRuntime): AtomApplicationContractAPI {
   };
 }
 
-function createReadonlyStore(store: IndexStore): ReadonlyIndexStore {
+function createReadonlyStore(
+  store: IndexStore,
+  projectionFields: ProjectionPayloadFieldResolver = () => []
+): ReadonlyIndexStore {
   return {
     getMeta: (key) => store.getMeta(key),
     listSourceFiles: () => store.listSourceFiles(),
@@ -152,7 +162,9 @@ function createReadonlyStore(store: IndexStore): ReadonlyIndexStore {
     queryLinks: (query) => store.queryLinks(query),
     queryTags: (query) => store.queryTags(query),
     queryExtensions: (query) => store.queryExtensions(query),
-    queryProjections: (query) => store.queryProjections(query),
+    queryProjections: async (query) => (await store.queryProjections(query)).map(projectionRecordWithReadablePayload),
+    queryOwnedProjections: async (query) => (await store.queryProjections(query))
+      .map((projection) => projectionRecordWithOwnedPayloadForNamespace(projection, projectionFields)),
     stats: () => store.stats()
   };
 }

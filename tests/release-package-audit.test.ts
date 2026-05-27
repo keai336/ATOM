@@ -14,7 +14,15 @@ describe("release package static audit", () => {
 
   it("exposes a strict release package audit command", () => {
     assert.equal(packageJson.scripts?.["audit:release-package"], "node scripts/audit-release-package.mjs --strict");
-    for (const id of ["required-files", "version-match", "no-dev-materials", "app-package-assets"]) {
+    for (const id of [
+      "required-files",
+      "version-match",
+      "main-bundle-version",
+      "workspace-version-match",
+      "changelog-entry",
+      "no-dev-materials",
+      "app-package-assets"
+    ]) {
       assert.match(script, new RegExp(id));
     }
     assert.match(script, /plugin-release-package-/);
@@ -37,7 +45,7 @@ describe("release package static audit", () => {
       name: "atom",
       version: packageJson.version
     }, null, 2), "utf8");
-    writeFileSync(join(packageDir, "main.js"), "console.log('atom');\n", "utf8");
+    writeFileSync(join(packageDir, "main.js"), `console.log('atom ${packageJson.version}');\n`, "utf8");
     writeFileSync(join(packageDir, "styles.css"), ".atom-fixture { display: block; }\n", "utf8");
     writeFileSync(join(packageDir, "apps", "events", "atom-app.json"), "{}\n", "utf8");
 
@@ -66,6 +74,9 @@ describe("release package static audit", () => {
     };
     assert.equal(report.summary.failed, 0);
     assert.equal(report.checks.find((check) => check.id === "version-match")?.status, "pass");
+    assert.equal(report.checks.find((check) => check.id === "main-bundle-version")?.status, "pass");
+    assert.equal(report.checks.find((check) => check.id === "workspace-version-match")?.status, "pass");
+    assert.equal(report.checks.find((check) => check.id === "changelog-entry")?.status, "pass");
     assert.equal(report.checks.find((check) => check.id === "no-dev-materials")?.status, "pass");
     assert.ok(report.files.includes("apps/events/atom-app.json"));
     assert.match(readFileSync(mdPath, "utf8"), /Plugin Release Package Audit/);

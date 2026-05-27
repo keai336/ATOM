@@ -2,10 +2,10 @@
 
 ## Owned Resources
 
-- `projectSummary@11`
+- `projectSummary@12`
 - `projectTimeline`
 
-## `projectSummary@11`
+## `projectSummary@12`
 
 Per-project object summary:
 
@@ -19,6 +19,8 @@ Per-project object summary:
 - project business tag
 - expected effort
 - expected cost
+
+The persisted payload uses `projection-payload@2`: shared activity fields are under `common`, project-owned fields are under `app.project`, and a migration-period `legacy` mirror keeps existing readers compatible.
 
 ## `projectTimeline`
 

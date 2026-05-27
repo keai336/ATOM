@@ -1,0 +1,383 @@
+{
+  "schema": "projection-runtime-compatibility-coverage@1",
+  "generatedFor": "M22.46 Projection Payload Runtime Compatibility Adapter Coverage",
+  "sourceLine": "atom@1.3.0-rc.11-source-continuation",
+  "summary": {
+    "namespacesAudited": 7,
+    "namespacesWithRuntimeCompatibilityGaps": 4,
+    "namespaceFieldPairs": 48,
+    "uniqueFields": 16,
+    "runtimeValueConflicts": 0,
+    "canRemovePersistedLegacyMirror": false
+  },
+  "namespaces": [
+    {
+      "namespace": "financeCategorySummary",
+      "fields": []
+    },
+    {
+      "namespace": "financeDailySummary",
+      "fields": []
+    },
+    {
+      "namespace": "livingCostSummary",
+      "fields": []
+    },
+    {
+      "namespace": "personSummary",
+      "fields": [
+        {
+          "field": "availableCredit",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "balance",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "creditLimit",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "currentBalance",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "debt",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "expectedCost",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "expectedEffort",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "futureBillCount",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "futureInflow",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "futureOutflow",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "initialBalance",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "liabilities",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "netWorth",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "positiveBalance",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "projectTag",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "totalAmount",
+          "recordKeys": ["person:main"],
+          "ownerIds": ["person:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        }
+      ]
+    },
+    {
+      "namespace": "projectSummary",
+      "fields": [
+        {
+          "field": "availableCredit",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "balance",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "creditLimit",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "currentBalance",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "debt",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "futureBillCount",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "futureInflow",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "futureOutflow",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "initialBalance",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "liabilities",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "netWorth",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "positiveBalance",
+          "recordKeys": ["project:main"],
+          "ownerIds": ["project:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        }
+      ]
+    },
+    {
+      "namespace": "taskSummary",
+      "fields": [
+        {
+          "field": "availableCredit",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "balance",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "creditLimit",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "currentBalance",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "debt",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "expectedCost",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "expectedEffort",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "futureBillCount",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "futureInflow",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "futureOutflow",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "initialBalance",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "liabilities",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "netWorth",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "positiveBalance",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "projectTag",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "totalAmount",
+          "recordKeys": ["task:main"],
+          "ownerIds": ["task:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        }
+      ]
+    },
+    {
+      "namespace": "walletSummary",
+      "fields": [
+        {
+          "field": "expectedCost",
+          "recordKeys": ["wallet:main"],
+          "ownerIds": ["wallet:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "expectedEffort",
+          "recordKeys": ["wallet:main"],
+          "ownerIds": ["wallet:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "projectTag",
+          "recordKeys": ["wallet:main"],
+          "ownerIds": ["wallet:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        },
+        {
+          "field": "totalAmount",
+          "recordKeys": ["wallet:main"],
+          "ownerIds": ["wallet:main"],
+          "classification": "requires-persisted-legacy-mirror",
+          "migrationAction": "move-field-to-structured-payload-or-deprecate-compatibility-key"
+        }
+      ]
+    }
+  ]
+}

@@ -204,6 +204,41 @@ export interface DiagnosticTraceEvent {
   details?: Record<string, number | string | boolean | null>;
 }
 
+export interface DatasetDebugTraceStep {
+  stage: string;
+  label: string;
+  detail?: string;
+  count?: number;
+  sampleAtomIds?: string[];
+  values?: Record<string, number | string | boolean | null>;
+}
+
+export interface DatasetDebugTraceRecord {
+  atomId: string;
+  atomType: string;
+  sourcePath: string;
+  line?: number;
+  displayText?: string;
+  included: boolean;
+  reasons: DatasetDebugTraceStep[];
+}
+
+export interface DatasetDebugTrace {
+  kind: string;
+  generatedAt: number;
+  source: "projection" | "query";
+  selector?: Record<string, string>;
+  object?: {
+    objectId: string;
+    objectType: string;
+    name: string;
+    sourcePath: string;
+    supertag: string;
+  };
+  steps: DatasetDebugTraceStep[];
+  records: DatasetDebugTraceRecord[];
+}
+
 export interface DiagnosticsSnapshot extends IndexStats {
   schemaVersion: number;
   parserVersion: string;
@@ -215,6 +250,15 @@ export interface DiagnosticsSnapshot extends IndexStats {
     resourceCount: number;
     warningCount: number;
     warnings: string[];
+    semanticConflictCount?: number;
+    semanticConflicts?: Array<{
+      kind: string;
+      key: string;
+      severity: "fail" | "warn" | "shadowed";
+      ownerApps: string[];
+      contractIds: string[];
+      message: string;
+    }>;
   };
   applicationPackages?: {
     appCount: number;
@@ -313,4 +357,5 @@ export interface LifeOSDataset<T = unknown> {
   warnings?: { code: string; message: string }[];
   errors?: { code: string; message: string }[];
   relatedSources?: Array<{ sourcePath: string; label: string }>;
+  debugTrace?: DatasetDebugTrace;
 }

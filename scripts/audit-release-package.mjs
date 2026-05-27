@@ -34,6 +34,12 @@ let manifest = null;
 let packagedPackageJson = null;
 let zipInfo = null;
 let tempDir = null;
+const workspaceVersions = {
+  package: String(packageJson.version ?? ""),
+  manifest: null,
+  core: null,
+  changelog: false
+};
 
 try {
   zipInfo = await stat(zipPath);
@@ -52,6 +58,8 @@ try {
   if (tempDir) await rm(tempDir, { recursive: true, force: true });
 }
 
+await runWorkspaceChecks();
+
 const summary = {
   total: checks.length,
   passed: checks.filter((check) => check.status === "pass").length,
@@ -65,6 +73,7 @@ const report = {
   zipPath: relative(zipPath),
   zipBytes: zipInfo?.size ?? null,
   hashes,
+  workspaceVersions,
   summary,
   checks,
   files
@@ -115,6 +124,17 @@ async function runContentChecks(root) {
     `manifest=${String(manifestVersion)}, package=${String(packageVersion)}, expected=${expectedVersion}.`
   );
 
+  if (fileSet.has("main.js")) {
+    const mainSource = await readFile(path.join(root, "main.js"), "utf8");
+    record(
+      "main-bundle-version",
+      mainSource.includes(expectedVersion) ? "pass" : "fail",
+      mainSource.includes(expectedVersion)
+        ? `main.js contains ${expectedVersion}.`
+        : `main.js does not contain expected runtime version ${expectedVersion}.`
+    );
+  }
+
   const manifestId = manifest?.id;
   record(
     "manifest-id",
@@ -138,6 +158,45 @@ async function runContentChecks(root) {
     appFiles.length > 0
       ? `Found ${appFiles.length} app package files under apps/.`
       : "No app package assets found under apps/."
+  );
+}
+
+async function runWorkspaceChecks() {
+  try {
+    const workspaceManifest = JSON.parse(await readFile(path.join(pluginRoot, "manifest.json"), "utf8"));
+    workspaceVersions.manifest = String(workspaceManifest.version ?? "");
+  } catch (error) {
+    workspaceVersions.manifest = null;
+  }
+
+  try {
+    const versionSource = await readFile(path.join(pluginRoot, "src", "core", "version.ts"), "utf8");
+    workspaceVersions.core = versionSource.match(/PLUGIN_VERSION\s*=\s*["']([^"']+)["']/)?.[1] ?? null;
+  } catch (error) {
+    workspaceVersions.core = null;
+  }
+
+  try {
+    const changelog = await readFile(path.join(pluginRoot, "CHANGELOG.md"), "utf8");
+    workspaceVersions.changelog = new RegExp(`^##\\s+${escapeRegExp(expectedVersion)}(?:\\s|$)`, "m").test(changelog);
+  } catch (error) {
+    workspaceVersions.changelog = false;
+  }
+
+  const workspaceVersionPass = workspaceVersions.package === expectedVersion
+    && workspaceVersions.manifest === expectedVersion
+    && workspaceVersions.core === expectedVersion;
+  record(
+    "workspace-version-match",
+    workspaceVersionPass ? "pass" : "fail",
+    `package=${workspaceVersions.package}, manifest=${String(workspaceVersions.manifest)}, core=${String(workspaceVersions.core)}, expected=${expectedVersion}.`
+  );
+  record(
+    "changelog-entry",
+    workspaceVersions.changelog ? "pass" : "fail",
+    workspaceVersions.changelog
+      ? `CHANGELOG.md contains a ${expectedVersion} entry.`
+      : `CHANGELOG.md is missing a ${expectedVersion} entry.`
   );
 }
 
@@ -232,4 +291,8 @@ function relative(value) {
 
 function psQuote(value) {
   return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

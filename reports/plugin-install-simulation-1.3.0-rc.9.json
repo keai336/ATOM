@@ -1,0 +1,112 @@
+{
+  "generatedAt": "2026-05-27T04:10:46.636Z",
+  "pluginVersion": "1.3.0-rc.9",
+  "strict": true,
+  "zipPath": "dist/atom-1.3.0-rc.9.zip",
+  "hashes": {
+    "zip": "E679CBB1F6102D32D3E89090BC382C3369F33D1A30F9D2F327F1A148955ED028",
+    "packageMain": "B2520533EF408EE51F8FAE6AFEC2B8252B48C6C6891FDA86FDFA909E9C506956"
+  },
+  "summary": {
+    "total": 19,
+    "passed": 19,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "id": "zip-exists",
+      "status": "pass",
+      "detail": "Found dist/atom-1.3.0-rc.9.zip (397931 bytes)."
+    },
+    {
+      "id": "fresh-manifest.json:present",
+      "status": "pass",
+      "detail": "manifest.json size is 245 bytes."
+    },
+    {
+      "id": "fresh-main.js:present",
+      "status": "pass",
+      "detail": "main.js size is 820387 bytes."
+    },
+    {
+      "id": "fresh-styles.css:present",
+      "status": "pass",
+      "detail": "styles.css size is 113784 bytes."
+    },
+    {
+      "id": "fresh-package.json:present",
+      "status": "pass",
+      "detail": "package.json size is 2106 bytes."
+    },
+    {
+      "id": "fresh-version-match",
+      "status": "pass",
+      "detail": "manifest=1.3.0-rc.9, package=1.3.0-rc.9, expected=1.3.0-rc.9."
+    },
+    {
+      "id": "fresh-manifest-id",
+      "status": "pass",
+      "detail": "manifest.id=atom, expected=atom."
+    },
+    {
+      "id": "fresh-main-bundle-version",
+      "status": "pass",
+      "detail": "main.js contains 1.3.0-rc.9."
+    },
+    {
+      "id": "fresh-main-hash",
+      "status": "pass",
+      "detail": "installed=B2520533EF408EE51F8FAE6AFEC2B8252B48C6C6891FDA86FDFA909E9C506956, package=B2520533EF408EE51F8FAE6AFEC2B8252B48C6C6891FDA86FDFA909E9C506956."
+    },
+    {
+      "id": "fresh-no-dev-materials",
+      "status": "pass",
+      "detail": "No dev materials found in installed plugin."
+    },
+    {
+      "id": "fresh-file-count",
+      "status": "pass",
+      "detail": "Package exposes 167 install files."
+    },
+    {
+      "id": "upgrade-manifest.json:present",
+      "status": "pass",
+      "detail": "manifest.json size is 245 bytes."
+    },
+    {
+      "id": "upgrade-main.js:present",
+      "status": "pass",
+      "detail": "main.js size is 820387 bytes."
+    },
+    {
+      "id": "upgrade-styles.css:present",
+      "status": "pass",
+      "detail": "styles.css size is 113784 bytes."
+    },
+    {
+      "id": "upgrade-package.json:present",
+      "status": "pass",
+      "detail": "package.json size is 2106 bytes."
+    },
+    {
+      "id": "upgrade-version-match",
+      "status": "pass",
+      "detail": "manifest=1.3.0-rc.9, package=1.3.0-rc.9, expected=1.3.0-rc.9."
+    },
+    {
+      "id": "upgrade-manifest-id",
+      "status": "pass",
+      "detail": "manifest.id=atom, expected=atom."
+    },
+    {
+      "id": "upgrade-main-bundle-version",
+      "status": "pass",
+      "detail": "main.js contains 1.3.0-rc.9."
+    },
+    {
+      "id": "upgrade-private-data-preserved",
+      "status": "pass",
+      "detail": "private snapshot pluginVersion=0.0.0-old."
+    }
+  ]
+}

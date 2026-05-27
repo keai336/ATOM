@@ -4,12 +4,13 @@ import { indexedDB } from "fake-indexeddb";
 import { ContractRegistry, type ContractDefinition } from "../src/contracts/contract-registry";
 import { AtomRuntime } from "../src/core/AtomRuntime";
 import { createAtomExtensionAPI } from "../src/api";
-import { INDEX_SCHEMA_VERSION } from "../src/constants";
+import { INDEX_SCHEMA_VERSION, PROJECTION_VERSIONS } from "../src/constants";
 import { PLUGIN_VERSION } from "../src/core/version";
 import { INDEX_SNAPSHOT_MANIFEST_PATH, LEGACY_INDEX_SNAPSHOT_MANIFEST_PATH } from "../src/index/index-snapshot";
 import { MemoryIndexStore } from "../src/index/memory-index-store";
 import { SourceIndexer } from "../src/index/source-indexer";
 import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markdown-parser";
+import { createProjectionPayloadV2, isProjectionPayloadV2, projectionPayloadLegacyView } from "../src/projection/projection-payload";
 import type { AtomRecord, DiagnosticsSnapshot, MarkdownFileSnapshot } from "../src/types";
 import type { SourceAdapter, SourceFileInfo, VaultEvent } from "../src/source/SourceAdapter";
 
@@ -393,6 +394,61 @@ describe("Contract hot-swap", () => {
     await secondRuntime.stop();
   });
 
+  it("rebuilds old projection payload rows on startup when the projection fingerprint changes", async () => {
+    const vaultIndexId = `projection-version-rebuild-${Date.now()}`;
+    const wallet = snapshotFromMarkdown("wallets/main.md", `---
+tags: [钱包]
+初始余额: 100
+---
+# 主钱包
+`);
+    const journal = snapshotFromMarkdown("journal/2026-05-27.md", "- [[wallets/main|主钱包]] 午餐 #记账\n  - -20\n  - BILL:2026-05-27\n");
+    const source = new SnapshotSourceAdapter([wallet, journal]);
+    const firstRuntime = new AtomRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
+    });
+    firstRuntime.source = source;
+    await firstRuntime.start();
+    await firstRuntime.rebuildAll();
+
+    const current = (await firstRuntime.store.queryProjections({ namespace: "walletSummary" }))[0];
+    assert.ok(current);
+    const legacy = projectionPayloadLegacyView(current.payload);
+    await firstRuntime.store.upsertProjection({
+      ...current,
+      payload: legacy,
+      version: "walletSummary@9"
+    });
+    await firstRuntime.store.setMeta("projectionFingerprint", "walletSummary:walletSummary@9");
+    await firstRuntime.stop();
+
+    const secondRuntime = new AtomRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
+    });
+    secondRuntime.source = new SnapshotSourceAdapter([wallet, journal]);
+    await secondRuntime.start();
+
+    const rebuilt = (await secondRuntime.store.queryProjections({ namespace: "walletSummary" }))[0];
+    assert.equal(rebuilt.version, `walletSummary@${PROJECTION_VERSIONS.walletSummary}`);
+    assert.equal(isProjectionPayloadV2(rebuilt.payload), true);
+    assert.equal(secondRuntime.debugSnapshot().telemetry["projection.startupVersionRebuildCount"], 7);
+
+    const publicRow = (await createAtomExtensionAPI(secondRuntime).store.queryProjections({ namespace: "walletSummary" }))[0];
+    assert.equal(publicRow.payload.schema, undefined);
+    assert.equal(publicRow.payload.currentBalance, 80);
+    await secondRuntime.stop();
+  });
+
   it("marks stored source files deleted during startup recovery when they no longer exist", async () => {
     const vaultIndexId = `startup-delete-${Date.now()}`;
     const initial = snapshotFromMarkdown("journal/removed-before-start.md", "- [[钱包A]] 测试 #记账\n  - -1\n");
@@ -577,6 +633,35 @@ describe("Contract hot-swap", () => {
     assert.equal(Object.keys(debug.telemetry).some((key) => key.startsWith("projection.maintenance")), false);
   });
 
+  it("runs app-owned projection maintenance through the generic runtime scheduler", async () => {
+    const snapshot = snapshotFromMarkdown("journal/app-owned-maintenance.md", "- [[钱包A]] 维护测试 #记账\n  - -1\n");
+    const runtime = new AtomRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId: `app-owned-maintenance-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
+    });
+    runtime.source = new EventSourceAdapter([snapshot]);
+
+    await runtime.start();
+    await new Promise((resolve) => setTimeout(resolve, 1700));
+
+    assert.equal(await runtime.store.getMeta("financeProjectionDependencyVersion"), 1);
+    const debug = runtime.debugSnapshot();
+    assert.equal(debug.telemetry["projection.maintenanceTasks"], 1);
+    assert.ok(debug.trace.some((entry) =>
+      entry.scope === "projection"
+      && entry.event === "maintenance.start"
+      && entry.details?.task === "finance.dependency-compaction"
+      && entry.details?.ownerApp === "finance-analysis"
+    ));
+    assert.equal(debug.trace.some((entry) => entry.details?.task === "finance-dependency-compaction"), false);
+
+    await runtime.stop();
+  });
+
   it("coalesces many file updates into a single drain pass", async () => {
     const store = new CountingMemoryIndexStore();
     await store.open();
@@ -668,13 +753,26 @@ tags: [reading-area]
     const unregisterProjection = api.registerProjection({
       namespace: "readingSummary",
       version: "readingSummary@1",
+      fields: [{
+        field: "count",
+        label: "Count",
+        kind: "number",
+        description: "Reading atom count.",
+        payloadPath: "app.reading.count",
+        legacyFlattened: true
+      }],
       async compute(store) {
         const atoms = await store.queryAtoms({ atomType: "reading" });
         return [{
           projectionId: "readingSummary:all",
           namespace: "readingSummary",
           key: "all",
-          payload: { count: atoms.length },
+          payload: createProjectionPayloadV2({
+            namespace: "readingSummary",
+            generatedAt: Date.now(),
+            app: { reading: { count: atoms.length } },
+            legacy: { count: atoms.length, mirrorOnly: "compat leak" }
+          }),
           dependencies: atoms.map((atom) => atom.sourcePath),
           dirty: false,
           computedAt: Date.now(),
@@ -683,6 +781,11 @@ tags: [reading-area]
       }
     });
     await waitFor(async () => (await api.store.queryProjections({ namespace: "readingSummary" })).length === 1);
+    const flattenedProjection = (await api.store.queryProjections({ namespace: "readingSummary" }))[0];
+    const ownedProjection = (await api.store.queryOwnedProjections({ namespace: "readingSummary" }))[0];
+    assert.equal(flattenedProjection.payload.count, 1);
+    assert.equal(flattenedProjection.payload.mirrorOnly, "compat leak");
+    assert.deepEqual(ownedProjection.payload, { count: 1 });
 
     const unregisterView = api.registerView("sdk-reading", () => undefined, { description: "SDK reading test" });
     assert.equal(runtime.views.has("sdk-reading"), true);

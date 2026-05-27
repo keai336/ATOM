@@ -12,7 +12,18 @@ import { PRISM_SCHEMA_V1 } from "./prism-spec";
 import { assertValidPrismSpec } from "./prism-validator";
 
 const LINK_ROLES = new Set<AtomLinkRecord["role"]>(["object", "wallet", "source", "unknown"]);
-const OPERATORS = new Set<PrismFilterOperatorV1>(["=", "!=", ">", "<", ">=", "<=", "contains", "startsWith"]);
+const OPERATORS = new Set<PrismFilterOperatorV1>([
+  "=",
+  "!=",
+  ">",
+  "<",
+  ">=",
+  "<=",
+  "contains",
+  "startsWith",
+  "isEmpty",
+  "isNotEmpty"
+]);
 const EVIDENCE_MODES = new Set(["none", "selected", "panel"]);
 const SORT_BY = new Set(["value", "count", "label", "day", "recent"]);
 const SORT_ORDERS = new Set(["asc", "desc"]);
@@ -131,7 +142,7 @@ export function prismSpecToParams(spec: PrismSpecV1): Record<string, string> {
 
 function parseScope(params: Record<string, string>): PrismSpecV1["scope"] {
   const kind = (params.scope?.trim().toLowerCase() || "all") as NonNullable<PrismSpecV1["scope"]>["kind"];
-  if (!["all", "current-file", "linked-to-current", "linked-to-target"].includes(kind)) {
+  if (!["all", "current-file", "linked-to-current", "linked-to-target", "linked-to-supertag"].includes(kind)) {
     throw new Error(`Unsupported Prism scope "${String(params.scope)}".`);
   }
   return {
@@ -234,16 +245,31 @@ function parseLinkRole(value: string | undefined): AtomLinkRecord["role"] | unde
 }
 
 function parseValueFilter(value: string): PrismValueFilterV1 {
-  const match = value.match(/^([A-Za-z0-9_.-]+)\s*(>=|<=|!=|=|>|<|contains|startsWith)\s*(.+)$/i);
+  const emptyMatch = value.match(/^([A-Za-z0-9_.-]+)\s*(isEmpty|isNotEmpty)\s*$/i);
+  if (emptyMatch) {
+    const operator = normalizeOperator(emptyMatch[2]);
+    if (!OPERATORS.has(operator)) throw new Error(`Unsupported Prism filter operator "${emptyMatch[2]}".`);
+    return { field: emptyMatch[1], operator, value: null };
+  }
+  const match = value.match(/^([A-Za-z0-9_.-]+)\s*(>=|<=|!=|=|>|<|contains|startsWith|isEmpty|isNotEmpty)\s*(.+)$/i);
   if (!match) throw new Error(`Invalid Prism filter "${value}".`);
-  const operator = match[2].toLowerCase() === "startswith" ? "startsWith" : match[2] as PrismFilterOperatorV1;
+  const operator = normalizeOperator(match[2]);
   if (!OPERATORS.has(operator)) throw new Error(`Unsupported Prism filter operator "${match[2]}".`);
-  return { field: match[1], operator, value: parseLiteral(match[3]) };
+  return { field: match[1], operator, value: operator === "isEmpty" || operator === "isNotEmpty" ? null : parseLiteral(match[3]) };
 }
 
 function serializeValueFilter(filter: PrismValueFilterV1): string {
+  if (filter.operator === "isEmpty" || filter.operator === "isNotEmpty") return `${filter.field} ${filter.operator}`;
   const value = typeof filter.value === "string" ? JSON.stringify(filter.value) : String(filter.value);
   return `${filter.field} ${filter.operator} ${value}`;
+}
+
+function normalizeOperator(value: string): PrismFilterOperatorV1 {
+  const lower = value.toLowerCase();
+  if (lower === "startswith") return "startsWith";
+  if (lower === "isempty") return "isEmpty";
+  if (lower === "isnotempty") return "isNotEmpty";
+  return value as PrismFilterOperatorV1;
 }
 
 function parseCondition(raw: string | undefined, filters: PrismValueFilterV1[], logic: string | undefined): PrismConditionV1 | undefined {

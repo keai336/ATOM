@@ -13,13 +13,13 @@ export const CONTRACT_VERSIONS = {
 } as const;
 
 export const PROJECTION_VERSIONS = {
-  walletSummary: "9",
-  personSummary: "7",
-  projectSummary: "11",
-  taskSummary: "6",
-  financeDailySummary: "6",
-  financeCategorySummary: "2",
-  livingCostSummary: "6"
+  walletSummary: "10",
+  personSummary: "8",
+  projectSummary: "12",
+  taskSummary: "7",
+  financeDailySummary: "7",
+  financeCategorySummary: "3",
+  livingCostSummary: "7"
 } as const;
 
 export function contractFingerprint(): string {

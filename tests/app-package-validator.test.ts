@@ -58,6 +58,20 @@ describe("app package validation CLI", () => {
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /actions\[0\] must use lowercase dot notation/);
   });
+
+  it("rejects malformed semantic definition declarations", () => {
+    const manifest = writeFixture({
+      semanticDefinitions: {
+        objectDefinitions: [{ objectType: "wallet", supertags: [], description: "" }],
+        protocolTokens: [{ token: "#记账", aliases: [], kind: "unknown", description: "" }]
+      }
+    });
+    const result = runValidator(manifest);
+
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /semanticDefinitions\.objectDefinitions\[0\]\.supertags/);
+    assert.match(result.stderr, /semanticDefinitions\.protocolTokens\[0\]\.kind is invalid/);
+  });
 });
 
 function runValidator(target: string) {

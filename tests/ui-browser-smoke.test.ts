@@ -35,6 +35,11 @@ describe("browser UI smoke contract", () => {
     assert.match(script, /scrollTop/);
     assert.match(script, /assertNoOverflow/);
     assert.match(script, /groupBy: link/);
+    assert.match(script, /data-smoke-global-summary/);
+    assert.match(script, /input\[type='date'\]/);
+    assert.match(script, /data-smoke-enum-token-box/);
+    assert.match(script, /atom-prism-builder-condition-range/);
+    assert.match(script, /flexWrap/);
     for (const sourceFragment of [
       "aggregate: count",
       "visual: chart",
@@ -60,6 +65,14 @@ describe("browser UI smoke contract", () => {
       "data-smoke-evidence",
       "data-smoke-title",
       "data-smoke-limit",
+      "data-smoke-global-summary",
+      "data-smoke-execution-flow",
+      "data-smoke-step-counts",
+      "data-smoke-trace",
+      "data-smoke-token-box",
+      "data-smoke-date-filter",
+      "data-smoke-number-range",
+      "data-smoke-enum-token-box",
       "data-smoke-builder-pane",
       "data-smoke-workflow-pane",
       "data-smoke-workflow-mode",

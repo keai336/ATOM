@@ -1,6 +1,12 @@
 import type { IndexStore } from "../index/index-store";
+import { semanticCompare, semanticSortCompare } from "../core/semantic-operators";
+import {
+  projectionPayloadLegacyView,
+  projectionRecordWithOwnedPayloadForNamespace,
+  type ProjectionPayloadFieldResolver
+} from "../projection/projection-payload";
 import type { AtomRecord, ExtensionRecord, ObjectRecord, ProjectionRecord } from "../types";
-import type { QueryOperator, QuerySource, QuerySpec } from "./query-parser";
+import type { QuerySource, QuerySpec } from "./query-parser";
 
 export type QueryRecord = AtomRecord | ObjectRecord | ExtensionRecord | ProjectionRecord;
 type AtomQuery = NonNullable<Parameters<IndexStore["queryAtoms"]>[0]>;
@@ -22,10 +28,15 @@ export interface QueryResult {
   generatedAt: number;
 }
 
-export async function executeQuery(store: IndexStore, spec: QuerySpec, now = Date.now()): Promise<QueryResult> {
-  const allItems = await querySource(store, spec.from, buildPushdownQuery(spec));
-  const filtered = allItems.filter((item) => spec.where.every((clause) => compareValues(readQueryField(item, clause.field), clause.operator, clause.value)));
-  const sorted = spec.sort ? [...filtered].sort((left, right) => compareForSort(readQueryField(left, spec.sort!.field), readQueryField(right, spec.sort!.field), spec.sort!.direction)) : filtered;
+export interface QueryExecutionOptions {
+  projectionPayload?: "legacy" | "owned";
+  projectionFields?: ProjectionPayloadFieldResolver;
+}
+
+export async function executeQuery(store: IndexStore, spec: QuerySpec, now = Date.now(), options: QueryExecutionOptions = {}): Promise<QueryResult> {
+  const allItems = await querySource(store, spec.from, buildPushdownQuery(spec), options);
+  const filtered = allItems.filter((item) => spec.where.every((clause) => semanticCompare(readQueryField(item, clause.field), clause.operator, clause.value, { field: clause.field })));
+  const sorted = spec.sort ? [...filtered].sort((left, right) => semanticSortCompare(readQueryField(left, spec.sort!.field), readQueryField(right, spec.sort!.field), spec.sort!.direction)) : filtered;
   const items = spec.limit ? sorted.slice(0, spec.limit) : sorted;
   return { kind: "lifeos.query", source: spec.from, items, columns: spec.columns, generatedAt: now };
 }
@@ -44,14 +55,15 @@ export function readQueryField(record: QueryRecord, field: string): unknown {
   for (const bucket of ["value", "payload", "props"] as const) {
     const nested = (record as unknown as Record<string, unknown>)[bucket];
     if (nested && typeof nested === "object") {
-      const value = readPath(nested as Record<string, unknown>, field);
+      const bucketRecord = bucket === "payload" ? projectionPayloadLegacyView(nested as Record<string, unknown>) : nested as Record<string, unknown>;
+      const value = readPath(bucketRecord, field);
       if (value !== undefined) return value;
     }
   }
   return undefined;
 }
 
-async function querySource(store: IndexStore, source: QuerySource, pushdown: QueryPushdown = {}): Promise<QueryRecord[]> {
+async function querySource(store: IndexStore, source: QuerySource, pushdown: QueryPushdown = {}, options: QueryExecutionOptions = {}): Promise<QueryRecord[]> {
   switch (source) {
     case "atoms":
       return store.queryAtoms(pushdown.atoms ?? {});
@@ -60,9 +72,15 @@ async function querySource(store: IndexStore, source: QuerySource, pushdown: Que
     case "extensions":
       return store.queryExtensions(pushdown.extensions ?? {});
     case "projections":
-      return store.queryProjections(pushdown.projections ?? {});
+      return projectionRecordsForQuery(await store.queryProjections(pushdown.projections ?? {}), options);
   }
   throw new Error(`Unsupported query source ${source}`);
+}
+
+function projectionRecordsForQuery(records: ProjectionRecord[], options: QueryExecutionOptions): ProjectionRecord[] {
+  if (options.projectionPayload !== "owned") return records;
+  const projectionFields = options.projectionFields ?? (() => []);
+  return records.map((projection) => projectionRecordWithOwnedPayloadForNamespace(projection, projectionFields));
 }
 
 function buildPushdownQuery(spec: QuerySpec): QueryPushdown {
@@ -139,43 +157,8 @@ function readPath(record: Record<string, unknown>, path: string): unknown {
   }, record);
 }
 
-function compareValues(left: unknown, operator: QueryOperator, right: unknown): boolean {
-  switch (operator) {
-    case "=":
-      return normalizeComparable(left) === normalizeComparable(right);
-    case "!=":
-      return normalizeComparable(left) !== normalizeComparable(right);
-    case ">":
-      return numeric(left) > numeric(right);
-    case "<":
-      return numeric(left) < numeric(right);
-    case ">=":
-      return numeric(left) >= numeric(right);
-    case "<=":
-      return numeric(left) <= numeric(right);
-    case "contains":
-      return String(left ?? "").toLowerCase().includes(String(right ?? "").toLowerCase());
-    case "startsWith":
-      return String(left ?? "").toLowerCase().startsWith(String(right ?? "").toLowerCase());
-  }
-  return false;
-}
-
-function compareForSort(left: unknown, right: unknown, direction: "asc" | "desc"): number {
-  const leftNumber = numeric(left);
-  const rightNumber = numeric(right);
-  const result = Number.isFinite(leftNumber) && Number.isFinite(rightNumber)
-    ? leftNumber - rightNumber
-    : String(left ?? "").localeCompare(String(right ?? ""), "zh-CN");
-  return direction === "asc" ? result : -result;
-}
-
 function numeric(value: unknown): number {
   if (typeof value === "number") return value;
   if (typeof value === "string" && value.trim()) return Number(value);
   return Number.NaN;
-}
-
-function normalizeComparable(value: unknown): string {
-  return value === null || value === undefined ? "" : String(value).toLowerCase();
 }

@@ -325,6 +325,80 @@ describe("external app package loader", () => {
     assert.match(result.warnings.join("\n"), /invalid action id Bad Action/);
   });
 
+  it("blocks external package semantic definitions that fail preflight", async () => {
+    const adapter = memoryAdapter({
+      ".obsidian/plugins/atom/apps/alt-wallet/manifest.json": JSON.stringify({
+        id: "alt-wallet",
+        title: "Alt Wallet",
+        version: "1",
+        description: "External package with conflicting semantic ownership.",
+        atomRefs: ["bill"],
+        objectRefs: [],
+        contracts: [],
+        consumes: [],
+        resources: [],
+        views: [],
+        templates: [],
+        scripts: [],
+        docs: ["README.md"],
+        relationGraph: "alt wallet",
+        semanticDefinitions: {
+          objectDefinitions: [{
+            objectType: "wallet",
+            supertags: ["账户"],
+            source: "app-contract",
+            description: "Conflicts with built-in wallet object ownership."
+          }]
+        }
+      }),
+      ".obsidian/plugins/atom/apps/alt-wallet/README.md": "# Alt Wallet"
+    });
+
+    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/atom/apps");
+
+    assert.equal(result.loaded.length, 0);
+    assert.match(result.warnings.join("\n"), /semantic preflight failed/);
+    assert.match(result.warnings.join("\n"), /fail: Semantic conflict: objectType "wallet"/);
+  });
+
+  it("loads shadowed external semantic definitions with preflight warnings", async () => {
+    const adapter = memoryAdapter({
+      ".obsidian/plugins/atom/apps/journal-shadow/manifest.json": JSON.stringify({
+        id: "journal-shadow",
+        title: "Journal Shadow",
+        version: "1",
+        description: "External package that reuses a built-in protocol tag.",
+        atomRefs: ["bill"],
+        objectRefs: [],
+        contracts: [],
+        consumes: [],
+        resources: [],
+        views: [],
+        templates: [],
+        scripts: [],
+        docs: ["README.md"],
+        relationGraph: "journal shadow",
+        semanticDefinitions: {
+          protocolTokens: [{
+            token: "#记账",
+            aliases: ["#记账", "记账"],
+            kind: "tag",
+            source: "app-contract",
+            appliesToAtomTypes: ["bill"],
+            description: "Reuses the built-in wallet protocol tag."
+          }]
+        }
+      }),
+      ".obsidian/plugins/atom/apps/journal-shadow/README.md": "# Journal Shadow"
+    });
+
+    const result = await loadExternalAppPackages(adapter, ".obsidian/plugins/atom/apps");
+
+    assert.equal(result.loaded.length, 1);
+    assert.match(result.warnings.join("\n"), /semantic preflight shadowed/);
+    assert.match(result.warnings.join("\n"), /protocol token "记账"/);
+  });
+
   it("rejects manifests with invalid ids and malformed arrays", async () => {
     const adapter = memoryAdapter({
       ".obsidian/plugins/atom/apps/bad/manifest.json": JSON.stringify({

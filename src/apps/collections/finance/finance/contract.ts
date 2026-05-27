@@ -1,6 +1,7 @@
 import { PARSER_VERSION } from "../../../../constants";
 import type { ContractRegistryInput, LifeOSApplicationContractDefinition } from "../../../../contracts/application-contracts";
-import { appDocField, appDocs, appProjection, appView } from "../../../app-contract-helpers";
+import { appDocField, appDocs, appProjection, appProjectionMaintenance, appView } from "../../../app-contract-helpers";
+import { FINANCE_CATEGORY_SUMMARY_FIELDS, FINANCE_DAILY_SUMMARY_FIELDS } from "./domain/finance-projection-fields";
 import { financeBillHeatmapLinkTemplate, financeBillHeatmapTagTemplate, financeViewTemplate } from "./templates";
 
 export function createFinanceApplicationContract(input: ContractRegistryInput = {}): LifeOSApplicationContractDefinition {
@@ -15,8 +16,17 @@ export function createFinanceApplicationContract(input: ContractRegistryInput = 
     },
     resources: {
       projections: [
-        appProjection("financeDailySummary", "time-window", "Daily finance totals.", input),
-        appProjection("financeCategorySummary", "global", "Category finance totals.", input)
+        appProjection("financeDailySummary", "time-window", "Daily finance totals.", input, FINANCE_DAILY_SUMMARY_FIELDS),
+        appProjection("financeCategorySummary", "global", "Category finance totals.", input, FINANCE_CATEGORY_SUMMARY_FIELDS)
+      ],
+      projectionMaintenance: [
+        appProjectionMaintenance(
+          "finance.dependency-compaction",
+          "Rebuild finance summary projections once after dependency compaction metadata changes.",
+          "financeProjectionDependencyVersion",
+          1,
+          ["financeDailySummary", "financeCategorySummary"]
+        )
       ]
     },
     templates: [financeViewTemplate, financeBillHeatmapTagTemplate, financeBillHeatmapLinkTemplate],

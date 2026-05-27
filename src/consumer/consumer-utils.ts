@@ -1,8 +1,11 @@
 import type { IndexStore } from "../index/index-store";
-import type { AtomLinkRecord, AtomRecord, AtomTagRecord, ExtensionRecord, LifeOSDataset, ObjectRecord, ProjectionRecord } from "../types";
+import type { AtomLinkRecord, AtomRecord, AtomTagRecord, DatasetDebugTrace, DatasetDebugTraceStep, ExtensionRecord, LifeOSDataset, ObjectRecord, ProjectionRecord } from "../types";
 import { walletKpis, walletRepaymentBills, walletSummaryFromExtensions } from "../apps/collections/finance/wallet/domain";
 import { projectNumericConfig, projectTagFromConfig } from "../apps/project/domain/project-summary";
+import { createDefaultApplicationContractRegistry, type ContractSemanticDefinitionInventory } from "../contracts/application-contracts";
+import { projectionPayloadLegacyView, projectionRecordWithReadablePayload } from "../projection/projection-payload";
 import { AtomQueryService, linkedAtomsForTargets, ObjectQueryService, profileAtomsForObject, objectTargetValues, targetCandidates, linkMatchesTargetSet } from "./query-services";
+import { extractProtocolTokenOccurrences, type SemanticProtocolTokenOccurrence } from "../parser/protocol-token-provenance";
 import { elapsedMs, perfNow } from "../utils/time";
 import {
   parseDateString,
@@ -55,7 +58,7 @@ export async function projectionDataset(store: IndexStore, namespace: string): P
   return {
     kind: namespace,
     generatedAt: Date.now(),
-    items: projections.map((projection) => projection.payload),
+    items: projections.map((projection) => projectionPayloadLegacyView(projection.payload)),
     source: "projection"
   };
 }
@@ -73,7 +76,7 @@ export async function cleanObjectProjectionDataset(
   const objectIds = new Set(objects.map((object) => object.objectId));
   const items = clean
     .filter((projection) => !objectIds.size || (projection.ownerId && objectIds.has(projection.ownerId)))
-    .map((projection) => projection.payload);
+    .map((projection) => projectionPayloadLegacyView(projection.payload));
   if (objects.length && items.length < objects.length) return null;
   return {
     kind: namespace,
@@ -104,13 +107,20 @@ export async function objectProfileDataset(
   objectType?: string
 ): Promise<LifeOSDataset> {
   const object = await resolveObject(store, selector, objectType);
-  const projection = object ? (await store.queryProjections({ ownerId: object.objectId }))[0] ?? null : null;
+  const rawProjection = object ? (await store.queryProjections({ ownerId: object.objectId }))[0] ?? null : null;
+  const projection = rawProjection ? projectionRecordWithReadablePayload(rawProjection) : null;
   const relatedAtoms = object ? await profileAtomsForObject(store, object) : await atomsForSelector(store, selector);
   const atomExtensions = relatedAtoms.length ? await store.queryExtensions({ ownerType: "atom", ownerIds: relatedAtoms.map((atom) => atom.atomId) }) : [];
   const objectExtensions = object ? await store.queryExtensions({ ownerType: "object", ownerId: object.objectId }) : [];
   const configKey = configNamespace ?? configNamespaceForObjectType(object?.objectType);
   const config = configKey ? objectExtensions.find((extension) => extension.namespace === configKey)?.payload ?? {} : {};
-  const timeline = await enrichAtomsWithFacets(store, relatedAtoms.sort(sortByRecent));
+  const sortedAtoms = relatedAtoms.sort(sortByRecent);
+  const atomIds = sortedAtoms.map((atom) => atom.atomId);
+  const [tags, links] = atomIds.length ? await Promise.all([
+    store.queryTags({ atomIds }),
+    store.queryLinks({ atomIds })
+  ]) : [[], []];
+  const timeline = enrichAtomsWithFacetRecords(sortedAtoms, tags, links);
   return {
     kind,
     generatedAt: Date.now(),
@@ -125,7 +135,20 @@ export async function objectProfileDataset(
       extensions: [...objectExtensions, ...atomExtensions]
     }],
     metrics: profileMetrics(object, timeline, atomExtensions),
-    source: projection ? "projection" : "query"
+    source: projection ? "projection" : "query",
+    debugTrace: buildObjectProfileDebugTrace({
+      kind,
+      selector,
+      object,
+      projection,
+      atoms: sortedAtoms,
+      atomExtensions,
+      objectExtensions,
+      tags,
+      links,
+      configNamespace: configKey,
+      source: projection ? "projection" : "query"
+    })
   };
 }
 
@@ -151,6 +174,14 @@ export async function enrichAtomsWithFacets(store: IndexStore, atoms: AtomRecord
     store.queryTags({ atomIds }),
     store.queryLinks({ atomIds })
   ]);
+  return enrichAtomsWithFacetRecords(atoms, tags, links);
+}
+
+export function enrichAtomsWithFacetRecords(
+  atoms: AtomRecord[],
+  tags: AtomTagRecord[],
+  links: AtomLinkRecord[]
+): Array<AtomRecord & { tags: string[]; links: string[]; wallet?: string; walletPath?: string; date?: number }> {
   const tagsByAtom = groupBy(tags, (tag) => tag.atomId);
   const linksByAtom = groupBy(links, (link) => link.atomId);
   return atoms.map((atom) => ({
@@ -158,6 +189,92 @@ export async function enrichAtomsWithFacets(store: IndexStore, atoms: AtomRecord
     ...atomFacetSummary(atom.atomId, tagsByAtom, linksByAtom),
     date: atom.occurredAt
   }));
+}
+
+export interface ObjectProfileDebugTraceInput {
+  kind: string;
+  selector: ObjectSelectorInput;
+  object: ObjectRecord | null;
+  projection: ProjectionRecord | null;
+  atoms: AtomRecord[];
+  atomExtensions: ExtensionRecord[];
+  objectExtensions: ExtensionRecord[];
+  tags: AtomTagRecord[];
+  links: AtomLinkRecord[];
+  configNamespace?: string | null;
+  source: LifeOSDataset["source"];
+  semanticDefinitions?: ContractSemanticDefinitionInventory;
+}
+
+export function buildObjectProfileDebugTrace(input: ObjectProfileDebugTraceInput): DatasetDebugTrace {
+  const semanticDefinitions = input.semanticDefinitions ?? defaultSemanticDefinitions();
+  const selector = normalizeSelector(input.selector);
+  const selectorTargets = [selector.path, selector.name, selector.id].filter((value): value is string => !!value);
+  const targetSet = input.object
+    ? targetCandidates(objectTargetValues(input.object))
+    : targetCandidates(selectorTargets);
+  const linksByAtom = groupBy(input.links, (link) => link.atomId);
+  const tagsByAtom = groupBy(input.tags, (tag) => tag.atomId);
+  const matchingLinks = input.links.filter((link) => link.role !== "source" && linkMatchesTargetSet(link, targetSet));
+  const extensionCounts = countBy([...input.objectExtensions, ...input.atomExtensions], (extension) => extension.namespace);
+  const roleCounts = countBy(matchingLinks, (link) => link.role ?? "unknown");
+  const protocolOccurrencesByAtom = groupBy(input.atoms.flatMap((atom) => protocolOccurrencesForAtom(atom, semanticDefinitions)), (row) => row.atomId);
+  const protocolOccurrences = [...protocolOccurrencesByAtom.values()].flat();
+  const protocolOwnerCounts = countBy(protocolOccurrences, (row) => row.ownerApp);
+  const selectorRecord = Object.fromEntries(Object.entries(selector).filter(([, value]) => !!value)) as Record<string, string>;
+
+  return {
+    kind: `${input.kind}.debugTrace`,
+    generatedAt: Date.now(),
+    source: input.source,
+    selector: Object.keys(selectorRecord).length ? selectorRecord : undefined,
+    object: input.object ? {
+      objectId: input.object.objectId,
+      objectType: input.object.objectType,
+      name: input.object.name,
+      sourcePath: input.object.sourcePath,
+      supertag: input.object.supertag
+    } : undefined,
+    steps: [
+      traceStep("selector", input.object ? "对象已解析" : "对象未解析，使用选择器链接范围", input.object?.sourcePath ?? selectorTargets.join(" | "), input.object ? 1 : 0),
+      traceStep("target-candidates", "对象链接候选", sampleStrings([...targetSet], 8).join(" | "), targetSet.size),
+      traceStep("projection", input.projection ? "命中 profile projection" : "未命中 profile projection，使用 live query", input.projection?.namespace ?? "query", input.projection ? 1 : 0),
+      {
+        ...traceStep("link-scope", "非 source 直接链接纳入", formatCounts(roleCounts, "role"), input.atoms.length),
+        sampleAtomIds: sampleAtomIds(input.atoms)
+      },
+      traceStep("facets", "已加载标签和链接", `tags ${input.tags.length}, links ${input.links.length}`, input.tags.length + input.links.length),
+      traceStep("protocol", "协议 token owner", formatProtocolOwnerCounts(protocolOwnerCounts), protocolOccurrences.length),
+      traceStep("extensions", "已加载 object/atom extensions", formatCounts(extensionCounts, "namespace"), input.objectExtensions.length + input.atomExtensions.length),
+      traceStep("config", "对象配置 namespace", input.configNamespace ?? "none", input.configNamespace ? 1 : 0)
+    ],
+    records: input.atoms.slice(0, 8).map((atom) => {
+      const atomLinks = linksByAtom.get(atom.atomId) ?? [];
+      const matchedLinks = atomLinks.filter((link) => link.role !== "source" && linkMatchesTargetSet(link, targetSet));
+      const atomTags = tagsByAtom.get(atom.atomId) ?? [];
+      const protocolOccurrences = protocolOccurrencesByAtom.get(atom.atomId) ?? [];
+      const reasons: DatasetDebugTraceStep[] = [
+        traceStep(
+          "link-scope",
+          matchedLinks.length ? "直接链接匹配对象范围" : "通过选择器 fallback 纳入",
+          matchedLinks.length ? formatLinkTargets(matchedLinks) : "未找到可解释的非 source link",
+          matchedLinks.length
+        ),
+        traceStep("atom", `atomType = ${atom.atomType}`, atom.displayText || atom.cleanText || atom.text, 1),
+        traceStep("protocol", "协议 token owner", formatProtocolOccurrences(protocolOccurrences), protocolOccurrences.length),
+        traceStep("facets", "标签/链接计数", `tags ${atomTags.length}, links ${atomLinks.length}`, atomTags.length + atomLinks.length)
+      ];
+      return {
+        atomId: atom.atomId,
+        atomType: atom.atomType,
+        sourcePath: atom.sourcePath,
+        line: atom.line,
+        displayText: atom.displayText || atom.cleanText || atom.text,
+        included: true,
+        reasons
+      };
+    })
+  };
 }
 
 export function atomFacetSummary(
@@ -587,6 +704,80 @@ export function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[
     else map.set(value, [item]);
   }
   return map;
+}
+
+function traceStep(stage: string, label: string, detail: string | undefined, count: number): DatasetDebugTraceStep {
+  return {
+    stage,
+    label,
+    detail: detail || undefined,
+    count
+  };
+}
+
+type AtomProtocolOccurrence = SemanticProtocolTokenOccurrence & { atomId: string };
+
+let cachedSemanticDefinitions: ContractSemanticDefinitionInventory | null = null;
+
+function defaultSemanticDefinitions(): ContractSemanticDefinitionInventory {
+  cachedSemanticDefinitions ??= createDefaultApplicationContractRegistry().semanticDefinitions();
+  return cachedSemanticDefinitions;
+}
+
+function protocolOccurrencesForAtom(
+  atom: AtomRecord,
+  semanticDefinitions: ContractSemanticDefinitionInventory
+): AtomProtocolOccurrence[] {
+  const text = atom.rawText || atom.text || atom.displayText || atom.cleanText || "";
+  return extractProtocolTokenOccurrences(text, semanticDefinitions)
+    .map((occurrence) => ({ ...occurrence, atomId: atom.atomId }));
+}
+
+function formatProtocolOwnerCounts(counts: Map<string, number>): string {
+  return formatCounts(counts, "protocol owner");
+}
+
+function formatProtocolOccurrences(occurrences: AtomProtocolOccurrence[]): string {
+  if (!occurrences.length) return "no protocol token";
+  return occurrences
+    .slice(0, 6)
+    .map((occurrence) => {
+      const value = occurrence.value ? `=${occurrence.value}` : "";
+      return `${occurrence.alias}${value} -> ${occurrence.ownerApp}/${occurrence.token}`;
+    })
+    .join(" | ");
+}
+
+function sampleAtomIds(atoms: AtomRecord[], limit = 8): string[] {
+  return atoms.slice(0, limit).map((atom) => atom.atomId);
+}
+
+function sampleStrings(values: string[], limit: number): string[] {
+  return values.filter(Boolean).slice(0, limit);
+}
+
+function countBy<T>(items: T[], key: (item: T) => string): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    const value = key(item) || "unknown";
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function formatCounts(counts: Map<string, number>, label: string): string {
+  if (!counts.size) return `no ${label}`;
+  return [...counts.entries()]
+    .sort(([left], [right]) => left.localeCompare(right, "zh-CN"))
+    .map(([key, value]) => `${key}:${value}`)
+    .join(", ");
+}
+
+function formatLinkTargets(links: AtomLinkRecord[]): string {
+  return links
+    .slice(0, 6)
+    .map((link) => `${link.role ?? "unknown"}:${link.targetName || link.targetPath || link.alias || "unknown"}`)
+    .join(" | ");
 }
 
 

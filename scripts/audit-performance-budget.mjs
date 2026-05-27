@@ -203,6 +203,7 @@ const report = {
   },
   sample: {
     files: sampleFiles,
+    budgetProfile: sampleFiles > 240 ? "scaled" : "default",
     expectedBillRows: sampleFiles * 2,
     expectedEventRows: sampleFiles
   },
@@ -223,6 +224,7 @@ if (summary.failed > 0 && strict) {
 }
 
 async function measure(id, label, maxMs, fn) {
+  const effectiveMaxMs = performanceBudgetFor(id, maxMs);
   const started = performance.now();
   try {
     await fn();
@@ -231,19 +233,30 @@ async function measure(id, label, maxMs, fn) {
       id,
       label,
       elapsedMs,
-      maxMs,
-      status: elapsedMs <= maxMs ? "pass" : "fail"
+      maxMs: effectiveMaxMs,
+      status: elapsedMs <= effectiveMaxMs ? "pass" : "fail"
     });
   } catch (error) {
     checks.push({
       id,
       label,
       elapsedMs: roundMs(performance.now() - started),
-      maxMs,
+      maxMs: effectiveMaxMs,
       status: "fail",
       error: error instanceof Error ? error.message : String(error)
     });
   }
+}
+
+function performanceBudgetFor(id, baseMaxMs) {
+  if (sampleFiles <= 240 || id === "uicore-render") return baseMaxMs;
+  const perFileMs = {
+    "parse-index": 2.5,
+    "projection-rebuild": 1.2,
+    "consumer-queries": 0.8,
+    "prism-executor": 0.8
+  }[id];
+  return perFileMs ? Math.max(baseMaxMs, Math.round(sampleFiles * perFileMs)) : baseMaxMs;
 }
 
 function createSyntheticSnapshots(count) {
@@ -288,6 +301,7 @@ function renderMarkdown(report) {
     `- Plugin version: ${report.pluginVersion}`,
     `- Strict: ${report.strict ? "yes" : "no"}`,
     `- Sample files: ${report.sample.files}`,
+    `- Budget profile: ${report.sample.budgetProfile}`,
     `- Summary: ${report.summary.passed}/${report.summary.total} pass, ${report.summary.failed} fail, ${report.summary.totalMs}ms total`,
     "",
     "| Status | Check | Elapsed | Max | Budget |",

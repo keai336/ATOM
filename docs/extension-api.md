@@ -26,13 +26,26 @@ The Extension API is trusted-local. It is not a browser sandbox and it does not 
 - `queryTags`
 - `queryExtensions`
 - `queryProjections`
+- `queryOwnedProjections`
 - `stats`
 
 The API intentionally does not expose low-level write methods, raw IndexedDB handles, or Obsidian app internals.
 
+Starting with the post-`1.3.0-rc.10` M22.39 source line, built-in projection rows are persisted internally with the `projection-payload@2` envelope. `store.queryProjections()` remains a stable readonly compatibility surface: it returns the flattened legacy-compatible payload view during the migration period rather than exposing the internal envelope as a breaking change.
+
+M22.42 adds an internal ownership proof path: declared builtin projection fields can be reconstructed from registered `payloadPath` values in `common`, `app.*`, and `facets` without reading the persisted `legacy` mirror. This does not change the stable readonly contract above. Some legacy flattened rows expose undeclared mirror-only keys, so switching `store.queryProjections()` to the owned view requires an explicit compatibility/deprecation decision and a later release.
+
+M22.43 splits the gate precisely: Core semantic ownership and declared-field owned reads are Go, while silent default compatibility switching and persisted `legacy` mirror removal remain No-Go until a later deprecation/signoff. Trusted callers that want the migration shape can use `store.queryOwnedProjections()`. It returns projection payloads built only from registered field `payloadPath` values; `store.queryProjections()` remains the default flattened compatibility surface.
+
+M22.44 records the mirror-only compatibility leak inventory in `reports/projection-payload-mirror-only-inventory-2026-05-27.json`. The current inventory has no fully undeclared mirror-only fields, but stable callers should still treat mirror-only keys as compatibility-only and migrate new code to `queryOwnedProjections()` when it needs owner-owned payload shape.
+
+M22.45 records `projection-payload-compatibility-policy@1`. Current warning gates are not failed gates: semantic-boundary warnings are registered compatibility debt, and bundle-budget warning means the runtime bundle is above the warning threshold but below the fail threshold. Do not remove persisted `legacy` mirror until the policy readiness gates have consumer audit, migration/deprecation evidence, version/rebuild planning, fresh/upgrade/rollback evidence, and release signoff.
+
+M22.46 records `projection-runtime-compatibility-coverage@1`. A no-legacy runtime compatibility view can cover finance/living-cost global summaries, but object summaries still have 48 compatibility field pairs that require persisted `legacy` under the current writer shape. Extension authors should continue treating `queryProjections()` as the flattened compatibility surface and use `queryOwnedProjections()` for owner-owned payloads.
+
 ## App Package Metadata
 
-External and built-in app packages use `AppPackageManifest` metadata for package identity, ownership, declared dependencies, docs, scripts, actions, and Prism presets.
+External and built-in app packages use `AppPackageManifest` metadata for package identity, ownership, declared dependencies, docs, scripts, actions, Prism presets, and optional semantic ownership declarations.
 
 Schema artifact:
 
@@ -44,7 +57,7 @@ Local validation command:
 npm run validate:app-package -- examples/app-package/minimal/atom-app.json
 ```
 
-The validator accepts a manifest file or a package folder containing `manifest.json` or `atom-app.json`. It checks required metadata, lowercase kebab-case app ids, lowercase dot-notation action ids, consume binding semantics, safe relative doc/script paths, and declared local files.
+The validator accepts a manifest file or a package folder containing `manifest.json` or `atom-app.json`. It checks required metadata, lowercase kebab-case app ids, lowercase dot-notation action ids, consume binding semantics, safe relative doc/script paths, optional `semanticDefinitions` shape, and declared local files.
 
 The schema mirrors the current loader contract:
 
@@ -55,6 +68,7 @@ The schema mirrors the current loader contract:
 - `actions[]` use lowercase dot notation, for example `finance.view`.
 - `scripts[]` are declarations only during external manifest loading; the loader reads script metadata and file existence, but does not execute the script file.
 - `prismPresets[]` use `schema: "prism-preset@1"` and must contain a `PrismSpecV1`-shaped `spec`.
+- `semanticDefinitions` may declare app-owned object definitions and protocol tokens. External loading runs semantic preflight against built-in owners: `fail` blocks loading, while `warn` / `shadowed` loads with diagnostics.
 
 ## Registration Rules
 

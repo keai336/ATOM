@@ -53,6 +53,7 @@ const {
   renderFilterableTransactionSection,
   renderObjectIdentityModule,
   renderProfileActivitySections,
+  renderProfileExplanationModule,
   renderRankModule,
   renderTimelineModule,
   renderTransactionModule,
@@ -85,6 +86,7 @@ export function registerPersonProfileView(
         情感均值: formatSignedNumber(dataset.metrics?.averageEmotion ?? 0),
         生日倒数: formatBirthday(profile.birthday)
       });
+      renderProfileExplanationModule(container, context, dataset);
       renderProfileActivitySections(container, context, profile as ProfileActivityModel, {
         kind: "person-profile",
         title: "往来活动",

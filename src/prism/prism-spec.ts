@@ -1,15 +1,26 @@
+import type { ObjectIdentityMatchBasis } from "../core/object-identity";
 import type { AtomLinkRecord, AtomRecord } from "../types";
 
 export const PRISM_SCHEMA_V1 = "prism@1" as const;
 
 export type PrismSourceKindV1 = "atoms";
-export type PrismScopeKindV1 = "all" | "current-file" | "linked-to-current" | "linked-to-target";
+export type PrismScopeKindV1 = "all" | "current-file" | "linked-to-current" | "linked-to-target" | "linked-to-supertag";
 export type PrismFacetDimensionV1 = "tag" | "link";
 export type PrismFacetMatchV1 = "any" | "all";
 export type PrismGroupDimensionV1 = "day" | "tag" | "link";
 export type PrismMeasureKindV1 = "count" | "sum" | "average";
 export type PrismVisualKindV1 = "list" | "timeline" | "heatmap" | "rank" | "doughnut" | "line";
-export type PrismFilterOperatorV1 = "=" | "!=" | ">" | "<" | ">=" | "<=" | "contains" | "startsWith";
+export type PrismFilterOperatorV1 =
+  | "="
+  | "!="
+  | ">"
+  | "<"
+  | ">="
+  | "<="
+  | "contains"
+  | "startsWith"
+  | "isEmpty"
+  | "isNotEmpty";
 export type PrismLiteralV1 = string | number | boolean | null;
 export type PrismConditionLogicV1 = "and" | "or";
 export type PrismEvidenceModeV1 = "none" | "selected" | "panel";
@@ -100,6 +111,12 @@ export interface PrismLinkFacetV1 {
   targetName: string;
   alias?: string;
   role: AtomLinkRecord["role"];
+  objectId?: string;
+  objectSourcePath?: string;
+  objectType?: string;
+  supertag?: string;
+  objectMatchBasis?: ObjectIdentityMatchBasis;
+  objectCandidateCount?: number;
 }
 
 export interface PrismFacetedAtomV1 extends AtomRecord {
@@ -130,6 +147,39 @@ export interface PrismDiagnosticV1 {
   message: string;
 }
 
+export type PrismTraceStageV1 = "scope" | "provenance" | "facet" | "filter" | "condition";
+export type PrismTraceStatusV1 = "matched" | "excluded" | "skipped";
+
+export interface PrismTraceReasonV1 {
+  stage: PrismTraceStageV1;
+  status: PrismTraceStatusV1;
+  label: string;
+  detail?: string;
+  field?: string;
+  operator?: PrismFilterOperatorV1;
+  actual?: PrismLiteralV1;
+  expected?: PrismLiteralV1;
+  target?: string;
+  role?: AtomLinkRecord["role"];
+  matchBasis?: ObjectIdentityMatchBasis;
+  objectCandidateCount?: number;
+  objectPath?: string;
+}
+
+export interface PrismRecordTraceV1 {
+  atomId: string;
+  sourcePath: string;
+  line?: number;
+  displayText: string;
+  included: boolean;
+  excludedAt?: PrismTraceStageV1;
+  scope: PrismTraceReasonV1;
+  provenance: PrismTraceReasonV1[];
+  facets: PrismTraceReasonV1[];
+  filters: PrismTraceReasonV1[];
+  conditions: PrismTraceReasonV1[];
+}
+
 export interface PrismSampleV1 {
   count: number;
   records: PrismFacetedAtomV1[];
@@ -143,6 +193,7 @@ export interface PrismExecutionTraceV1 {
   facetBuckets: PrismFacetBucketV1[];
   transformed: PrismAggregateBucketV1[];
   diagnostics: PrismDiagnosticV1[];
+  recordTraces: PrismRecordTraceV1[];
 }
 
 export interface PrismExecutionResultV1 {

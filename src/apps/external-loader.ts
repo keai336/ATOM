@@ -1,4 +1,10 @@
 import type { AppPackageManifest } from "./app-registry";
+import {
+  builtInApplicationContracts,
+  preflightSemanticDefinitions,
+  type ContractProtocolTokenKind,
+  type ContractSemanticDefinitionsSpec
+} from "../contracts/application-contracts";
 import { validatePrismPreset } from "../prism/prism-presets";
 
 export interface ExternalAppAdapter {
@@ -33,6 +39,12 @@ export async function loadExternalAppPackages(adapter: ExternalAppAdapter, rootP
       }
       warnings.push(...schema.warnings.map((warning) => `${manifestPath}: ${warning}`));
       warnings.push(...await validatePackageFiles(adapter, manifestPath, schema.manifest));
+      const preflight = preflightExternalPackageSemantics(schema.manifest);
+      if (!preflight.accepted) {
+        warnings.push(`${manifestPath}: semantic preflight failed: ${preflight.issues.map((issue) => issue.message).join("; ")}`);
+        continue;
+      }
+      warnings.push(...preflight.issues.map((issue) => `${manifestPath}: semantic preflight ${issue.severity}: ${issue.conflict.message}`));
       loaded.push(schema.manifest);
     } catch (error) {
       warnings.push(`${manifestPath}: ${messageOf(error)}`);
@@ -115,7 +127,17 @@ function validateAppPackageManifest(value: unknown): AppPackageManifestSchemaRes
   for (const preset of manifest.prismPresets ?? []) {
     warnings.push(...validatePrismPreset(preset, manifest.id));
   }
+  warnings.push(...validateSemanticDefinitions(manifest.semanticDefinitions));
   return { ok: true, manifest, warnings };
+}
+
+function preflightExternalPackageSemantics(manifest: AppPackageManifest) {
+  return preflightSemanticDefinitions(builtInApplicationContracts(), {
+    id: manifest.id,
+    label: manifest.title,
+    namespace: manifest.id,
+    semanticDefinitions: manifest.semanticDefinitions
+  });
 }
 
 async function validatePackageFiles(adapter: ExternalAppAdapter, manifestPath: string, manifest: AppPackageManifest): Promise<string[]> {
@@ -196,6 +218,47 @@ function validateScript(value: unknown, index: number): string[] {
   }
   if (!isNonEmptyString(record.description)) warnings.push(`scripts[${index}].description is required`);
   return warnings;
+}
+
+function validateSemanticDefinitions(value: unknown): string[] {
+  const warnings: string[] = [];
+  if (value === undefined) return warnings;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return ["semanticDefinitions must be an object when present"];
+  const record = value as ContractSemanticDefinitionsSpec;
+  if (record.objectDefinitions !== undefined) {
+    if (!Array.isArray(record.objectDefinitions)) warnings.push("semanticDefinitions.objectDefinitions must be an array");
+    else {
+      record.objectDefinitions.forEach((definition, index) => {
+        if (!definition || typeof definition !== "object" || Array.isArray(definition)) {
+          warnings.push(`semanticDefinitions.objectDefinitions[${index}] must be an object`);
+          return;
+        }
+        if (!isNonEmptyString(definition.objectType)) warnings.push(`semanticDefinitions.objectDefinitions[${index}].objectType is required`);
+        if (!isStringArray(definition.supertags) || definition.supertags.length === 0) warnings.push(`semanticDefinitions.objectDefinitions[${index}].supertags must be a non-empty string array`);
+        if (!isNonEmptyString(definition.description)) warnings.push(`semanticDefinitions.objectDefinitions[${index}].description is required`);
+      });
+    }
+  }
+  if (record.protocolTokens !== undefined) {
+    if (!Array.isArray(record.protocolTokens)) warnings.push("semanticDefinitions.protocolTokens must be an array");
+    else {
+      record.protocolTokens.forEach((definition, index) => {
+        if (!definition || typeof definition !== "object" || Array.isArray(definition)) {
+          warnings.push(`semanticDefinitions.protocolTokens[${index}] must be an object`);
+          return;
+        }
+        if (!isNonEmptyString(definition.token)) warnings.push(`semanticDefinitions.protocolTokens[${index}].token is required`);
+        if (!isStringArray(definition.aliases) || definition.aliases.length === 0) warnings.push(`semanticDefinitions.protocolTokens[${index}].aliases must be a non-empty string array`);
+        if (!isProtocolTokenKind(definition.kind)) warnings.push(`semanticDefinitions.protocolTokens[${index}].kind is invalid`);
+        if (!isNonEmptyString(definition.description)) warnings.push(`semanticDefinitions.protocolTokens[${index}].description is required`);
+      });
+    }
+  }
+  return warnings;
+}
+
+function isProtocolTokenKind(value: unknown): value is ContractProtocolTokenKind {
+  return ["tag", "directive", "link-role", "protocol-line"].includes(String(value ?? ""));
 }
 
 function isStableActionId(id: string): boolean {

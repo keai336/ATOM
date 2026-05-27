@@ -1009,6 +1009,7 @@ function defaultDebugRows(dataset?: DebugPanelOptions["dataset"], interaction?: 
     rows.push(["metrics", dataset.metrics ?? {}]);
     rows.push(["warnings", Array.isArray(dataset.warnings) ? dataset.warnings.length : 0]);
     rows.push(["errors", Array.isArray(dataset.errors) ? dataset.errors.length : 0]);
+    if (dataset.debugTrace) rows.push(["debugTrace", dataset.debugTrace]);
   }
   if (interaction !== undefined) rows.push(["interaction", interaction]);
   return rows.length ? rows : [["status", "no debug rows"]];

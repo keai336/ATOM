@@ -53,6 +53,7 @@ const {
   renderFilterableTransactionSection,
   renderObjectIdentityModule,
   renderProfileActivitySections,
+  renderProfileExplanationModule,
   renderRankModule,
   renderTimelineModule,
   renderTransactionModule,
@@ -82,6 +83,7 @@ export function registerObjectProfileView(
       });
       renderObjectIdentityModule(container, context, profile, "对象画像");
       renderConfigModule(container, profile, "对象属性");
+      renderProfileExplanationModule(container, context, dataset);
       renderProfileActivitySections(container, context, profile, {
         kind: "object-profile",
         title: "对象活动",

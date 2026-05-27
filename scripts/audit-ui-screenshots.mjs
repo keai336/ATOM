@@ -3,6 +3,7 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { validateDiagnosticsCompanion } from "./diagnostics-companion-validation.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const pluginRoot = path.resolve(scriptDir, "..");
@@ -242,9 +243,20 @@ if (args.writeDiffNotes) {
 const companions = [];
 for (const companion of companionFiles) {
   const directory = companion.directory === "legacy" ? legacyDir : pluginDir;
+  const filePath = path.join(directory, companion.file);
+  const evidence = await inspectFile(filePath);
   companions.push({
     ...companion,
-    evidence: await inspectFile(path.join(directory, companion.file))
+    evidence,
+    validation: evidence.exists
+      ? await validateDiagnosticsCompanion({
+        filePath,
+        pluginVersion: packageJson.version,
+        repoRoot,
+        pluginRoot,
+        appOutputPath: args.appOutput
+      })
+      : { status: "missing", checks: [] }
   });
 }
 
@@ -277,7 +289,8 @@ const statusLine = [
   `legacy desktop ${summary.viewports.legacyDesktop.present}/${summary.viewports.legacyDesktop.total}`,
   `legacy tablet ${summary.viewports.legacyTablet.present}/${summary.viewports.legacyTablet.total}`,
   `legacy mobile required ${summary.viewports.legacyMobile.present}/${summary.viewports.legacyMobile.total}`,
-  `diff notes ${summary.diffNotes.present} present, ${summary.diffNotes.blocked} blocked, ${summary.diffNotes.missing} missing`
+  `diff notes ${summary.diffNotes.present} present, ${summary.diffNotes.blocked} blocked, ${summary.diffNotes.missing} missing`,
+  `companion validation ${summary.companions.valid}/${summary.companions.total} valid`
 ].join("; ");
 console.log(statusLine);
 console.log(`Markdown: ${toRepoPath(mdOut)}`);
@@ -303,6 +316,8 @@ function buildSummary(viewRows, featureRows, directoryRows, companionRows) {
   const diffMissing = viewRows.filter((view) => view.diffNote.status === "missing").length;
   const directoriesPresent = directoryRows.filter((directory) => directory.exists).length;
   const companionPresent = companionRows.filter((companion) => companion.evidence.exists).length;
+  const companionValid = companionRows.filter((companion) => companion.validation.status === "pass").length;
+  const companionInvalid = companionRows.filter((companion) => companion.evidence.exists && companion.validation.status !== "pass").length;
   const featureDesktopPresent = featureRows.filter((view) => view.viewport.desktop.plugin.valid).length;
   const featureTabletRows = featureRows.filter((view) => view.viewport.tablet.required);
   const featureTabletPresent = featureTabletRows.filter((view) => view.viewport.tablet.plugin.valid).length;
@@ -323,7 +338,7 @@ function buildSummary(viewRows, featureRows, directoryRows, companionRows) {
       featureDesktopPresent === featureRows.length &&
       featureTabletPresent === featureTabletRows.length &&
       featureMobilePresent === featureMobileRows.length &&
-      companionPresent === companionRows.length,
+      companionValid === companionRows.length,
     directories: {
       present: directoriesPresent,
       total: directoryRows.length
@@ -396,6 +411,8 @@ function buildSummary(viewRows, featureRows, directoryRows, companionRows) {
     companions: {
       present: companionPresent,
       missing: companionRows.length - companionPresent,
+      valid: companionValid,
+      invalid: companionInvalid,
       total: companionRows.length
     }
   };
@@ -617,7 +634,7 @@ function renderMarkdown(report) {
     `| Legacy tablet screenshots (900x900) | ${report.summary.viewports.legacyTablet.present} | ${report.summary.viewports.legacyTablet.missing} | 0 | ${report.summary.viewports.legacyTablet.total} |`,
     `| Legacy mobile screenshots (required) | ${report.summary.viewports.legacyMobile.present} | ${report.summary.viewports.legacyMobile.missing} | 0 | ${report.summary.viewports.legacyMobile.total} |`,
     `| Diff notes | ${report.summary.diffNotes.present} | ${report.summary.diffNotes.missing} | ${report.summary.diffNotes.blocked} | ${report.summary.diffNotes.total} |`,
-    `| Companion evidence | ${report.summary.companions.present} | ${report.summary.companions.missing} | 0 | ${report.summary.companions.total} |`,
+    `| Companion evidence valid | ${report.summary.companions.valid} | ${report.summary.companions.missing} | ${report.summary.companions.invalid} | ${report.summary.companions.total} |`,
     "",
     "## Directory Structure",
     "",
@@ -695,12 +712,18 @@ function renderMarkdown(report) {
     "",
     "## Companion Evidence",
     "",
-    "| Item | File | Status | SHA256 |",
-    "|---|---|---|---|"
+    "| Item | File | File Status | Validation | SHA256 |",
+    "|---|---|---|---|---|"
   );
 
   for (const companion of report.companions) {
-    lines.push(`| ${companion.label} | \`${companion.evidence.path}\` | ${companion.evidence.exists ? "present" : "missing"} | ${companion.evidence.sha256 ? `\`${companion.evidence.sha256}\`` : "-"} |`);
+    lines.push(`| ${companion.label} | \`${companion.evidence.path}\` | ${companion.evidence.exists ? "present" : "missing"} | ${companion.validation.status} | ${companion.evidence.sha256 ? `\`${companion.evidence.sha256}\`` : "-"} |`);
+    if (companion.validation.checks.length) {
+      lines.push("", `Validation checks for ${companion.label}:`, "");
+      for (const check of companion.validation.checks) {
+        lines.push(`- ${check.status.toUpperCase()} \`${check.id}\`: ${check.detail}`);
+      }
+    }
   }
 
   const missingLegacy = report.views.filter((view) => !view.legacy.exists);
@@ -712,12 +735,13 @@ function renderMarkdown(report) {
   const missingDiff = report.views.filter((view) => view.diffNote.status === "missing");
   const blockedDiff = report.views.filter((view) => view.diffNote.status === "blocked" || view.diffNote.status === "present-blocked");
   const missingCompanions = report.companions.filter((companion) => !companion.evidence.exists);
+  const invalidCompanions = report.companions.filter((companion) => companion.evidence.exists && companion.validation.status !== "pass");
   const missingFeatureDesktop = report.featureViews.filter((view) => !view.viewport.desktop.plugin.valid);
   const missingFeatureTablet = report.featureViews.filter((view) => view.viewport.tablet.required && !view.viewport.tablet.plugin.valid);
   const missingFeatureMobile = report.featureViews.filter((view) => view.viewport.mobile.required && !view.viewport.mobile.plugin.valid);
 
   lines.push("", "## Blocking Gaps", "");
-  if (!missingLegacy.length && !missingPlugin.length && !missingDiff.length && !blockedDiff.length && !missingCompanions.length
+  if (!missingLegacy.length && !missingPlugin.length && !missingDiff.length && !blockedDiff.length && !missingCompanions.length && !invalidCompanions.length
       && !missingFeatureDesktop.length && !missingFeatureTablet.length && !missingFeatureMobile.length) {
     lines.push("- None.");
   } else {
@@ -748,6 +772,10 @@ function renderMarkdown(report) {
     for (const companion of missingCompanions) {
       lines.push(`- Missing companion evidence: \`${companion.evidence.path}\`.`);
     }
+    for (const companion of invalidCompanions) {
+      const failures = companion.validation.checks.filter((check) => check.status === "fail").map((check) => check.id).join(", ");
+      lines.push(`- Invalid companion evidence: \`${companion.evidence.path}\`; failed checks: ${failures}.`);
+    }
     for (const view of missingFeatureDesktop) {
       lines.push(`- Missing valid desktop screenshot for new feature ${view.label}; expected \`${view.viewport.desktop.plugin.candidates[0]}\` at 1550x830.`);
     }
@@ -773,11 +801,12 @@ function renderMarkdown(report) {
       missingPluginMobile,
       missingLegacyMobile,
       missingDiff,
-        blockedDiff,
-        missingCompanions,
-        missingFeatureDesktop,
-        missingFeatureTablet,
-        missingFeatureMobile
+      blockedDiff,
+      missingCompanions,
+      invalidCompanions,
+      missingFeatureDesktop,
+      missingFeatureTablet,
+      missingFeatureMobile
       })}`,
     "",
     "Version note: this audit only changes reporting artifacts. It does not change plugin runtime behavior, parser output, contracts, projections, IndexedDB schema, or view model contracts, so no plugin alpha bump is required."
@@ -796,6 +825,7 @@ function renderNextSteps({
   missingDiff,
   blockedDiff,
   missingCompanions,
+  invalidCompanions,
   missingFeatureDesktop,
   missingFeatureTablet,
   missingFeatureMobile
@@ -821,6 +851,9 @@ function renderNextSteps({
   }
   if (missingCompanions.length) {
     steps.push("archive the current plugin diagnostics companion file");
+  }
+  if (invalidCompanions.length) {
+    steps.push("regenerate the diagnostics companion from the current app export and projection migration evidence");
   }
   if (missingFeatureDesktop.length || missingFeatureTablet.length || missingFeatureMobile.length) {
     steps.push("capture plugin-only feature desktop/tablet/mobile evidence");
@@ -1012,6 +1045,7 @@ function parseArgs(argv) {
     else if (arg === "--parity") result.metricReport = argv[++index];
     else if (arg === "--actual") result.actual = argv[++index];
     else if (arg === "--legacy-viewcore") result.legacyViewcore = argv[++index];
+    else if (arg === "--app-output") result.appOutput = argv[++index];
     else if (arg === "--strict") result.strict = true;
     else if (arg === "--write-diff-notes") result.writeDiffNotes = true;
     else if (arg === "--force-diff-notes") result.forceDiffNotes = true;

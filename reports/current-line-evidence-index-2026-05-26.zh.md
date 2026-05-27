@@ -2,7 +2,7 @@
 
 日期：2026-05-26
 
-当前线：`atom@1.3.0-beta.10`
+当前线：`atom@1.3.0-rc.12` M17.7 Prism Builder 90 分交互打磨线；M22.40 Projection Payload Signoff 仍是上一条 persisted payload 签发基线，M22.41-M22.46 evidence/compatibility migration 继续保留为历史源码续线证据
 
 分支：`codex/prism-builder-v1`
 
@@ -12,26 +12,130 @@
 
 | 项 | 当前值 | 证据 |
 | --- | --- | --- |
-| Runtime version | `1.3.0-beta.10` | `package.json` |
+| Runtime version | `1.3.0-rc.12` | `package.json` / `manifest.json` / `src/core/version.ts` |
 | Parser version | `PARSER_VERSION = 1.0.2` | `src/constants.ts` |
 | Index schema version | `INDEX_SCHEMA_VERSION = 4` | `src/constants.ts` |
-| Latest packaged runtime | `dist/atom-1.3.0-beta.10.zip` | workflow scroll fix beta.10 安装包 |
-| Browser smoke | `reports/plugin-ui-browser-smoke-2026-05-26.md` | workflow scroll gate，9/9 pass |
-| Bundle budget | `../reports/plugin-bundle-budget-1.3.0-beta.10.md` | strict budget audit |
-| Release package audit | `../reports/plugin-release-package-1.3.0-beta.10.md` | static release package audit |
-| Performance budget | `reports/plugin-performance-budget-1.3.0-beta.10.md` | performance budget gate，5/5 pass |
-| UI screenshot audit | `../reports/plugin-ui-parity-screenshot-audit-2026-05-26.md` | strict screenshot audit |
-| JS parity | `../reports/plugin-js-parity-1-3-0-beta-9.md` | M20.6 beta.9 gate，26 checks pass |
-| App export | `../reports/plugin-app-output-2026-05-26.md` | current app export evidence |
-| Release readiness | `reports/m20-release-readiness-2026-05-26.zh.md` | M20.7 final readiness |
+| Projection source versions | `walletSummary@10` / `personSummary@8` / `projectSummary@12` / `taskSummary@7` / `financeDailySummary@7` / `financeCategorySummary@3` / `livingCostSummary@7` | M22.39 V2 dual-write，并由 M22.40 纳入 rc11 artifact |
+| Latest packaged runtime | `dist/atom-1.3.0-rc.12.zip` | M17.7 Prism Builder UI polish 安装包；继承 rc11 persisted payload/rebuild 基线；parser/index/projection/Prism schema 不变 |
+| Browser smoke | `reports/plugin-ui-browser-smoke-2026-05-27.md` | RC workflow/prism/settings/app graph/finance smoke，9/9 pass，包含 Prism Builder sticky/token/date range/enum token/semantic trace checks |
+| Bundle budget | `../reports/plugin-bundle-budget-1.3.0-rc.11.md` | pass with warning：2/3 pass、1 warn、0 fail；UTF-8 bundle `main.js` 835160 bytes，低于 870400 hard max |
+| Release package audit | `../reports/plugin-release-package-1.3.0-rc.11.md` | RC11 static release package audit，13/13 pass；zip 416369 bytes |
+| Install simulation | `reports/plugin-install-simulation-1.3.0-rc.11.md` | RC11 fresh/upgrade install simulation，19/19 pass |
+| Acceptance vault install | `reports/plugin-acceptance-vault-install-1.3.0-rc.11.md` | RC11 real acceptance vault install，12/12 pass；rc10 到 rc11 升级验证 |
+| Performance budget | `reports/plugin-performance-budget-1.3.0-rc.11.md` | 独立权威运行 5/5 pass，137.8ms total |
+| UI screenshot audit | `../reports/plugin-ui-parity-screenshot-audit-2026-05-27.md` | strict screenshot audit COMPLETE；plugin/new feature/legacy required coverage、diff notes 与 diagnostics companion 内容一致性均满足 |
+| JS parity | `../reports/plugin-js-parity-2026-05-12.md` | current JS parity gate，26/26 pass |
+| App export | `../reports/plugin-app-output-2026-05-27.md` | current app export evidence |
+| Diagnostics companion | `../reports/plugin-ui-parity/plugin/diagnostics-1-3-0-rc-11.json` | rc11 screenshot audit companion evidence；M22.41 strict gate 已自动核验 runtime/source/app-output snapshot/V2 schema/projection versions |
+| Release readiness | `reports/m22.40-rc11-projection-payload-signoff-2026-05-27.zh.md` | RC11 payload/rebuild 签发与 release gate 报告 |
+| Semantic boundary audit | `../reports/plugin-semantic-boundary-1.3.0-rc.11.md` | pass with warning：7/10 pass、3 warn、0 fail；warning 是已登记 compatibility debt |
+| Graph Query RFC | `docs/rfcs/graph-query-v1.md` / `reports/m22.8-graph-query-rfc-2026-05-27.zh.md` | M22.8 docs-first RFC，独立 `graph-query@1`、direct-link scope 不变 |
+| Semantic residual register | `scripts/semantic-boundary-residuals.json` / `reports/m22.9-semantic-residual-register-2026-05-27.zh.md` | 已知 parser 业务残留登记，带 reason 和 migration target；runtime finance projection maintenance residual 已由 M22.23 迁出 |
+| Parser object definition ownership | `scripts/semantic-boundary-residuals.json` / `reports/m22.10-parser-object-definition-ownership-2026-05-27.zh.md` | `wallet/person/project/task` 默认对象定义独立登记；新增 parser-owned object definition 未登记会 fail |
+| Parser protocol token ownership | `scripts/semantic-boundary-residuals.json` / `reports/m22.11-parser-protocol-token-ownership-2026-05-27.zh.md` | `#记账/BILL/LIFE/MULTI/SOURCE/REPAY/还款` 协议词独立登记；新增 parser-owned protocol token 未登记会 fail |
+| Semantic optimization goal | `docs/goals/M22-semantic-system-optimization/M22.1-semantic-system-optimization-master-goal.md` | M22 语义系统优化 goal、路线、版本纪律 |
+| Semantic comprehensive optimization report | `reports/m22.12-semantic-system-comprehensive-optimization-2026-05-27.zh.md` | M22.12 当前语义系统问题、优化点、风险矩阵与后续路线图；docs/report-only |
+| Field Catalog V2 metadata registry | `src/prism/prism-field-catalog.ts` / `reports/m22.13-field-catalog-metadata-registry-2026-05-27.zh.md` | 字段 namespace、owner app、适用范围与稳定性 metadata；source/test/report，未刷新 release zip |
+| App-owned semantic definitions registry | `src/contracts/application-contracts.ts` / `reports/m22.14-app-owned-semantic-definitions-2026-05-27.zh.md` | app/contract 侧对象定义与协议词 owner metadata；source/test/report，未刷新 release zip |
+| Semantic deep problem review | `reports/current-semantic-system-deep-problem-and-optimization-report-2026-05-27.zh.md` | 当前语义系统问题、已落地能力、剩余债务、优化路线与不建议误修项；docs/report-only |
+| Consumer/Profile debug trace | `src/consumer/consumer-utils.ts` / `src/consumer/wallet-consumer.ts` / `reports/m22.15-consumer-profile-debug-trace-2026-05-27.zh.md` | profile dataset 非持久 debugTrace，解释对象解析、direct-link 纳入、projection/live source、facets 与 extensions；source/test/report，未刷新 release zip |
+| Parser semantic object registry prototype | `src/parser/semantic-object-registry.ts` / `reports/m22.16-parser-semantic-object-registry-prototype-2026-05-27.zh.md` | app-owned semantic object definitions 可生成与默认 parser object registry 等价的 registry；source/test/report，未刷新 release zip |
+| Current semantic problem map and roadmap | `reports/current-semantic-system-problem-map-and-optimization-roadmap-2026-05-27.zh.md` | 当前语义系统问题地图、优化点、UI 体验、扩展风险与 Phase A-F 路线；docs/report-only，不刷新 release zip |
+| Protocol token neutral provenance | `src/parser/protocol-token-provenance.ts` / `tests/parser-protocol-token-provenance.test.ts` / `reports/m22.17-protocol-token-neutral-provenance-2026-05-27.zh.md` | app-owned protocol token metadata 可动态抽取中立 occurrence/provenance；source/test/report，未刷新 release zip |
+| Builder semantic metadata consumption | `src/plugin/prism-builder-modal.ts` / `tests/prism-builder-ui.test.ts` / `reports/m22.18-builder-semantic-metadata-consumption-2026-05-27.zh.md` | Builder 标签/对象范围候选消费 app-owned protocol/object metadata 并显示 owner；source/test/report，未刷新 release zip |
+| Profile debug trace protocol owner | `src/consumer/consumer-utils.ts` / `tests/consumer-debug-trace.test.ts` / `reports/m22.19-profile-debug-trace-protocol-owner-2026-05-27.zh.md` | Profile debugTrace 消费 neutral protocol provenance，逐条解释 `#记账/BILL/SOURCE` owner；source/test/report，未刷新 release zip |
+| Projection ownership field metadata | `src/contracts/application-contracts.ts` / `src/plugin/prism-builder-modal.ts` / `src/prism/prism-field-catalog.ts` / `reports/m22.20-projection-ownership-field-metadata-2026-05-27.zh.md` | Projection-facing 字段 owner metadata 迁入 app/application contract 资源声明，并由 Builder 注入 Field Catalog；source/test/report，未刷新 release zip |
+| Projection registry field metadata | `src/projection/projection-engine.ts` / `src/projection/projection-field-metadata.ts` / `reports/m22.21-projection-registry-field-metadata-2026-05-27.zh.md` | Runtime projection definition 暴露 fields metadata，wallet/project contract 与 builtin projection 共用字段常量；source/test/report，未刷新 release zip |
+| Current semantic optimization review | `reports/current-semantic-system-optimization-review-2026-05-27.zh.md` | 当前语义系统优化点、问题、UI 缺口、性能/扩展风险与 Phase A-F 路线；docs/report-only，不刷新 release zip |
+| Global projection field metadata | `src/apps/collections/finance/finance/domain/finance-projection-fields.ts` / `src/apps/collections/finance/living-cost/domain/living-cost-projection-fields.ts` / `reports/m22.22-global-projection-field-metadata-2026-05-27.zh.md` | finance daily/category 与 living-cost summary 字段 metadata 补齐，contract resource 与 runtime projection definition 对齐；source/test/report，未刷新 release zip |
+| App-owned projection maintenance | `src/contracts/application-contracts.ts` / `src/core/AtomRuntime.ts` / `reports/m22.23-app-owned-projection-maintenance-2026-05-27.zh.md` | finance projection maintenance 迁到 application contract metadata，Core runtime 只执行通用 maintenance task；source/test/report，未刷新 release zip |
+| Parser app-owned object registry runtime | `src/core/AtomRuntime.ts` / `src/parser/semantic-object-registry.ts` / `tests/parser-semantic-object-registry.test.ts` / `reports/m22.24-parser-app-owned-object-registry-runtime-2026-05-27.zh.md` | AtomRuntime 默认 parser object registry 消费 application contract semantic definitions；parser compatibility fallback 保留，parser 输出不变；source/test/report，未刷新 release zip |
+| Semantic definition conflict diagnostics | `src/contracts/application-contracts.ts` / `tests/application-contracts.test.ts` / `reports/m22.25-semantic-definition-conflict-diagnostics-2026-05-27.zh.md` | Application Contract diagnostics 报告 objectType、supertag、protocol token 与 protocol alias owner 冲突；只暴露 warning，不改变 parser/Prism 执行语义，未刷新 release zip |
+| Builder semantic conflict visibility | `src/plugin/prism-builder-modal.ts` / `tests/prism-builder-ui.test.ts` / `reports/m22.26-builder-semantic-conflict-visibility-2026-05-27.zh.md` | Prism Builder 标签/对象范围候选与当前条件 warning 消费 semantic conflicts，显示 owner 冲突 marker；不改变 Prism 执行语义，未刷新 release zip |
+| Contract Explorer semantic conflict graph | `src/view/views/diagnostics.ts` / `tests/contract-explorer-ui.test.ts` / `reports/m22.27-contract-explorer-semantic-conflict-graph-2026-05-27.zh.md` | Contract Explorer 契约图谱显示 semantic conflict chip 与 owner 冲突边；只改变 diagnostics UI，不改变执行语义，未刷新 release zip |
+| Graph Query read-only runtime | `src/graph/graph-query.ts` / `tests/graph-query-runtime.test.ts` / `reports/m22.28-graph-query-read-only-runtime-2026-05-27.zh.md` | 独立 `graph-query@1` 只读 runtime 与 trusted `atom-script query.graph()`；支持 direction/depth/budget/cycle/path trace，不改变 Prism V1 direct-link scope，未刷新 release zip |
+| Parser provenance persistence decision | `tests/parser-provenance-persistence-decision.test.ts` / `reports/m22.29-parser-provenance-persistence-decision-2026-05-27.zh.md` | Parser provenance 继续保持派生 trace，暂不进入 AtomRecord/IndexedDB 持久事实层；parser/index schema 不变，未刷新 release zip |
+| Current semantic full optimization audit | `reports/current-semantic-system-full-optimization-audit-2026-05-27.zh.md` | M22.30 后当前语义系统完整问题与优化报告；覆盖钱包范围/项目记账、linkRole/object identity、typed filters、Builder 原生输入、Graph Query app-owned relation provider 路线；docs/report-only，不刷新 release zip |
+| Graph Query app-owned relation provider | `src/contracts/application-contracts.ts` / `src/graph/graph-query.ts` / `src/script/script-context.ts` / `tests/graph-query-runtime.test.ts` / `reports/m22.30-graph-query-app-owned-relation-provider-2026-05-27.zh.md` | Application contract `resources.relations` 与 `ApplicationContractRegistry.relations()` 接入 Graph Query `app-owned-relation` provider；trusted `query.graph()` 消费 runtime relations；Prism V1 direct-link scope 不变，未刷新 release zip |
+| Builder semantic summary and native input V2 | `src/plugin/prism-builder-modal.ts` / `styles.css` / `tests/prism-builder-ui.test.ts` / `reports/m22.31-builder-semantic-summary-native-input-v2-2026-05-27.zh.md` | Builder 增加固定语义摘要、scope/facet/field/output 分层摘要和 tag/link 候选按钮；不改变 Prism executor、parser 输出、projection payload 或 Prism 持久 schema，未刷新 release zip |
+| Profile explanation productization | `src/view/views/shared.ts` / `src/apps/project/views/project-profile.ts` / `src/apps/collections/finance/wallet/views/wallet-profile.ts` / `tests/profile-explanation-ui.test.ts` / `reports/m22.32-profile-explanation-productization-2026-05-27.zh.md` | Profile debugTrace 产品化为默认可见的画像解释模块，覆盖对象解析、数据来源、direct-link 纳入、protocol owner 和样本原因；不改变 profile 纳入规则或持久 schema，未刷新 release zip |
+| Projection Payload Split RFC | `docs/rfcs/projection-payload-split-v1.md` / `tests/projection-payload-split-rfc.test.ts` / `reports/m22.33-projection-payload-split-rfc-2026-05-27.zh.md` | Docs-first 决定 legacy flattened payload 当前保留，未来 `projection-payload@2` 使用 common/app/facets/legacy envelope；不改变 projection payload、`PROJECTION_VERSIONS`、parser/index schema 或 Prism 持久 schema，未刷新 release zip |
+| Semantic Conflict Policy And Package Preflight | `src/contracts/application-contracts.ts` / `src/apps/external-loader.ts` / `src/apps/app-registry.ts` / `schemas/atom-app-package.schema.json` / `tests/application-contracts.test.ts` / `tests/external-app-loader.test.ts` / `reports/m22.34-semantic-conflict-policy-package-preflight-2026-05-27.zh.md` | Semantic conflicts 分级为 `fail/warn/shadowed`；Application Contract 提供 preflight，external app package manifest 可声明 `semanticDefinitions` 并在加载前阻断 fail 冲突；不改变 parser 输出或持久 schema，未刷新 release zip |
+| Projection Payload Metadata Path | `src/projection/projection-payload.ts` / `src/projection/projection-field-metadata.ts` / `tests/projection-payload.test.ts` / `reports/m22.35-projection-payload-metadata-path-2026-05-27.zh.md` | Projection fields 增加 `payloadPath/legacyFlattened`，Builder/Profile/Query 通过 adapter 兼容 legacy flattened 与未来 `projection-payload@2` envelope；不改变当前 persisted payload 或 `PROJECTION_VERSIONS`，未刷新 release zip |
+| Semantic Boundary Warning Polish | `scripts/audit-semantic-boundary.mjs` / `tests/semantic-boundary.test.ts` / `reports/m22.36-semantic-boundary-warning-polish-2026-05-27.zh.md` | Semantic boundary report 增加 `warningSummary` 和 per-check `warningGroups`，按登记项展示 reason、migration target 与去重 evidence；strict fail 规则不放松，未刷新 release zip |
+| Release Line Reconciliation | `reports/m22.37-release-line-reconciliation-2026-05-27.zh.md` / `tests/release-line-reconciliation.test.ts` | 明确 rc9 zip 仍是最新已签发 artifact，rc9 后 M22 源码线若要产品化应进入 `1.3.0-rc.10` 并重跑完整 release gates；不直接打包，不刷新 release zip |
+| RC10 Signoff Package | `reports/m22.38-rc10-signoff-package-2026-05-27.zh.md` / `tests/rc10-signoff-package.test.ts` | 执行 M22.37 决策，将 rc9 后 M22 runtime/UI/metadata/tooling 变化签发为 `dist/atom-1.3.0-rc.10.zip` 并运行完整门禁 |
+| Projection Payload Dual-write And Rebuild | `src/projection/projection-payload.ts` / `src/projection/builtin-projections.ts` / `src/core/AtomRuntime.ts` / `tests/projection-payload-dual-write.test.ts` / `reports/m22.39-projection-payload-dual-write-rebuild-2026-05-27.zh.md` | M22.39 写入 `projection-payload@2` envelope、提升受影响 projection versions、以 projection fingerprint 启动重建旧 cache，并保持 API/Script/Consumer compatibility read；新 RC 签发已由 M22.40 完成 |
+| RC11 Projection Payload Signoff | `reports/m22.40-rc11-projection-payload-signoff-2026-05-27.zh.md` / `tests/rc11-signoff-package.test.ts` | M22.40 将 M22.39 persisted payload/rebuild 变化签发到 `dist/atom-1.3.0-rc.11.zip`；release/install/acceptance/UI/performance 门禁已闭环 |
+| Projection Payload Evidence Hardening | `scripts/diagnostics-companion-validation.mjs` / `scripts/audit-ui-screenshots.mjs` / `tests/diagnostics-companion-validation.test.ts` / `reports/m22.41-projection-payload-evidence-hardening-2026-05-27.zh.md` | M22.41 将 companion 从存在性检查提升为 runtime/source/snapshot/V2 声明深校验，并将 legacy mirror 删除判为等待兼容证明的 No-Go；tooling/test/report，不刷新 rc11 zip |
+| Projection Payload Legacy Compatibility Proof | `src/projection/projection-payload.ts` / `tests/projection-payload-compatibility-proof.test.ts` / `reports/m22.42-projection-payload-legacy-compatibility-proof-2026-05-27.zh.md` | M22.42 证明七个 builtin namespace declared fields 可按 owner path 脱离 mirror 读取，并识别阻止 public flattened API 静默切换的 mirror-only 历史键；不改变 persisted writer，不刷新 rc11 zip |
+| Projection Payload Public Compatibility Migration Surface | `src/api.ts` / `src/script/script-context.ts` / `src/query/query-executor.ts` / `src/consumer/query-services.ts` / `tests/projection-payload-compatibility-proof.test.ts` / `tests/query.test.ts` / `tests/script-runner.test.ts` / `tests/contract-hot-swap.test.ts` / `reports/m22.43-projection-payload-public-compatibility-migration-surface-2026-05-27.zh.md` | M22.43 将 No-Go 重新分类为 public compatibility/removal gate，新增显式 owned read surface；默认 `queryProjections()` / Script / Query / Consumer 兼容读取不变，不删除 mirror，不刷新 rc11 zip |
+| Projection Payload Mirror-only Inventory | `src/projection/projection-payload.ts` / `reports/projection-payload-mirror-only-inventory-2026-05-27.json` / `tests/projection-payload-mirror-inventory.test.ts` / `reports/m22.44-projection-payload-mirror-only-inventory-2026-05-27.zh.md` | M22.44 机器可读盘点七个 builtin namespace 的 mirror-only 字段：48 个 namespace/field pair、16 个 unique fields、0 个未声明字段；不改变 persisted writer，不删除 mirror，不刷新 rc11 zip |
+| Projection Payload Compatibility Deprecation Policy | `src/projection/projection-payload-compatibility-policy.ts` / `tests/projection-payload-compatibility-policy.test.ts` / `reports/m22.45-projection-payload-compatibility-deprecation-policy-2026-05-27.zh.md` | M22.45 澄清当前没有自动化 fail；`semantic-boundary` / `bundle-budget` warning 是已登记兼容债或容量预警，并固化 mirror removal readiness policy |
+| Projection Payload Runtime Compatibility Adapter Coverage | `src/projection/projection-payload.ts` / `reports/projection-payload-runtime-compatibility-coverage-2026-05-27.json` / `tests/projection-payload-runtime-compatibility-adapter.test.ts` / `reports/m22.46-projection-payload-runtime-compatibility-adapter-coverage-2026-05-27.zh.md` | M22.46 验证 no-legacy runtime adapter 覆盖范围：global summaries 已覆盖，object summaries 仍有 48 个 requires-persisted-legacy-mirror pair；不删除 mirror，不刷新 rc11 zip |
 
 说明：
 
-- `1.3.0-beta.10` 是当前活跃 beta 线，不是 `v1.0.0 final`。
-- `v1.0.0 final` 只能由独立 rc/final 证据线人工签发，不能由当前 beta 线自动推断。
+- `1.3.0-rc.12` 是当前 Prism Builder UI polish runtime 线，不是 `v1.0.0 final`；rc11 继续作为 M22.39 payload/rebuild 签发基线保留。
+- `v1.0.0 final` 只能由独立 final 证据线人工签发，不能由当前 RC 线自动推断。
 - M19 主要是 guardrail、tooling、测试和内部拆分；没有刷新同版本 beta.8 artifact。
 - M20 通过明确 release decision 把 M19 后源码交付为 `1.3.0-beta.9` 可安装 beta artifact。
-- 当前 beta.10 线用于交付模板插入工作流滚动保持修复，parser/index schema 不变。
+- beta.10 线用于交付模板插入工作流滚动保持修复，parser/index schema 不变。
+- RC0 线用于收口版本纪律、release audit 版本门禁、安装模拟和当前证据索引，parser/index schema 不变。
+- RC1 线用于把 acceptance vault 真实插件目录安装验收纳入门禁；因为 `package.json` 脚本变更进入 release artifact，所以从 RC0 bump 到 RC1。
+- RC2 线用于交付 Prism Builder sticky 条、类型感知过滤、token 化标签/链接输入、对象标签范围 UX 和 `occurredAt` 当天比较；parser/index schema 不变。
+- RC3 线用于交付 Prism 条件 builder、日期/数值区间、枚举多值、空值操作符和高级条件 round-trip；parser/index schema 不变。
+- RC4 线用于交付 Prism Builder 语义执行链路、预览 step counts、linkRole/supertag 边界提示和语义词典；parser/index schema 不变。
+- RC5 线用于交付 Prism executor sample trace 和 Builder“语义解释”面板；parser/index schema 与 Prism 持久 schema 不变。
+- RC6 线用于交付 Prism、atom-query、atom-script 共享 semantic operators，并把 Query `isEmpty/isNotEmpty` 纳入同一比较语义；parser/index schema 与 Prism 持久 schema 不变。
+- RC7 线用于交付对象身份诊断、Builder 链接建议元数据和 Prism trace match basis；parser/index schema 与 Prism 持久 schema 不变。
+- RC8 线用于交付 Field Catalog 字段来源与样本适用性 metadata；projection payload、parser/index schema 与 Prism 持久 schema 不变。
+- RC9 线用于交付 Parser Provenance trace、Builder“解析”阶段和 atom-script `occurredAt` 等值 pushdown parity；parser/index schema、projection payload 与 Prism 持久 schema 不变。
+- M22.7 在 rc9 源码线上交付 semantic boundary audit tooling/test/report，不改变 runtime 行为，不刷新 release zip；当前 packaged runtime 仍为 `dist/atom-1.3.0-rc.9.zip`。
+- M22.8 在 rc9 源码线上交付 Graph Query V1 RFC 与静态验收测试，不改变 runtime 行为，不刷新 release zip；Prism V1 direct-link scope 语义不变。
+- M22.9 在 rc9 源码线上交付 semantic residual register 和 audit 集成，不改变 runtime 行为，不刷新 release zip；新增未登记 parser/core 业务残留会 fail。
+- M22.10 在 rc9 源码线上交付 parser object definition ownership guardrail，不改变 runtime 行为，不刷新 release zip；新增未登记 parser-owned object definition 会 fail。
+- M22.11 在 rc9 源码线上交付 parser protocol token ownership guardrail，不改变 runtime 行为，不刷新 release zip；新增未登记 parser-owned protocol token 会 fail。
+- M22.12 在 rc9 源码线上形成语义系统全面优化评估报告，不改变 runtime 行为，不刷新 release zip；下一步建议优先推进 Field Catalog V2 metadata registry。
+- M22.13 在 rc9 源码线上交付 Field Catalog V2 metadata registry 和字段 owner label；该切片改变 runtime source 的字段解释/UI metadata，但不改变 parser/index/projection/Prism 持久 schema，未刷新 release zip；签发前需要单独做 runtime version/package 决策。
+- M22.14 在 rc9 源码线上交付 app-owned semantic definitions registry；该切片改变 runtime source 的 application contract metadata，但不改变 parser/index/projection/Prism 持久 schema，未刷新 release zip；签发前需要单独做 runtime version/package 决策。
+- 当前语义系统深度问题报告在 rc9 源码线上补充 M22.13/M22.14 后的再审计，不改变 runtime 行为，不刷新 release zip；报告建议的 Profile/consumer trace、protocol provenance、projection maintenance registry 已分别由后续 M22.15-M22.23 推进。
+- M22.15 在 rc9 源码线上交付 Consumer/Profile debug trace；该切片改变 runtime source 的 profile dataset 诊断 metadata，但不改变 parser/index/projection/Prism 持久 schema，未刷新 release zip；签发前需要单独做 runtime version/package 决策。
+- M22.16 在 rc9 源码线上交付 parser semantic object registry prototype；该切片新增可选 helper 和等价测试，当时不替换 `MarkdownParserRuntime` 默认 object registry；M22.24 已接入 AtomRuntime 默认路径。两者均不改变 parser/index/projection/Prism 持久 schema，未刷新 release zip。
+- 当前语义系统问题地图在 rc9 源码线上复核 M22.13-M22.16 后的剩余问题和路线，不改变 runtime 行为，不刷新 release zip；报告建议下一步优先推进 protocol token neutral provenance、Builder metadata consumption、Profile trace 产品化和 Projection/Field ownership。
+- M22.17 在 rc9 源码线上交付 protocol token neutral provenance helper；该切片新增可选 helper 和测试，不替换默认 parser 路径，不改变 parser/index/projection/Prism 持久 schema，未刷新 release zip。
+- M22.18 在 rc9 源码线上交付 Builder semantic metadata consumption 第一切片；该切片改变 Builder 候选 metadata/UI label，不改变 Prism executor 语义、parser/index/projection/Prism 持久 schema，未刷新 release zip。
+- M22.19 在 rc9 源码线上交付 Profile debug trace protocol owner；该切片改变 profile dataset 诊断 metadata，并修正 neutral protocol directive value 边界，不改变 profile 纳入规则、Prism executor、parser 输出、index schema、projection payload 或 Prism 持久 schema，未刷新 release zip。
+- M22.20 在 rc9 源码线上交付 Projection ownership field metadata；该切片改变 application contract metadata 和 Builder/Field Catalog projection 字段解释，不改变 projection payload、parser/index schema、PrismSpec 持久 schema 或 Prism executor 语义，未刷新 release zip。
+- M22.21 在 rc9 源码线上交付 Projection registry field metadata；该切片改变 runtime projection definition metadata，不改变 projection payload、parser/index schema、PrismSpec 持久 schema 或 Prism executor 语义，未刷新 release zip。
+- 当前语义系统优化点与问题总报告在 rc9 源码线上复核 M22.13-M22.22 后的剩余问题和路线，不改变 runtime 行为，不刷新 release zip；报告建议下一步优先推进 Builder 原生输入 V2、解释产品化、projection payload 分层和 parser app-owned registry 默认消费原型。
+- M22.22 在 rc9 源码线上交付 Global projection field metadata；该切片改变 finance/living-cost contract resource metadata 与 runtime projection definition metadata，不改变 projection payload、parser/index schema、PrismSpec 持久 schema 或 Prism executor 语义，未刷新 release zip。
+- M22.23 在 rc9 源码线上交付 App-owned projection maintenance；该切片改变 application contract metadata 与 runtime maintenance 调度实现，不改变 projection payload、parser/index schema、PrismSpec 持久 schema 或 Prism executor 语义，未刷新 release zip；runtime finance projection maintenance residual 已从 register 移除。
+- M22.24 在 rc9 源码线上交付 Parser app-owned object registry runtime；该切片改变 AtomRuntime 默认 object registry 来源，让 runtime parser 走 application contract semantic definitions，不改变 parser 输出、index schema、projection payload、PrismSpec 持久 schema 或 Prism executor 语义，未刷新 release zip；parser compatibility fallback residual 仍保留。
+- M22.25 在 rc9 源码线上交付 Semantic definition conflict diagnostics；该切片改变 application contract diagnostics metadata 和 diagnostics UI 指标，不改变 parser 输出、object registry winner、index schema、projection payload、PrismSpec 持久 schema 或 Prism executor 语义，未刷新 release zip。
+- M22.26 在 rc9 源码线上交付 Builder semantic conflict visibility；该切片改变 Builder 候选 label 和 semantic warnings，不改变 parser 输出、index schema、projection payload、PrismSpec 持久 schema 或 Prism executor 语义，未刷新 release zip。
+- M22.27 在 rc9 源码线上交付 Contract Explorer semantic conflict graph；该切片改变 diagnostics/Contract Explorer UI，不改变 parser 输出、index schema、projection payload、PrismSpec 持久 schema 或 Prism executor 语义，未刷新 release zip。
+- M22.28 在 rc9 源码线上交付 Graph Query read-only runtime；该切片新增独立 `graph-query@1` runtime 与 trusted script facade，不改变 parser 输出、index schema、projection payload、PrismSpec 持久 schema 或 Prism V1 direct-link scope，未刷新 release zip。
+- M22.29 在 rc9 源码线上交付 Parser provenance persistence decision；该切片明确 provenance 继续保持派生 trace，暂不进入 AtomRecord/IndexedDB 持久事实层，不改变 parser 输出、index schema、projection payload 或 PrismSpec 持久 schema，未刷新 release zip。
+- 当前语义系统完整优化审计在 rc9 源码线上复核 M22.30 后的剩余问题和路线；该报告明确 `linked-to-supertag target=钱包` 不自动排除项目链接，下一步推荐 Builder Semantic Summary/Input V2；docs/report-only，不刷新 release zip。
+- M22.30 在 rc9 源码线上交付 Graph Query app-owned relation provider；该切片改变 contract metadata、Graph Query runtime capability 和 trusted script facade，不改变 parser 输出、index schema、projection payload、PrismSpec 持久 schema 或 Prism V1 direct-link scope，未刷新 release zip；阶段完成后源码线 M22 语义系统优化约 78% 完成，距离可签发产品化闭环约 70%。
+- M22.31 在 rc9 源码线上交付 Builder Semantic Summary And Native Input V2；该切片改变 Builder UI/UX metadata presentation，不改变 Prism executor 语义、parser 输出、index schema、projection payload 或 PrismSpec 持久 schema，未刷新 release zip；阶段完成后源码线 M22 语义系统优化约 82% 完成，距离可签发产品化闭环约 73%。
+- M22.32 在 rc9 源码线上交付 Profile Explanation Productization；该切片改变 profile view UI presentation，不改变 profile 纳入规则、parser 输出、index schema、projection payload、PrismSpec 持久 schema 或 Prism executor 语义，未刷新 release zip；阶段完成后源码线 M22 语义系统优化约 85% 完成，距离可签发产品化闭环约 76%。
+- M22.33 在 rc9 源码线上交付 Projection Payload Split RFC；该切片只新增 RFC、静态测试和证据文档，决定当前保留 legacy flattened projection payload，并把未来 `projection-payload@2` envelope、dual-write、version/rebuild/migration 策略固定下来，不改变 projection payload 或任何持久 schema，未刷新 release zip；阶段完成后源码线 M22 语义系统优化约 88% 完成，距离可签发产品化闭环约 79%。
+- M22.34 在 rc9 源码线上交付 Semantic Conflict Policy And Package Preflight；该切片改变 application contract diagnostics/preflight metadata、external app package manifest schema 和 loader 预检，不改变 parser 输出、index schema、projection payload、PrismSpec 持久 schema 或 Prism executor 语义，未刷新 release zip；阶段完成后源码线 M22 语义系统优化约 91% 完成，距离可签发产品化闭环约 82%。
+- M22.35 在 rc9 源码线上交付 Projection Payload Metadata Path；该切片改变 projection field metadata、Builder 字段说明和 Profile/Query 读取 adapter，不改变当前 projection payload 写入形状、index schema、`PROJECTION_VERSIONS`、PrismSpec 持久 schema 或 Prism executor 语义，未刷新 release zip；阶段完成后源码线 M22 语义系统优化约 93% 完成，距离可签发产品化闭环约 84%。
+- M22.36 在 rc9 源码线上交付 Semantic Boundary Warning Polish；该切片改变 semantic boundary report 的 warning summary/grouping 展示，不改变 strict fail 规则、parser 输出、index schema、projection payload、PrismSpec 持久 schema 或 runtime 行为，未刷新 release zip。
+- M22.37 在 rc9 源码线上交付 Release Line Reconciliation；该切片不改变 runtime 行为或版本文件，只明确当前最新已签发 artifact 仍为 `dist/atom-1.3.0-rc.9.zip`，rc9 后 M22 源码线若要产品化应 bump 到 `1.3.0-rc.10` 并重跑完整 release gates；当前 bundle budget 与 semantic boundary 均为 0 fail，warning 是风险提示/兼容债，不是未通过门禁。
+- M22.38 执行 release-line 决策，将 rc9 后的 M22 runtime/UI/metadata/package tooling 变化签发到 `dist/atom-1.3.0-rc.10.zip`；保留 rc9 zip 历史证据。完整门禁已闭环：unit 324/324、release package 13/13、install 19/19、acceptance 12/12、performance 独立运行 5/5、browser smoke 9/9、UI screenshot `COMPLETE`、JS parity 26/26；bundle/boundary 均为 pass with warning 且 0 fail。
+- M22.39 在 rc10 签发后的源码线上交付 Projection Payload Dual-write And Rebuild；七个内置 projection namespace 写入 `projection-payload@2` envelope 与迁移期 `legacy` mirror，并分别提升 projection version。通用 `projectionFingerprint` 会在启动时 rebuild 旧 flattened cache；stable readonly API、Script、Query 与 Consumer 继续返回兼容字段视图。本切片改变 persisted projection payload，未覆盖 rc10 zip，产品化需后续新 RC signoff。源码级门禁已闭环：typecheck pass、聚焦回归 100/100、全量 unit 329/329、semantic boundary `7/10 pass, 3 warning, 0 fail`、独立 performance `5/5`（135ms）。
+- M22.40 将 M22.39 变化签发为 `dist/atom-1.3.0-rc.11.zip`，并保留 rc10 artifact。门禁闭环：unit 332/332、release package 13/13、install 19/19、acceptance 12/12、performance 独立运行 5/5（137.8ms）、browser smoke 9/9、UI screenshot `COMPLETE`、JS parity 26/26；bundle/boundary 均为 pass with warning 且 0 fail。
+- M22.41 在 rc11 签发后交付 evidence hardening tooling：strict screenshot audit 自动校验 diagnostics companion 的 runtime/source/app-output snapshot/V2 schema/projection version/持久变更声明；当前 rc11 companion 在新规则下仍为 `COMPLETE`。聚焦回归 `4/4`、`typecheck` pass、全量测试 `336/336` pass。本阶段定义 `legacy` mirror 删除前置证据且判定当前为 No-Go，不改变 runtime 或 release zip。
+- M22.42 在 rc11 后源码线交付 Projection Payload Legacy Compatibility Proof：新增 owned-view/inspection adapter，实证七个内置 projection 的 declared fields 在无 `legacy` mirror 的 V2 row 上仍可读取；同时识别 `personSummary` 等返回中的 mirror-only 历史键，证明稳定 flattened surface 还需要显式迁移/弃用决策。聚焦 proof `8/8`、build pass、全量 `339/339`、boundary `0 fail`、bundle `0 fail`、独立 performance `5/5`（`143.1ms`）。本阶段不改变 persisted payload 或 release zip。
+- M22.43 在 rc11 后源码线交付 Projection Payload Public Compatibility Migration Surface：确认未通过的不是自动化门禁或 Core 语义门禁，而是默认 public compatibility 静默切换/`legacy` mirror 删除门禁；新增 Extension API、Script、Query、Consumer 的显式 owned 读取入口。`typecheck` pass、build pass、聚焦回归 `65/65` pass、全量 `342/342` pass、boundary `0 fail`、bundle `0 fail`、独立 performance `5/5`（`136ms`）。本阶段不改变 persisted writer、projection versions、parser/index/Prism schema 或 release zip。
+- M22.44 在 rc11 后源码线交付 Projection Payload Mirror-only Inventory：新增 inventory helper、机器可读 JSON 和测试，确认 mirror-only 字段集中在 object summary compatibility leak；当前 48 个 namespace/field pair 均已在其他 namespace 正式声明，`undeclared-legacy-compatibility-field` 为 0。`typecheck` pass、build pass、聚焦 inventory/evidence/RFC 回归 `15/15` pass、全量 `344/344` pass、boundary `0 fail`、bundle `0 fail`、独立 performance `5/5`（`143.8ms`）。本阶段不改变 persisted writer、projection versions、parser/index/Prism schema 或 release zip。
+- M22.45 在 rc11 后源码线交付 Projection Payload Compatibility Deprecation Policy：新增 policy helper 与测试，确认当前 `semantic-boundary` 的 `3 warning` 和 `bundle-budget` 的 `1 warning` 均不是 failed gate；persisted `legacy` mirror removal 仍需要 consumer audit、runtime adapter 或弃用窗口、projection version/rebuild、fresh/upgrade/rollback 与 release signoff。`typecheck` pass、build pass、聚焦 policy/inventory/evidence/RFC 回归 `15/15` pass、全量 `348/348` pass、boundary `0 fail`、bundle `0 fail`、独立 performance `5/5`（`127.8ms`）。当前阶段不改变 persisted writer、projection versions、parser/index/Prism schema 或 release zip。
+- M22.46 在 rc11 后源码线交付 Projection Payload Runtime Compatibility Adapter Coverage：新增 no-legacy runtime compatibility view、coverage helper、机器可读 JSON 和测试，确认当前 global summary 可脱离 mirror，但 object summary 仍有 48 个 field pair 需要 persisted `legacy` mirror。`typecheck` pass、build pass、聚焦 adapter/metadata/evidence/RFC 回归 `14/14` pass、全量 `351/351` pass、boundary `0 fail`、bundle `0 fail`、独立 performance `5/5`（`132.2ms`）。当前阶段不改变 persisted writer、projection versions、parser/index/Prism schema 或 release zip；状态是“证据充足，暂不继续拆阶段”，剩余项只在真实迁移或发版前处理。
+- M17.7 将 Prism Builder 90 分交互打磨产品化到 rc12：固定摘要收敛、字段选择器降噪、tag/link 候选键盘闭环和链接范围短提示；不改变 Prism executor、parser 输出、index schema、projection payload 或 PrismSpec 持久 schema。
 
 ## 2. M18 当前线主证据
 
@@ -47,7 +151,7 @@
 | R4 Script trust model | `de672da` | `reports/m18.7-script-trust-model-2026-05-26.zh.md` | trusted-local 脚本边界、blocked host capabilities 和 review rule 已文档化 |
 | R5 Evidence index | 当前提交 | `reports/m18.8-current-line-evidence-index-2026-05-26.zh.md` | 当前线证据集中索引，降低后续审计成本 |
 
-## 3. M19/M20 当前优化与发包线证据
+## 3. M19/M20/RC 当前优化与发包线证据
 
 | 阶段 | 提交 | 证据文件 | 当前结论 |
 | --- | --- | --- | --- |
@@ -69,6 +173,50 @@
 | M20.6 Install-ready gate | 当前提交 | `reports/m20.6-install-ready-gate-2026-05-26.zh.md` | typecheck/test/build/smoke/bundle/release/perf/screenshot/export/parity/validator 全部通过 |
 | M20.7 Release readiness | 当前提交 | `reports/m20-release-readiness-2026-05-26.zh.md` | M20 完成，latest packaged runtime 为 `dist/atom-1.3.0-beta.9.zip`，不是 final |
 | Workflow scroll fix | 当前提交 | `src/plugin/template-insert-modal.ts` / `scripts/smoke-ui-browser.mjs` | 模板插入工作流 selection/work 滚动保存恢复，runtime bump 到 `1.3.0-beta.10` |
+| RC0 Version discipline | 当前提交 | `CHANGELOG.md` / `package.json` / `manifest.json` / `src/core/version.ts` | 活动线推进到 `1.3.0-rc.0`，package/manifest/core/changelog 对齐 |
+| RC0 Release audit hardening | 当前提交 | `scripts/audit-release-package.mjs` / `tests/release-package-audit.test.ts` | release audit 增加 workspace version、main bundle version、changelog entry 门禁，13/13 pass |
+| RC0 Release package prepare | 当前提交 | `dist/atom-1.3.0-rc.0.zip` | `npm run release:prepare` 重新构建并生成 RC zip，main.js 内含 `1.3.0-rc.0` |
+| RC0 Install simulation | 当前提交 | `scripts/audit-install-simulation.mjs` / `reports/plugin-install-simulation-1.3.0-rc.0.md` | fresh/upgrade install simulation 19/19 pass，升级路径保留 `.atom` 私有数据 |
+| RC0 Gate refresh | 当前提交 | `reports/rc0-release-candidate-readiness-2026-05-26.zh.md` | typecheck/test/release/bundle/perf/install/UI smoke/export/parity/validator 收口到 RC0 |
+| RC1 Acceptance vault install gate | 当前提交 | `scripts/audit-acceptance-vault-install.mjs` / `reports/plugin-acceptance-vault-install-1.3.0-rc.1.md` | RC zip 安装到真实 acceptance vault 插件目录，12/12 pass，无 zip 外残留 |
+| RC1 Final readiness | 当前提交 | `reports/rc1-final-release-candidate-readiness-2026-05-26.zh.md` | RC1 作为当前 final RC 线，release/bundle/install/acceptance/perf/UI/export/parity/test 全部通过 |
+| RC2 Prism Builder native filter UX | 当前提交 | `reports/rc2-prism-builder-native-filter-ux-2026-05-27.zh.md` | Builder sticky 条、类型感知过滤、token 化标签/链接、对象标签范围 UX 和 occurredAt 当天比较交付，runtime bump 到 `1.3.0-rc.2` |
+| RC3 Prism condition builder | 当前提交 | `reports/m17.6-prism-condition-builder-2026-05-27.zh.md` | Prism condition builder、高级日期/数值/枚举/空值条件、Builder typed condition rows 与 round-trip 测试交付，runtime bump 到 `1.3.0-rc.3` |
+| RC4 Prism semantic explainability | 当前提交 | `reports/current-semantic-system-optimization-audit-2026-05-27.zh.md` | Builder 执行链路、预览 step counts、linkRole/supertag 边界提示和语义词典交付，runtime bump 到 `1.3.0-rc.4` |
+| RC5 Prism semantic trace | 当前提交 | `reports/m22.2-prism-semantic-trace-2026-05-27.zh.md` | Prism executor sample trace、Builder“语义解释”面板、scope/facet/condition trace 测试交付，runtime bump 到 `1.3.0-rc.5` |
+| RC6 Shared semantic operators | 当前提交 | `reports/m22.3-shared-semantic-operators-2026-05-27.zh.md` | Prism、atom-query、atom-script 比较/排序语义迁移到共享 `semantic-operators`，Query `isEmpty/isNotEmpty` 对齐，runtime bump 到 `1.3.0-rc.6` |
+| RC7 Object identity diagnostics | 当前提交 | `reports/m22.4-object-identity-diagnostics-2026-05-27.zh.md` | 对象身份冲突诊断、Builder 链接候选路径/类型/依据提示、Prism trace match basis 交付，runtime bump 到 `1.3.0-rc.7` |
+| RC8 Field Catalog applicability | 当前提交 | `reports/m22.5-field-catalog-applicability-2026-05-27.zh.md` | Field Catalog 字段来源、样本适用性、Builder 字段 metadata 交付，runtime bump 到 `1.3.0-rc.8`，projection payload 不变 |
+| RC9 Parser provenance trace | 当前提交 | `reports/m22.6-parser-provenance-trace-2026-05-27.zh.md` | Prism sample trace 增加 parser provenance，Builder 显示“解析”阶段，atom-script occurredAt day-equality pushdown parity 修复，runtime bump 到 `1.3.0-rc.9` |
+| M22.7 Semantic boundary audit | 当前提交 | `reports/m22.7-semantic-boundary-audit-2026-05-27.zh.md` / `../reports/plugin-semantic-boundary-1.3.0-rc.9.md` | 新增 `npm run audit:semantic-boundary` 与测试，Prism Core/App 边界进入 strict gate；tooling/test 不 bump、不刷新 release zip |
+| M22.8 Graph Query RFC | 当前提交 | `docs/rfcs/graph-query-v1.md` / `reports/m22.8-graph-query-rfc-2026-05-27.zh.md` | 定义 `graph-query@1` edge/direction/depth/budget/cycle/消费边界，保持 Prism V1 direct-link scope 不变；docs/test 不 bump、不刷新 release zip |
+| M22.9 Semantic residual register | 当前提交 | `scripts/semantic-boundary-residuals.json` / `reports/m22.9-semantic-residual-register-2026-05-27.zh.md` | 已知 Prism provenance mirror 与 parser/core legacy residual 带 reason/migration target 登记；新增未登记 residual fail |
+| M22.10 Parser object definition ownership | 当前提交 | `scripts/semantic-boundary-residuals.json` / `reports/m22.10-parser-object-definition-ownership-2026-05-27.zh.md` | `parserObjectDefinitions` 独立登记 `wallet/person/project/task` 默认对象定义；新增未登记 parser-owned object definition fail |
+| M22.11 Parser protocol token ownership | 当前提交 | `scripts/semantic-boundary-residuals.json` / `reports/m22.11-parser-protocol-token-ownership-2026-05-27.zh.md` | `parserProtocolTokens` 独立登记 `#记账/BILL/LIFE/MULTI/SOURCE/REPAY/还款`；audit 7/10 pass、3 warn、0 fail，新增未登记 parser-owned protocol token fail |
+| M22.12 Semantic system comprehensive optimization report | 当前提交 | `reports/m22.12-semantic-system-comprehensive-optimization-2026-05-27.zh.md` | 汇总当前语义系统架构、核心边界、UI、性能、完成度、扩展性、问题清单、风险矩阵和 M22.13-M22.29 路线；docs/report-only |
+| M22.13 Field Catalog V2 metadata registry | 当前提交 | `src/prism/prism-field-catalog.ts` / `tests/prism-field-catalog.test.ts` / `reports/m22.13-field-catalog-metadata-registry-2026-05-27.zh.md` | Field Catalog 字段增加 namespace、owner app、applicabilityScope、stability、applicableObjectTypes；semantic boundary audit 仍 7/10 pass、3 warn、0 fail |
+| M22.14 App-owned semantic definitions registry | 当前提交 | `src/contracts/application-contracts.ts` / `tests/application-contracts.test.ts` / `reports/m22.14-app-owned-semantic-definitions-2026-05-27.zh.md` | Application contracts 增加 semanticDefinitions inventory，声明 `wallet/person/project/task` object definitions 与 `#记账/BILL/LIFE/MULTI/REPAY/SOURCE` owner metadata |
+| M22.15 Consumer/Profile debug trace | 当前提交 | `src/consumer/consumer-utils.ts` / `src/consumer/wallet-consumer.ts` / `tests/consumer-debug-trace.test.ts` / `reports/m22.15-consumer-profile-debug-trace-2026-05-27.zh.md` | Profile dataset 增加非持久 debugTrace，解释对象解析、direct-link 纳入、projection/live source、facets 和 extensions；同一账单可被项目与钱包 profile 分别解释纳入 |
+| M22.16 Parser semantic object registry prototype | 当前提交 | `src/parser/semantic-object-registry.ts` / `tests/parser-semantic-object-registry.test.ts` / `reports/m22.16-parser-semantic-object-registry-prototype-2026-05-27.zh.md` | App-owned semantic object definitions 生成与 `createDefaultObjectRegistry()` 等价的 `ObjectTypeRegistry`；M22.24 已把该 registry 接入 AtomRuntime 默认路径 |
+| Current semantic problem map and roadmap | 当前提交 | `reports/current-semantic-system-problem-map-and-optimization-roadmap-2026-05-27.zh.md` | 汇总当前语义系统问题地图、优化点、linkRole/objectType 边界、Builder 原生输入差距、protocol token/Projection ownership 路线；docs/report-only |
+| M22.17 Protocol token neutral provenance | 当前提交 | `src/parser/protocol-token-provenance.ts` / `tests/parser-protocol-token-provenance.test.ts` / `reports/m22.17-protocol-token-neutral-provenance-2026-05-27.zh.md` | 从 app-owned protocol token metadata 动态抽取中立 occurrence/provenance；默认 parser 输出不变 |
+| M22.18 Builder semantic metadata consumption | 当前提交 | `src/plugin/prism-builder-modal.ts` / `tests/prism-builder-ui.test.ts` / `reports/m22.18-builder-semantic-metadata-consumption-2026-05-27.zh.md` | Builder 标签候选合并 app-owned protocol tag owner，对象范围候选合并 app-owned object definition owner；Prism executor 语义不变 |
+| M22.19 Profile debug trace protocol owner | 当前提交 | `src/consumer/consumer-utils.ts` / `src/parser/protocol-token-provenance.ts` / `tests/consumer-debug-trace.test.ts` / `tests/parser-protocol-token-provenance.test.ts` / `reports/m22.19-profile-debug-trace-protocol-owner-2026-05-27.zh.md` | Profile debugTrace 逐条显示 protocol token owner，并修正 inline directive/link-role value 边界；profile 纳入规则与 Prism executor 语义不变 |
+| M22.20 Projection ownership field metadata | 当前提交 | `src/contracts/application-contracts.ts` / `src/apps/app-contract-helpers.ts` / `src/apps/collections/finance/wallet/contract.ts` / `src/apps/project/contract.ts` / `src/plugin/prism-builder-modal.ts` / `src/prism/prism-field-catalog.ts` / `tests/application-contracts.test.ts` / `tests/prism-field-catalog.test.ts` / `tests/prism-builder-ui.test.ts` / `reports/m22.20-projection-ownership-field-metadata-2026-05-27.zh.md` | Application contracts 声明 wallet/project projection-facing 字段 owner；Builder 从 contract inventory 生成 projection metadata 并注入 Field Catalog，payload 不变 |
+| M22.21 Projection registry field metadata | 当前提交 | `src/projection/projection-engine.ts` / `src/projection/builtin-projections.ts` / `src/projection/projection-field-metadata.ts` / `src/apps/collections/finance/wallet/domain/wallet-projection-fields.ts` / `src/apps/project/domain/project-projection-fields.ts` / `tests/projection-engine.test.ts` / `tests/application-contracts.test.ts` / `reports/m22.21-projection-registry-field-metadata-2026-05-27.zh.md` | Projection registry runtime fields metadata 与 app-owned projection field constants 对齐；projection payload、version 与 Prism executor 语义不变 |
+| Current semantic optimization review | 当前提交 | `reports/current-semantic-system-optimization-review-2026-05-27.zh.md` | 汇总当前语义系统优化点、P0/P1/P2 问题、linkRole/objectType 边界、Builder 原生输入缺口、projection payload 分层与 Phase A-F 路线；docs/report-only |
+| M22.22 Global projection field metadata | 当前提交 | `src/apps/collections/finance/finance/domain/finance-projection-fields.ts` / `src/apps/collections/finance/living-cost/domain/living-cost-projection-fields.ts` / `src/apps/collections/finance/finance/contract.ts` / `src/apps/collections/finance/living-cost/contract.ts` / `src/projection/builtin-projections.ts` / `tests/projection-engine.test.ts` / `tests/application-contracts.test.ts` / `reports/m22.22-global-projection-field-metadata-2026-05-27.zh.md` | financeDailySummary、financeCategorySummary、livingCostSummary 字段 metadata 与 runtime registry 对齐；projection payload、version 与 Prism executor 语义不变 |
+| M22.23 App-owned projection maintenance | 当前提交 | `src/contracts/application-contracts.ts` / `src/apps/app-contract-helpers.ts` / `src/apps/collections/finance/finance/contract.ts` / `src/core/AtomRuntime.ts` / `scripts/semantic-boundary-residuals.json` / `tests/application-contracts.test.ts` / `tests/contract-hot-swap.test.ts` / `tests/semantic-boundary.test.ts` / `reports/m22.23-app-owned-projection-maintenance-2026-05-27.zh.md` | finance dependency compaction task 由 finance app contract 声明，AtomRuntime 只调度通用 projection maintenance；runtime finance residual 移除 |
+| M22.24 Parser app-owned object registry runtime | 当前提交 | `src/core/AtomRuntime.ts` / `src/parser/semantic-object-registry.ts` / `tests/parser-semantic-object-registry.test.ts` / `reports/m22.24-parser-app-owned-object-registry-runtime-2026-05-27.zh.md` | AtomRuntime 默认 parser object registry 由 application contract semantic definitions 生成；parser compatibility fallback 和 parser 输出保持不变 |
+| M22.25 Semantic definition conflict diagnostics | 当前提交 | `src/contracts/application-contracts.ts` / `src/view/views/diagnostics.ts` / `tests/application-contracts.test.ts` / `reports/m22.25-semantic-definition-conflict-diagnostics-2026-05-27.zh.md` | Application Contract diagnostics 报告 semantic definition owner 冲突；default contracts 0 conflict，冲突第三方 fixture 覆盖 objectType/supertag/protocol token/protocol alias |
+| M22.26 Builder semantic conflict visibility | 当前提交 | `src/plugin/prism-builder-modal.ts` / `tests/prism-builder-ui.test.ts` / `reports/m22.26-builder-semantic-conflict-visibility-2026-05-27.zh.md` | Builder 协议标签候选、对象范围候选和当前条件 warning 显示 semantic conflict owner marker；只做解释，不改变 Prism executor |
+| M22.27 Contract Explorer semantic conflict graph | 当前提交 | `src/view/views/diagnostics.ts` / `styles.css` / `tests/contract-explorer-ui.test.ts` / `reports/m22.27-contract-explorer-semantic-conflict-graph-2026-05-27.zh.md` | Contract Explorer 图谱显示 semantic conflict chip、owner 冲突边和 diagnostics conflict list；只做 diagnostics UI |
+| M22.28 Graph Query read-only runtime | 当前提交 | `src/graph/graph-query.ts` / `src/script/script-context.ts` / `tests/graph-query-runtime.test.ts` / `tests/script-runner.test.ts` / `reports/m22.28-graph-query-read-only-runtime-2026-05-27.zh.md` | 独立 graph-query runtime 支持 atom-object/source-evidence edge、direction、budget、cycle 与 path trace；trusted script 通过 `query.graph()` 消费，Prism V1 scope 不变 |
+| M22.29 Parser provenance persistence decision | 当前提交 | `tests/parser-provenance-persistence-decision.test.ts` / `reports/m22.29-parser-provenance-persistence-decision-2026-05-27.zh.md` | Parser provenance 暂不持久化，继续作为 Prism/Profile/helper 的派生 trace；AtomRecord、parser/index schema 与 release artifact 不变 |
+| Current semantic full optimization audit | 当前提交 | `reports/current-semantic-system-full-optimization-audit-2026-05-27.zh.md` | 复核 M22.29 后当前语义系统问题、优化点、路线图和不建议误修项；docs/report-only，不改变 runtime 行为 |
+| M22.30 Graph Query app-owned relation provider | 当前提交 | `src/contracts/application-contracts.ts` / `src/graph/graph-query.ts` / `src/script/script-context.ts` / `src/plugin/code-block-processors.ts` / `tests/graph-query-runtime.test.ts` / `tests/script-runner.test.ts` / `tests/application-contracts.test.ts` / `reports/m22.30-graph-query-app-owned-relation-provider-2026-05-27.zh.md` | Contract relation declarations 进入 registry inventory，Graph Query 生成 `app-owned-relation` edge 并返回 owner trace，trusted script facade 消费 runtime relations；Prism V1 direct-link scope 不变 |
+| M22.31 Builder semantic summary and native input V2 | 当前提交 | `src/plugin/prism-builder-modal.ts` / `styles.css` / `tests/prism-builder-ui.test.ts` / `reports/m22.31-builder-semantic-summary-native-input-v2-2026-05-27.zh.md` | Builder 固定当前条件摘要，分层展示范围/面/字段/输出，并为 tag/link token 输入增加候选按钮；Prism executor 与持久 schema 不变 |
+| M22.32 Profile explanation productization | 当前提交 | `src/view/views/shared.ts` / `src/view/views/object-profile.ts` / `src/apps/project/views/project-profile.ts` / `src/apps/person/views/person-profile.ts` / `src/apps/task/views/task-profile.ts` / `src/apps/collections/finance/wallet/views/wallet-profile.ts` / `tests/profile-explanation-ui.test.ts` / `reports/m22.32-profile-explanation-productization-2026-05-27.zh.md` | Profile 页面默认显示用户级画像解释，消费已有 debugTrace 的对象解析、纳入范围、protocol owner 和样本原因；profile 纳入规则不变 |
 
 ## 4. R1-R5 交付物索引
 
@@ -103,9 +251,27 @@
 | `npm test` | 全量 Node test suite |
 | `npm run smoke:ui` | browser-level 高风险 UI 交互防回归 |
 | `npm run audit:bundle-budget` | runtime bundle、stylesheet、release zip 预算 |
-| `npm run audit:release-package` | release zip 必需文件、版本一致和开发材料排除 |
+| `npm run audit:release-package` | release zip 必需文件、版本一致、打包 main 版本、changelog 和开发材料排除 |
+| `npm run audit:install-simulation` | fresh/upgrade install simulation 与插件私有数据保留 |
+| `npm run audit:acceptance-install` | RC zip 到真实 acceptance vault 插件目录的安装验收 |
 | `npm run audit:perf-budget` | parse/index、projection、consumer、Prism、UICore render 性能预算 |
+| `npm run audit:semantic-boundary` | Prism Core/App 语义边界、parser protocol 文档、projection/contract version coverage 与 app-owned preset 边界 |
 | `npm run audit:ui-screenshots -- --strict` | UI screenshot/parity strict audit |
+| `node --test --import tsx tests/semantic-boundary.test.ts` | M22.7/M22.9/M22.10/M22.11 semantic boundary register、parser object definition ownership 与 parser protocol token ownership 静态验收 |
+| `node --test --import tsx tests/graph-query-rfc.test.ts` | M22.8 Graph Query RFC 术语、预算、cycle、Prism direct-link 边界静态验收 |
+| `node --test --import tsx tests/consumer-debug-trace.test.ts tests/parser-protocol-token-provenance.test.ts tests/application-contracts.test.ts` | M22.15/M22.17/M22.19 profile debugTrace 与 app-owned protocol provenance 静态验收 |
+| `node --test --import tsx tests/application-contracts.test.ts tests/prism-field-catalog.test.ts tests/prism-builder-ui.test.ts tests/semantic-boundary.test.ts` | M22.13/M22.20 app-owned projection field metadata、Builder 注入、Field Catalog 消费与 Prism/Core 边界验收 |
+| `node --test --import tsx tests/projection-engine.test.ts tests/application-contracts.test.ts` | M22.21/M22.22 projection registry fields metadata 与 app-owned projection field constants 对齐验收 |
+| `node --test --import tsx tests/application-contracts.test.ts tests/contract-hot-swap.test.ts tests/semantic-boundary.test.ts` | M22.23 app-owned projection maintenance、runtime generic scheduler 与 residual register 验收 |
+| `node --test --import tsx tests/parser-semantic-object-registry.test.ts tests/application-contracts.test.ts tests/semantic-boundary.test.ts` | M22.24 parser app-owned object registry runtime 默认路径与边界验收 |
+| `node --test --import tsx tests/application-contracts.test.ts` | M22.25 semantic definition conflict diagnostics 验收 |
+| `node --test --import tsx tests/prism-builder-ui.test.ts tests/application-contracts.test.ts` | M22.26 Builder semantic conflict visibility 验收 |
+| `node --test --import tsx tests/contract-explorer-ui.test.ts tests/application-contracts.test.ts` | M22.27 Contract Explorer semantic conflict graph 验收 |
+| `node --test --import tsx tests/graph-query-runtime.test.ts tests/script-runner.test.ts tests/graph-query-rfc.test.ts` | M22.28 Graph Query read-only runtime、trusted script facade 与 RFC 边界验收 |
+| `node --test --import tsx tests/parser-provenance-persistence-decision.test.ts tests/parser-protocol-token-provenance.test.ts tests/current-line-evidence-index.test.ts tests/semantic-boundary.test.ts` | M22.29 Parser provenance 持久化决策、neutral provenance helper、current evidence 与边界验收 |
+| `node --test --import tsx tests/graph-query-runtime.test.ts tests/script-runner.test.ts tests/application-contracts.test.ts` | M22.30 app-owned relation provider、trusted script relation injection 与 contract relation inventory 验收 |
+| `node --test --import tsx tests/prism-builder-ui.test.ts` | M22.31 Builder 固定语义摘要、tag/link 原生化候选输入和移动端布局静态验收 |
+| `node --test --import tsx tests/profile-explanation-ui.test.ts tests/consumer-debug-trace.test.ts` | M22.32 Profile explanation UI 与既有 debugTrace 纳入原因验收 |
 
 发布或证据刷新时额外运行：
 
@@ -144,23 +310,86 @@
 | M20.6 | 保持 `1.3.0-beta.9` | 保持 `1.0.2` | 保持 beta.9 zip | install-ready gate 全部通过，性能预算单独运行 5/5 pass |
 | M20.7 | 保持 `1.3.0-beta.9` | 保持 `1.0.2` | latest packaged runtime | release readiness/docs/evidence-only，M20 收口完成 |
 | Workflow scroll fix | bump 到 `1.3.0-beta.10` | 保持 `1.0.2` | 需要 | 修复模板插入工作流选择后跳顶，生成 `dist/atom-1.3.0-beta.10.zip` |
+| RC0 | bump 到 `1.3.0-rc.0` | 保持 `1.0.2` | 需要 | 收口版本纪律、release audit 版本门禁、安装模拟和 RC 证据；parser/index schema 语义不变 |
+| RC1 | bump 到 `1.3.0-rc.1` | 保持 `1.0.2` | 需要 | `package.json` 新增 acceptance install 门禁脚本且进入 release artifact；真实 acceptance vault 插件目录安装验收通过 |
+| RC2 | bump 到 `1.3.0-rc.2` | 保持 `1.0.2` | 需要 | Prism Builder sticky 条、类型感知过滤、token 化标签/链接输入和对象标签范围 UX；parser/index schema 语义不变 |
+| RC3 | bump 到 `1.3.0-rc.3` | 保持 `1.0.2` | 需要 | Prism 条件 builder、日期/数值区间、枚举多值、空值操作符和 round-trip；parser/index schema 语义不变 |
+| RC4 | bump 到 `1.3.0-rc.4` | 保持 `1.0.2` | 需要 | Prism Builder 语义执行链路、Preview step counts、linkRole/supertag 边界提示和语义词典；parser/index schema 语义不变 |
+| RC5 | bump 到 `1.3.0-rc.5` | 保持 `1.0.2` | 需要 | Prism executor sample trace 与 Builder“语义解释”面板；parser/index schema 与 Prism 持久 schema 不变 |
+| RC6 | bump 到 `1.3.0-rc.6` | 保持 `1.0.2` | 需要 | Prism、atom-query、atom-script 共享 semantic operators，Query 空值语法对齐；parser/index schema 与 Prism 持久 schema 不变 |
+| RC7 | bump 到 `1.3.0-rc.7` | 保持 `1.0.2` | 需要 | 对象身份冲突 diagnostics、Builder 链接建议元数据和 Prism trace match basis；parser/index schema 与 Prism 持久 schema 不变 |
+| RC8 | bump 到 `1.3.0-rc.8` | 保持 `1.0.2` | 需要 | Field Catalog 字段来源与样本适用性 metadata、Builder 字段条件 metadata；projection payload、parser/index schema 与 Prism 持久 schema 不变 |
+| RC9 | bump 到 `1.3.0-rc.9` | 保持 `1.0.2` | 需要 | Parser provenance trace、Builder“解析”阶段、atom-script occurredAt day-equality pushdown parity；parser/index schema、projection payload 与 Prism 持久 schema 不变 |
+| M22.7 | 保持 `1.3.0-rc.9` | 保持 `1.0.2` | 不刷新 | semantic boundary audit tooling/test/report；runtime 行为、parser 输出、index schema、projection payload、PrismSpec 持久 schema 不变 |
+| M22.8 | 保持 `1.3.0-rc.9` | 保持 `1.0.2` | 不刷新 | Graph Query V1 RFC 与静态测试；runtime API、parser 输出、index schema、projection payload、PrismSpec 持久 schema 不变 |
+| M22.9 | 保持 `1.3.0-rc.9` | 保持 `1.0.2` | 不刷新 | Semantic residual register 与 audit 集成；runtime API、parser 输出、index schema、projection payload、PrismSpec 持久 schema 不变 |
+| M22.10 | 保持 `1.3.0-rc.9` | 保持 `1.0.2` | 不刷新 | Parser object definition ownership guardrail；runtime API、parser 输出、index schema、projection payload、PrismSpec 持久 schema 不变 |
+| M22.11 | 保持 `1.3.0-rc.9` | 保持 `1.0.2` | 不刷新 | Parser protocol token ownership guardrail；runtime API、parser 输出、index schema、projection payload、PrismSpec 持久 schema 不变 |
+| M22.12 | 保持 `1.3.0-rc.9` | 保持 `1.0.2` | 不刷新 | Semantic system comprehensive optimization report；docs/report-only，runtime API、parser 输出、index schema、projection payload、PrismSpec 持久 schema 不变 |
+| M22.13 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Field Catalog V2 metadata registry；字段解释/UI metadata 变化，不改变 parser 输出、index schema、projection payload 或 PrismSpec 持久 schema；签发前需 runtime version/package 决策 |
+| M22.14 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | App-owned semantic definitions registry；application contract metadata 变化，不改变 parser 输出、index schema、projection payload 或 PrismSpec 持久 schema；签发前需 runtime version/package 决策 |
+| M22.15 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Consumer/Profile debug trace；profile dataset 诊断 metadata 变化，不改变 parser 输出、index schema、projection payload 或 PrismSpec 持久 schema；签发前需 runtime version/package 决策 |
+| M22.16 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Parser semantic object registry prototype；新增可选 helper 和等价测试，当时不替换默认 parser registry；M22.24 已接 AtomRuntime 默认路径；不改变 parser 输出、index schema、projection payload 或 PrismSpec 持久 schema |
+| Current semantic problem map and roadmap | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | 语义系统问题地图与优化路线报告；docs/report-only，不改变 runtime API、parser 输出、index schema、projection payload 或 PrismSpec 持久 schema |
+| M22.17 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Protocol token neutral provenance；新增可选 helper 和测试，不替换默认 parser 路径，不改变 parser 输出、index schema、projection payload 或 PrismSpec 持久 schema |
+| M22.18 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Builder semantic metadata consumption；候选 metadata/UI label 变化，不改变 parser 输出、index schema、projection payload、PrismSpec 持久 schema 或 Prism executor 语义；签发前需 runtime version/package 决策 |
+| M22.19 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Profile debugTrace protocol owner；诊断 metadata 与 neutral helper value 边界变化，不改变 parser 输出、index schema、projection payload、PrismSpec 持久 schema、Prism executor 语义或 profile 纳入规则；签发前需 runtime version/package 决策 |
+| M22.20 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Projection ownership field metadata；contract resource metadata 与 Builder/Field Catalog 字段解释变化，不改变 projection payload、parser 输出、index schema、PrismSpec 持久 schema 或 Prism executor 语义；签发前需 runtime version/package 决策 |
+| M22.21 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Projection registry field metadata；runtime projection definition metadata 变化，不改变 projection payload、parser 输出、index schema、PrismSpec 持久 schema 或 Prism executor 语义；签发前需 runtime version/package 决策 |
+| Current semantic optimization review | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | 语义系统优化点与问题总报告；docs/report-only，不改变 runtime API、parser 输出、index schema、projection payload 或 PrismSpec 持久 schema |
+| M22.22 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Global projection field metadata；finance/living-cost contract resource metadata 与 runtime projection definition metadata 变化，不改变 projection payload、parser 输出、index schema、PrismSpec 持久 schema 或 Prism executor 语义；签发前需 runtime version/package 决策 |
+| M22.23 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | App-owned projection maintenance；application contract metadata 与 runtime maintenance 调度实现变化，不改变 projection payload、parser 输出、index schema、PrismSpec 持久 schema 或 Prism executor 语义；签发前需 runtime version/package 决策 |
+| M22.24 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Parser app-owned object registry runtime；AtomRuntime 默认 object registry 来源变化为 application contract semantic definitions，不改变 parser 输出、index schema、projection payload、PrismSpec 持久 schema 或 Prism executor 语义；签发前需 runtime version/package 决策 |
+| M22.25 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Semantic definition conflict diagnostics；contract diagnostics metadata 变化，不改变 parser 输出、object registry winner、index schema、projection payload 或 PrismSpec 持久 schema；签发前需 runtime version/package 决策 |
+| M22.26 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Builder semantic conflict visibility；Builder candidate label/warning metadata 变化，不改变 Prism executor 或持久 schema；签发前需 runtime version/package 决策 |
+| M22.27 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Contract Explorer semantic conflict graph；diagnostics UI 变化，不改变 runtime fact model 或持久 schema；签发前需 runtime version/package 决策 |
+| M22.28 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Graph Query read-only runtime；新增 `graph-query@1` 只读 runtime 与 trusted script facade，不改变 parser 输出、index schema、projection payload、PrismSpec 持久 schema 或 Prism V1 direct-link scope；签发前需 runtime version/package 决策 |
+| M22.29 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Parser provenance persistence decision；provenance 继续作为派生 trace，不进入 AtomRecord/IndexedDB 持久事实层，不改变 parser 输出、index schema、projection payload 或 PrismSpec 持久 schema |
+| Current semantic full optimization audit | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | docs/report-only；复核当前语义系统优化点、问题、路线和版本纪律，不改变 runtime 行为、parser 输出、index schema、projection payload 或 PrismSpec 持久 schema |
+| M22.30 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Graph Query app-owned relation provider；contract metadata、Graph Query runtime capability 和 trusted script facade 变化，不改变 parser 输出、index schema、projection payload、PrismSpec 持久 schema 或 Prism V1 direct-link scope；签发前需 runtime version/package 决策 |
+| M22.31 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Builder fixed semantic summary 与 tag/link native input V2；只改变 Builder UI，不改变 Prism executor、parser 输出、index schema、projection payload 或 PrismSpec 持久 schema；签发前需 runtime version/package 决策 |
+| M22.32 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Profile explanation productization；只改变 profile view UI，不改变 profile 纳入规则、parser 输出、index schema、projection payload、PrismSpec 持久 schema 或 Prism executor 语义；签发前需 runtime version/package 决策 |
+| M22.33 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Projection Payload Split RFC；docs/test-only，不改变 projection payload 或任何持久 schema |
+| M22.34 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Semantic conflict policy/package preflight；external package schema/loader preflight 和 diagnostics metadata 变化，不改变 parser 输出或持久 schema；签发前需 runtime version/package 决策 |
+| M22.35 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Projection payload metadata path；field metadata 和 Profile/Query adapter 变化，不改变当前 persisted payload 或 projection versions；签发前需 runtime version/package 决策 |
+| M22.36 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Semantic boundary warning polish；tooling/report 展示变化，不改变 runtime 行为或 strict fail 规则 |
+| M22.37 | 保持 `1.3.0-rc.9` 源码线 | 保持 `1.0.2` | 不刷新 | Release line reconciliation；决定当前源码线若产品化应进入 `1.3.0-rc.10`，本阶段不 bump、不打包、不覆盖 rc9 zip |
+| M22.38 | bump 到 `1.3.0-rc.10` | 保持 `1.0.2` | 需要 | RC10 signoff package；将 M22.13-M22.37 产品化源码变化纳入新 artifact，保留 rc9 zip，并执行完整 release/acceptance/UI/parity 门禁 |
+| M22.39 | rc10 签发后的源码续线；新 artifact 待决策 | 保持 `1.0.2` | 后续需新 RC | Projection payload V2 dual-write 与 startup rebuild；提升七个 `PROJECTION_VERSIONS`，不改变 parser/index/Prism schema，不覆盖 rc10 zip |
+| M22.40 | bump 到 `1.3.0-rc.11` | 保持 `1.0.2` | 需要 | RC11 projection payload signoff；将 M22.39 V2/rebuild 变化纳入新 artifact，保留 rc10 zip，并执行完整 release 门禁 |
+| M22.41 | 保持 `1.3.0-rc.11` | 保持 `1.0.2` | 不刷新 | Projection payload evidence hardening；审计脚本/测试/报告校验 companion 内容一致性并定义 legacy 退出门槛，不改变 runtime 或持久 schema |
+| M22.42 | 保持 `1.3.0-rc.11` 源码续线 | 保持 `1.0.2` | 不刷新 | Projection payload legacy compatibility proof；增加 owner-path inspection/adapter 和 proof tests，不改变 persisted writer 或稳定 public compatibility contract |
+| M22.43 | 保持 `1.3.0-rc.11` 源码续线 | 保持 `1.0.2` | 不刷新 | Projection payload public compatibility migration surface；新增显式 owned 读取入口，默认 public compatibility 不变，不删除 mirror |
+| M22.44 | 保持 `1.3.0-rc.11` 源码续线 | 保持 `1.0.2` | 不刷新 | Projection payload mirror-only inventory；机器可读盘点 compatibility leak 字段，不改变 persisted writer 或默认 compatibility surface |
+| M22.45 | 保持 `1.3.0-rc.11` 源码续线 | 保持 `1.0.2` | 不刷新 | Projection payload compatibility deprecation policy；固化 warning/fail 口径和 mirror removal readiness，不改变 persisted writer 或默认 compatibility surface |
+| M22.46 | 保持 `1.3.0-rc.11` 源码续线 | 保持 `1.0.2` | 不刷新 | Projection payload runtime compatibility adapter coverage；验证 no-legacy adapter 覆盖缺口，不改变 persisted writer 或默认 compatibility surface |
+| M17.7 | bump 到 `1.3.0-rc.12` | 保持 `1.0.2` | 需要 | Prism Builder 90 分交互打磨；只改变 Builder UI/UX、field catalog 排序和 smoke fixture，parser/index/projection/Prism schema 不变 |
 
 Parser bump 规则：
 
 - 只有 parser 输出、atom id、index schema 或可重建事实语义改变时，才评估 `PARSER_VERSION` bump。
-- 当前 workflow scroll fix 没有改变 Markdown 解析输出、atom identity、index schema 或 PrismSpec executor 语义。
+- M22.38 签发出的 RC10 没有改变 Markdown 解析输出、atom identity、index schema、projection persisted payload 或 PrismSpec 持久 schema。
+- M22.39 源码续线改变可重建的 projection persisted payload，因此已提升 `PROJECTION_VERSIONS` 并补 startup rebuild；仍不需要提升 `PARSER_VERSION` 或 `INDEX_SCHEMA_VERSION`。
+- M22.40 仅签发该已版本化的 projection payload 变化；runtime bump 到 rc11，不额外改变 parser/index/Prism schema。
+- M22.41 仅收紧 companion 证据门禁并记录 legacy 退出条件；不修改已签发 runtime、projection payload 或 parser/index/Prism schema。
+- M22.42 仅证明 declared fields 可脱离 mirror 读取并记录 public compatibility blocker；不删除 mirror、不改变 persisted payload 或 parser/index/Prism schema。
+- M22.43 仅新增显式 owned 读取 surface 并重新分类 No-Go 门禁；默认 compatibility surface、persisted writer、projection versions、parser/index/Prism schema 均不变。
+- M22.44 仅新增 mirror-only inventory helper/test/report/json；不改变 default compatibility surface、persisted writer、projection versions、parser/index/Prism schema。
+- M22.45 仅新增 compatibility policy helper/test/report；不改变 default compatibility surface、persisted writer、projection versions、parser/index/Prism schema。
+- M22.46 仅新增 no-legacy runtime adapter helper、coverage helper/test/report/json；不改变 default compatibility surface、persisted writer、projection versions、parser/index/Prism schema。
+- M17.7 仅改变 Prism Builder UI/UX、字段展示排序、smoke fixture 和版本线；不改变 parser 输出、atom identity、index schema、projection persisted payload 或 PrismSpec 持久 schema。
 
 ## 7. 历史材料边界
 
 以下材料是历史证据，不应被误认为当前 release candidate：
 
-- `dist/atom-1.1.0-*`、`dist/atom-1.2.0-*`、`dist/atom-1.3.0-beta.1` 到 `dist/atom-1.3.0-beta.8`
+- `dist/atom-1.1.0-*`、`dist/atom-1.2.0-*`、`dist/atom-1.3.0-beta.1` 到 `dist/atom-1.3.0-rc.8`
 - `../reports/*alpha*`
 - `../reports/*v1.0.0-rc.1*`
 - `../reports/legacy-js-*`
 - `docs/goals/v1.0-master.md` 中的旧阶段记录
 
-这些文件可用于追溯，但当前线判断应优先看本索引、M20 报告和 `1.3.0-beta.10` 证据。
+这些文件可用于追溯，但当前线判断应优先看本索引、M17.7 Prism Builder goal、M22 语义优化 goal、M22.39 payload migration 报告、M22.40 signoff 报告、M22.41 evidence hardening 报告、M22.42 compatibility proof 报告、M22.43 public compatibility migration surface 报告、M22.44 mirror-only inventory 报告、M22.45 compatibility deprecation policy 报告、M22.46 runtime compatibility adapter coverage 报告，以及 `1.3.0-rc.12` artifact 证据。
 
 ## 8. 后续维护规则
 

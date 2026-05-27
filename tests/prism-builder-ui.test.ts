@@ -40,13 +40,14 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /atom-prism-builder-condition-token-box/);
     assert.match(builder, /atom-prism-builder-field-meta/);
     assert.match(builder, /prismFilterInputType/);
+    assert.match(builder, /conditionValueOrFallback/);
     assert.match(builder, /getConditions/);
     assert.match(builder, /setConditions/);
     assert.match(builder, /numericFieldSelectOptions/);
     assert.match(builder, /数值字段/);
   });
 
-  it("uses sticky condition summaries and tokenized native-like facet inputs", () => {
+  it("uses a fixed semantic summary and tokenized native-like facet inputs", () => {
     assert.match(builder, /renderSemanticSummary/);
     assert.match(builder, /atom-prism-builder-global-summary/);
     assert.match(builder, /atom-prism-builder-summary-groups/);
@@ -54,7 +55,7 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /conditionSummaryLabels/);
     assert.match(builder, /未选择标签\/链接/);
     assert.match(builder, /无字段条件/);
-    assert.match(builder, /atom-prism-builder-condition-bar/);
+    assert.match(builder, /atom-prism-builder-context-panel/);
     assert.match(builder, /atom-prism-builder-execution-flow/);
     assert.match(builder, /执行链路/);
     assert.match(builder, /renderPreviewSemantics/);
@@ -76,10 +77,11 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /linked-to-supertag/);
     assert.match(builder, /记录链接了某类对象/);
     assert.match(builder, /链接角色（高级）/);
-    assert.match(builder, /一般不用改/);
+    assert.match(builder, /高级项/);
     assert.match(builder, /和下方“包含链接”不是同一个条件/);
     assert.match(builder, /像 Obsidian 一样粘贴多个/);
     assert.match(builder, /builderFieldOptionLabel/);
+    assert.match(builder, /\$\{name\} · \$\{fieldKindLabel\(option\.kind\)\}/);
     assert.match(builder, /fieldKindLabel/);
     assert.match(builder, /refreshObjectScopeSuggestions/);
     assert.match(builder, /applicationContracts\.semanticDefinitions/);
@@ -90,6 +92,10 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /tagSuggestionOptionLabel/);
     assert.match(builder, /renderFacetTokenSuggestions/);
     assert.match(builder, /atom-prism-builder-token-suggestions/);
+    assert.match(builder, /ArrowDown/);
+    assert.match(builder, /ArrowUp/);
+    assert.match(builder, /commitActiveSuggestion/);
+    assert.match(builder, /data-prism-token/);
     assert.match(builder, /facetSuggestionTokenText/);
     assert.match(builder, /key\.startsWith\("exclude"\)/);
     assert.match(builder, /协议标签/);
@@ -105,7 +111,7 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /建议选择带完整路径的候选项/);
     assert.match(styles, /\.atom-prism-builder-global-summary[\s\S]*position: sticky/);
     assert.match(styles, /\.atom-prism-builder-summary-groups[\s\S]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
-    assert.match(styles, /\.atom-prism-builder-condition-bar[\s\S]*position: sticky/);
+    assert.match(styles, /\.atom-prism-builder-context-panel/);
     assert.match(styles, /\.atom-prism-builder-execution-flow/);
     assert.match(styles, /\.atom-prism-builder-step-counts/);
     assert.match(styles, /\.atom-prism-builder-trace/);
@@ -113,6 +119,7 @@ describe("Prism builder UI contract", () => {
     assert.match(styles, /\.atom-prism-builder-token-box[\s\S]*flex-wrap: wrap/);
     assert.match(styles, /\.atom-prism-builder-token-suggestions[\s\S]*grid-column: 2 \/ -1/);
     assert.match(styles, /\.atom-prism-builder-token-suggestion:hover/);
+    assert.match(styles, /\.atom-prism-builder-token-suggestion\.is-active/);
     assert.match(styles, /\.atom-prism-builder-field-meta[\s\S]*grid-column: 1 \/ -1/);
     assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-prism-builder-summary-groups[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
     assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-prism-builder-token-row/);

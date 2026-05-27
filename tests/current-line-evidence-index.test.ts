@@ -10,10 +10,16 @@ describe("current line evidence index", () => {
   const index = readFileSync(indexPath, "utf8");
   const report = readFileSync(reportPath, "utf8");
   const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as { version?: string };
+  const manifest = JSON.parse(readFileSync("manifest.json", "utf8")) as { version?: string };
+  const versionSource = readFileSync("src/core/version.ts", "utf8");
+  const changelog = readFileSync("CHANGELOG.md", "utf8");
   const escapedVersion = packageJson.version?.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") ?? "";
 
   it("documents the active runtime, parser, and index line", () => {
-    assert.match(packageJson.version ?? "", /^1\.3\.0-beta\.\d+$/);
+    assert.match(packageJson.version ?? "", /^1\.3\.0-(?:beta\.\d+|rc\.\d+)$/);
+    assert.equal(manifest.version, packageJson.version);
+    assert.match(versionSource, new RegExp(`PLUGIN_VERSION = "${escapedVersion}"`));
+    assert.match(changelog, new RegExp(`## ${escapedVersion}`));
     assert.equal(PARSER_VERSION, "1.0.2");
     assert.equal(INDEX_SCHEMA_VERSION, 4);
 
@@ -21,7 +27,7 @@ describe("current line evidence index", () => {
     assert.match(index, new RegExp(`Runtime version\\s*\\|\\s*\`${escapedVersion}\``));
     assert.match(index, /PARSER_VERSION = 1\.0\.2/);
     assert.match(index, /INDEX_SCHEMA_VERSION = 4/);
-    assert.match(index, /dist\/atom-1\.3\.0-beta\.\d+\.zip/);
+    assert.match(index, new RegExp(`dist/atom-${escapedVersion}\\.zip`));
     assert.match(index, /v1\.0\.0 final/);
     assert.match(index, /不是 `v1\.0\.0 final`/);
   });
@@ -67,7 +73,13 @@ describe("current line evidence index", () => {
       "npm test",
       "npm run smoke:ui",
       "npm run audit:bundle-budget",
+      "npm run audit:release-package",
+      "npm run audit:install-simulation",
+      "npm run audit:semantic-boundary",
       "npm run audit:ui-screenshots -- --strict",
+      "node --test --import tsx tests/graph-query-rfc.test.ts",
+      "node --test --import tsx tests/consumer-debug-trace.test.ts tests/parser-protocol-token-provenance.test.ts tests/application-contracts.test.ts",
+      "node --test --import tsx tests/application-contracts.test.ts tests/prism-field-catalog.test.ts tests/prism-builder-ui.test.ts tests/semantic-boundary.test.ts",
       "npm run export:app",
       "npm run parity:check"
     ]) {

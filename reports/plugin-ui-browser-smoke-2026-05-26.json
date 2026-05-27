@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-05-26T13:30:32.520Z",
-  "pluginVersion": "1.3.0-beta.10",
+  "generatedAt": "2026-05-26T16:51:33.363Z",
+  "pluginVersion": "1.3.0-rc.2",
   "fixture": "scripts/fixtures/prism-ui-evidence.html",
   "browser": {
     "launcher": "channel",
@@ -41,8 +41,13 @@
             "bodyScrollWidth": 1280,
             "rootScrollWidth": 1078,
             "rootClientWidth": 1078
-          }
-        }
+          },
+          "conditionTop": 87,
+          "configTopPx": 87
+        },
+        "stickyPosition": "sticky",
+        "tokenWrap": "wrap",
+        "dateInputType": "date"
       }
     },
     {

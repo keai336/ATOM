@@ -1,5 +1,150 @@
 # Changelog
 
+## 1.3.0-rc.12
+
+### Prism Builder 90 Point UI Polish
+
+- Consolidated Prism Builder condition context around the fixed semantic summary while keeping the config pane focused on execution flow and semantic warnings.
+- Further reduced field selector noise by prioritizing user-facing fields and keeping select labels to field label, field id, and type; detailed ownership remains in the field metadata line.
+- Added keyboard selection for tag/link token suggestions with ArrowUp/ArrowDown and Enter, while preserving Obsidian-like `#标签`, `!#排除`, `[[页面]]`, and `![[页面]]` entry.
+- Shortened linked-scope explanations and kept `linked-to-supertag target=钱包` as a direct linked-object scope, not a project-exclusion or wallet business rule.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, existing `PROJECTION_VERSIONS` unchanged, and `PRISM_SCHEMA_V1` at `prism@1`; this RC changes Builder UI/UX and smoke evidence only.
+
+## 1.3.0-rc.11
+
+### Projection Payload Migration
+
+- Productized M22.39 by persisting all seven built-in projection namespaces with the `projection-payload@2` envelope and a migration-period `legacy` compatibility mirror.
+- Added projection registry fingerprint reconciliation on startup so existing flattened cached rows are rebuilt when projection versions or persisted payload contracts change.
+- Preserved flattened readonly API, query, script, and consumer read surfaces while storing namespace-owned fields under `app.wallet`, `app.project`, `app.finance`, and `app.livingCost`.
+- Bumped `walletSummary` to `@10`, `personSummary` to `@8`, `projectSummary` to `@12`, `taskSummary` to `@7`, `financeDailySummary` to `@7`, `financeCategorySummary` to `@3`, and `livingCostSummary` to `@7`; kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, and `PRISM_SCHEMA_V1` at `prism@1`.
+
+## 1.3.0-rc.10
+
+### Semantic System Productization
+
+- Productized the post-rc.9 semantic ownership line: Field Catalog V2 ownership metadata, app-owned semantic definitions, parser object registry consumption, protocol provenance, projection maintenance ownership, and semantic conflict diagnostics/preflight.
+- Added Graph Query read-only runtime with app-owned relation provider support through the trusted script facade, while keeping Prism V1 scope on direct links only.
+- Added the fixed Prism Builder semantic summary/native tag-link input improvements and default Profile explanation surfaces for wallet/project/object views.
+- Added projection payload path metadata and compatible V1/V2 payload readers without writing the proposed `projection-payload@2` envelope yet.
+- Added grouped semantic-boundary compatibility-debt reporting and release-line reconciliation so warning-bearing passing gates are not reported as failures.
+- Emit the bundled runtime with UTF-8 source text rather than escaped non-ASCII UI strings, preserving visible copy while keeping the productized semantic/UI surface within the runtime bundle hard limit.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, existing `PROJECTION_VERSIONS` unchanged, and `PRISM_SCHEMA_V1` at `prism@1`; this RC packages runtime/UI/metadata and developer-gate changes without changing persisted parser, index, projection, or Prism schemas.
+
+## 1.3.0-rc.9
+
+### Parser Provenance Trace
+
+- Added non-persistent parser provenance reasons to Prism sample trace so Builder explanations can show atomType, date, amount, and linkRole source hints.
+- Updated Builder semantic trace rendering with a dedicated “解析” stage for parser-derived facts without changing persisted Prism block schema.
+- Fixed atom-script `query.atoms({ where: { occurredAt: day } })` pushdown so date equality uses the same calendar-day semantics as Prism and atom-query instead of exact millisecond matching.
+- Added parity coverage for the script query facade path, not only in-memory `applyScriptFilter`.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, and `PRISM_SCHEMA_V1` at `prism@1`; this changes trace metadata and query pushdown behavior, not Markdown parser output, atom ids, index schema, projection payloads, or persisted Prism schema.
+
+## 1.3.0-rc.8
+
+### Field Catalog Applicability
+
+- Added Field Catalog metadata for field source and sample applicability so Builder fields distinguish base atom fields from atom value fields.
+- Updated Prism Builder field dropdown labels and condition rows to show field source and applicability instead of exposing only raw field names, types, and counts.
+- Added regression coverage for partial atom-value fields so fields such as category are marked as applying to the sampled atom type rather than implying global availability.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, and `PRISM_SCHEMA_V1` at `prism@1`; this changes Builder metadata and labels, not Markdown parser output, atom ids, index schema, projection payloads, or persisted Prism schema.
+
+## 1.3.0-rc.7
+
+### Object Identity Diagnostics
+
+- Added shared object identity helpers for path, name, alias, and basename matching with explicit match basis metadata.
+- Enriched Prism link facets and record trace output with object identity match basis, object path, object type/supertag, and ambiguous candidate counts.
+- Added Prism runtime diagnostics for duplicate object basenames, duplicate aliases, same-supertag duplicate names, and explicit link targets that resolve to multiple objects.
+- Improved Prism Builder link suggestions so object-backed links expose stable paths, object type/supertag, match basis, hit count, and ambiguity warnings instead of indistinguishable labels.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, and `PRISM_SCHEMA_V1` at `prism@1`; this changes runtime diagnostics and Builder suggestion metadata, not Markdown parser output, atom ids, index schema, or persisted Prism schema.
+
+## 1.3.0-rc.6
+
+### Shared Semantic Operators
+
+- Added a shared semantic operator module for scalar, numeric, date-day, empty, path, range, and sort comparisons.
+- Migrated Prism, atom-query, and atom-script filtering/sorting paths to the shared comparison semantics.
+- Extended atom-query where clauses with `isEmpty` and `isNotEmpty` so empty checks align with Prism and script filters.
+- Added cross-surface parity tests proving Prism, Query, and Script agree on date-day equality, path prefix matching, empty checks, and numeric comparisons.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, and `PRISM_SCHEMA_V1` at `prism@1`; this changes shared execution semantics and Query operator support, not Markdown parser output, atom ids, index schema, or persisted Prism schema.
+
+## 1.3.0-rc.5
+
+### Prism Semantic Trace
+
+- Added record-level Prism trace output for sampled records, explaining scope, facet, value filter, and condition outcomes without changing the persisted Prism block schema.
+- Added a Prism Builder “语义解释” preview panel showing why sampled records are included or excluded, including linked object supertag matches and failed facet/condition reasons.
+- Extended Builder smoke fixtures and UI contract tests to cover the semantic trace panel.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, and `PRISM_SCHEMA_V1` at `prism@1`; this changes Prism runtime result metadata and Builder UI explainability, not Markdown parser output, atom ids, index schema, or persisted Prism schema.
+
+## 1.3.0-rc.4
+
+### Prism Semantic Explainability
+
+- Added a semantic-system glossary documenting atom/object/tag/supertag/objectType/linkRole/scope/facet/condition boundaries and the wallet/project overlap model.
+- Added a Prism Builder execution chain so source, scope, facet, field condition, transform, measure, and visual order is visible without reading the Markdown block.
+- Added Builder preview step counts for source, scoped records, facet buckets, filtered records, and final output.
+- Clarified linked object-class scope and link role wording so `linked-to-supertag target=钱包` is not confused with `linkRole=wallet` or with project-exclusion business logic.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, and `PRISM_SCHEMA_V1` at `prism@1`; this changes UI/docs explainability, not Markdown parser output, atom ids, index schema, or persisted Prism schema.
+
+## 1.3.0-rc.3
+
+### Prism Condition Builder and Advanced Filters
+
+- Added a first-class Prism condition builder core that compiles and parses date ranges, numeric ranges, enum multi-value conditions, empty checks, and path folder filters without adding UI-only Markdown parameters.
+- Extended Prism V1 operators with `isEmpty` and `isNotEmpty` across the spec, validator, serializer, executor, Builder UI, and tests.
+- Upgraded the Prism Builder field-condition UI from simple `filter.N` rows to typed condition rows with date range controls, numeric range controls, enum token input, advanced JSON fallback rows, and condition round-trip recognition.
+- Refreshed browser smoke fixture coverage for sticky condition bars, date ranges, token wrapping, and enum multi-value controls.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, and `PRISM_SCHEMA_V1` at `prism@1`; this changes Prism condition semantics/UI, not Markdown parser output, atom ids, or index schema.
+
+## 1.3.0-rc.2
+
+### Prism Builder Native Filter UX
+
+- Added a sticky Prism Builder condition bar so active scope, tags, links, and field filters remain visible while the config pane scrolls.
+- Added type-aware Prism field catalogs and filter controls so date fields render date inputs and date operators instead of generic text `contains` filters.
+- Added tokenized tag/link input helpers for Obsidian-like `#标签`, `!#排除`, `[[页面]]`, and `[[页面|别名]]` entry, plus object-supertag scope suggestions for `linked-to-supertag`.
+- Fixed `occurredAt` equality in Prism execution to compare calendar days rather than exact millisecond timestamps.
+- Kept `PARSER_VERSION` at `1.0.2` and `INDEX_SCHEMA_VERSION` at `4`; this changes Prism execution/UI behavior, not Markdown parser output, atom ids, or index schema.
+
+## 1.3.0-rc.1
+
+### Acceptance Vault Install Gate
+
+- Promoted the release candidate line from `1.3.0-rc.0` to `1.3.0-rc.1` because the RC tooling surface changed after RC0 and `package.json` is part of the release artifact.
+- Added a repeatable acceptance vault install audit that installs the RC zip into `Plugin-Acceptance-Vault/.obsidian/plugins/atom`, validates version/hash/file coverage, and detects zip-external install files outside private `.atom` data.
+- Kept the RC0 large-set store and Prism performance fixes, including Set-backed ID filtering and bucket de-duplication.
+- Kept `PARSER_VERSION` at `1.0.2` and `INDEX_SCHEMA_VERSION` at `4`; this RC does not change Markdown parser output, atom ids, contract semantics, or index schema.
+
+## 1.3.0-rc.0
+
+### Release Candidate Version Discipline
+
+- Promoted the active 1.3 line to `1.3.0-rc.0` after the beta.10 workflow scroll fix and current beta readiness evidence.
+- Aligned `package.json`, `package-lock.json`, `manifest.json`, and `src/core/version.ts` on the same runtime version.
+- Hardened the release package audit plan so future RC packages must prove workspace version consistency, bundled runtime version presence, and a current changelog entry.
+- Kept `PARSER_VERSION` at `1.0.2` and `INDEX_SCHEMA_VERSION` at `4`; this release candidate does not change Markdown parser output, atom ids, contract semantics, or index schema.
+
+## 1.3.0-beta.10
+
+### Workflow Scroll Preservation
+
+- Fixed the shared insert/create workflow so switching selections preserves the selection pane, work pane, and content scroll positions instead of jumping back to the top.
+- Added browser smoke coverage for workflow scroll preservation alongside the existing Prism Builder scroll guardrails.
+- Generated the `dist/atom-1.3.0-beta.10.zip` beta artifact and refreshed bundle, release package, performance, UI smoke, export, and parity evidence for the current beta line.
+- Kept `PARSER_VERSION` at `1.0.2` and `INDEX_SCHEMA_VERSION` at `4`; this beta changes workflow UI behavior, not Markdown parsing or index semantics.
+
+## 1.3.0-beta.9
+
+### Install-Ready Beta Packaging
+
+- Promoted the M20 release artifact line to `1.3.0-beta.9` after release package decision, bundle budget, static package audit, install-ready gate, performance budget, export, and parity validation.
+- Generated the `dist/atom-1.3.0-beta.9.zip` beta artifact with manifest/package version alignment and required plugin files.
+- Added release package static audit evidence to prove the packaged zip excludes source, tests, docs, reports, scripts, node modules, and root build config files.
+- Kept `PARSER_VERSION` at `1.0.2` and `INDEX_SCHEMA_VERSION` at `4`; this beta packaged the current runtime line without parser or index schema changes.
+
 ## 1.3.0-beta.8
 
 ### Runtime Lifecycle Shutdown Guard

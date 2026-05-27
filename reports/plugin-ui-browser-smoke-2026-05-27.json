@@ -1,0 +1,354 @@
+{
+  "generatedAt": "2026-05-27T16:10:48.057Z",
+  "pluginVersion": "1.3.0-rc.12",
+  "fixture": "scripts/fixtures/prism-ui-evidence.html",
+  "browser": {
+    "launcher": "channel",
+    "channel": "msedge"
+  },
+  "summary": {
+    "total": 9,
+    "passed": 9,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "id": "builder.desktop.scroll",
+      "label": "Prism Builder keeps internal scroll after groupBy rerender",
+      "surface": "builder",
+      "viewport": {
+        "width": 1280,
+        "height": 640
+      },
+      "status": "pass",
+      "details": {
+        "before": {
+          "contentTop": 0,
+          "configTop": 180,
+          "previewTop": 0,
+          "summaryTop": 87
+        },
+        "after": {
+          "contentTop": 0,
+          "configTop": 180,
+          "previewTop": 0,
+          "summary": "按链接 · 求和 amount",
+          "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: sum\nvalueField: amount\nvisual: rank\nsortBy: value\nsortDir: desc\nabsoluteSort: value\nevidence: default\ntitle: 标签分布",
+          "title": "标签分布",
+          "submitDisabled": false,
+          "overflow": {
+            "innerWidth": 1280,
+            "documentScrollWidth": 1280,
+            "bodyScrollWidth": 1280,
+            "rootScrollWidth": 1078,
+            "rootClientWidth": 1078
+          },
+          "summaryTop": 87
+        },
+        "stickyPosition": "sticky",
+        "tokenWrap": "wrap",
+        "enumTokenWrap": "wrap",
+        "dateInputType": "date"
+      }
+    },
+    {
+      "id": "builder.desktop.controls",
+      "label": "Prism Builder preserves scroll across every primary control",
+      "surface": "builder",
+      "viewport": {
+        "width": 1280,
+        "height": 640
+      },
+      "status": "pass",
+      "details": {
+        "initialTop": 210,
+        "controls": [
+          {
+            "label": "聚合维度",
+            "selector": "[data-smoke-groupby]",
+            "expectedSource": "groupBy: link",
+            "configTop": 210,
+            "summary": "按链接 · 求和 amount",
+            "title": "标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: sum\nvalueField: amount\nvisual: rank\nsortBy: value\nsortDir: desc\nabsoluteSort: value\nevidence: default\ntitle: 标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "统计方式",
+            "selector": "[data-smoke-aggregate]",
+            "expectedSource": "aggregate: count",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: rank\nsortBy: value\nsortDir: desc\nabsoluteSort: value\nevidence: default\ntitle: 标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "视图",
+            "selector": "[data-smoke-visual]",
+            "expectedSource": "visual: chart",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: chart\nsortBy: value\nsortDir: desc\nabsoluteSort: value\nevidence: default\ntitle: 标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "排序依据",
+            "selector": "[data-smoke-sort-by]",
+            "expectedSource": "sortBy: date",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: chart\nsortBy: date\nsortDir: desc\nabsoluteSort: value\nevidence: default\ntitle: 标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "排序方向",
+            "selector": "[data-smoke-sort-dir]",
+            "expectedSource": "sortDir: asc",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: chart\nsortBy: date\nsortDir: asc\nabsoluteSort: value\nevidence: default\ntitle: 标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "绝对值排序",
+            "selector": "[data-smoke-absolute-sort]",
+            "expectedSource": "absoluteSort: absolute",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: chart\nsortBy: date\nsortDir: asc\nabsoluteSort: absolute\nevidence: default\ntitle: 标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "来源显示",
+            "selector": "[data-smoke-evidence]",
+            "expectedSource": "evidence: panel",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: chart\nsortBy: date\nsortDir: asc\nabsoluteSort: absolute\nevidence: panel\ntitle: 标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "标题",
+            "selector": "[data-smoke-title]",
+            "expectedSource": "title: 自定义标签分布",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "自定义标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: chart\nsortBy: date\nsortDir: asc\nabsoluteSort: absolute\nevidence: panel\ntitle: 自定义标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "数量上限",
+            "selector": "[data-smoke-limit]",
+            "expectedSource": "limit: 20",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "自定义标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: chart\nsortBy: date\nsortDir: asc\nabsoluteSort: absolute\nevidence: panel\ntitle: 自定义标签分布\nlimit: 20",
+            "submitDisabled": false
+          }
+        ],
+        "overflow": {
+          "innerWidth": 1280,
+          "documentScrollWidth": 1280,
+          "bodyScrollWidth": 1280,
+          "rootScrollWidth": 1078,
+          "rootClientWidth": 1078
+        }
+      }
+    },
+    {
+      "id": "builder.mobile.panes",
+      "label": "Prism Builder mobile pane switch stays bounded",
+      "surface": "builder",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "layoutClass": "atom-prism-builder-layout is-preview",
+        "configDisplay": "none",
+        "previewDisplay": "block",
+        "active": true,
+        "submitDisabled": false,
+        "overflow": {
+          "innerWidth": 430,
+          "documentScrollWidth": 430,
+          "bodyScrollWidth": 430,
+          "rootScrollWidth": 412,
+          "rootClientWidth": 412
+        }
+      }
+    },
+    {
+      "id": "workflow.desktop.layout",
+      "label": "Workflow shell desktop keeps selection and work panes visible",
+      "surface": "workflow",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "status": "pass",
+      "details": {
+        "selectionDisplay": "grid",
+        "workDisplay": "grid",
+        "ctaDisabled": false,
+        "overflow": {
+          "innerWidth": 1280,
+          "documentScrollWidth": 1280,
+          "bodyScrollWidth": 1280,
+          "rootScrollWidth": 1078,
+          "rootClientWidth": 1078
+        }
+      }
+    },
+    {
+      "id": "workflow.desktop.scroll",
+      "label": "Workflow shell preserves pane scroll across selection rerenders",
+      "surface": "workflow",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "status": "pass",
+      "details": {
+        "before": {
+          "selectionTop": 160,
+          "workTop": 220
+        },
+        "afterMode": {
+          "selectionTop": 160,
+          "workTop": 220,
+          "summary": "写入事实 · bill · advanced",
+          "activeMode": "advanced"
+        },
+        "afterAction": {
+          "selectionTop": 160,
+          "workTop": 220,
+          "summary": "写入事实 · subscription · advanced",
+          "selectedAction": "subscription",
+          "overflow": {
+            "innerWidth": 1280,
+            "documentScrollWidth": 1280,
+            "bodyScrollWidth": 1280,
+            "rootScrollWidth": 1078,
+            "rootClientWidth": 1078
+          }
+        }
+      }
+    },
+    {
+      "id": "workflow.mobile.panes",
+      "label": "Workflow shell mobile pane switch stays bounded",
+      "surface": "workflow",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "selection": {
+          "shellClass": "atom-template-insert-flow atom-workflow-shell has-work is-selection",
+          "selectionDisplay": "grid",
+          "workDisplay": "none",
+          "overflow": {
+            "innerWidth": 430,
+            "documentScrollWidth": 430,
+            "bodyScrollWidth": 430,
+            "rootScrollWidth": 412,
+            "rootClientWidth": 412
+          }
+        },
+        "work": {
+          "shellClass": "atom-template-insert-flow atom-workflow-shell has-work is-work",
+          "selectionDisplay": "none",
+          "workDisplay": "grid",
+          "ctaDisabled": false,
+          "overflow": {
+            "innerWidth": 430,
+            "documentScrollWidth": 430,
+            "bodyScrollWidth": 430,
+            "rootScrollWidth": 412,
+            "rootClientWidth": 412
+          }
+        }
+      }
+    },
+    {
+      "id": "appGraph.mobile.interaction",
+      "label": "App graph search and inspector update stay bounded",
+      "surface": "app-graph",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "visibleNodes": [
+          "preset:finance.prism-expense-tags"
+        ],
+        "selected": "preset:finance.prism-expense-tags",
+        "inspector": "Selected支出标签排行Prism 预设 · preset:finance.prism-expense-tags使用 Prism 预设生成可插入的棱镜视图。",
+        "overflow": {
+          "innerWidth": 430,
+          "documentScrollWidth": 430,
+          "bodyScrollWidth": 430,
+          "rootScrollWidth": 412,
+          "rootClientWidth": 412
+        }
+      }
+    },
+    {
+      "id": "settings.mobile.tabs",
+      "label": "Settings tabs and health strip update without overflow",
+      "surface": "settings",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "active": "contracts",
+        "healthClass": "atom-settings-health-strip is-dirty",
+        "healthText": "运行状态：dirty · 当前面板 contracts",
+        "contractsHidden": false,
+        "appsHidden": true,
+        "overflow": {
+          "innerWidth": 430,
+          "documentScrollWidth": 430,
+          "bodyScrollWidth": 430,
+          "rootScrollWidth": 412,
+          "rootClientWidth": 412
+        }
+      }
+    },
+    {
+      "id": "finance.mobile.tabs",
+      "label": "Finance dashboard tabs switch without overflow",
+      "surface": "finance",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "active": "transactions",
+        "body": "全部交易14 笔支出项目 122026-05-15#分类12-¥120.00收入项目 12026-05-20#工资¥1,000.00",
+        "overflow": {
+          "innerWidth": 430,
+          "documentScrollWidth": 430,
+          "bodyScrollWidth": 430,
+          "rootScrollWidth": 412,
+          "rootClientWidth": 412
+        }
+      }
+    }
+  ]
+}

@@ -118,6 +118,12 @@ async function builderDesktopScrollCheck(page) {
     const content = required(".atom-prism-builder-content");
     const config = required("[data-smoke-builder-config]");
     const preview = required("[data-smoke-builder-preview]");
+    const summaryBar = required("[data-smoke-global-summary]");
+    const tokenBox = required("[data-smoke-token-box]");
+    const trace = required("[data-smoke-trace]");
+    const dateRange = required("[data-smoke-date-filter] .atom-prism-builder-condition-range");
+    const dateInputs = [...document.querySelectorAll("[data-smoke-date-filter] input[type='date']")];
+    const enumTokenBox = required("[data-smoke-enum-token-box]");
     const select = required("[data-smoke-groupby]");
     const submit = required(".atom-prism-builder-submit");
 
@@ -131,9 +137,19 @@ async function builderDesktopScrollCheck(page) {
     const before = {
       contentTop: content.scrollTop,
       configTop: config.scrollTop,
-      previewTop: preview.scrollTop
+      previewTop: preview.scrollTop,
+      summaryTop: summaryBar.getBoundingClientRect().top
     };
     if (before.configTop < 40) throw new Error(`Builder config scroll setup failed: ${before.configTop}`);
+    const stickyPosition = getComputedStyle(summaryBar).position;
+    if (stickyPosition !== "sticky") throw new Error(`Builder semantic summary is not sticky: ${stickyPosition}`);
+    if (dateInputs.length !== 2 || dateInputs.some((input) => !(input instanceof HTMLInputElement) || input.type !== "date")) {
+      throw new Error(`Builder date range does not use two date inputs: ${dateInputs.length}`);
+    }
+    if (getComputedStyle(dateRange).gridTemplateColumns === "none") throw new Error("Builder date range is not laid out as a range control");
+    if (getComputedStyle(tokenBox).flexWrap !== "wrap") throw new Error("Builder token input does not wrap chips");
+    if (!(trace.textContent ?? "").includes("语义解释")) throw new Error("Builder semantic trace is not visible in preview metadata");
+    if (getComputedStyle(enumTokenBox).flexWrap !== "wrap") throw new Error("Builder enum multi-value token input does not wrap chips");
 
     select.value = "link";
     select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -148,7 +164,8 @@ async function builderDesktopScrollCheck(page) {
       source: required("[data-smoke-source]").textContent ?? "",
       title: required("[data-smoke-preview-title]").textContent ?? "",
       submitDisabled: Boolean(submit.disabled),
-      overflow: overflowMetrics(".atom-prism-builder-modal")
+      overflow: overflowMetrics(".atom-prism-builder-modal"),
+      summaryTop: summaryBar.getBoundingClientRect().top
     };
     if (Math.abs(after.configTop - before.configTop) > 2) {
       throw new Error(`Builder config scroll changed from ${before.configTop} to ${after.configTop}`);
@@ -156,8 +173,11 @@ async function builderDesktopScrollCheck(page) {
     if (!after.summary.includes("按链接")) throw new Error(`Builder summary did not update: ${after.summary}`);
     if (!after.source.includes("groupBy: link")) throw new Error(`Builder source did not update: ${after.source}`);
     if (after.submitDisabled) throw new Error("Builder submit button is disabled");
+    if (Math.abs(after.summaryTop - before.summaryTop) > 2) {
+      throw new Error(`Builder semantic summary moved while config scrolled: before=${before.summaryTop}, after=${after.summaryTop}`);
+    }
     assertNoOverflow(after.overflow);
-    return { before, after };
+    return { before, after, stickyPosition, tokenWrap: getComputedStyle(tokenBox).flexWrap, enumTokenWrap: getComputedStyle(enumTokenBox).flexWrap, dateInputType: dateInputs[0].type };
   });
   return details;
 }
@@ -569,7 +589,10 @@ function renderMarkdown(report) {
 }
 
 function evidenceSummary(details) {
-  if (details?.after?.source) return `scroll ${details.before.configTop}->${details.after.configTop}; ${inline(details.after.source)}`;
+  if (details?.after?.source) {
+    const ux = details.stickyPosition ? `; summary ${details.stickyPosition}; token ${details.tokenWrap}; date ${details.dateInputType}` : "";
+    return `scroll ${details.before.configTop}->${details.after.configTop}${ux}; ${inline(details.after.source)}`;
+  }
   if (details?.controls?.length) return `${details.controls.length} controls; scroll ${details.initialTop}->${details.controls.at(-1).configTop}`;
   if (details?.afterAction?.selectionTop !== undefined) return `workflow scroll ${details.before.selectionTop}/${details.before.workTop}->${details.afterAction.selectionTop}/${details.afterAction.workTop}`;
   if (details?.active) return `active ${details.active}`;

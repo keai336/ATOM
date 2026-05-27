@@ -2,7 +2,11 @@ import { PROJECTION_VERSIONS } from "../constants";
 import type {
   ContractDocsSpec,
   ContractFieldType,
+  ContractProjectionFieldKind,
+  ContractProjectionFieldSpec,
+  ContractProjectionMaintenanceSpec,
   ContractRegistryInput,
+  ContractProjectionDateStorage,
   ContractResourceScope,
   ContractTemplateActionMetadata,
   ContractTemplateContext,
@@ -101,7 +105,8 @@ export function appProjection(
   namespace: keyof typeof PROJECTION_VERSIONS,
   scope: ContractResourceScope,
   description: string,
-  input: ContractRegistryInput = {}
+  input: ContractRegistryInput = {},
+  fields: ContractProjectionFieldSpec[] = []
 ) {
   const projectionNamespaces = new Set((input.projectionDefinitions ?? []).map((projection) => projection.namespace));
   return {
@@ -109,9 +114,49 @@ export function appProjection(
     version: `${namespace}@${PROJECTION_VERSIONS[namespace]}`,
     scope,
     owner: "contract" as const,
+    fields,
     description: projectionNamespaces.size && !projectionNamespaces.has(namespace)
       ? `${description} (not registered in current runtime)`
       : description
+  };
+}
+
+export function appProjectionField(
+  field: string,
+  label: string,
+  kind: ContractProjectionFieldKind,
+  description: string,
+  applicableObjectTypes: string[] = [],
+  dateStorage?: ContractProjectionDateStorage,
+  payloadPath?: string,
+  legacyFlattened?: boolean
+): ContractProjectionFieldSpec {
+  return {
+    field,
+    label,
+    kind,
+    description,
+    applicabilityScope: applicableObjectTypes.length ? `${applicableObjectTypes.join(", ")} object summary` : undefined,
+    applicableObjectTypes,
+    dateStorage,
+    payloadPath,
+    legacyFlattened
+  };
+}
+
+export function appProjectionMaintenance(
+  id: string,
+  description: string,
+  metaKey: string,
+  version: number,
+  rebuildNamespaces: Array<keyof typeof PROJECTION_VERSIONS>
+): ContractProjectionMaintenanceSpec {
+  return {
+    id,
+    description,
+    metaKey,
+    version,
+    rebuildNamespaces
   };
 }
 

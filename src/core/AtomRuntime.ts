@@ -2,7 +2,7 @@ import type { App } from "obsidian";
 import { createDefaultAppPackageRegistry } from "../apps/app-registry";
 import { LifeOSConsumers } from "../consumer/consumers";
 import { INDEX_SCHEMA_VERSION, PARSER_VERSION } from "../constants";
-import { createDefaultApplicationContractRegistry, type LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
+import { createDefaultApplicationContractRegistry, type ContractOwnedProjectionMaintenance, type LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
 import { createDefaultContractRegistry } from "../contracts/builtin-contracts";
 import type { ContractDefinition, ContractRegistryChange } from "../contracts/contract-registry";
 import { RuntimeTraceBuffer } from "../debug/runtime-trace";
@@ -13,9 +13,10 @@ import { INDEX_SNAPSHOT_MANIFEST_PATH, IndexSnapshotService, snapshotAdapterFrom
 import { SourceIndexer, type IndexerQueueState, type IndexStatusListener } from "../index/source-indexer";
 import { MarkdownParserRuntime } from "../parser/markdown-parser";
 import { createDefaultAtomRegistry, createDefaultObjectRegistry, type AtomTypeDefinition, type ObjectTypeDefinition } from "../parser/registries";
+import { createObjectRegistryFromSemanticDefinitions } from "../parser/semantic-object-registry";
 import { createIndexStore } from "../index/store-factory";
 import { createDefaultProjectionRegistry } from "../projection/builtin-projections";
-import { ProjectionEngine, type ProjectionDefinition, type ProjectionRegistry } from "../projection/projection-engine";
+import { ProjectionEngine, projectionRegistryFingerprint, type ProjectionDefinition, type ProjectionOwnedFieldDefinition, type ProjectionRegistry } from "../projection/projection-engine";
 import { DirtySourceTracker, type DirtySourceSelectionOptions } from "./runtime/DirtySourceTracker";
 import { IndexSnapshotManager } from "./runtime/IndexSnapshotManager";
 import { RuntimeStatusNotifier } from "./runtime/RuntimeStatusNotifier";
@@ -52,12 +53,13 @@ export class AtomRuntime {
   private readonly contractRegistry = createDefaultContractRegistry();
   private readonly projectionRegistry: ProjectionRegistry = createDefaultProjectionRegistry();
   private readonly atomRegistry = createDefaultAtomRegistry();
-  private readonly objectRegistry = createDefaultObjectRegistry();
+  private readonly parserCompatObjectRegistry = createDefaultObjectRegistry();
   applicationContracts = createDefaultApplicationContractRegistry({
     atomTypes: this.atomRegistry.list(),
-    objectTypes: this.objectRegistry.list(),
+    objectTypes: this.parserCompatObjectRegistry.list(),
     projectionDefinitions: this.projectionRegistry.list()
   });
+  private readonly objectRegistry = createObjectRegistryFromSemanticDefinitions(this.applicationContracts.semanticDefinitions());
   appPackages = createDefaultAppPackageRegistry({
     atomTypes: this.atomRegistry.list(),
     objectTypes: this.objectRegistry.list(),
@@ -126,7 +128,7 @@ export class AtomRuntime {
       scheduleIndexSnapshotWrite: (reason) => this.scheduleIndexSnapshotWrite(reason),
       onDeleteError: (error) => console.error("atom delete index update failed", error)
     });
-    this.consumers = new LifeOSConsumers(this.cachedStore);
+    this.consumers = new LifeOSConsumers(this.cachedStore, (namespace) => this.projectionFields(namespace));
     this.projectionEngine = new ProjectionEngine(this.store, this.projectionRegistry);
     this.indexer = new SourceIndexer({
       source: this.source,
@@ -161,6 +163,7 @@ export class AtomRuntime {
       await this.store.setMeta("parserVersion", PARSER_VERSION);
       await this.store.setMeta("contractFingerprint", this.contractRegistry.fingerprint());
       await this.store.setMeta("storeBackend", this.storeBackend);
+      await this.reconcileProjectionVersionsOnStartup();
       await this.refreshIndexSnapshotState();
       await this.recoverDirtySourcesFromStoredStats();
     }
@@ -230,6 +233,10 @@ export class AtomRuntime {
     };
   }
 
+  projectionFields(namespace?: string): ProjectionOwnedFieldDefinition[] {
+    return this.projectionRegistry.fields(namespace);
+  }
+
   debugSnapshot(limit = 120): RuntimeDebugSnapshot {
     return {
       started: this.started,
@@ -262,6 +269,7 @@ export class AtomRuntime {
     this.telemetry["index.rebuildRunning"] = true;
     await this.indexer.fullRebuild();
     await this.projectionEngine.rebuildAll();
+    await this.store.setMeta("projectionFingerprint", projectionRegistryFingerprint(this.projectionRegistry));
     this.telemetry["index.rebuildScanMs"] = elapsedMs(startedAt);
     this.telemetry["index.rebuildMs"] = elapsedMs(startedAt);
     this.telemetry["index.rebuildRunning"] = false;
@@ -537,6 +545,34 @@ export class AtomRuntime {
     });
   }
 
+  private async reconcileProjectionVersionsOnStartup(): Promise<void> {
+    const expected = projectionRegistryFingerprint(this.projectionRegistry);
+    const current = await this.store.getMeta<string>("projectionFingerprint");
+    if (current === expected) return;
+
+    const startedAt = perfNow();
+    const namespaces = this.projectionRegistry.list().map((definition) => definition.namespace);
+    this.recordTrace({
+      scope: "projection",
+      event: "startupVersionRebuild.start",
+      details: { previous: current ?? "missing", expected, namespaces: namespaces.join(",") }
+    });
+    for (const namespace of namespaces) {
+      await this.projectionEngine.rebuildNamespace(namespace);
+    }
+    await this.store.setMeta("projectionFingerprint", expected);
+    this.invalidateQueryCache("projection-version-startup-rebuild");
+    this.telemetry["projection.startupVersionRebuildMs"] = elapsedMs(startedAt);
+    this.telemetry["projection.startupVersionRebuildCount"] = namespaces.length;
+    this.telemetry["projection.startupFingerprint"] = expected;
+    this.recordTrace({
+      scope: "projection",
+      event: "startupVersionRebuild.end",
+      durationMs: elapsedMs(startedAt),
+      details: { namespaces: namespaces.join(",") }
+    });
+  }
+
   private async refreshDirtyProjections(reason: string): Promise<void> {
     const startedAt = perfNow();
     this.recordTrace({ scope: "projection", event: "dirtyRefresh.start", details: { reason } });
@@ -565,7 +601,7 @@ export class AtomRuntime {
       this.projectionMaintenanceTimer = null;
       if (!this.started) return;
       if (this.projectionMaintenanceTask) return;
-      this.projectionMaintenanceTask = this.compactFinanceProjectionDependencies()
+      this.projectionMaintenanceTask = this.runProjectionMaintenance()
         .catch((error) => {
           this.telemetry["projection.maintenanceError"] = String(error instanceof Error ? error.message : error);
           this.recordTrace({ scope: "projection", event: "maintenance.error", details: { message: error instanceof Error ? error.message : String(error) } });
@@ -583,18 +619,41 @@ export class AtomRuntime {
     }
   }
 
-  private async compactFinanceProjectionDependencies(): Promise<void> {
-    const version = await this.store.getMeta<number>("financeProjectionDependencyVersion");
-    if (version === 1) return;
+  private async runProjectionMaintenance(): Promise<void> {
+    const tasks = this.applicationContracts.projectionMaintenance();
+    if (!tasks.length) return;
     const startedAt = perfNow();
-    this.recordTrace({ scope: "projection", event: "maintenance.start", details: { task: "finance-dependency-compaction" } });
-    await this.projectionEngine.rebuildNamespace("financeDailySummary");
-    await this.projectionEngine.rebuildNamespace("financeCategorySummary");
-    await this.store.setMeta("financeProjectionDependencyVersion", 1);
+    let completed = 0;
+    for (const task of tasks) {
+      if (await this.projectionMaintenanceCurrent(task)) continue;
+      const taskStartedAt = perfNow();
+      this.recordTrace({
+        scope: "projection",
+        event: "maintenance.start",
+        details: { task: task.id, ownerApp: task.ownerApp, namespaces: task.rebuildNamespaces.join(",") }
+      });
+      for (const namespace of task.rebuildNamespaces) {
+        await this.projectionEngine.rebuildNamespace(namespace);
+      }
+      await this.store.setMeta(task.metaKey, task.version);
+      completed += 1;
+      this.recordTrace({
+        scope: "projection",
+        event: "maintenance.end",
+        durationMs: elapsedMs(taskStartedAt),
+        details: { task: task.id, ownerApp: task.ownerApp, namespaces: task.rebuildNamespaces.join(",") }
+      });
+    }
+    if (!completed) return;
     this.invalidateQueryCache("projection-maintenance");
     this.telemetry["projection.maintenanceMs"] = elapsedMs(startedAt);
     this.telemetry["projection.maintenanceCompletedAt"] = Date.now();
-    this.recordTrace({ scope: "projection", event: "maintenance.end", durationMs: elapsedMs(startedAt), details: { task: "finance-dependency-compaction" } });
+    this.telemetry["projection.maintenanceTasks"] = completed;
+  }
+
+  private async projectionMaintenanceCurrent(task: ContractOwnedProjectionMaintenance): Promise<boolean> {
+    const current = await this.store.getMeta<number>(task.metaKey);
+    return current === task.version;
   }
 
   private markSourceDirty(file: SourceFileInfo, reason: string): void {

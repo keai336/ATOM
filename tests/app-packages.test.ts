@@ -69,6 +69,54 @@ describe("app package registry", () => {
     assert.deepEqual(registry.actions("wallet").map((action) => action.id), ["wallet.create", "wallet.bill", "wallet.view"]);
   });
 
+  it("surfaces semantic preflight issues in app package diagnostics", () => {
+    const registry = createDefaultAppPackageRegistry({
+      atomTypes: createDefaultAtomRegistry().list(),
+      objectTypes: createDefaultObjectRegistry().list(),
+      contracts: createDefaultApplicationContractRegistry().list()
+    });
+
+    registry.registerPackage({
+      id: "alt-wallet",
+      title: "Alt Wallet",
+      version: "1",
+      description: "Package with conflicting semantic ownership.",
+      atomRefs: ["bill"],
+      objectRefs: [],
+      contracts: [],
+      consumes: [],
+      resources: [],
+      views: [],
+      templates: [],
+      actions: [],
+      docs: [],
+      relationGraph: "alt wallet",
+      semanticDefinitions: {
+        objectDefinitions: [{
+          objectType: "wallet",
+          supertags: ["账户"],
+          source: "app-contract",
+          description: "Conflicts with the built-in wallet object definition."
+        }],
+        protocolTokens: [{
+          token: "#记账",
+          aliases: ["#记账", "记账"],
+          kind: "tag",
+          source: "app-contract",
+          appliesToAtomTypes: ["bill"],
+          description: "Reuses the built-in wallet journal tag."
+        }]
+      }
+    });
+
+    const diagnostics = registry.diagnostics("alt-wallet");
+    assert.ok(diagnostics.semanticPreflightIssueCount >= 2);
+    assert.ok(diagnostics.semanticPreflightIssues.some((issue) => issue.severity === "fail" && issue.code === "object-type"));
+    assert.ok(diagnostics.semanticPreflightIssues.some((issue) => issue.severity === "shadowed" && issue.code === "protocol-token"));
+    assert.match(diagnostics.warnings.join("\n"), /semantic preflight fail: Semantic conflict: objectType "wallet"/);
+    assert.match(diagnostics.warnings.join("\n"), /semantic preflight shadowed: Semantic conflict: protocol token "记账"/);
+  });
+
   it("surfaces package graph nodes and consumes edges for settings and diagnostics", () => {
     const registry = createDefaultAppPackageRegistry({
       atomTypes: createDefaultAtomRegistry().list(),

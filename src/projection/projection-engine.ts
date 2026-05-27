@@ -1,12 +1,20 @@
 import { PROJECTION_VERSIONS } from "../constants";
 import type { IndexStore } from "../index/index-store";
 import type { ObjectRecord, ProjectionRecord } from "../types";
+import type { ProjectionFieldDefinition } from "./projection-field-metadata";
 
 export interface ProjectionDefinition {
   namespace: string;
   version: string;
   objectType?: string;
+  fields?: ProjectionFieldDefinition[];
   compute(store: IndexStore, object?: ObjectRecord): Promise<ProjectionRecord[]>;
+}
+
+export interface ProjectionOwnedFieldDefinition extends ProjectionFieldDefinition {
+  projectionNamespace: string;
+  projectionVersion: string;
+  objectType?: string;
 }
 
 export class ProjectionRegistry {
@@ -30,6 +38,16 @@ export class ProjectionRegistry {
 
   list(): ProjectionDefinition[] {
     return Array.from(this.definitions.values());
+  }
+
+  fields(namespace?: string): ProjectionOwnedFieldDefinition[] {
+    const definitions = namespace ? [this.get(namespace)].filter(Boolean) as ProjectionDefinition[] : this.list();
+    return definitions.flatMap((definition) => (definition.fields ?? []).map((field) => ({
+      ...field,
+      projectionNamespace: definition.namespace,
+      projectionVersion: definition.version,
+      objectType: definition.objectType
+    })));
   }
 }
 
@@ -90,4 +108,11 @@ export function projectionId(namespace: string, key: string): string {
 
 export function projectionVersion(namespace: keyof typeof PROJECTION_VERSIONS): string {
   return `${namespace}@${PROJECTION_VERSIONS[namespace]}`;
+}
+
+export function projectionRegistryFingerprint(registry: ProjectionRegistry): string {
+  return registry.list()
+    .map((definition) => `${definition.namespace}:${definition.version}`)
+    .sort()
+    .join("|");
 }

@@ -5,6 +5,7 @@ import { MemoryIndexStore } from "../src/index/memory-index-store";
 import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markdown-parser";
 import { createDefaultProjectionRegistry } from "../src/projection/builtin-projections";
 import { ProjectionEngine } from "../src/projection/projection-engine";
+import { projectionRecordWithReadablePayload } from "../src/projection/projection-payload";
 import { CONTRACT_VERSIONS, PROJECTION_VERSIONS } from "../src/constants";
 import { LifeOSConsumers } from "../src/consumer/consumers";
 
@@ -100,7 +101,7 @@ async function indexProject(markdown: string, path = "04 项目/健康项目.md"
   await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
   await new ProjectionEngine(store, createDefaultProjectionRegistry()).rebuildAll();
   const projections = await store.queryProjections({ namespace: "projectSummary" });
-  const summary = projections.find((projection) => projection.payload.sourcePath === path);
+  const summary = projections.map(projectionRecordWithReadablePayload).find((projection) => projection.payload.sourcePath === path);
   assert.ok(summary);
   return { store, extensions, summary };
 }

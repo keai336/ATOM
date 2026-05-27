@@ -84,6 +84,9 @@
       },
       "uniqueItems": true
     },
+    "semanticDefinitions": {
+      "$ref": "#/$defs/semanticDefinitions"
+    },
     "scripts": {
       "type": "array",
       "items": { "$ref": "#/$defs/script" }
@@ -169,6 +172,69 @@
           },
           "uniqueItems": true
         }
+      }
+    },
+    "semanticDefinitions": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "objectDefinitions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/semanticObjectDefinition" }
+        },
+        "protocolTokens": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/semanticProtocolToken" }
+        }
+      }
+    },
+    "semanticObjectDefinition": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["objectType", "supertags", "description"],
+      "properties": {
+        "objectType": { "type": "string", "minLength": 1 },
+        "supertags": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "source": {
+          "type": "string",
+          "enum": ["app-contract", "runtime-contract", "parser-compat"]
+        },
+        "description": { "type": "string", "minLength": 1 },
+        "migrationTarget": { "type": "string" }
+      }
+    },
+    "semanticProtocolToken": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["token", "aliases", "kind", "description"],
+      "properties": {
+        "token": { "type": "string", "minLength": 1 },
+        "aliases": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["tag", "directive", "link-role", "protocol-line"]
+        },
+        "source": {
+          "type": "string",
+          "enum": ["app-contract", "runtime-contract", "parser-compat"]
+        },
+        "appliesToAtomTypes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        },
+        "description": { "type": "string", "minLength": 1 },
+        "migrationTarget": { "type": "string" }
       }
     }
   }

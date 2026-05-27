@@ -81,6 +81,95 @@ columns: name
     assert.equal(readQueryField(result.items[0], "namespace"), "walletSummary");
   });
 
+  it("reads projection-payload@2 envelopes through the compatibility adapter", async () => {
+    const store = new MemoryIndexStore();
+    await store.open();
+    await store.upsertProjection(projection({
+      projectionId: "walletSummary:wallets/main",
+      namespace: "walletSummary",
+      key: "wallets/main",
+      payload: {
+        schema: "projection-payload@2",
+        namespace: "walletSummary",
+        generatedAt: 123,
+        common: { objectId: "wallets/main", atomCount: 2 },
+        app: { wallet: { currentBalance: 42, availableCredit: 100 } },
+        facets: { fieldFacets: ["信用"] },
+        legacy: { balance: 42 }
+      }
+    }));
+
+    const result = await executeQuery(store, parseQueryBlock(`
+from: projections
+where: currentBalance = 42
+columns: objectId, currentBalance, balance, fieldFacets
+`));
+
+    assert.equal(result.items.length, 1);
+    assert.deepEqual(queryRows(result), [{
+      objectId: "wallets/main",
+      currentBalance: 42,
+      balance: 42,
+      fieldFacets: ["信用"]
+    }]);
+  });
+
+  it("supports an explicit owned projection payload mode without changing the default query mode", async () => {
+    const store = new MemoryIndexStore();
+    await store.open();
+    await store.upsertProjection(projection({
+      projectionId: "walletSummary:wallets/main",
+      namespace: "walletSummary",
+      key: "wallets/main",
+      payload: {
+        schema: "projection-payload@2",
+        namespace: "walletSummary",
+        generatedAt: 123,
+        common: { objectId: "wallets/main" },
+        app: { wallet: { currentBalance: 42 } },
+        legacy: { balance: 42, mirrorOnly: "compat leak" }
+      }
+    }));
+    const projectionFields = (namespace?: string) => namespace === "walletSummary"
+      ? [
+        { field: "objectId", payloadPath: "common.objectId" },
+        { field: "currentBalance", payloadPath: "app.wallet.currentBalance" }
+      ]
+      : [];
+
+    const defaultResult = await executeQuery(store, parseQueryBlock(`
+from: projections
+where: balance = 42
+columns: objectId, currentBalance, balance, mirrorOnly
+`));
+    const ownedResult = await executeQuery(store, parseQueryBlock(`
+from: projections
+where: currentBalance = 42
+columns: objectId, currentBalance, balance, mirrorOnly
+`), 123, { projectionPayload: "owned", projectionFields });
+    const mirrorOnlyOwnedResult = await executeQuery(store, parseQueryBlock(`
+from: projections
+where: balance = 42
+columns: objectId
+`), 123, { projectionPayload: "owned", projectionFields });
+
+    assert.equal(defaultResult.items.length, 1);
+    assert.deepEqual(queryRows(defaultResult), [{
+      objectId: "wallets/main",
+      currentBalance: 42,
+      balance: 42,
+      mirrorOnly: "compat leak"
+    }]);
+    assert.equal(ownedResult.items.length, 1);
+    assert.deepEqual(queryRows(ownedResult), [{
+      objectId: "wallets/main",
+      currentBalance: 42,
+      balance: undefined,
+      mirrorOnly: undefined
+    }]);
+    assert.equal(mirrorOnlyOwnedResult.items.length, 0);
+  });
+
   it("renders list output through UICore list view", async () => {
     const store = new MemoryIndexStore();
     await store.open();

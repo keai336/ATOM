@@ -213,7 +213,7 @@ export class IndexedDbIndexStore implements IndexStore {
   }
 
   async queryObjects(query: ObjectQuery = {}): Promise<ObjectRecord[]> {
-    if (query.objectIds?.length) return (await this.getMany<ObjectRecord>("objects", query.objectIds)).filter((record) => matchObject(record, query));
+    if (query.objectIds?.length) return (await this.getMany<ObjectRecord>("objects", query.objectIds)).filter((record) => matchObject(record, { ...query, objectIds: undefined }));
     const indexed = await this.firstIndexedQuery<ObjectRecord>("objects", [
       ["sourcePath", query.sourcePath],
       ["objectType", query.objectType],
@@ -223,7 +223,7 @@ export class IndexedDbIndexStore implements IndexStore {
   }
 
   async queryAtoms(query: AtomQuery = {}): Promise<AtomRecord[]> {
-    if (query.atomIds?.length) return (await this.getMany<AtomRecord>("atoms", query.atomIds)).filter((record) => matchAtom(record, query));
+    if (query.atomIds?.length) return (await this.getMany<AtomRecord>("atoms", query.atomIds)).filter((record) => matchAtom(record, { ...query, atomIds: undefined }));
     const indexed = await this.firstIndexedQuery<AtomRecord>("atoms", [
       ["sourcePath", query.sourcePath],
       ["atomType", query.atomType]
@@ -232,7 +232,7 @@ export class IndexedDbIndexStore implements IndexStore {
   }
 
   async queryLinks(query: LinkQuery = {}): Promise<AtomLinkRecord[]> {
-    if (query.atomIds?.length) return (await this.getManyByIndex<AtomLinkRecord>("atomLinks", "atomId", query.atomIds)).filter((record) => matchLink(record, query));
+    if (query.atomIds?.length) return (await this.getManyByIndex<AtomLinkRecord>("atomLinks", "atomId", query.atomIds)).filter((record) => matchLink(record, { ...query, atomIds: undefined }));
     if (query.sourcePath) return (await this.allByIndex<AtomLinkRecord>("atomLinks", "sourcePath", query.sourcePath)).filter((record) => matchLink(record, query));
     const indexed = await this.firstIndexedQuery<AtomLinkRecord>("atomLinks", [
       ["atomId", query.atomId],
@@ -245,7 +245,7 @@ export class IndexedDbIndexStore implements IndexStore {
   }
 
   async queryTags(query: TagQuery = {}): Promise<AtomTagRecord[]> {
-    if (query.atomIds?.length) return (await this.getManyByIndex<AtomTagRecord>("atomTags", "atomId", query.atomIds)).filter((record) => matchTag(record, query));
+    if (query.atomIds?.length) return (await this.getManyByIndex<AtomTagRecord>("atomTags", "atomId", query.atomIds)).filter((record) => matchTag(record, { ...query, atomIds: undefined }));
     if (query.sourcePath) return (await this.allByIndex<AtomTagRecord>("atomTags", "sourcePath", query.sourcePath)).filter((record) => matchTag(record, query));
     const indexed = await this.firstIndexedQuery<AtomTagRecord>("atomTags", [
       ["atomId", query.atomId],
@@ -257,7 +257,7 @@ export class IndexedDbIndexStore implements IndexStore {
   }
 
   async queryExtensions(query: ExtensionQuery = {}): Promise<ExtensionRecord[]> {
-    if (query.ownerIds?.length) return (await this.getManyByIndex<ExtensionRecord>("extensions", "ownerId", query.ownerIds)).filter((record) => matchExtension(record, query));
+    if (query.ownerIds?.length) return (await this.getManyByIndex<ExtensionRecord>("extensions", "ownerId", query.ownerIds)).filter((record) => matchExtension(record, { ...query, ownerIds: undefined }));
     if (query.sourcePath) return (await this.allByIndex<ExtensionRecord>("extensions", "sourcePath", query.sourcePath)).filter((record) => matchExtension(record, query));
     const indexed = await this.firstIndexedQuery<ExtensionRecord>("extensions", [
       ["ownerId", query.ownerId],

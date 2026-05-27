@@ -10,7 +10,7 @@
 ## Resources
 
 - `projectConfig@2`
-- `projectSummary@11`
+- `projectSummary@12`
 - `projectTimeline`
 
 ## Views
@@ -37,9 +37,9 @@ aliases: [FSWB]
 ---
 ```
 
-`项目` 是身份标签。项目标签、期望努力值、期望投入值等业务字段来自项目对象页的 frontmatter 定义。`projectSummary@11` 会把 `项目标签` / `projectTag` / `项目分类` 等显式字段作为业务标签；只写在 `tags` / `标签` 中时，会跳过 `项目`、`project` 等身份标签后取第一个业务标签。`类型` / `type` 只进入 facet，不再被当作项目业务标签。status 为“归档”时代表已归档项目，其余均为活跃/其他。
+`项目` 是身份标签。项目标签、期望努力值、期望投入值等业务字段来自项目对象页的 frontmatter 定义。`projectSummary@12` 会把 `项目标签` / `projectTag` / `项目分类` 等显式字段作为业务标签，并把项目字段持久写入 `projection-payload@2` 的 `app.project` 层；只写在 `tags` / `标签` 中时，会跳过 `项目`、`project` 等身份标签后取第一个业务标签。`类型` / `type` 只进入 facet，不再被当作项目业务标签。status 为“归档”时代表已归档项目，其余均为活跃/其他。
 
-`project.collection` 的 live dataset 与 `projectSummary@11` 共享项目标签、期望努力值和期望投入值的归一规则，并保留关联账单汇总的 `totalAmount`。项目罗盘因此不依赖另一套临时推断逻辑。
+`project.collection` 的 live dataset 与 `projectSummary@12` 共享项目标签、期望努力值和期望投入值的归一规则，并保留关联账单汇总的 `totalAmount` compatibility view。项目罗盘因此不依赖另一套临时推断逻辑。
 
 ## Query Contract
 

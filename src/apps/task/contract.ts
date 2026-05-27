@@ -23,6 +23,15 @@ export function createTaskApplicationContract(input: ContractRegistryInput = {})
     docs: appDocs("Task", "Task pages are object identities; related atoms provide activity.", "---\ntags: [任务]\n---\n# Example Task", [
       appDocField("tags", "array", true, "Must include 任务."),
       appDocField("status", "string", false, "Operational status.")
-    ], ["Task summaries are rebuildable from object frontmatter and linked atoms."])
+    ], ["Task summaries are rebuildable from object frontmatter and linked atoms."]),
+    semanticDefinitions: {
+      objectDefinitions: [{
+        objectType: "task",
+        supertags: ["任务"],
+        source: "parser-compat",
+        description: "Task object identity recognized from frontmatter tags.",
+        migrationTarget: "Parser should consume app-owned task object definitions instead of owning the default task supertag."
+      }]
+    }
   };
 }

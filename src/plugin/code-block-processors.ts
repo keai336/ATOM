@@ -66,7 +66,9 @@ export function registerCodeBlockProcessors(plugin: AtomPlugin): void {
       app: plugin.app,
       store: plugin.runtime.store,
       consumers: plugin.runtime.consumers,
-      container: el
+      container: el,
+      applicationContracts: plugin.runtime.applicationContracts,
+      projectionFields: (namespace) => plugin.runtime.projectionFields(namespace)
     });
     await new ScriptBlockRunner().execute(source, context);
   });

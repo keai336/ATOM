@@ -171,12 +171,13 @@ export class IndexedDbIndexStore implements IndexStore {
   private async executeBatchWrite(batch: Array<{ sourcePath: string; data: FileIndexResult }>): Promise<void> {
     const db = this.requireDb();
     const storesList = ["sourceFiles", "objects", "atoms", "atomLinks", "atomTags", "extensions"] as const;
+    const latestBySourcePath = new Map<string, FileIndexResult>();
+    for (const item of batch) latestBySourcePath.set(item.sourcePath, item.data);
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction([...storesList], "readwrite");
       const stores = new Map<string, IDBObjectStore>();
       for (const name of storesList) stores.set(name, tx.objectStore(name));
-      for (const item of batch) {
-        const { sourcePath, data } = item;
+      for (const [sourcePath, data] of latestBySourcePath) {
         stores.get("sourceFiles")?.put(data.sourceFile);
         queueReplaceBySourcePath(stores.get("objects"), sourcePath, data.objects);
         queueReplaceBySourcePath(stores.get("atoms"), sourcePath, data.atoms);

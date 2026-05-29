@@ -164,8 +164,16 @@ function cloneValue<T>(value: T): T {
   if (Array.isArray(value)) {
     return value.map((item) => cloneValue(item)) as T;
   }
-  if (value && typeof value === "object") {
-    return { ...(value as Record<string, unknown>) } as T;
+  if (isPlainRecord(value)) {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, cloneValue(item)])
+    ) as T;
   }
   return value;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object") return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }

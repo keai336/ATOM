@@ -2,11 +2,10 @@ import type { App } from "obsidian";
 import { createDefaultAppPackageRegistry } from "../apps/app-registry";
 import { LifeOSConsumers } from "../consumer/consumers";
 import { INDEX_SCHEMA_VERSION, PARSER_VERSION } from "../constants";
-import { createDefaultApplicationContractRegistry, type ContractOwnedProjectionMaintenance, type LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
+import { createDefaultApplicationContractRegistry, type LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
 import { createDefaultContractRegistry } from "../contracts/builtin-contracts";
 import type { ContractDefinition, ContractRegistryChange } from "../contracts/contract-registry";
 import { RuntimeTraceBuffer } from "../debug/runtime-trace";
-import { diagnosticsSnapshot } from "../diagnostics";
 import type { IndexStore } from "../index/index-store";
 import { CachedIndexStore } from "../index/cached-index-store";
 import { INDEX_SNAPSHOT_MANIFEST_PATH, IndexSnapshotService, snapshotAdapterFromDataAdapter, type IndexSnapshotDiagnostics } from "../index/index-snapshot";
@@ -19,7 +18,10 @@ import { createDefaultProjectionRegistry } from "../projection/builtin-projectio
 import { ProjectionEngine, projectionRegistryFingerprint, type ProjectionDefinition, type ProjectionOwnedFieldDefinition, type ProjectionRegistry } from "../projection/projection-engine";
 import { DirtySourceTracker, type DirtySourceSelectionOptions } from "./runtime/DirtySourceTracker";
 import { IndexSnapshotManager } from "./runtime/IndexSnapshotManager";
+import { runtimeProjectionMaintenance } from "./runtime/ProjectionMaintenance";
+import { runtimeDiagnosticsSnapshot } from "./runtime/RuntimeDiagnostics";
 import { RuntimeStatusNotifier } from "./runtime/RuntimeStatusNotifier";
+import { evaluateStartupRebuild } from "./runtime/StartupReconciliation";
 import { VaultEventController } from "./runtime/VaultEventController";
 import { ObsidianSourceAdapter } from "../source/ObsidianSourceAdapter";
 import type { SourceAdapter, SourceFileInfo } from "../source/SourceAdapter";
@@ -343,23 +345,16 @@ export class AtomRuntime {
   }
 
   async diagnostics(): Promise<DiagnosticsSnapshot> {
-    const queue = this.indexer.queueState();
-    return diagnosticsSnapshot(this.store, {
-      queuePending: queue.pending,
-      queueCompleted: queue.completed,
-      queueRunning: queue.running,
-      queuePaused: queue.paused,
-      queueFailed: queue.failed,
-      lastIndexDuration: queue.lastIndexDuration,
-      errors: queue.errors,
-      warnings: queue.warnings,
+    return runtimeDiagnosticsSnapshot({
+      store: this.store,
+      queue: this.indexer.queueState(),
       contractFingerprint: this.contractRegistry.fingerprint(),
       applicationContracts: this.applicationContracts.diagnostics(),
       applicationPackages: this.appPackages.diagnostics(),
       storeBackend: this.storeBackend,
       indexSnapshot: await this.indexSnapshotDiagnostics(),
       indexSnapshotComparison: this.snapshotManager?.latestComparison() ?? undefined,
-      telemetry: { ...this.telemetry },
+      telemetry: this.telemetry,
       debugTrace: this.trace.snapshot(80)
     });
   }
@@ -468,18 +463,18 @@ export class AtomRuntime {
       this.store.getMeta<string>("contractFingerprint"),
       this.store.listSourceFiles()
     ]);
-    const hasIndexedFiles = sourceFiles.some((file) => file.status === "indexed");
-    const metaMismatch = schemaVersion !== INDEX_SCHEMA_VERSION
-      || parserVersion !== PARSER_VERSION
-      || contractFingerprint !== currentFingerprint;
-    const sourceRecordMismatch = sourceFiles.some((file) => file.status === "indexed" && (
-      file.schemaVersion !== INDEX_SCHEMA_VERSION
-        || file.parserVersion !== PARSER_VERSION
-        || file.contractFingerprint !== currentFingerprint
-    ));
-    const needsRebuild = hasIndexedFiles && (metaMismatch || sourceRecordMismatch);
+    const decision = evaluateStartupRebuild({
+      schemaVersion,
+      parserVersion,
+      contractFingerprint,
+      currentSchemaVersion: INDEX_SCHEMA_VERSION,
+      currentParserVersion: PARSER_VERSION,
+      currentContractFingerprint: currentFingerprint,
+      sourceFiles
+    });
+    const { needsRebuild } = decision;
     this.telemetry["index.startupRebuildRequired"] = needsRebuild;
-    this.recordTrace({ scope: "runtime", event: "startupRebuild.check", details: { needsRebuild, hasIndexedFiles, metaMismatch, sourceRecordMismatch } });
+    this.recordTrace({ scope: "runtime", event: "startupRebuild.check", details: { ...decision } });
     if (needsRebuild) {
       this.telemetry["index.startupStoredSchemaVersion"] = schemaVersion ?? "missing";
       this.telemetry["index.startupStoredParserVersion"] = parserVersion ?? "missing";
@@ -620,40 +615,17 @@ export class AtomRuntime {
   }
 
   private async runProjectionMaintenance(): Promise<void> {
-    const tasks = this.applicationContracts.projectionMaintenance();
-    if (!tasks.length) return;
-    const startedAt = perfNow();
-    let completed = 0;
-    for (const task of tasks) {
-      if (await this.projectionMaintenanceCurrent(task)) continue;
-      const taskStartedAt = perfNow();
-      this.recordTrace({
-        scope: "projection",
-        event: "maintenance.start",
-        details: { task: task.id, ownerApp: task.ownerApp, namespaces: task.rebuildNamespaces.join(",") }
-      });
-      for (const namespace of task.rebuildNamespaces) {
+    await runtimeProjectionMaintenance({
+      tasks: this.applicationContracts.projectionMaintenance(),
+      getMeta: (key) => this.store.getMeta(key),
+      setMeta: (key, value) => this.store.setMeta(key, value),
+      rebuildNamespace: async (namespace) => {
         await this.projectionEngine.rebuildNamespace(namespace);
-      }
-      await this.store.setMeta(task.metaKey, task.version);
-      completed += 1;
-      this.recordTrace({
-        scope: "projection",
-        event: "maintenance.end",
-        durationMs: elapsedMs(taskStartedAt),
-        details: { task: task.id, ownerApp: task.ownerApp, namespaces: task.rebuildNamespaces.join(",") }
-      });
-    }
-    if (!completed) return;
-    this.invalidateQueryCache("projection-maintenance");
-    this.telemetry["projection.maintenanceMs"] = elapsedMs(startedAt);
-    this.telemetry["projection.maintenanceCompletedAt"] = Date.now();
-    this.telemetry["projection.maintenanceTasks"] = completed;
-  }
-
-  private async projectionMaintenanceCurrent(task: ContractOwnedProjectionMaintenance): Promise<boolean> {
-    const current = await this.store.getMeta<number>(task.metaKey);
-    return current === task.version;
+      },
+      invalidateQueryCache: (reason) => this.invalidateQueryCache(reason),
+      telemetry: this.telemetry,
+      trace: (event) => this.recordTrace(event)
+    });
   }
 
   private markSourceDirty(file: SourceFileInfo, reason: string): void {

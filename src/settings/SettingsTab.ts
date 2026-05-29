@@ -1,5 +1,5 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
-import { renderAppGraphOverview } from "../apps/app-graph-renderer";
+import { renderAppGraphExplorer } from "../apps/app-graph-renderer";
 import type { LifeOSApplicationContractDefinition } from "../contracts/application-contracts";
 import type { RuntimeStatus } from "../core/AtomRuntime";
 import type AtomPlugin from "../main";
@@ -142,13 +142,12 @@ function renderAppPackageSurface(containerEl: HTMLElement, plugin: AtomPlugin): 
   renderMetric(metrics, "Prism 预设", diagnostics.presetCount);
   renderMetric(metrics, "诊断警告", diagnostics.warningCount);
 
-  renderAppGraphOverview(panel, registry, {
+  renderAppGraphExplorer(panel, registry, {
     title: "应用能力地图",
     detail: "选择一个应用，查看它能执行的常用动作。",
     compact: true,
     mode: "simple",
-    onOpenAction: (actionId, appId) => plugin.openAppActionTemplate(actionId, appId),
-    onOpenApp: (appId) => void plugin.openContractExplorer(appId)
+    onOpenAction: (actionId, appId) => plugin.openAppActionTemplate(actionId, appId)
   });
 }
 

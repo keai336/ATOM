@@ -17,6 +17,8 @@ describe("DirtySourceTracker", () => {
     assert.deepEqual(tracker.selectPaths({ scopePath: fileA.path }), [fileA.path]);
     assert.deepEqual(tracker.selectPaths({ scopePath: "missing.md" }), []);
     assert.deepEqual(tracker.selectPaths({}), [fileA.path, fileB.path]);
+    assert.deepEqual(tracker.selectPaths({ maxFiles: 1 }), [fileA.path]);
+    assert.deepEqual(tracker.selectPaths({ maxFiles: 0 }), []);
 
     const resolved = tracker.resolveExisting([fileA.path, fileB.path], source);
     assert.deepEqual(resolved.files.map((file) => file.path), [fileA.path]);

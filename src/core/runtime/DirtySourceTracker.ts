@@ -58,7 +58,8 @@ export class DirtySourceTracker {
 
   selectPaths(options: DirtySourceSelectionOptions): string[] {
     const scopePath = options.scopePath?.trim();
-    if (!scopePath) return this.entries().map((entry) => entry.file.path);
+    const limit = normalizeLimit(options.maxFiles);
+    if (!scopePath) return applyLimit(this.entries().map((entry) => entry.file.path), limit);
     const scoped = this.dirtySourceFiles.get(scopePath);
     return scoped ? [scoped.file.path] : [];
   }
@@ -88,4 +89,14 @@ export class DirtySourceTracker {
     clearTimeout(this.lazyFlushTimer);
     this.lazyFlushTimer = null;
   }
+}
+
+function normalizeLimit(maxFiles: number | undefined): number | undefined {
+  if (maxFiles === undefined) return undefined;
+  if (!Number.isFinite(maxFiles) || maxFiles <= 0) return 0;
+  return Math.floor(maxFiles);
+}
+
+function applyLimit(paths: string[], limit: number | undefined): string[] {
+  return limit === undefined ? paths : paths.slice(0, limit);
 }

@@ -1,6 +1,6 @@
 # atom User Guide
 
-This guide describes the atom runtime as implemented in the `1.3.0-rc.3` line.
+This guide describes the atom runtime as implemented in the `1.3.0-rc.19` line.
 
 ## Quick Start
 
@@ -285,10 +285,11 @@ await prism.render({
 Commands:
 
 - **atom: rebuild index**
-- **atom: clear index**
-- **atom: reindex current file**
 - **atom: open diagnostics**
+- **atom: open app map (打开控制中心与应用能力地图)**
+- **atom: create page (创建页面)**
 - **atom: insert content (插入内容/脚本)**
+- **atom: insert prism view (插入棱镜视图)**
 - **atom: system maintenance**
 
 Settings:
@@ -320,6 +321,7 @@ Do not create root-level app package folders for normal use. atom does not migra
 
 - Empty view: check the view name and required object/frontmatter supertags.
 - Old data: run **atom: rebuild index**.
+- Parser warning in diagnostics: fix the Markdown shape, then rebuild. `bill-missing-amount` means a `#记账`/`BILL` record has no amount child; `event-multiple-value-lines` means focus and mood should be one child such as `30, 5`.
 - Slow wallet collection: open `wallet-collection` with `debug: true` and inspect projection/query/render telemetry.
 - Wrong credit numbers: check whether records are ordinary spending, `#贷款`, `MULTI`, or explicit repayment records.
 - Mobile layout issue: verify `styles.css` is deployed with `main.js` and `manifest.json`.

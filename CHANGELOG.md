@@ -1,5 +1,55 @@
 # Changelog
 
+## 1.3.0-rc.19
+
+### Runtime Projection Maintenance Split
+
+- Moved app-owned projection maintenance execution into `src/core/runtime/ProjectionMaintenance.ts`, keeping `AtomRuntime` responsible for lifecycle scheduling and cache invalidation wiring.
+- Added focused coverage for current task skipping, stale task namespace rebuilds, meta updates, telemetry, trace, and invalidation evidence.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, existing `PROJECTION_VERSIONS` unchanged, and `PRISM_SCHEMA_V1` at `prism@1`; this RC changes runtime structure, tests, and release evidence only.
+
+## 1.3.0-rc.18
+
+### Runtime Startup Reconciliation Split
+
+- Moved startup rebuild decision logic into `src/core/runtime/StartupReconciliation.ts`, reducing `AtomRuntime` startup/reconciliation responsibility to dependency collection and orchestration.
+- Added focused coverage for empty-index metadata drift, stored metadata drift, stale per-source metadata, and current incremental recovery paths.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, existing `PROJECTION_VERSIONS` unchanged, and `PRISM_SCHEMA_V1` at `prism@1`; this RC changes runtime structure, tests, and release evidence only.
+
+## 1.3.0-rc.17
+
+### Runtime Diagnostics Assembly Split
+
+- Moved runtime diagnostics assembly out of `AtomRuntime` into `src/core/runtime/RuntimeDiagnostics.ts`, keeping `AtomRuntime` focused on lifecycle orchestration.
+- Added focused coverage proving queue state, app diagnostics, snapshot metadata, telemetry, and trace are assembled without mutating telemetry references.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, existing `PROJECTION_VERSIONS` unchanged, and `PRISM_SCHEMA_V1` at `prism@1`; this RC changes runtime structure, tests, and release evidence only.
+
+## 1.3.0-rc.16
+
+### IndexedDB Batch Write Hardening
+
+- Coalesced same-source `IndexedDbIndexStore.replaceFileIndex()` batch writes so the latest queued source index wins within one microtask batch.
+- Added IndexedDB-backed regression coverage for same-source replace/replace and replace/delete batches, proving stale objects, atoms, links, tags, and extensions are not left behind.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, existing `PROJECTION_VERSIONS` unchanged, and `PRISM_SCHEMA_V1` at `prism@1`; this RC changes IndexedDB write ordering hardening and evidence only.
+
+## 1.3.0-rc.15
+
+### Parser Diagnostics and Bundle Hardening
+
+- Added non-persistent Markdown parser syntax warnings for common skipped bill/event shapes, surfaced through source index diagnostics without changing parser output, atom identity, persisted index schema, projection payloads, or Prism schema.
+- Simplified diagnostics application graph surfaces by consolidating runtime entry points on the focused graph workbench and removing the unused app overview renderer from the packaged runtime.
+- Reduced packaged runtime size below the bundle warning threshold while preserving the application graph explorer, settings application center entry, and contract diagnostics surfaces.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, existing `PROJECTION_VERSIONS` unchanged, and `PRISM_SCHEMA_V1` at `prism@1`; this RC changes diagnostics feedback, runtime UI composition, docs, and release evidence only.
+
+## 1.3.0-rc.14
+
+### Architecture Assessment Hardening
+
+- Fixed dirty-source scoped selection so `maxFiles` is honored during unscoped dirty recovery batches.
+- Hardened `CachedIndexStore` query memoization by deep-cloning cached arrays and plain-object payloads before returning them, preventing caller-side nested payload mutation from polluting later reads.
+- Updated user/developer docs for the current command surface, query `isEmpty` / `isNotEmpty` semantics, and the active RC line.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, existing `PROJECTION_VERSIONS` unchanged, and `PRISM_SCHEMA_V1` at `prism@1`; this RC changes runtime cache/dirty recovery hardening and docs only.
+
 ## 1.3.0-rc.13
 
 ### M23 Product Readiness

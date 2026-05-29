@@ -1,10 +1,10 @@
 # 事件最佳写法
 
-最后更新：2026-05-24
+最后更新：2026-05-29
 
 ## 版本基线
 
-本页写法已按 `atom@1.3.0-beta.1` 和 `PARSER_VERSION = 1.0.2` 复核。当前 `events` app package 已内置，本文只说明 Markdown 写法、parser 边界和各视图可消费的稳定字段。
+本页写法已按 `atom@1.3.0-rc.19` 和 `PARSER_VERSION = 1.0.2` 复核。当前 `events` app package 已内置，本文只说明 Markdown 写法、parser 边界和各视图可消费的稳定字段。
 
 ## 总原则
 
@@ -303,3 +303,18 @@ where 链接日记 = [[2025-04-16 周三]]
 - 只写 `#事件` 但没有数值、链接或结构化字段。
 - 把整个事件页内所有列表都当作事件解释。
 - 让人物、项目、任务应用重新定义自己的事件原子。
+
+## 常见解析 warning
+
+`atom: open diagnostics` 会显示 parser 层的非持久写法 warning。它们不会把文件标记为失败，也不会写入 IndexedDB 事实层；它们只提示“这行看起来想成为事实，但当前 parser 不会按你期待的方式消费”。
+
+常见 warning：
+
+| code | 含义 | 推荐修复 |
+| --- | --- | --- |
+| `parser:bill-missing-amount` | 行里有 `#记账` 或 `BILL:`，但没有可解析金额。 | 给账单父行加唯一金额子行，例如 `- -36`。 |
+| `parser:bill-multiple-value-lines` | 账单下面有多个数值子行。 | 只保留一个金额子行；日期、`LIFE`、`SOURCE` 放到协议子行。 |
+| `parser:event-multiple-value-lines` | 事件下面有多个数值子行，后面的不会作为 emotion/focus 被消费。 | 把专注和心情合并为 `- 30, 5`。 |
+| `parser:event-malformed-value-line` | 子行像数值配置，但不是 parser 接受的纯数字格式。 | 不写 `心情:5`；写 `- 0, 5` 或 `- 30, 5`。 |
+
+这些 warning 不改变 parser 输出，所以不会提升 `PARSER_VERSION`。如果你改写 Markdown 后重新索引，warning 应该消失或减少。

@@ -27,9 +27,26 @@ columns: displayText, amount, occurredAt
 
 ## where 操作符
 
-支持 `=`、`!=`、`>`、`<`、`>=`、`<=`、`contains`、`startsWith`。
+支持 `=`、`!=`、`>`、`<`、`>=`、`<=`、`contains`、`startsWith`、`isEmpty`、`isNotEmpty`。
 
 字段会先读取记录顶层属性，再读取常见载荷对象中的同名字段：`value`、`payload`、`props`。例如 `amount` 可以匹配 atom 的 `value.amount`，`creditLimit` 可以匹配 object 的 `props.creditLimit`。
+
+`atom-query`、Prism 和 `atom-script` 共用同一套标量比较语义：
+
+- 日期字段在等值比较时按日历日处理，避免要求时间戳正好落在午夜。
+- 路径字段会规范化斜杠方向后再执行 `startsWith`。
+- `isEmpty` 与 `isNotEmpty` 不需要显式值；缺失值、`null`、空字符串和空数组都按空值处理。
+
+示例：
+
+````markdown
+```atom-query
+from: atoms
+where: cleanText isNotEmpty
+where: amount <= -100
+display: list
+```
+````
 
 ## 错误处理
 

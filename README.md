@@ -51,15 +51,12 @@ The setting value is stored as `<plugin-dir>/apps`, so the path follows the plug
 ## Commands
 
 - **atom: rebuild index**
-- **atom: clear index**
-- **atom: reindex current file**
 - **atom: open diagnostics**
 - **atom: open app map**
-- **atom: insert contract template**
-- **atom: insert contract view**
-- **atom: insert action**
-- **atom: create contract object note**
-- **atom: export index snapshot manifest**
+- **atom: create page (创建页面)**
+- **atom: insert content (插入内容/脚本)**
+- **atom: insert prism view (插入棱镜视图)**
+- **atom: system maintenance (系统维护)**, which clears the index and exports an index snapshot manifest
 
 ## Documentation
 

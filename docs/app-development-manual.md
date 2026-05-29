@@ -82,12 +82,12 @@ your-app/                        # 应用根目录
 ```typescript
 export interface AtomTypeDefinition {
   type: string; // 原子的唯一标识 (如 "bill" 或 "book_reading")
-  
+
   /**
    * 1. 🔍 自定义匹配方法：动态决定 Markdown 中的某一行文本是否能被解析为该原子
    */
   matches(text: string): boolean;
-  
+
   /**
    * 2. ⚡ 自定义解析方法：传入该行纯文本，动态抽取出结构化的 key-value 字段
    *    该方法返回的 Record 将被自动写入 IndexedDB 作为事实索引，可供 SQL 或 Projection 直接消费
@@ -107,7 +107,7 @@ registry.register({
   type: "book_reading",
   // 1. 匹配：以书本表情开头，且带有页字结尾的行
   matches: (text) => text.trim().startsWith("📖") && text.includes("页"),
-  
+
   // 2. 动态抽取：正则智能剥离出书名和所读到的页码数
   parseValue: (text) => {
     const bookName = text.match(/《([^》]+)》/)?.[1] ?? "未知图书";
@@ -138,20 +138,20 @@ registry.register({
 export interface LifeOSApplicationContractDefinition {
   id: string;        // 唯一标识 (如 "person.object" 或 "wallet.bill")
   label: string;     // 显示的中文名称
-  type: "atom" | "object"; 
+  type: "atom" | "object";
   templates: {
     id: string;      // 模板ID (如 "create")
-    label: string;   
+    label: string;
     description: string;
     kind: "atom" | "object" | "view";
-    target: "page" | "block"; 
+    target: "page" | "block";
     fields: {         // 强对齐 Runtime 解析器的字段约束
       name: string;
       label: string;
       type: "string" | "number" | "date" | "select" | "boolean";
       required: boolean;
       default?: any;
-      options?: string[]; 
+      options?: string[];
     }[];
   }[];
 }
@@ -203,7 +203,7 @@ flowchart LR
   typecheck["1. 静态类型校验 <br> (npm run typecheck)"]
   test["2. 单元测试回归 <br> (npm test)"]
   prepare["3. 离线发布打包 <br> (npm run release:prepare)"]
-  
+
   typecheck --> test
   test --> prepare
 ```
@@ -218,7 +218,7 @@ flowchart LR
 * **测试目录**：`tests/` 目录下的所有 `*.test.ts` 文件。
 * **规范要求**：
   * 当你修改了某一个应用的模板或契约格式时，你必须同步修改/补充 `tests/app-actions.test.ts` 或 `tests/application-contracts.test.ts` 中的断言。
-  * 必须编写针对**向导多状态渲染**的断言，确保全量测试 100% 变绿（当前基线为 74 项测试用例全部通过）。
+  * 必须编写针对**向导多状态渲染**的断言，确保全量测试 100% 变绿。当前主线基线以 `npm test` 的实际输出为准；`1.3.0-rc.13` 评估报告记录为 362 tests / 71 suites，后续 RC 以本地门禁输出刷新。
 
 ---
 

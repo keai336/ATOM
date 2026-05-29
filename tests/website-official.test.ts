@@ -78,7 +78,7 @@ describe("M24 official website contract", () => {
     assert.ok(home?.sections?.some((section) => section.type === "learning-paths" && section.title === "三条路径"));
     assert.ok(trust?.sections?.some((section) => section.type === "trust-dashboard"));
     const currentLine = readFileSync("reports/current-line-evidence-index-2026-05-26.zh.md", "utf8");
-    assert.match(currentLine, /plugin runtime source = artifact/);
+    assert.match(currentLine, /M24 Official Website docs\/site .*插件 runtime 分离/);
     assert.match(currentLine, /website docs\/site source ahead/);
   });
 

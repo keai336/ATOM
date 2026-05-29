@@ -98,13 +98,15 @@ describe("current line evidence index", () => {
     assert.match(index, /parser 输出、atom id、index schema/);
     assert.match(index, /Release package/);
     assert.match(index, /Source\/artifact status/);
-    assert.match(index, /source = artifact/);
+    assert.match(index, /plugin runtime source ahead of artifact by M25\.2/);
     assert.match(index, /M23 Product Readiness/);
     assert.match(index, /M24 Official Website/);
     assert.match(index, /site@0\.2\.0/);
     assert.match(index, /不刷新插件 zip/);
     assert.match(index, /M25\.1 Non-Website Hygiene Guardrails/);
     assert.match(index, /保持 `1\.3\.0-rc\.19`/);
+    assert.match(index, /M25\.2 Runtime Snapshot Diagnostics Helper/);
+    assert.match(index, /1\.3\.0-rc\.20/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

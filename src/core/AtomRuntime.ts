@@ -8,7 +8,7 @@ import type { ContractDefinition, ContractRegistryChange } from "../contracts/co
 import { RuntimeTraceBuffer } from "../debug/runtime-trace";
 import type { IndexStore } from "../index/index-store";
 import { CachedIndexStore } from "../index/cached-index-store";
-import { INDEX_SNAPSHOT_MANIFEST_PATH, IndexSnapshotService, snapshotAdapterFromDataAdapter, type IndexSnapshotDiagnostics } from "../index/index-snapshot";
+import { IndexSnapshotService, snapshotAdapterFromDataAdapter, type IndexSnapshotDiagnostics } from "../index/index-snapshot";
 import { SourceIndexer, type IndexerQueueState, type IndexStatusListener } from "../index/source-indexer";
 import { MarkdownParserRuntime } from "../parser/markdown-parser";
 import { createDefaultAtomRegistry, createDefaultObjectRegistry, type AtomTypeDefinition, type ObjectTypeDefinition } from "../parser/registries";
@@ -17,7 +17,7 @@ import { createIndexStore } from "../index/store-factory";
 import { createDefaultProjectionRegistry } from "../projection/builtin-projections";
 import { ProjectionEngine, projectionRegistryFingerprint, type ProjectionDefinition, type ProjectionOwnedFieldDefinition, type ProjectionRegistry } from "../projection/projection-engine";
 import { DirtySourceTracker, type DirtySourceSelectionOptions } from "./runtime/DirtySourceTracker";
-import { IndexSnapshotManager } from "./runtime/IndexSnapshotManager";
+import { IndexSnapshotManager, runtimeNotStartedSnapshotDiagnostics } from "./runtime/IndexSnapshotManager";
 import { runtimeProjectionMaintenance } from "./runtime/ProjectionMaintenance";
 import { runtimeDiagnosticsSnapshot } from "./runtime/RuntimeDiagnostics";
 import { RuntimeStatusNotifier } from "./runtime/RuntimeStatusNotifier";
@@ -361,12 +361,7 @@ export class AtomRuntime {
 
   async indexSnapshotDiagnostics(): Promise<IndexSnapshotDiagnostics> {
     if (!this.snapshotManager) {
-      return {
-        path: INDEX_SNAPSHOT_MANIFEST_PATH,
-        exists: false,
-        compatible: false,
-        reason: "runtime-not-started"
-      };
+      return runtimeNotStartedSnapshotDiagnostics();
     }
     return this.snapshotManager.diagnostics();
   }

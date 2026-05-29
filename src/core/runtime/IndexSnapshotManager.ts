@@ -3,6 +3,15 @@ import type { IndexStore } from "../../index/index-store";
 import type { DiagnosticTraceEvent } from "../../types";
 import { elapsedMs, perfNow } from "../../utils/time";
 
+export function runtimeNotStartedSnapshotDiagnostics(): IndexSnapshotDiagnostics {
+  return {
+    path: INDEX_SNAPSHOT_MANIFEST_PATH,
+    exists: false,
+    compatible: false,
+    reason: "runtime-not-started"
+  };
+}
+
 export interface IndexSnapshotManagerOptions {
   service: IndexSnapshotService;
   getStore: () => IndexStore;
@@ -101,15 +110,6 @@ export class IndexSnapshotManager {
       }
     });
     return this.latestSnapshotDiagnostics;
-  }
-
-  runtimeNotStartedDiagnostics(): IndexSnapshotDiagnostics {
-    return {
-      path: INDEX_SNAPSHOT_MANIFEST_PATH,
-      exists: false,
-      compatible: false,
-      reason: "runtime-not-started"
-    };
   }
 
   private async writeNow(reason: string): Promise<void> {

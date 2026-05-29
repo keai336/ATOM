@@ -1,11 +1,32 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { IndexSnapshotManager } from "../src/core/runtime/IndexSnapshotManager";
-import { IndexSnapshotService } from "../src/index/index-snapshot";
+import { AtomRuntime } from "../src/core/AtomRuntime";
+import { IndexSnapshotManager, runtimeNotStartedSnapshotDiagnostics } from "../src/core/runtime/IndexSnapshotManager";
+import { INDEX_SNAPSHOT_MANIFEST_PATH, IndexSnapshotService } from "../src/index/index-snapshot";
 import { MemoryIndexStore } from "../src/index/memory-index-store";
 import type { DiagnosticTraceEvent, SourceFileRecord } from "../src/types";
 
 describe("IndexSnapshotManager", () => {
+  it("shares runtime-not-started snapshot diagnostics with AtomRuntime", async () => {
+    assert.deepEqual(runtimeNotStartedSnapshotDiagnostics(), {
+      path: INDEX_SNAPSHOT_MANIFEST_PATH,
+      exists: false,
+      compatible: false,
+      reason: "runtime-not-started"
+    });
+
+    const runtime = new AtomRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId: `snapshot-not-started-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
+    });
+
+    assert.deepEqual(await runtime.indexSnapshotDiagnostics(), runtimeNotStartedSnapshotDiagnostics());
+  });
+
   it("exports and refreshes snapshot state while preserving telemetry keys", async () => {
     const adapter = new MemorySnapshotAdapter();
     const store = new MemoryIndexStore();

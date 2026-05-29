@@ -20,6 +20,17 @@ import { DirtySourceTracker, type DirtySourceSelectionOptions } from "./runtime/
 import { IndexSnapshotManager, runtimeNotStartedSnapshotDiagnostics } from "./runtime/IndexSnapshotManager";
 import { runtimeProjectionMaintenance } from "./runtime/ProjectionMaintenance";
 import { runtimeDiagnosticsSnapshot } from "./runtime/RuntimeDiagnostics";
+import {
+  RUNTIME_TELEMETRY_KEYS,
+  incrementRuntimeTelemetry,
+  runtimeErrorTelemetryKey,
+  runtimeTraceCountTelemetryKey,
+  runtimeTraceLastMsTelemetryKey,
+  setRuntimeTelemetry,
+  type RuntimeTelemetry,
+  type RuntimeTelemetryValue,
+  type RuntimeTelemetryWritableKey
+} from "./runtime/RuntimeTelemetry";
 import { RuntimeStatusNotifier } from "./runtime/RuntimeStatusNotifier";
 import { evaluateStartupRebuild } from "./runtime/StartupReconciliation";
 import { VaultEventController } from "./runtime/VaultEventController";
@@ -72,7 +83,7 @@ export class AtomRuntime {
   private unregisterContractChanges: (() => void) | null = null;
   private readonly contractChangeTasks = new Set<Promise<void>>();
   private readonly registryRebuildTasks = new Set<Promise<void>>();
-  private readonly telemetry: Record<string, number | string | boolean> = {};
+  private readonly telemetry: RuntimeTelemetry = {};
   private readonly trace = new RuntimeTraceBuffer(240);
   private queryGeneration = 0;
   private cachedStore!: CachedIndexStore;
@@ -196,8 +207,8 @@ export class AtomRuntime {
       this.contractChangeTasks.add(task);
     });
     this.started = true;
-    this.telemetry["runtime.startMs"] = elapsedMs(startedAt);
-    this.telemetry["runtime.startedAt"] = Date.now();
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.runtimeStartMs, elapsedMs(startedAt));
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.runtimeStartedAt, Date.now());
     this.recordTrace({ scope: "runtime", event: "start", durationMs: elapsedMs(startedAt), details: { backend: this.storeBackend } });
     this.notifyStatusListeners({ immediate: true });
     this.scheduleProjectionMaintenance();
@@ -253,7 +264,7 @@ export class AtomRuntime {
 
   recordExternalError(scope: string, event: string, error: unknown): void {
     const message = error instanceof Error ? error.message : String(error);
-    this.telemetry[`error.${scope}.${event}`] = message;
+    this.setTelemetry(runtimeErrorTelemetryKey(scope, event), message);
     this.recordTrace({ scope, event, details: { message } });
   }
 
@@ -268,14 +279,14 @@ export class AtomRuntime {
   async rebuildAll(): Promise<void> {
     const startedAt = perfNow();
     this.recordTrace({ scope: "runtime", event: "rebuildAll.start" });
-    this.telemetry["index.rebuildRunning"] = true;
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexRebuildRunning, true);
     await this.indexer.fullRebuild();
     await this.projectionEngine.rebuildAll();
     await this.store.setMeta("projectionFingerprint", projectionRegistryFingerprint(this.projectionRegistry));
-    this.telemetry["index.rebuildScanMs"] = elapsedMs(startedAt);
-    this.telemetry["index.rebuildMs"] = elapsedMs(startedAt);
-    this.telemetry["index.rebuildRunning"] = false;
-    this.telemetry["index.rebuildCompletedAt"] = Date.now();
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexRebuildScanMs, elapsedMs(startedAt));
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexRebuildMs, elapsedMs(startedAt));
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexRebuildRunning, false);
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexRebuildCompletedAt, Date.now());
     this.invalidateQueryCache("rebuild-all");
     await this.store.setMeta("storeBackend", this.storeBackend);
     this.scheduleIndexSnapshotWrite("rebuild-all");
@@ -323,23 +334,23 @@ export class AtomRuntime {
     this.initialScanStarted = true;
     window.setTimeout(() => {
       const startedAt = perfNow();
-      this.telemetry["index.backgroundScanRunning"] = true;
+      this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexBackgroundScanRunning, true);
       this.recordTrace({ scope: "runtime", event: "backgroundScan.start" });
       void this.indexer.scanVault()
         .then(async () => {
-          this.telemetry["index.backgroundScanMs"] = elapsedMs(startedAt);
-          this.telemetry["index.backgroundTotalMs"] = elapsedMs(startedAt);
-          this.telemetry["index.backgroundScanCompletedAt"] = Date.now();
+          this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexBackgroundScanMs, elapsedMs(startedAt));
+          this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexBackgroundTotalMs, elapsedMs(startedAt));
+          this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexBackgroundScanCompletedAt, Date.now());
           this.scheduleIndexSnapshotWrite("background-scan");
           this.recordTrace({ scope: "runtime", event: "backgroundScan.end", durationMs: elapsedMs(startedAt) });
         })
         .catch((error) => {
-          this.telemetry["index.backgroundScanError"] = String(error instanceof Error ? error.message : error);
+          this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexBackgroundScanError, String(error instanceof Error ? error.message : error));
           this.recordTrace({ scope: "runtime", event: "backgroundScan.error", details: { message: error instanceof Error ? error.message : String(error) } });
           console.error("atom background index failed", error);
         })
         .finally(() => {
-          this.telemetry["index.backgroundScanRunning"] = false;
+          this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexBackgroundScanRunning, false);
         });
     }, 0);
   }
@@ -468,11 +479,11 @@ export class AtomRuntime {
       sourceFiles
     });
     const { needsRebuild } = decision;
-    this.telemetry["index.startupRebuildRequired"] = needsRebuild;
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupRebuildRequired, needsRebuild);
     this.recordTrace({ scope: "runtime", event: "startupRebuild.check", details: { ...decision } });
     if (needsRebuild) {
-      this.telemetry["index.startupStoredSchemaVersion"] = schemaVersion ?? "missing";
-      this.telemetry["index.startupStoredParserVersion"] = parserVersion ?? "missing";
+      this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupStoredSchemaVersion, schemaVersion ?? "missing");
+      this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupStoredParserVersion, parserVersion ?? "missing");
     }
     return needsRebuild;
   }
@@ -493,10 +504,10 @@ export class AtomRuntime {
     if (!hasIndexedFiles) {
       if (this.snapshotManager?.latestDiagnostics()?.exists) {
         for (const file of currentFiles) this.markSourceDirty(file, "startup-snapshot-db-empty");
-        this.telemetry["index.startupRecoveredDirtyFiles"] = currentFiles.length;
-        this.telemetry["index.startupRecoveredDeletedFiles"] = 0;
-        this.telemetry["index.startupRecoverMs"] = elapsedMs(startedAt);
-        this.telemetry["index.startupRecoverReason"] = "db-empty-manifest-present";
+        this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupRecoveredDirtyFiles, currentFiles.length);
+        this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupRecoveredDeletedFiles, 0);
+        this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupRecoverMs, elapsedMs(startedAt));
+        this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupRecoverReason, "db-empty-manifest-present");
         this.recordTrace({
           scope: "dirty",
           event: "startupRecover.end",
@@ -524,9 +535,9 @@ export class AtomRuntime {
         deleted += 1;
       }
     }
-    this.telemetry["index.startupRecoveredDirtyFiles"] = recovered;
-    this.telemetry["index.startupRecoveredDeletedFiles"] = deleted;
-    this.telemetry["index.startupRecoverMs"] = elapsedMs(startedAt);
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupRecoveredDirtyFiles, recovered);
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupRecoveredDeletedFiles, deleted);
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupRecoverMs, elapsedMs(startedAt));
     this.recordTrace({
       scope: "dirty",
       event: "startupRecover.end",
@@ -552,9 +563,9 @@ export class AtomRuntime {
     }
     await this.store.setMeta("projectionFingerprint", expected);
     this.invalidateQueryCache("projection-version-startup-rebuild");
-    this.telemetry["projection.startupVersionRebuildMs"] = elapsedMs(startedAt);
-    this.telemetry["projection.startupVersionRebuildCount"] = namespaces.length;
-    this.telemetry["projection.startupFingerprint"] = expected;
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.projectionStartupVersionRebuildMs, elapsedMs(startedAt));
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.projectionStartupVersionRebuildCount, namespaces.length);
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.projectionStartupFingerprint, expected);
     this.recordTrace({
       scope: "projection",
       event: "startupVersionRebuild.end",
@@ -567,9 +578,9 @@ export class AtomRuntime {
     const startedAt = perfNow();
     this.recordTrace({ scope: "projection", event: "dirtyRefresh.start", details: { reason } });
     const refreshed = await this.projectionEngine.recomputeDirty();
-    this.telemetry["projection.fullRefreshMs"] = elapsedMs(startedAt);
-    this.telemetry["projection.fullRefreshReason"] = reason;
-    this.telemetry["projection.fullRefreshCount"] = refreshed;
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.projectionFullRefreshMs, elapsedMs(startedAt));
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.projectionFullRefreshReason, reason);
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.projectionFullRefreshCount, refreshed);
     this.recordTrace({ scope: "projection", event: "dirtyRefresh.end", durationMs: elapsedMs(startedAt), details: { reason, refreshed } });
     if (refreshed > 0) {
       this.invalidateQueryCache(reason);
@@ -579,9 +590,9 @@ export class AtomRuntime {
   private invalidateQueryCache(reason: string): void {
     this.queryGeneration += 1;
     this.cachedStore?.clear();
-    this.telemetry["query.cacheGeneration"] = this.queryGeneration;
-    this.telemetry["query.cacheInvalidatedAt"] = Date.now();
-    this.telemetry["query.cacheInvalidationReason"] = reason;
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.queryCacheGeneration, this.queryGeneration);
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.queryCacheInvalidatedAt, Date.now());
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.queryCacheInvalidationReason, reason);
     this.recordTrace({ scope: "query", event: "cache.invalidate", details: { reason, generation: this.queryGeneration } });
   }
 
@@ -593,7 +604,7 @@ export class AtomRuntime {
       if (this.projectionMaintenanceTask) return;
       this.projectionMaintenanceTask = this.runProjectionMaintenance()
         .catch((error) => {
-          this.telemetry["projection.maintenanceError"] = String(error instanceof Error ? error.message : error);
+          this.setTelemetry(RUNTIME_TELEMETRY_KEYS.projectionMaintenanceError, String(error instanceof Error ? error.message : error));
           this.recordTrace({ scope: "projection", event: "maintenance.error", details: { message: error instanceof Error ? error.message : String(error) } });
         })
         .finally(() => {
@@ -623,11 +634,19 @@ export class AtomRuntime {
     });
   }
 
+  private setTelemetry(key: RuntimeTelemetryWritableKey, value: RuntimeTelemetryValue): void {
+    setRuntimeTelemetry(this.telemetry, key, value);
+  }
+
+  private incrementTelemetry(key: RuntimeTelemetryWritableKey): number {
+    return incrementRuntimeTelemetry(this.telemetry, key);
+  }
+
   private markSourceDirty(file: SourceFileInfo, reason: string): void {
     const pending = this.dirtySources.mark(file, reason);
-    this.telemetry["index.dirtyFiles"] = pending;
-    this.telemetry["index.lastDirtyPath"] = file.path;
-    this.telemetry["index.lastDirtyReason"] = reason;
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexDirtyFiles, pending);
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexLastDirtyPath, file.path);
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexLastDirtyReason, reason);
     this.recordTrace({ scope: "dirty", event: "mark", path: file.path, details: { reason, pending } });
     if (this.settings.enableBackgroundIndex) {
       this.scheduleLazyFlush();
@@ -644,7 +663,7 @@ export class AtomRuntime {
   }
 
   private clearDirtySourceFile(path: string): void {
-    this.telemetry["index.dirtyFiles"] = this.dirtySources.clear(path);
+    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexDirtyFiles, this.dirtySources.clear(path));
     this.notifyStatusListeners({ immediate: true });
   }
 
@@ -675,14 +694,14 @@ export class AtomRuntime {
         const snapshot = await this.source.readFile(file.path);
         await this.indexer.reindexSnapshot(snapshot);
       }
-      this.telemetry["index.dirtyFiles"] = this.dirtySources.clearMany(paths);
+      this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexDirtyFiles, this.dirtySources.clearMany(paths));
       this.notifyStatusListeners({ immediate: true });
       this.invalidateQueryCache(`dirty:${reason}`);
-      this.telemetry["index.lazyFlushFiles"] = paths.length;
-      this.telemetry["index.lazyFlushDeletedFiles"] = liveFiles.missingPaths.length;
-      this.telemetry["index.lazyFlushMs"] = elapsedMs(startedAt);
-      this.telemetry["index.lazyFlushReason"] = reason;
-      this.telemetry["index.lazyFlushCompletedAt"] = Date.now();
+      this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexLazyFlushFiles, paths.length);
+      this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexLazyFlushDeletedFiles, liveFiles.missingPaths.length);
+      this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexLazyFlushMs, elapsedMs(startedAt));
+      this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexLazyFlushReason, reason);
+      this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexLazyFlushCompletedAt, Date.now());
       this.scheduleIndexSnapshotWrite(`dirty:${reason}`);
       this.recordTrace({ scope: "dirty", event: "flush.end", durationMs: elapsedMs(startedAt), details: { reason, files: paths.length, deleted: liveFiles.missingPaths.length, mode: "foreground" } });
       return;
@@ -699,13 +718,13 @@ export class AtomRuntime {
     this.lazyFlushTask = (async () => {
       this.recordTrace({ scope: "dirty", event: "flush.start", details: { reason, files: paths.length } });
       await this.indexer.reindexSourcePaths(paths);
-      this.telemetry["index.dirtyFiles"] = this.dirtySources.clearMany(paths);
+      this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexDirtyFiles, this.dirtySources.clearMany(paths));
       this.notifyStatusListeners({ immediate: true });
       this.invalidateQueryCache(`dirty:${reason}`);
-      this.telemetry["index.lazyFlushFiles"] = paths.length;
-      this.telemetry["index.lazyFlushMs"] = elapsedMs(startedAt);
-      this.telemetry["index.lazyFlushReason"] = reason;
-      this.telemetry["index.lazyFlushCompletedAt"] = Date.now();
+      this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexLazyFlushFiles, paths.length);
+      this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexLazyFlushMs, elapsedMs(startedAt));
+      this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexLazyFlushReason, reason);
+      this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexLazyFlushCompletedAt, Date.now());
       this.scheduleIndexSnapshotWrite(`dirty:${reason}`);
       this.recordTrace({ scope: "dirty", event: "flush.end", durationMs: elapsedMs(startedAt), details: { reason, files: paths.length } });
     })().finally(() => {
@@ -732,10 +751,10 @@ export class AtomRuntime {
 
   private recordTrace(entry: Omit<DiagnosticTraceEvent, "time"> & { time?: number }): void {
     const recorded = this.trace.record(entry);
-    const countKey = `trace.${recorded.scope}.${recorded.event}.count`;
-    this.telemetry[countKey] = Number(this.telemetry[countKey] ?? 0) + 1;
+    const countKey = runtimeTraceCountTelemetryKey(recorded.scope, recorded.event);
+    this.incrementTelemetry(countKey);
     if (recorded.durationMs !== undefined) {
-      this.telemetry[`trace.${recorded.scope}.${recorded.event}.lastMs`] = recorded.durationMs;
+      this.setTelemetry(runtimeTraceLastMsTelemetryKey(recorded.scope, recorded.event), recorded.durationMs);
     }
     if (this.settings.debugMode) {
       console.debug(`[atom:${recorded.scope}] ${recorded.event}`, recorded);
@@ -765,6 +784,6 @@ interface RuntimeDebugSnapshot {
   queue: IndexerQueueState | null;
   dirtyFiles: number;
   dirtyPaths: string[];
-  telemetry: Record<string, number | string | boolean>;
+  telemetry: RuntimeTelemetry;
   trace: DiagnosticTraceEvent[];
 }

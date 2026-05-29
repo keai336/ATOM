@@ -1,6 +1,7 @@
 import type { ContractOwnedProjectionMaintenance } from "../../contracts/application-contracts";
 import type { DiagnosticTraceEvent } from "../../types";
 import { elapsedMs, perfNow } from "../../utils/time";
+import { RUNTIME_TELEMETRY_KEYS, setRuntimeTelemetry, type RuntimeTelemetry } from "./RuntimeTelemetry";
 
 export interface RuntimeProjectionMaintenanceInput {
   tasks: ContractOwnedProjectionMaintenance[];
@@ -8,7 +9,7 @@ export interface RuntimeProjectionMaintenanceInput {
   setMeta(key: string, value: unknown): Promise<void>;
   rebuildNamespace(namespace: string): Promise<void>;
   invalidateQueryCache(reason: string): void;
-  telemetry: Record<string, number | string | boolean>;
+  telemetry: RuntimeTelemetry;
   trace(event: Omit<DiagnosticTraceEvent, "time"> & { time?: number }): void;
 }
 
@@ -38,9 +39,9 @@ export async function runtimeProjectionMaintenance(input: RuntimeProjectionMaint
   }
   if (!completed) return 0;
   input.invalidateQueryCache("projection-maintenance");
-  input.telemetry["projection.maintenanceMs"] = elapsedMs(startedAt);
-  input.telemetry["projection.maintenanceCompletedAt"] = Date.now();
-  input.telemetry["projection.maintenanceTasks"] = completed;
+  setRuntimeTelemetry(input.telemetry, RUNTIME_TELEMETRY_KEYS.projectionMaintenanceMs, elapsedMs(startedAt));
+  setRuntimeTelemetry(input.telemetry, RUNTIME_TELEMETRY_KEYS.projectionMaintenanceCompletedAt, Date.now());
+  setRuntimeTelemetry(input.telemetry, RUNTIME_TELEMETRY_KEYS.projectionMaintenanceTasks, completed);
   return completed;
 }
 

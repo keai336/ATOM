@@ -1,9 +1,10 @@
 import type { SourceAdapter, SourceFileInfo, VaultEvent } from "../../source/SourceAdapter";
 import type { DiagnosticTraceEvent } from "../../types";
+import { RUNTIME_TELEMETRY_KEYS, setRuntimeTelemetry, type RuntimeTelemetry } from "./RuntimeTelemetry";
 
 export interface VaultEventControllerOptions {
   source: SourceAdapter;
-  telemetry: Record<string, number | string | boolean>;
+  telemetry: RuntimeTelemetry;
   trace: (entry: Omit<DiagnosticTraceEvent, "time"> & { time?: number }) => void;
   clearDirtySourceFile: (path: string) => void;
   markSourceDirty: (file: SourceFileInfo, reason: string) => void;
@@ -55,7 +56,11 @@ export class VaultEventController {
       this.options.scheduleIndexSnapshotWrite("vault-delete");
       if (enqueueAfter) this.options.markSourceDirty(enqueueAfter, "vault.rename");
     } catch (error) {
-      this.options.telemetry["index.vaultDeleteError"] = String(error instanceof Error ? error.message : error);
+      setRuntimeTelemetry(
+        this.options.telemetry,
+        RUNTIME_TELEMETRY_KEYS.indexVaultDeleteError,
+        String(error instanceof Error ? error.message : error)
+      );
       this.options.onDeleteError?.(error);
     }
   }

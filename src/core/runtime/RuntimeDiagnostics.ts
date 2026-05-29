@@ -3,6 +3,7 @@ import type { IndexSnapshotComparison } from "../../index/index-snapshot";
 import type { IndexStore } from "../../index/index-store";
 import type { IndexerQueueState } from "../../index/source-indexer";
 import type { DiagnosticTraceEvent, DiagnosticsSnapshot } from "../../types";
+import type { RuntimeTelemetry } from "./RuntimeTelemetry";
 
 export interface RuntimeDiagnosticsInput {
   store: IndexStore;
@@ -13,7 +14,7 @@ export interface RuntimeDiagnosticsInput {
   storeBackend: NonNullable<DiagnosticsSnapshot["storeBackend"]>;
   indexSnapshot: DiagnosticsSnapshot["indexSnapshot"];
   indexSnapshotComparison?: IndexSnapshotComparison;
-  telemetry: Record<string, number | string | boolean>;
+  telemetry: RuntimeTelemetry;
   debugTrace: DiagnosticTraceEvent[];
 }
 

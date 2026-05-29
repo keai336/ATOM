@@ -2,6 +2,7 @@ import { INDEX_SNAPSHOT_MANIFEST_PATH, type IndexSnapshotComparison, type IndexS
 import type { IndexStore } from "../../index/index-store";
 import type { DiagnosticTraceEvent } from "../../types";
 import { elapsedMs, perfNow } from "../../utils/time";
+import { RUNTIME_TELEMETRY_KEYS, setRuntimeTelemetry, type RuntimeTelemetry } from "./RuntimeTelemetry";
 
 export function runtimeNotStartedSnapshotDiagnostics(): IndexSnapshotDiagnostics {
   return {
@@ -16,7 +17,7 @@ export interface IndexSnapshotManagerOptions {
   service: IndexSnapshotService;
   getStore: () => IndexStore;
   listCurrentFiles: () => Array<{ path: string; stat: { mtime: number; size: number } }>;
-  telemetry: Record<string, number | string | boolean>;
+  telemetry: RuntimeTelemetry;
   trace: (entry: Omit<DiagnosticTraceEvent, "time"> & { time?: number }) => void;
   writeDelayMs?: number;
 }
@@ -44,9 +45,9 @@ export class IndexSnapshotManager {
     const manifest = await this.options.service.exportManifest(this.options.getStore(), reason);
     this.latestSnapshotDiagnostics = await this.options.service.diagnostics();
     this.latestSnapshotComparison = this.options.service.compare(manifest, this.options.listCurrentFiles());
-    this.options.telemetry["index.snapshotExists"] = !!manifest;
-    this.options.telemetry["index.snapshotLastWriteAt"] = Date.now();
-    this.options.telemetry["index.snapshotFileCount"] = manifest?.files.length ?? 0;
+    setRuntimeTelemetry(this.options.telemetry, RUNTIME_TELEMETRY_KEYS.indexSnapshotExists, !!manifest);
+    setRuntimeTelemetry(this.options.telemetry, RUNTIME_TELEMETRY_KEYS.indexSnapshotLastWriteAt, Date.now());
+    setRuntimeTelemetry(this.options.telemetry, RUNTIME_TELEMETRY_KEYS.indexSnapshotFileCount, manifest?.files.length ?? 0);
     this.options.trace({
       scope: "snapshot",
       event: "export",
@@ -86,17 +87,21 @@ export class IndexSnapshotManager {
 
   async refreshState(currentFiles = this.options.listCurrentFiles()): Promise<IndexSnapshotDiagnostics | null> {
     const manifest = await this.options.service.readManifest().catch((error) => {
-      this.options.telemetry["index.snapshotReadError"] = error instanceof Error ? error.message : String(error);
+      setRuntimeTelemetry(
+        this.options.telemetry,
+        RUNTIME_TELEMETRY_KEYS.indexSnapshotReadError,
+        error instanceof Error ? error.message : String(error)
+      );
       return null;
     });
     this.latestSnapshotDiagnostics = await this.options.service.diagnostics();
     this.latestSnapshotComparison = this.options.service.compare(manifest, currentFiles);
-    this.options.telemetry["index.snapshotExists"] = this.latestSnapshotDiagnostics.exists;
-    this.options.telemetry["index.snapshotCompatible"] = this.latestSnapshotDiagnostics.compatible;
-    this.options.telemetry["index.snapshotChangedFiles"] = this.latestSnapshotComparison.changed;
-    this.options.telemetry["index.snapshotDeletedFiles"] = this.latestSnapshotComparison.deleted;
-    this.options.telemetry["index.snapshotAddedFiles"] = this.latestSnapshotComparison.added;
-    this.options.telemetry["index.snapshotChangedRatio"] = this.latestSnapshotComparison.changedRatio;
+    setRuntimeTelemetry(this.options.telemetry, RUNTIME_TELEMETRY_KEYS.indexSnapshotExists, this.latestSnapshotDiagnostics.exists);
+    setRuntimeTelemetry(this.options.telemetry, RUNTIME_TELEMETRY_KEYS.indexSnapshotCompatible, this.latestSnapshotDiagnostics.compatible);
+    setRuntimeTelemetry(this.options.telemetry, RUNTIME_TELEMETRY_KEYS.indexSnapshotChangedFiles, this.latestSnapshotComparison.changed);
+    setRuntimeTelemetry(this.options.telemetry, RUNTIME_TELEMETRY_KEYS.indexSnapshotDeletedFiles, this.latestSnapshotComparison.deleted);
+    setRuntimeTelemetry(this.options.telemetry, RUNTIME_TELEMETRY_KEYS.indexSnapshotAddedFiles, this.latestSnapshotComparison.added);
+    setRuntimeTelemetry(this.options.telemetry, RUNTIME_TELEMETRY_KEYS.indexSnapshotChangedRatio, this.latestSnapshotComparison.changedRatio);
     this.options.trace({
       scope: "snapshot",
       event: "compare",
@@ -118,11 +123,11 @@ export class IndexSnapshotManager {
       const manifest = await this.options.service.exportManifest(this.options.getStore(), reason);
       this.latestSnapshotDiagnostics = await this.options.service.diagnostics();
       this.latestSnapshotComparison = this.options.service.compare(manifest, this.options.listCurrentFiles());
-      this.options.telemetry["index.snapshotExists"] = !!manifest;
-      this.options.telemetry["index.snapshotFileCount"] = manifest?.files.length ?? 0;
-      this.options.telemetry["index.snapshotWriteMs"] = elapsedMs(startedAt);
-      this.options.telemetry["index.snapshotLastWriteAt"] = Date.now();
-      this.options.telemetry["index.snapshotLastReason"] = reason;
+      setRuntimeTelemetry(this.options.telemetry, RUNTIME_TELEMETRY_KEYS.indexSnapshotExists, !!manifest);
+      setRuntimeTelemetry(this.options.telemetry, RUNTIME_TELEMETRY_KEYS.indexSnapshotFileCount, manifest?.files.length ?? 0);
+      setRuntimeTelemetry(this.options.telemetry, RUNTIME_TELEMETRY_KEYS.indexSnapshotWriteMs, elapsedMs(startedAt));
+      setRuntimeTelemetry(this.options.telemetry, RUNTIME_TELEMETRY_KEYS.indexSnapshotLastWriteAt, Date.now());
+      setRuntimeTelemetry(this.options.telemetry, RUNTIME_TELEMETRY_KEYS.indexSnapshotLastReason, reason);
       this.options.trace({
         scope: "snapshot",
         event: "write.end",
@@ -131,7 +136,7 @@ export class IndexSnapshotManager {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.options.telemetry["index.snapshotWriteError"] = message;
+      setRuntimeTelemetry(this.options.telemetry, RUNTIME_TELEMETRY_KEYS.indexSnapshotWriteError, message);
       this.options.trace({ scope: "snapshot", event: "write.error", details: { reason, message } });
     }
   }

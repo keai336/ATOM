@@ -2,7 +2,6 @@ import { MarkdownView, Modal, Notice, Setting } from "obsidian";
 import type AtomPlugin from "../main";
 import { objectIdentityBasisLabel, type ObjectIdentityMatchBasis } from "../core/object-identity";
 import type { PrismPresetV1, UserPrismPresetV1 } from "../prism/prism-presets";
-import { USER_PRISM_PRESET_SCHEMA_V1 } from "../prism/prism-presets";
 import { executePrism } from "../prism/prism-executor";
 import {
   compilePrismBuilderConditions,
@@ -24,7 +23,6 @@ import {
 } from "../prism/prism-condition-operators";
 import {
   parsePrismParams,
-  prismSpecToParams,
   serializePrismBlock
 } from "../prism/prism-serializer";
 import type {
@@ -59,18 +57,20 @@ import {
 import { protocolTokenDefinitionsFromSemanticDefinitions, type SemanticProtocolTokenDefinition } from "../parser/protocol-token-provenance";
 import type { ContractSemanticConflictKind } from "../contracts/application-contracts";
 import { renderPrismResult } from "../view/views/prism";
+import {
+  createInitialPrismBuilderState,
+  createUserPrismPreset,
+  PRISM_BUILDER_EMPTY_SOURCE_LABEL,
+  prismBuilderSourceLabelAfterUserPresetDelete,
+  prismBuilderSourceLabelForAppPreset,
+  prismBuilderSourceLabelForUserPreset,
+  prismBuilderStateFromAppPreset,
+  prismBuilderStateFromUserPreset,
+  prismBuilderUserPresetDefaultTitle,
+  type PrismBuilderStateFields
+} from "./prism-builder-state";
 
 export type PrismBlockCommit = (markdown: string) => Promise<void> | void;
-
-const DEFAULT_PARAMS: Record<string, string> = {
-  schema: "prism@1",
-  source: "atoms",
-  scope: "all",
-  groupBy: "tag",
-  measure: "count",
-  visual: "rank",
-  title: "标签分布"
-};
 
 interface PrismBuilderScrollState {
   contentTop: number;
@@ -126,7 +126,7 @@ interface PrismBuilderTextSuggestion {
 }
 
 export class PrismBuilderModal extends Modal {
-  private params: Record<string, string>;
+  private params: Record<string, string> = {};
   private previewHost?: HTMLElement;
   private previewMetaHost?: HTMLElement;
   private facetsHost?: HTMLElement;
@@ -148,7 +148,7 @@ export class PrismBuilderModal extends Modal {
   private facetSignature = "";
   private activeAppPresetId = "";
   private activeUserPresetId = "";
-  private sourceLabel = "空白配置";
+  private sourceLabel = PRISM_BUILDER_EMPTY_SOURCE_LABEL;
   private dirty = false;
   private previewTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -159,10 +159,7 @@ export class PrismBuilderModal extends Modal {
     private readonly initialPresetId?: string
   ) {
     super(plugin.app);
-    this.params = Object.keys(initialParams).length
-      ? { schema: "prism@1", source: "atoms", ...initialParams }
-      : { ...DEFAULT_PARAMS };
-    if (Object.keys(initialParams).length) this.sourceLabel = "当前视图";
+    this.applyState(createInitialPrismBuilderState(initialParams));
     this.normalize();
   }
 
@@ -263,7 +260,7 @@ export class PrismBuilderModal extends Modal {
       if (value) this.loadAppPreset(value);
       else {
         this.activeAppPresetId = "";
-        this.sourceLabel = this.activeUserPresetId ? this.sourceLabel : "空白配置";
+        this.sourceLabel = this.activeUserPresetId ? this.sourceLabel : PRISM_BUILDER_EMPTY_SOURCE_LABEL;
         this.dirty = true;
         this.renderPreservingScroll();
       }
@@ -276,7 +273,7 @@ export class PrismBuilderModal extends Modal {
       if (value) this.loadUserPreset(value);
       else {
         this.activeUserPresetId = "";
-        this.sourceLabel = this.activeAppPresetId ? this.appPresetSourceLabel(this.activeAppPresetId) : "空白配置";
+        this.sourceLabel = this.activeAppPresetId ? this.appPresetSourceLabel(this.activeAppPresetId) : PRISM_BUILDER_EMPTY_SOURCE_LABEL;
         this.dirty = true;
         this.renderPreservingScroll();
       }
@@ -1727,18 +1724,13 @@ export class PrismBuilderModal extends Modal {
   }
 
   private appPresetSourceLabel(id: string): string {
-    const preset = this.plugin.runtime.appPackages.findPreset(id);
-    return preset ? `应用预设：${preset.label}` : "空白配置";
+    return prismBuilderSourceLabelForAppPreset(this.plugin.runtime.appPackages.findPreset(id));
   }
 
   private loadAppPreset(id: string, rerender = true): void {
     const preset = this.plugin.runtime.appPackages.findPreset(id);
     if (!preset) return;
-    this.params = { ...DEFAULT_PARAMS, ...prismSpecToParams(preset.spec) };
-    this.activeAppPresetId = preset.id;
-    this.activeUserPresetId = "";
-    this.sourceLabel = `应用预设：${preset.label}`;
-    this.dirty = false;
+    this.applyState(prismBuilderStateFromAppPreset(preset));
     this.normalize();
     if (rerender) this.renderPreservingScroll();
   }
@@ -1746,11 +1738,7 @@ export class PrismBuilderModal extends Modal {
   private loadUserPreset(id: string): void {
     const preset = this.userPresets().find((item) => item.id === id);
     if (!preset) return;
-    this.params = { ...DEFAULT_PARAMS, ...prismSpecToParams(preset.spec) };
-    this.activeUserPresetId = preset.id;
-    this.activeAppPresetId = preset.origin?.presetId ?? "";
-    this.sourceLabel = `我的预设：${preset.label}`;
-    this.dirty = false;
+    this.applyState(prismBuilderStateFromUserPreset(preset));
     this.normalize();
     this.renderPreservingScroll();
   }
@@ -1769,7 +1757,7 @@ export class PrismBuilderModal extends Modal {
       preset.spec = parsePrismParams(this.params);
       preset.updatedAt = Date.now();
       await this.plugin.saveSettings();
-      this.sourceLabel = `我的预设：${preset.label}`;
+      this.sourceLabel = prismBuilderSourceLabelForUserPreset(preset);
       this.dirty = false;
       new Notice(`已更新 Prism 预设：${preset.label}`);
       this.renderPreservingScroll();
@@ -1781,25 +1769,23 @@ export class PrismBuilderModal extends Modal {
   private async saveAsUserPreset(): Promise<void> {
     try {
       const spec = parsePrismParams(this.params);
-      const title = this.params.title || this.sourceLabel.replace(/^应用预设：|^我的预设：/, "") || "我的 Prism 预设";
+      const title = prismBuilderUserPresetDefaultTitle(this.params, this.sourceLabel);
       const label = window.prompt("保存为我的 Prism 预设", title)?.trim();
       if (!label) return;
       const now = Date.now();
-      const preset: UserPrismPresetV1 = {
-        schema: USER_PRISM_PRESET_SCHEMA_V1,
-        id: `user.${slug(label)}.${now.toString(36)}`,
+      const sourceAppPreset = this.activeAppPresetId ? this.plugin.runtime.appPackages.findPreset(this.activeAppPresetId) : undefined;
+      const preset = createUserPrismPreset({
         label,
-        origin: this.activeAppPresetId
-          ? { kind: "app-preset", presetId: this.activeAppPresetId, appId: this.plugin.runtime.appPackages.findPreset(this.activeAppPresetId)?.appId }
-          : { kind: this.commitBlock ? "view-block" : "blank" },
         spec,
-        createdAt: now,
-        updatedAt: now
-      };
+        now,
+        activeAppPresetId: this.activeAppPresetId,
+        activeAppPresetAppId: sourceAppPreset?.appId,
+        fromViewBlock: Boolean(this.commitBlock)
+      });
       this.plugin.settings.userPrismPresets = [preset, ...this.userPresets()];
       await this.plugin.saveSettings();
       this.activeUserPresetId = preset.id;
-      this.sourceLabel = `我的预设：${preset.label}`;
+      this.sourceLabel = prismBuilderSourceLabelForUserPreset(preset);
       this.dirty = false;
       new Notice(`已保存 Prism 预设：${preset.label}`);
       this.renderPreservingScroll();
@@ -1815,10 +1801,20 @@ export class PrismBuilderModal extends Modal {
     this.plugin.settings.userPrismPresets = this.userPresets().filter((item) => item.id !== preset.id);
     await this.plugin.saveSettings();
     this.activeUserPresetId = "";
-    this.sourceLabel = this.activeAppPresetId ? this.appPresetSourceLabel(this.activeAppPresetId) : "空白配置";
+    this.sourceLabel = prismBuilderSourceLabelAfterUserPresetDelete(
+      this.activeAppPresetId ? this.plugin.runtime.appPackages.findPreset(this.activeAppPresetId) : undefined
+    );
     this.dirty = true;
     new Notice(`已删除 Prism 预设：${preset.label}`);
     this.renderPreservingScroll();
+  }
+
+  private applyState(state: PrismBuilderStateFields): void {
+    this.params = state.params;
+    this.activeAppPresetId = state.activeAppPresetId;
+    this.activeUserPresetId = state.activeUserPresetId;
+    this.sourceLabel = state.sourceLabel;
+    this.dirty = state.dirty;
   }
 
   private staticChip(container: HTMLElement, label: string): void {
@@ -1937,8 +1933,4 @@ function semanticConflictKey(value: string | undefined): string {
 
 function uniqueSorted<T extends string>(values: T[]): T[] {
   return [...new Set(values.filter(Boolean))].sort((left, right) => left.localeCompare(right));
-}
-
-function slug(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5]+/gi, "-").replace(/^-+|-+$/g, "") || "preset";
 }

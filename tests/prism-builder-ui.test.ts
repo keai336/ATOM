@@ -7,6 +7,7 @@ describe("Prism builder UI contract", () => {
   const templateWizard = readFileSync("src/apps/template-wizard-renderer.ts", "utf8");
   const processors = readFileSync("src/plugin/code-block-processors.ts", "utf8");
   const commands = readFileSync("src/plugin/commands.ts", "utf8");
+  const builderState = readFileSync("src/plugin/prism-builder-state.ts", "utf8");
   const styles = readFileSync("styles.css", "utf8");
 
   it("offers a first-class prism recipe and command entry", () => {
@@ -138,7 +139,11 @@ describe("Prism builder UI contract", () => {
     assert.match(templateWizard, /presetEndpoint/);
     assert.match(templateWizard, /载入构建器/);
     assert.match(builder, /initialPresetId/);
-    assert.match(builder, /USER_PRISM_PRESET_SCHEMA_V1/);
+    assert.match(builder, /createInitialPrismBuilderState/);
+    assert.match(builder, /prismBuilderStateFromAppPreset/);
+    assert.match(builder, /prismBuilderStateFromUserPreset/);
+    assert.match(builderState, /USER_PRISM_PRESET_SCHEMA_V1/);
+    assert.match(builderState, /PRISM_BUILDER_DEFAULT_PARAMS/);
     assert.match(builder, /另存为我的预设/);
     assert.match(builder, /更新我的预设/);
     assert.match(builder, /删除预设/);

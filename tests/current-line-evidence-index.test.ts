@@ -98,7 +98,7 @@ describe("current line evidence index", () => {
     assert.match(index, /parser 输出、atom id、index schema/);
     assert.match(index, /Release package/);
     assert.match(index, /Source\/artifact status/);
-    assert.match(index, /plugin source ahead of artifact by M25\.2\/M25\.4\/M25\.5\/M25\.6\/M25\.7\/M25\.8\/M25\.9\/M25\.10/);
+    assert.match(index, /plugin source ahead of artifact by M25\.2\/M25\.4\/M25\.5\/M25\.6\/M25\.7\/M25\.8\/M25\.9\/M25\.10\/M25\.11/);
     assert.match(index, /M23 Product Readiness/);
     assert.match(index, /M24 Official Website/);
     assert.match(index, /site@0\.2\.0/);
@@ -127,6 +127,8 @@ describe("current line evidence index", () => {
     assert.match(index, /warning code\/message、SourceIndexer diagnostics、parser output、atom id、object identity、link role、tag extraction、`PARSER_VERSION` 与 `INDEX_SCHEMA_VERSION` 不变/);
     assert.match(index, /M25\.10 Parser Display Links Split/);
     assert.match(index, /display text、displayParts、source link、inherited wallet fallback、object link inheritance 与 tag extraction 语义不变/);
+    assert.match(index, /M25\.11 Prism Builder State Split/);
+    assert.match(index, /默认参数、初始状态、预设合并、用户预设 origin、source label 与 dirty reset 语义不变/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

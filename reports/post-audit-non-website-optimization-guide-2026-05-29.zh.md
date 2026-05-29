@@ -202,6 +202,8 @@
 - scroll state 不因结构重渲染丢失。
 - mobile compact pane switch 不退化。
 
+进度注记（2026-05-30）：`src/plugin/prism-builder-state.ts` 已落到 M25.11，承接默认参数、初始状态、app/user 预设合并、source label、dirty reset、用户预设创建与删除 fallback；`PrismBuilderModal` 仍保留 DOM 渲染、live preview、scroll restore 和 existing block edit 工作流。下一步如继续 M25-E，应优先拆 `PrismPreviewController` 或 `PrismFacetInputs`，每步都要证明 Builder UI contract 和 Prism condition/view renderer 不退化。
+
 ### UICore / ViewKit
 
 建议拆分：
@@ -220,7 +222,7 @@
 
 验收：
 
-- `node --test --import tsx tests/prism-builder-ui.test.ts tests/prism-condition-builder.test.ts tests/prism-view-renderer.test.ts tests/settings-mobile-ui.test.ts tests/template-insert-mobile-ui.test.ts`
+- `node --test --import tsx tests/prism-builder-state.test.ts tests/prism-builder-ui.test.ts tests/prism-condition-builder.test.ts tests/prism-view-renderer.test.ts tests/settings-mobile-ui.test.ts tests/template-insert-mobile-ui.test.ts`
 - `npm run audit:ui-screenshots -- --strict`
 - `npm run build`
 

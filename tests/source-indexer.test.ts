@@ -46,9 +46,39 @@ describe("source indexer diagnostics", () => {
     assert.equal(queueState.failed, 1);
     assert.match(diagnostics.errors.join("\n"), /parse failed/i);
   });
+
+  it("surfaces parser syntax warnings without failing the index item", async () => {
+    const sourceFile = {
+      path: "01 日记/2026-05-25 周一.md",
+      basename: "2026-05-25 周一",
+      extension: "md",
+      stat: { mtime: 1, size: 64 }
+    };
+    const store = new MemoryIndexStore();
+    await store.open();
+    const indexer = new SourceIndexer({
+      source: snapshotSource([sourceFile], `- [[现金钱包]] 午餐 #记账
+  - BILL:2026-05-25
+`),
+      store,
+      batchSize: 10,
+      getDiagnosticsBase: diagnosticsBase
+    });
+
+    await indexer.fullRebuild();
+    const diagnostics = await indexer.diagnostics();
+
+    assert.equal(diagnostics.queueCompleted, 1);
+    assert.equal(diagnostics.queueFailed ?? 0, 0);
+    assert.match(diagnostics.warnings.join("\n"), /parser:bill-missing-amount/);
+  });
 });
 
 function failingSource(files: SourceFileInfo[]): SourceAdapter {
+  return snapshotSource(files, "- broken\n");
+}
+
+function snapshotSource(files: SourceFileInfo[], content: string): SourceAdapter {
   return {
     listMarkdownFiles() {
       return files;
@@ -56,7 +86,7 @@ function failingSource(files: SourceFileInfo[]): SourceAdapter {
     async readFile(path: string) {
       const file = files.find((item) => item.path === path);
       if (!file) throw new Error("not found");
-      return snapshotFromMarkdown(file.path, "- broken\n");
+      return snapshotFromMarkdown(file.path, content);
     },
     statFile(path: string) {
       return files.find((item) => item.path === path) ?? null;
@@ -67,5 +97,20 @@ function failingSource(files: SourceFileInfo[]): SourceAdapter {
     onVaultEvent(_callback: (event: VaultEvent) => void) {
       return () => undefined;
     }
+  };
+}
+
+function diagnosticsBase() {
+  return {
+    schemaVersion: 1,
+    parserVersion: "test",
+    contractFingerprint: "test",
+    sourceFiles: 0,
+    atoms: 0,
+    objects: 0,
+    extensions: 0,
+    projections: 0,
+    dirtyProjections: 0,
+    storeBackend: "memory" as const
   };
 }

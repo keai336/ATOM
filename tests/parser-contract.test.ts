@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { INDEX_SCHEMA_VERSION, PARSER_VERSION } from "../src/constants";
-import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markdown-parser";
+import { collectMarkdownSyntaxWarnings, MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markdown-parser";
 
 describe("MarkdownParserRuntime contract", () => {
   it("parses bill atoms with wallet, billing date, source, tags, and protocol payload", async () => {
@@ -175,6 +175,23 @@ invalid_yaml_colon_without_space:value
 `);
     assert.equal(parsed.atoms.length, 1);
     assert.equal(parsed.atoms[0]?.value.amount, 50);
+  });
+
+  it("emits non-persistent syntax warnings for common skipped record shapes", () => {
+    const snapshot = snapshotFromMarkdown("01 日记/2026-05-25 周一.md", `- [[现金钱包]] 午餐 #记账
+  - BILL:2026-05-25
+- 完成方案 [[04 项目/毕业设计]]
+  - 30
+  - 心情:5
+- 复盘 [[04 项目/毕业设计]]
+  - 20
+  - 5
+`);
+
+    const warnings = collectMarkdownSyntaxWarnings(snapshot).join("\n");
+    assert.match(warnings, /parser:bill-missing-amount/);
+    assert.match(warnings, /parser:event-malformed-value-line/);
+    assert.match(warnings, /parser:event-multiple-value-lines/);
   });
 });
 

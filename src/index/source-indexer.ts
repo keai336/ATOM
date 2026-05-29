@@ -2,7 +2,7 @@ import { INDEX_SCHEMA_VERSION, PARSER_VERSION } from "../constants";
 import { createDefaultContractRegistry } from "../contracts/builtin-contracts";
 import type { ContractRegistry } from "../contracts/contract-registry";
 import { IndexQueue, type IndexQueueState } from "../indexer/IndexQueue";
-import { MarkdownParserRuntime, markdownSnapshotIndexInput } from "../parser/markdown-parser";
+import { collectMarkdownSyntaxWarnings, MarkdownParserRuntime, markdownSnapshotIndexInput } from "../parser/markdown-parser";
 import { stableHash } from "../parser/hash";
 import type { SourceAdapter, SourceFileInfo } from "../source/SourceAdapter";
 import type { DiagnosticTraceEvent, DiagnosticsSnapshot, MarkdownFileSnapshot, SourceFileRecord } from "../types";
@@ -292,7 +292,10 @@ export class SourceIndexer {
       contractFingerprint: currentFingerprint
     };
     const extensions = this.contracts.apply(parsed.atoms, parsed.objects);
-    const warnings = extensions.flatMap((extension) => extension.warnings.map((warning) => `${extension.namespace}:${warning.message}`));
+    const warnings = [
+      ...collectMarkdownSyntaxWarnings(snapshot),
+      ...extensions.flatMap((extension) => extension.warnings.map((warning) => `${extension.namespace}:${warning.message}`))
+    ];
     this.state.warnings.push(...warnings);
     await this.options.store.replaceFileIndex(snapshot.path, { ...parsed, sourceFile: indexedSourceFile, extensions });
     this.queueProjectionDirty(snapshot.path);

@@ -314,6 +314,61 @@ export function markdownSnapshotIndexInput(snapshot: MarkdownFileSnapshot): stri
   return `${snapshot.content}\n\n<!-- lifeos-metadata:${stableHashSync(JSON.stringify(snapshot.markdownMetadata))} -->`;
 }
 
+export function collectMarkdownSyntaxWarnings(snapshot: MarkdownFileSnapshot): string[] {
+  const parsedContent = parseFrontmatter(snapshot.content);
+  const roots = snapshot.markdownMetadata
+    ? extractMarkdownListTreeFromMetadata(snapshot.content, snapshot.markdownMetadata)
+    : extractMarkdownListTree(parsedContent.body, parsedContent.bodyStartLine ?? 1);
+  const warnings: string[] = [];
+
+  for (const node of flattenListTree(roots)) {
+    const bodyText = stripTaskMarker(node.text);
+    if (!bodyText || isValueLine(bodyText) || isProtocolOnlyLine(bodyText)) continue;
+
+    const valueChildren = node.children.filter((child) => isValueLine(stripTaskMarker(child.text)));
+    const protocolChildren = node.children.filter((child) => isProtocolOnlyLine(stripTaskMarker(child.text)));
+    const nonProtocolChildren = node.children.filter((child) => !isProtocolOnlyLine(stripTaskMarker(child.text)));
+    const hasBillSignal = hasJournalTag(bodyText)
+      || ancestorHasJournalTag(node)
+      || /\bBILL\s*:/i.test(bodyText)
+      || protocolChildren.some((child) => /\bBILL\s*:/i.test(stripTaskMarker(child.text)));
+    const hasInlineMoneySignal = hasInlineCurrencyAmount(bodyText);
+
+    if (hasBillSignal && !valueChildren.length && !hasInlineMoneySignal) {
+      warnings.push(parserWarning(snapshot.path, node.line, "bill-missing-amount", "账单缺金额；金额写纯数字子行，日期写 BILL。"));
+      continue;
+    }
+
+    if (hasBillSignal && valueChildren.length > 1) {
+      warnings.push(parserWarning(snapshot.path, node.line, "bill-multiple-value-lines", "账单有多个数值子行；只消费第一条。"));
+    }
+
+    if (!hasBillSignal && valueChildren.length > 1) {
+      warnings.push(parserWarning(snapshot.path, node.line, "event-multiple-value-lines", "事件有多个数值子行；专注/心情合并为 `30, 5`。"));
+    }
+
+    const malformedNumericChildren = nonProtocolChildren
+      .map((child) => stripTaskMarker(child.text))
+      .filter((text) => text && !isValueLine(text) && looksLikeMalformedValueLine(text));
+    if (malformedNumericChildren.length) {
+      const kind = hasBillSignal ? "bill-malformed-value-line" : "event-malformed-value-line";
+      warnings.push(parserWarning(snapshot.path, node.line, kind, `疑似数值子行无法解析：${malformedNumericChildren.slice(0, 2).join(" / ")}。`));
+    }
+  }
+
+  return [...new Set(warnings)];
+}
+
+function parserWarning(path: string, line: number | undefined, code: string, message: string): string {
+  return `parser:${code}:${path}${line ? `:${line}` : ""}: ${message}`;
+}
+
+function looksLikeMalformedValueLine(text: string): boolean {
+  const clean = stripTags(stripProtocolText(text)).replace(/\[\[[^\]]+\]\]/g, "").trim();
+  return /[+-]?\d/.test(clean)
+    && /\b(?:心情|emotion|专注|focus|time|amount|金额|元)\b|[:：]/i.test(clean);
+}
+
 export function stripProtocolText(text: string): string {
   return text
     .replace(/\bBILL\s*:\s*[\d-]{8,10}/gi, "")

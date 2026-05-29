@@ -70,6 +70,8 @@ describe("current line evidence index", () => {
   it("records validation gates and version bump rules", () => {
     for (const command of [
       "npm run typecheck",
+      "npm run check:unused",
+      "npm run check:worktree-hygiene",
       "npm test",
       "npm run smoke:ui",
       "npm run audit:bundle-budget",
@@ -101,6 +103,8 @@ describe("current line evidence index", () => {
     assert.match(index, /M24 Official Website/);
     assert.match(index, /site@0\.2\.0/);
     assert.match(index, /不刷新插件 zip/);
+    assert.match(index, /M25\.1 Non-Website Hygiene Guardrails/);
+    assert.match(index, /保持 `1\.3\.0-rc\.19`/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

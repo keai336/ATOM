@@ -2,7 +2,7 @@
 
 日期：2026-05-26
 
-当前线：`atom@1.3.0-rc.19` M24.7 Runtime Projection Maintenance Split 续线；M24 Official Website docs/site 仍与插件 runtime 分离，M23 Product Readiness 是上一条完整产品验收基线，M22.40 Projection Payload Signoff 仍是上一条 persisted payload 签发基线，M22.41-M22.46 evidence/compatibility migration 继续保留为历史源码续线证据
+当前线：`atom@1.3.0-rc.19` M25.1 Non-Website Hygiene Guardrails 续线；M24.7 Runtime Projection Maintenance Split 是当前已签发 runtime artifact 基线，M24 Official Website docs/site 和 M25.1 非 runtime guardrail tooling 仍与插件 runtime 分离，M23 Product Readiness 是上一条完整产品验收基线，M22.40 Projection Payload Signoff 仍是上一条 persisted payload 签发基线，M22.41-M22.46 evidence/compatibility migration 继续保留为历史源码续线证据
 
 分支：`codex/m23-product-readiness`
 
@@ -17,7 +17,7 @@
 | Index schema version | `INDEX_SCHEMA_VERSION = 4` | `src/constants.ts` |
 | Projection source versions | `walletSummary@10` / `personSummary@8` / `projectSummary@12` / `taskSummary@7` / `financeDailySummary@7` / `financeCategorySummary@3` / `livingCostSummary@7` | M22.39 V2 dual-write，并由 M22.40 纳入 rc11 artifact |
 | Latest packaged runtime | `dist/atom-1.3.0-rc.19.zip` | M24.7 runtime projection maintenance split 安装包；继承 rc18 startup reconciliation split、rc17 diagnostics split、rc16 IndexedDB hardening、rc15 parser diagnostics/bundle hardening、rc13 product readiness、rc12 Builder polish 与 rc11 persisted payload/rebuild 基线；parser/index/projection/Prism schema 不变 |
-| Source/artifact status | plugin runtime source = artifact；website docs/site source ahead | rc19 插件 runtime 重新打包后应通过 release/install/acceptance/perf/semantic gates；M24 官网源码不进入插件 zip，只有 runtime 源码变更才触发 runtime bump |
+| Source/artifact status | plugin runtime source = artifact；website docs/site source ahead；non-runtime guardrail tooling source ahead | rc19 插件 runtime 已打包并通过 release/install/acceptance/perf/semantic gates；M24 官网源码和 M25.1 guardrail tooling 不进入运行时行为面，只有 runtime/package artifact 语义变更才触发 runtime bump |
 | Browser smoke | `reports/plugin-ui-browser-smoke-2026-05-28.md` | M23 workflow/prism/settings/app graph/finance smoke，9/9 pass，包含 Prism Builder sticky/token/date range/enum token/advanced trace disclosure checks；M24.2 未改浏览器交互面 |
 | Bundle budget | `../reports/plugin-bundle-budget-1.3.0-rc.19.md` | rc19 bundle/stylesheet/zip budget evidence，3/3 pass |
 | Release package audit | `../reports/plugin-release-package-1.3.0-rc.19.md` | rc19 static release package audit，13/13 pass |
@@ -83,6 +83,7 @@
 | M24.5 Runtime Diagnostics Assembly Split | `reports/current-plugin-comprehensive-architecture-assessment-2026-05-28.zh.md` / `src/core/AtomRuntime.ts` / `src/core/runtime/RuntimeDiagnostics.ts` / `tests/runtime-diagnostics.test.ts` / `reports/m24.5-runtime-diagnostics-assembly-split-2026-05-29.zh.md` | 按综合架构评估报告继续推进非网站项：从 `AtomRuntime` 拆出 diagnostics assembly，聚焦测试覆盖 queue/app diagnostics/snapshot/telemetry/trace 组合；runtime bump 到 rc17，parser/index/projection/Prism schema 不变 |
 | M24.6 Runtime Startup Reconciliation Split | `reports/current-plugin-comprehensive-architecture-assessment-2026-05-28.zh.md` / `src/core/AtomRuntime.ts` / `src/core/runtime/StartupReconciliation.ts` / `tests/startup-reconciliation.test.ts` / `reports/m24.6-runtime-startup-reconciliation-split-2026-05-29.zh.md` | 按综合架构评估报告继续推进非网站项：从 `AtomRuntime` 拆出启动重建判定，聚焦覆盖空库、meta drift、source record drift 与增量恢复路径；runtime bump 到 rc18，parser/index/projection/Prism schema 不变 |
 | M24.7 Runtime Projection Maintenance Split | `reports/current-plugin-comprehensive-architecture-assessment-2026-05-28.zh.md` / `src/core/AtomRuntime.ts` / `src/core/runtime/ProjectionMaintenance.ts` / `tests/projection-maintenance.test.ts` / `reports/m24.7-runtime-projection-maintenance-split-2026-05-29.zh.md` | 按综合架构评估报告继续推进非网站项：从 `AtomRuntime` 拆出 app-owned projection maintenance 执行逻辑，聚焦覆盖当前任务跳过、stale task namespace rebuild、meta/telemetry/trace/invalidation；runtime bump 到 rc19，parser/index/projection/Prism schema 不变 |
+| M25.1 Non-Website Hygiene Guardrails | `scripts/check-worktree-hygiene.mjs` / `tests/worktree-hygiene.test.ts` / `reports/m25.1-non-website-hygiene-guardrails-2026-05-29.zh.md` | 按非官网优化报告推进工程守门：新增 strict-unused npm gate 与 tracked artifact hygiene gate，防止 `.codegraph/`、`dist/`、`website/dist/`、coverage、logs、root zip 等本地产物进入版本库；保持 rc19，不刷新插件 zip |
 
 说明：
 
@@ -258,6 +259,8 @@
 | 命令 | 目的 |
 | --- | --- |
 | `npm run typecheck` | TypeScript 类型边界 |
+| `npm run check:unused` | strict-unused 回归门禁，防止 view/shared destructuring 和 dead import 回潮 |
+| `npm run check:worktree-hygiene` | 已跟踪文件与 ignore 策略 hygiene，防止 cache/build/coverage/log/root zip 进入版本库 |
 | `npm test` | 全量 Node test suite |
 | `npm run smoke:ui` | browser-level 高风险 UI 交互防回归 |
 | `npm run audit:bundle-budget` | runtime bundle、stylesheet、release zip 预算 |
@@ -390,6 +393,7 @@
 | M24.5 | bump 到 `1.3.0-rc.17` | 保持 `1.0.2` | 需要 | Runtime diagnostics assembly split：从 `AtomRuntime` 拆出 diagnostics 组装模块，并补 queue/app diagnostics/snapshot/telemetry/trace 组合测试；不改变 parser 输出、atom identity、index schema、projection persisted payload 或 PrismSpec 持久 schema |
 | M24.6 | bump 到 `1.3.0-rc.18` | 保持 `1.0.2` | 需要 | Runtime startup reconciliation split：从 `AtomRuntime` 拆出启动重建判定纯函数，并补空库、meta drift、source record drift、增量恢复路径测试；不改变 parser 输出、atom identity、index schema、projection persisted payload 或 PrismSpec 持久 schema |
 | M24.7 | bump 到 `1.3.0-rc.19` | 保持 `1.0.2` | 需要 | Runtime projection maintenance split：从 `AtomRuntime` 拆出 app-owned projection maintenance 执行 helper，并补 current/stale task、namespace rebuild、meta、telemetry、trace、invalidation 覆盖；不改变 parser 输出、atom identity、index schema、projection persisted payload 或 PrismSpec 持久 schema |
+| M25.1 | 保持 `1.3.0-rc.19` | 保持 `1.0.2` | 不刷新 | Non-Website Hygiene Guardrails：新增 `check:unused` 和 `check:worktree-hygiene`，补脚本测试和执行报告；只改 tooling/test/report，不改变插件 runtime、parser 输出、index schema、projection persisted payload 或 PrismSpec 持久 schema |
 
 Parser bump 规则：
 
@@ -408,6 +412,7 @@ Parser bump 规则：
 - M24.1 仅新增官网 docs/site source、root website scripts、官网测试和报告；不改变插件 runtime、parser 输出、atom identity、index schema、projection persisted payload 或 PrismSpec 持久 schema，因此不刷新插件 zip。
 - M24.0 仅重制官网 docs/site source、脱敏样例截图、website renderer/check/smoke、官网测试和报告；不改变插件 runtime、parser 输出、atom identity、index schema、projection persisted payload 或 PrismSpec 持久 schema，因此不刷新插件 zip。
 - M24.2 改变 runtime hardening 代码和用户/开发文档，因此 bump 插件 runtime 到 rc14；但不改变 parser 输出、atom identity、index schema、projection persisted payload 或 PrismSpec 持久 schema。
+- M25.1 仅新增非官网 hygiene tooling、npm scripts、测试和报告；不改变插件 runtime、parser 输出、atom identity、index schema、projection persisted payload 或 PrismSpec 持久 schema，因此保持 rc19 且不刷新插件 zip。
 
 ## 7. 历史材料边界
 

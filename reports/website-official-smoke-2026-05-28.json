@@ -1,0 +1,626 @@
+{
+  "generatedAt": "2026-05-28T14:19:25.546Z",
+  "date": "2026-05-28",
+  "websiteDist": "website/dist",
+  "screenshots": [
+    "reports/website-official-home-desktop-2026-05-28.png",
+    "reports/website-official-home-mobile-2026-05-28.png"
+  ],
+  "summary": {
+    "total": 122,
+    "passed": 122,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "id": "dist-present",
+      "status": "pass",
+      "detail": "website/dist/index.html exists"
+    },
+    {
+      "id": "page-home",
+      "status": "pass",
+      "detail": "website/dist/index.html exists"
+    },
+    {
+      "id": "page-home-no-undefined",
+      "status": "pass",
+      "detail": "home has no undefined placeholders"
+    },
+    {
+      "id": "page-home-viewport",
+      "status": "pass",
+      "detail": "home declares viewport"
+    },
+    {
+      "id": "page-home-canonical",
+      "status": "pass",
+      "detail": "home declares canonical"
+    },
+    {
+      "id": "page-story",
+      "status": "pass",
+      "detail": "website/dist/story/index.html exists"
+    },
+    {
+      "id": "page-story-no-undefined",
+      "status": "pass",
+      "detail": "story has no undefined placeholders"
+    },
+    {
+      "id": "page-story-viewport",
+      "status": "pass",
+      "detail": "story declares viewport"
+    },
+    {
+      "id": "page-story-canonical",
+      "status": "pass",
+      "detail": "story declares canonical"
+    },
+    {
+      "id": "page-start",
+      "status": "pass",
+      "detail": "website/dist/start/index.html exists"
+    },
+    {
+      "id": "page-start-no-undefined",
+      "status": "pass",
+      "detail": "start has no undefined placeholders"
+    },
+    {
+      "id": "page-start-viewport",
+      "status": "pass",
+      "detail": "start declares viewport"
+    },
+    {
+      "id": "page-start-canonical",
+      "status": "pass",
+      "detail": "start declares canonical"
+    },
+    {
+      "id": "page-concepts",
+      "status": "pass",
+      "detail": "website/dist/concepts/index.html exists"
+    },
+    {
+      "id": "page-concepts-no-undefined",
+      "status": "pass",
+      "detail": "concepts has no undefined placeholders"
+    },
+    {
+      "id": "page-concepts-viewport",
+      "status": "pass",
+      "detail": "concepts declares viewport"
+    },
+    {
+      "id": "page-concepts-canonical",
+      "status": "pass",
+      "detail": "concepts declares canonical"
+    },
+    {
+      "id": "page-architecture",
+      "status": "pass",
+      "detail": "website/dist/architecture/index.html exists"
+    },
+    {
+      "id": "page-architecture-no-undefined",
+      "status": "pass",
+      "detail": "architecture has no undefined placeholders"
+    },
+    {
+      "id": "page-architecture-viewport",
+      "status": "pass",
+      "detail": "architecture declares viewport"
+    },
+    {
+      "id": "page-architecture-canonical",
+      "status": "pass",
+      "detail": "architecture declares canonical"
+    },
+    {
+      "id": "page-features",
+      "status": "pass",
+      "detail": "website/dist/features/index.html exists"
+    },
+    {
+      "id": "page-features-no-undefined",
+      "status": "pass",
+      "detail": "features has no undefined placeholders"
+    },
+    {
+      "id": "page-features-viewport",
+      "status": "pass",
+      "detail": "features declares viewport"
+    },
+    {
+      "id": "page-features-canonical",
+      "status": "pass",
+      "detail": "features declares canonical"
+    },
+    {
+      "id": "page-workflows",
+      "status": "pass",
+      "detail": "website/dist/workflows/index.html exists"
+    },
+    {
+      "id": "page-workflows-no-undefined",
+      "status": "pass",
+      "detail": "workflows has no undefined placeholders"
+    },
+    {
+      "id": "page-workflows-viewport",
+      "status": "pass",
+      "detail": "workflows declares viewport"
+    },
+    {
+      "id": "page-workflows-canonical",
+      "status": "pass",
+      "detail": "workflows declares canonical"
+    },
+    {
+      "id": "page-prism",
+      "status": "pass",
+      "detail": "website/dist/prism/index.html exists"
+    },
+    {
+      "id": "page-prism-no-undefined",
+      "status": "pass",
+      "detail": "prism has no undefined placeholders"
+    },
+    {
+      "id": "page-prism-viewport",
+      "status": "pass",
+      "detail": "prism declares viewport"
+    },
+    {
+      "id": "page-prism-canonical",
+      "status": "pass",
+      "detail": "prism declares canonical"
+    },
+    {
+      "id": "page-apps",
+      "status": "pass",
+      "detail": "website/dist/apps/index.html exists"
+    },
+    {
+      "id": "page-apps-no-undefined",
+      "status": "pass",
+      "detail": "apps has no undefined placeholders"
+    },
+    {
+      "id": "page-apps-viewport",
+      "status": "pass",
+      "detail": "apps declares viewport"
+    },
+    {
+      "id": "page-apps-canonical",
+      "status": "pass",
+      "detail": "apps declares canonical"
+    },
+    {
+      "id": "page-docs",
+      "status": "pass",
+      "detail": "website/dist/docs/index.html exists"
+    },
+    {
+      "id": "page-docs-no-undefined",
+      "status": "pass",
+      "detail": "docs has no undefined placeholders"
+    },
+    {
+      "id": "page-docs-viewport",
+      "status": "pass",
+      "detail": "docs declares viewport"
+    },
+    {
+      "id": "page-docs-canonical",
+      "status": "pass",
+      "detail": "docs declares canonical"
+    },
+    {
+      "id": "page-install",
+      "status": "pass",
+      "detail": "website/dist/install/index.html exists"
+    },
+    {
+      "id": "page-install-no-undefined",
+      "status": "pass",
+      "detail": "install has no undefined placeholders"
+    },
+    {
+      "id": "page-install-viewport",
+      "status": "pass",
+      "detail": "install declares viewport"
+    },
+    {
+      "id": "page-install-canonical",
+      "status": "pass",
+      "detail": "install declares canonical"
+    },
+    {
+      "id": "page-trust",
+      "status": "pass",
+      "detail": "website/dist/trust/index.html exists"
+    },
+    {
+      "id": "page-trust-no-undefined",
+      "status": "pass",
+      "detail": "trust has no undefined placeholders"
+    },
+    {
+      "id": "page-trust-viewport",
+      "status": "pass",
+      "detail": "trust declares viewport"
+    },
+    {
+      "id": "page-trust-canonical",
+      "status": "pass",
+      "detail": "trust declares canonical"
+    },
+    {
+      "id": "page-release",
+      "status": "pass",
+      "detail": "website/dist/release/index.html exists"
+    },
+    {
+      "id": "page-release-no-undefined",
+      "status": "pass",
+      "detail": "release has no undefined placeholders"
+    },
+    {
+      "id": "page-release-viewport",
+      "status": "pass",
+      "detail": "release declares viewport"
+    },
+    {
+      "id": "page-release-canonical",
+      "status": "pass",
+      "detail": "release declares canonical"
+    },
+    {
+      "id": "page-roadmap",
+      "status": "pass",
+      "detail": "website/dist/roadmap/index.html exists"
+    },
+    {
+      "id": "page-roadmap-no-undefined",
+      "status": "pass",
+      "detail": "roadmap has no undefined placeholders"
+    },
+    {
+      "id": "page-roadmap-viewport",
+      "status": "pass",
+      "detail": "roadmap declares viewport"
+    },
+    {
+      "id": "page-roadmap-canonical",
+      "status": "pass",
+      "detail": "roadmap declares canonical"
+    },
+    {
+      "id": "page-developers",
+      "status": "pass",
+      "detail": "website/dist/developers/index.html exists"
+    },
+    {
+      "id": "page-developers-no-undefined",
+      "status": "pass",
+      "detail": "developers has no undefined placeholders"
+    },
+    {
+      "id": "page-developers-viewport",
+      "status": "pass",
+      "detail": "developers declares viewport"
+    },
+    {
+      "id": "page-developers-canonical",
+      "status": "pass",
+      "detail": "developers declares canonical"
+    },
+    {
+      "id": "page-support",
+      "status": "pass",
+      "detail": "website/dist/support/index.html exists"
+    },
+    {
+      "id": "page-support-no-undefined",
+      "status": "pass",
+      "detail": "support has no undefined placeholders"
+    },
+    {
+      "id": "page-support-viewport",
+      "status": "pass",
+      "detail": "support declares viewport"
+    },
+    {
+      "id": "page-support-canonical",
+      "status": "pass",
+      "detail": "support declares canonical"
+    },
+    {
+      "id": "home-link-./story/index.html",
+      "status": "pass",
+      "detail": "home links to ./story/index.html"
+    },
+    {
+      "id": "home-link-./start/index.html",
+      "status": "pass",
+      "detail": "home links to ./start/index.html"
+    },
+    {
+      "id": "home-link-./install/index.html",
+      "status": "pass",
+      "detail": "home links to ./install/index.html"
+    },
+    {
+      "id": "home-link-./trust/index.html",
+      "status": "pass",
+      "detail": "home links to ./trust/index.html"
+    },
+    {
+      "id": "asset-assets/site.css",
+      "status": "pass",
+      "detail": "assets/site.css exists"
+    },
+    {
+      "id": "asset-assets/atom-story.js",
+      "status": "pass",
+      "detail": "assets/atom-story.js exists"
+    },
+    {
+      "id": "asset-assets/site-data.json",
+      "status": "pass",
+      "detail": "assets/site-data.json exists"
+    },
+    {
+      "id": "asset-assets/screenshots/wallet-collection.png",
+      "status": "pass",
+      "detail": "assets/screenshots/wallet-collection.png exists"
+    },
+    {
+      "id": "asset-assets/screenshots/prism-builder.jpg",
+      "status": "pass",
+      "detail": "assets/screenshots/prism-builder.jpg exists"
+    },
+    {
+      "id": "asset-assets/screenshots/prism-heatmap.jpg",
+      "status": "pass",
+      "detail": "assets/screenshots/prism-heatmap.jpg exists"
+    },
+    {
+      "id": "browser-executable",
+      "status": "pass",
+      "detail": "using C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+    },
+    {
+      "id": "desktop-title",
+      "status": "pass",
+      "detail": "desktop page title includes atom"
+    },
+    {
+      "id": "desktop-hero",
+      "status": "pass",
+      "detail": "desktop hero renders atom"
+    },
+    {
+      "id": "desktop-version",
+      "status": "pass",
+      "detail": "desktop body includes current plugin version"
+    },
+    {
+      "id": "desktop-three-paths",
+      "status": "pass",
+      "detail": "desktop home exposes the three M24 learning paths"
+    },
+    {
+      "id": "desktop-human-architecture",
+      "status": "pass",
+      "detail": "desktop home exposes the human architecture flow"
+    },
+    {
+      "id": "desktop-no-horizontal-overflow",
+      "status": "pass",
+      "detail": "desktop has no horizontal overflow"
+    },
+    {
+      "id": "desktop-atom-story-present",
+      "status": "pass",
+      "detail": "desktop home renders interactive atom story"
+    },
+    {
+      "id": "desktop-atom-story-controls",
+      "status": "pass",
+      "detail": "desktop atom story exposes pause and skip controls"
+    },
+    {
+      "id": "desktop-atom-story-stage",
+      "status": "pass",
+      "detail": "desktop atom story switches stages"
+    },
+    {
+      "id": "desktop-atom-story-panel",
+      "status": "pass",
+      "detail": "desktop atom story shows selected stage explanation"
+    },
+    {
+      "id": "desktop-atom-story-pauses-on-manual",
+      "status": "pass",
+      "detail": "desktop atom story pauses after manual stage selection"
+    },
+    {
+      "id": "desktop-atom-story-resume",
+      "status": "pass",
+      "detail": "desktop atom story can resume after pausing"
+    },
+    {
+      "id": "install-download-card",
+      "status": "pass",
+      "detail": "install page shows current release artifact"
+    },
+    {
+      "id": "install-sha256",
+      "status": "pass",
+      "detail": "install page shows artifact SHA-256"
+    },
+    {
+      "id": "install-target",
+      "status": "pass",
+      "detail": "install page shows Obsidian plugin install target"
+    },
+    {
+      "id": "trust-dashboard",
+      "status": "pass",
+      "detail": "trust page exposes source-aware dashboard"
+    },
+    {
+      "id": "trust-source-boundary",
+      "status": "pass",
+      "detail": "trust page distinguishes runtime artifact from website source"
+    },
+    {
+      "id": "trust-warnings-visible",
+      "status": "pass",
+      "detail": "trust page keeps warnings and RC status visible"
+    },
+    {
+      "id": "trust-warning-meaning",
+      "status": "pass",
+      "detail": "trust page explains warning meaning"
+    },
+    {
+      "id": "trust-rollback-path",
+      "status": "pass",
+      "detail": "trust page explains rollback steps"
+    },
+    {
+      "id": "trust-no-horizontal-overflow",
+      "status": "pass",
+      "detail": "trust desktop has no horizontal overflow"
+    },
+    {
+      "id": "docs-learning-paths",
+      "status": "pass",
+      "detail": "docs page exposes role-based learning paths"
+    },
+    {
+      "id": "concepts-ecosystem-positioning",
+      "status": "pass",
+      "detail": "concepts page explains ecosystem positioning"
+    },
+    {
+      "id": "architecture-human-and-technical",
+      "status": "pass",
+      "detail": "architecture page exposes human and technical architecture layers"
+    },
+    {
+      "id": "architecture-glossary-flow",
+      "status": "pass",
+      "detail": "architecture page explains first-use technical terms"
+    },
+    {
+      "id": "workflows-recipes",
+      "status": "pass",
+      "detail": "workflows page exposes copyable scenario recipes"
+    },
+    {
+      "id": "workflows-parseable-examples",
+      "status": "pass",
+      "detail": "workflows page uses parseable living-cost and event examples"
+    },
+    {
+      "id": "workflows-no-horizontal-overflow",
+      "status": "pass",
+      "detail": "workflows desktop has no horizontal overflow"
+    },
+    {
+      "id": "prism-recipes",
+      "status": "pass",
+      "detail": "prism page exposes copyable atom-view prism blocks"
+    },
+    {
+      "id": "prism-heatmap-recipe",
+      "status": "pass",
+      "detail": "prism page exposes a heatmap recipe with evidence"
+    },
+    {
+      "id": "prism-no-horizontal-overflow",
+      "status": "pass",
+      "detail": "prism desktop has no horizontal overflow"
+    },
+    {
+      "id": "developers-authoring-path",
+      "status": "pass",
+      "detail": "developers page exposes app package authoring path"
+    },
+    {
+      "id": "developers-stability-tiers",
+      "status": "pass",
+      "detail": "developers page explains API stability tiers"
+    },
+    {
+      "id": "roadmap-final-conditions",
+      "status": "pass",
+      "detail": "roadmap page exposes final readiness conditions"
+    },
+    {
+      "id": "roadmap-no-horizontal-overflow",
+      "status": "pass",
+      "detail": "roadmap desktop has no horizontal overflow"
+    },
+    {
+      "id": "mobile-no-horizontal-overflow",
+      "status": "pass",
+      "detail": "mobile has no horizontal overflow"
+    },
+    {
+      "id": "mobile-actions-visible",
+      "status": "pass",
+      "detail": "mobile home exposes primary actions"
+    },
+    {
+      "id": "mobile-atom-story-present",
+      "status": "pass",
+      "detail": "mobile home renders interactive atom story"
+    },
+    {
+      "id": "mobile-atom-story-controls",
+      "status": "pass",
+      "detail": "mobile home exposes atom story pause and skip controls"
+    },
+    {
+      "id": "mobile-human-architecture",
+      "status": "pass",
+      "detail": "mobile home exposes the human architecture flow"
+    },
+    {
+      "id": "mobile-workflows-no-horizontal-overflow",
+      "status": "pass",
+      "detail": "mobile workflows page has no horizontal overflow"
+    },
+    {
+      "id": "mobile-workflows-recipes",
+      "status": "pass",
+      "detail": "mobile workflows page renders recipes"
+    },
+    {
+      "id": "mobile-prism-no-horizontal-overflow",
+      "status": "pass",
+      "detail": "mobile prism page has no horizontal overflow"
+    },
+    {
+      "id": "mobile-prism-recipes",
+      "status": "pass",
+      "detail": "mobile prism page renders recipes"
+    },
+    {
+      "id": "mobile-trust-no-horizontal-overflow",
+      "status": "pass",
+      "detail": "mobile trust page has no horizontal overflow"
+    },
+    {
+      "id": "mobile-trust-warning-meaning",
+      "status": "pass",
+      "detail": "mobile trust page renders warning and rollback sections"
+    }
+  ]
+}

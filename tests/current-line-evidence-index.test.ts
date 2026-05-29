@@ -78,11 +78,16 @@ describe("current line evidence index", () => {
       "npm run audit:real-vault-acceptance",
       "npm run audit:semantic-boundary",
       "npm run audit:ui-screenshots -- --strict",
+      "npm run website:render-screenshots",
+      "npm run website:build",
+      "npm run website:check",
+      "npm run website:smoke",
       "node --test --import tsx tests/graph-query-rfc.test.ts",
       "node --test --import tsx tests/consumer-debug-trace.test.ts tests/parser-protocol-token-provenance.test.ts tests/application-contracts.test.ts",
       "node --test --import tsx tests/application-contracts.test.ts tests/prism-field-catalog.test.ts tests/prism-builder-ui.test.ts tests/semantic-boundary.test.ts",
       "npm run export:app",
-      "npm run parity:check"
+      "npm run parity:check",
+      "node --test --import tsx tests/website-official.test.ts"
     ]) {
       assert.match(index, new RegExp(command.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     }
@@ -93,6 +98,9 @@ describe("current line evidence index", () => {
     assert.match(index, /Source\/artifact status/);
     assert.match(index, /source = artifact/);
     assert.match(index, /M23 Product Readiness/);
+    assert.match(index, /M24 Official Website/);
+    assert.match(index, /site@0\.2\.0/);
+    assert.match(index, /不刷新插件 zip/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

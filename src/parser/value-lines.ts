@@ -1,3 +1,5 @@
+import { stripTags } from "./markdown-text";
+
 export type AtomValueVector = Record<string, number | string | boolean | null>;
 
 export function hasNonZeroVector(value: AtomValueVector): boolean {
@@ -64,10 +66,4 @@ export function looksLikeMalformedValueLine(text: string): boolean {
 
 export function hasInlineCurrencyAmount(text: string): boolean {
   return /(?:^|\s)[+-]?\d+(?:\.\d+)?\s+(?:元|CNY|RMB)(?=\s|$|[;；,，])/i.test(stripProtocolText(text));
-}
-
-const INLINE_TAG_REGEX = /#[^\s#[\]]+/gu;
-
-function stripTags(text: string): string {
-  return text.replace(INLINE_TAG_REGEX, " ");
 }

@@ -1,0 +1,391 @@
+# Post-Audit 非官网优化报告与执行指导
+
+日期：2026-05-29
+分支：`codex/comprehensive-plugin-audit`
+基线：`atom@1.3.0-rc.19`
+
+## 0. 范围
+
+本报告只覆盖插件本体和工程体系优化，不包含官网建设、官网内容、官网 smoke、官网截图、官网脚本与官网发布面。
+
+覆盖范围：
+
+- runtime 架构与状态管理
+- parser 可维护性
+- plugin UI/UX 内部模块化
+- UICore / ViewKit / CSS 收敛
+- projection compatibility 与 legacy mirror 退出准备
+- dependency intent 与 dead code
+- release/evidence 治理
+- SDK/API 命名与扩展能力
+- 自动化守门与版本管理
+
+## 1. 当前非官网状态
+
+本轮已完成的非官网收口：
+
+- 工作区 clean。
+- strict-unused 已从 653 条降到 0。
+- `.codegraph/` 已加入 ignore。
+- app graph overview 残留、死 CSS、过时测试和明显 unused 已清理。
+- parser syntax warnings 已通过 SourceIndexer diagnostics 暴露，且保持非持久。
+- CachedIndexStore 深 clone、IndexedDB 同源 batch coalescing 已加测试。
+- `AtomRuntime` 已拆出 diagnostics assembly、startup rebuild decision、projection maintenance helper。
+- `atom@1.3.0-rc.19` release evidence 已入库，测试与 release gate 证据完整。
+
+仍需优化的核心问题：
+
+- `AtomRuntime` 仍有 dirty flush、snapshot wiring、telemetry 等全局编排职责。
+- `src/parser/markdown-parser.ts` 仍是高风险单文件。
+- `PrismBuilderModal`、`LifeOSUICore`、`ViewKit`、`styles.css` 仍是 UI 维护热点。
+- `IndexSnapshotManager.runtimeNotStartedDiagnostics()` 仍需删除或复用。
+- `chartjs-plugin-annotation` 仍是“历史上有意安装但当前未直接导入”的依赖，需要明确取舍。
+- projection legacy mirror 退出仍处于 policy/evidence 阶段，不能直接删除。
+- `LifeOS*` 内部命名仍存在，SDK 化前需要迁移策略。
+- reports/evidence 可追溯性强，但长期会膨胀，需要保留策略。
+
+## 2. 总体方向
+
+后续优化应按“小切片、强门禁、可回滚”推进。不要继续做跨 runtime/parser/UI/release 的大提交。
+
+优先级：
+
+1. 先做工程守门：把本轮清理成果变成自动检查。
+2. 再做低风险清债：dead code、依赖意图、telemetry key、line ending policy。
+3. 再拆架构热点：runtime、parser、Prism Builder、UICore/ViewKit。
+4. 最后做长期兼容迁移：projection legacy mirror、SDK 命名、外部 app package compatibility。
+
+## 3. M25-A 工程守门与代码卫生
+
+目标：防止 unused、脏文件、报告污染和 release 证据漂移回潮。
+
+建议任务：
+
+- 新增 `check:unused` 脚本，固定 strict-unused 命令。
+- 新增 `check:worktree-hygiene` 脚本，检查 `.codegraph/`、`dist/`、coverage、临时日志、本地 release zip 不进入 tracked set。
+- 新增 dependency intent 清单：`dependency`, `used-by`, `intent`, `bundle-risk`, `decision`。
+- 建议单独加 `.gitattributes`，锁定 Markdown/TS/JSON 的 line ending 策略。
+- current-line evidence 登记这些 gate，但不改变 runtime 版本。
+
+建议提交：
+
+- `chore: add unused and worktree hygiene gates`
+- `chore: document dependency intent`
+- `chore: add line ending policy`
+
+验收：
+
+- `npm run check:unused`
+- `npm run typecheck`
+- `npm test`
+- `git diff --check`
+- `git status --short` 为空
+
+版本边界：不 bump 插件版本，不刷新 zip。
+
+## 4. M25-B 残余 dead code 与依赖取舍
+
+目标：让“看起来无用但被保留”的东西都有明确解释。
+
+建议任务：
+
+- `IndexSnapshotManager.runtimeNotStartedDiagnostics()`：
+  - 如果复用：让 `AtomRuntime.indexSnapshotDiagnostics()` 调用该 helper。
+  - 如果删除：补测试确认 runtime-not-started diagnostics 行为仍在。
+- `chartjs-plugin-annotation`：
+  - 如果不再计划使用：移除依赖和 lock。
+  - 如果保留：在 docs 或 dependency intent 中说明“故意未直接导入，因为 bundle gate”。
+- 对 package dependencies 做一次静态 grep 和 bundle impact 检查。
+
+验收：
+
+- `rg -n "runtimeNotStartedDiagnostics"` 符合决策。
+- `npm run typecheck`
+- `npm test`
+- 如果改依赖：`npm run build`、bundle budget、release package audit。
+
+版本边界：依赖变更影响 artifact 时 bump RC 并刷新 release evidence；纯文档说明不 bump。
+
+## 5. M25-C Runtime 剩余编排拆分
+
+目标：继续把 `AtomRuntime` 从全局执行中心收敛为生命周期和依赖装配层。
+
+建议拆分顺序：
+
+1. `RuntimeTelemetry.ts`
+   - 集中 telemetry key 常量。
+   - 提供 typed setter/helper。
+   - 保持现有 telemetry key 不变。
+2. `RuntimeDirtyFlush.ts`
+   - 承接 foreground dirty refresh、max files、scope path、missing source 处理。
+   - 保持 `DirtySourceTracker` 为状态容器。
+3. `RuntimeSnapshotRecovery.ts`
+   - 把 startup recovery 中 snapshot comparison / source deletion / recovery selection 进一步收敛。
+   - `IndexSnapshotManager` 继续负责 snapshot IO 和 diagnostics。
+4. `RuntimeScheduler.ts`
+   - 只在确有重复时收敛 delayed tasks、projection maintenance、snapshot write timer。
+
+不建议：
+
+- 不要把 store、parser、projection engine 再包一层“大 RuntimeContext”。
+- 不要在拆分时改 event names、telemetry key、cache invalidation reason。
+
+验收：
+
+- `node --test --import tsx tests/contract-hot-swap.test.ts tests/dirty-source-tracker.test.ts tests/index-snapshot-manager.test.ts tests/runtime-diagnostics.test.ts tests/startup-reconciliation.test.ts tests/projection-maintenance.test.ts`
+- `npm run typecheck`
+- `npm test`
+
+版本边界：只拆模块不改行为时可作为 runtime maintenance；如果刷新 artifact，必须跑 release gates。
+
+## 6. M25-D Parser 纯函数拆分
+
+目标：降低 parser 单文件修改风险，保持事实层输出不变。
+
+建议拆分顺序：
+
+1. `parser/frontmatter.ts`
+   - frontmatter parse、malformed fallback、frontmatter object config。
+2. `parser/list-tree.ts`
+   - list item scan、parent/child relation、indent level。
+3. `parser/value-lines.ts`
+   - bill/event numeric value line classification。
+4. `parser/protocol-tokens.ts`
+   - 中立 token extraction，不解释业务语义。
+5. `parser/display-links.ts`
+   - display text、wiki links、tags extraction。
+6. `parser/syntax-warnings.ts`
+   - 非持久 warnings：missing amount、multiple value lines、malformed value line。
+
+硬约束：
+
+- 每拆一块都要证明 parser output 不变。
+- 不把 wallet/project/person/task 等 app 业务语义移进 parser。
+- 不改变 atom id、object identity、link role、tag extraction。
+- 不 bump `PARSER_VERSION`，除非事实层输出改变。
+
+验收：
+
+- `node --test --import tsx tests/parser-contract.test.ts tests/source-indexer.test.ts tests/parser-protocol-token-provenance.test.ts tests/parser-provenance-persistence.test.ts`
+- strict-unused
+- `npm run typecheck`
+
+版本边界：输出不变不 bump；输出改变必须 bump parser version、更新 docs、刷新 affected evidence。
+
+## 7. M25-E Plugin UI 内部模块化
+
+目标：降低插件 UI 维护成本，不改变用户工作流。
+
+### Prism Builder
+
+建议拆分：
+
+- `PrismBuilderState`
+  - preset merge、existing block parse、dirty state、selected field state。
+- `PrismFacetInputs`
+  - tag/link token input、include/exclude chips、match mode。
+- `PrismConditionEditor`
+  - rule/group editor、operator selection、empty operator。
+- `PrismPreviewController`
+  - debounce、preview query、error/empty/loading state。
+- `PrismBlockPersistence`
+  - insert new block、replace existing block、save user preset。
+
+保留约束：
+
+- live preview 仍只读。
+- existing block edit 不丢 source range。
+- scroll state 不因结构重渲染丢失。
+- mobile compact pane switch 不退化。
+
+### UICore / ViewKit
+
+建议拆分：
+
+- 保留 `LifeOSUICore` public facade，内部实现拆成 list/timeline/record/chart/heatmap/rank/export modules。
+- ViewKit 只保留低层 DOM primitives；上层业务视图优先走 UICore。
+- `src/view/views/shared.ts` 按 profile/filter/chart/export helper 分拆。
+
+### CSS
+
+建议：
+
+- 建 `src/styles/` 或 `styles/` 源目录，按 ownership 拆：core、settings、builder、views、apps、mobile。
+- build 时输出单个 Obsidian `styles.css`。
+- CSS 拆分必须配合 static selector tests，避免死 selector 回潮。
+
+验收：
+
+- `node --test --import tsx tests/prism-builder-ui.test.ts tests/prism-condition-builder.test.ts tests/prism-view-renderer.test.ts tests/settings-mobile-ui.test.ts tests/template-insert-mobile-ui.test.ts`
+- `npm run audit:ui-screenshots -- --strict`
+- `npm run build`
+
+版本边界：UI 结构改变但 runtime schema 不变，通常 bump plugin RC 并刷新 artifact。
+
+## 8. M25-F Projection Compatibility 与 Legacy Mirror
+
+目标：为移除 legacy flattened mirror 做准备，但不直接删除。
+
+当前原则：
+
+- `queryProjections()` 默认兼容 surface 不能突然变。
+- `queryOwnedProjections()` 是更明确的 owned payload path。
+- compatibility warning 不能伪装成 pass。
+
+准备步骤：
+
+1. Consumer audit
+   - 列出所有读取 flattened projection payload 的 runtime、consumer、view、script、query 调用点。
+2. Adapter proof
+   - 证明每个 consumer 都能通过 owned projection read path 读取同等字段。
+3. Deprecation policy
+   - 明确旧 default flattened surface 的保留期、warning 口径和移除条件。
+4. Release/rollback evidence
+   - fresh install、upgrade、rollback、旧 zip 恢复路径。
+5. Version decision
+   - persisted writer 或 default public surface 改变时 bump projection versions。
+
+验收：
+
+- `node --test --import tsx tests/projection-payload-compatibility-policy.test.ts tests/projection-payload-runtime-compatibility-adapter.test.ts tests/projection-payload-legacy-compatibility-proof.test.ts`
+- `npm run audit:semantic-boundary`
+- install/acceptance/perf gates
+
+版本边界：这是高风险迁移，必须单独 goal、单独 branch、单独 release signoff。
+
+## 9. M25-G App Package / Extension SDK
+
+目标：让扩展能力从“内部强”走向“外部可维护”。
+
+建议任务：
+
+- 为 external app package 增加 compatibility matrix：
+  - manifest schema version
+  - supported action declarations
+  - supported Prism preset schema
+  - semantic definition preflight rules
+  - unsupported script execution boundary
+- 增加 examples：
+  - minimal app
+  - read-only dashboard app
+  - app-owned Prism preset
+  - semantic object definition with conflict warning
+- API 稳定等级写入 extension docs：
+  - stable
+  - experimental
+  - internal
+  - compatibility alias
+
+验收：
+
+- `node --test --import tsx tests/app-package-validator.test.ts tests/external-app-package-loader.test.ts tests/extension-api-schema.test.ts tests/application-contracts.test.ts`
+- `npm run validate:app-package -- examples/app-package/minimal`
+
+版本边界：外部 manifest contract 改变时更新 schema/docs；若 loader 行为改变，bump plugin RC。
+
+## 10. M25-H `LifeOS*` 命名迁移
+
+目标：处理历史命名债，但不破坏现有内部和外部调用。
+
+建议策略：
+
+1. 先出 RFC，不直接改全局 symbol。
+2. 分类：
+   - public exported API
+   - internal-only symbol
+   - docs-only legacy wording
+   - compatibility alias
+3. 新增 `Atom*` alias：
+   - `AtomUICore` alias `LifeOSUICore`
+   - `AtomConsumers` alias `LifeOSConsumers`
+   - app contract types 逐步提供 `AtomApplicationContractDefinition`
+4. 旧命名保留一个 deprecation window。
+5. 文档优先改当前入口和 SDK 文档，不重写历史报告。
+
+验收：
+
+- extension API docs 声明 alias。
+- no breaking type exports。
+- `npm run typecheck`
+- `npm test`
+
+版本边界：如果只加 alias 不移除旧名，可不改变持久 schema；若 public API 移除旧名，必须走 deprecation/release signoff。
+
+## 11. M25-I Release / Evidence 治理
+
+目标：保留强证据链，同时控制仓库膨胀。
+
+建议策略：
+
+- 当前 release line 必需 evidence 入库：
+  - release package audit
+  - install simulation
+  - acceptance install
+  - perf budget
+  - semantic boundary
+  - bundle budget
+- 中间 RC 重复 evidence：
+  - 保留 milestone 报告。
+  - JSON 是否全留需要 policy 决策。
+- ignored `dist/` 继续不入库。
+- release zip 只作为本地产物或外部 release asset，不进入 git。
+- 报告写明 artifact hash、size、gate result，不复制过长 machine output。
+
+验收：
+
+- current-line evidence 能索引所有 R1-R5 必需证据。
+- `tests/current-line-evidence-index.test.ts` pass。
+- `git status --ignored --short` 中 release artifacts 只出现在 ignored 或外部 archive。
+
+版本边界：release evidence 提交可和 version bump 同提交；纯 evidence policy 可单独 docs commit。
+
+## 12. 推荐提交顺序
+
+1. `chore: add non-website hygiene gates`
+2. `chore: resolve snapshot diagnostics helper`
+3. `chore: document dependency intent`
+4. `runtime: centralize telemetry keys`
+5. `runtime: split dirty flush orchestration`
+6. `parser: extract syntax warning helpers`
+7. `parser: extract value line classification`
+8. `parser: extract protocol token helpers`
+9. `ui: split prism builder state`
+10. `ui: split prism builder preview controller`
+11. `ui: split uicore internals behind facade`
+12. `build: generate stylesheet from owned css sources`
+13. `docs: add projection mirror removal plan`
+14. `docs: define extension sdk compatibility matrix`
+15. `docs: define atom naming migration rfc`
+
+## 13. 阶段门禁
+
+| 阶段 | 必跑 | 视情况加跑 |
+| --- | --- | --- |
+| hygiene/docs | `git diff --check`, typecheck, strict-unused | full `npm test` |
+| dependency | typecheck, build, bundle budget | release package audit |
+| runtime | focused runtime tests, typecheck | full `npm test`, release prepare |
+| parser | parser/source-indexer tests, strict-unused | semantic boundary |
+| plugin UI | Prism/settings/mobile tests | screenshot audit, browser smoke |
+| projection compatibility | compatibility tests, semantic boundary | install/acceptance/perf |
+| SDK/app package | app package validator/loader/schema tests | docs examples validation |
+| release evidence | current-line evidence test | full release gates |
+
+## 14. 两周执行建议
+
+第一周：
+
+1. 加 non-website hygiene gates。
+2. 处理 `runtimeNotStartedDiagnostics()`。
+3. 处理 `chartjs-plugin-annotation` dependency intent。
+4. 集中 runtime telemetry keys。
+
+第二周：
+
+1. 拆 parser syntax warnings。
+2. 拆 parser value line classification。
+3. 拆 Prism Builder state 和 preview controller。
+4. 写 projection mirror removal plan，不实际移除 mirror。
+
+## 15. 结论
+
+非官网部分的后续优化重点是维护性，不是功能扩张。当前最值得优先推进的是：工程守门、残余 dead code/依赖意图、runtime telemetry/dirty flush 拆分、parser 纯函数拆分、Prism Builder 模块化。projection legacy mirror 和 `LifeOS*` 命名迁移属于长期兼容工程，必须在 RFC、consumer audit、deprecation window 和 release signoff 完整后再执行。

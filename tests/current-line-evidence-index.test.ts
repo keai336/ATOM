@@ -107,6 +107,9 @@ describe("current line evidence index", () => {
     assert.match(index, /保持 `1\.3\.0-rc\.19`/);
     assert.match(index, /M25\.2 Runtime Snapshot Diagnostics Helper/);
     assert.match(index, /1\.3\.0-rc\.20/);
+    assert.match(index, /M25\.3 Dependency Intent/);
+    assert.match(index, /chartjs-plugin-annotation/);
+    assert.match(index, /不改变 package dependency/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

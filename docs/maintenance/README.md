@@ -8,6 +8,7 @@
 
 - [文档健康检查](./doc-health.md)
 - [文档债务](./doc-debt.md)
+- [依赖意图](./dependency-intent.md)
 - [发布说明](./release-notes.md)
 
 ## 相关现有文档

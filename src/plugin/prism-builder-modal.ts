@@ -4,12 +4,8 @@ import { objectIdentityBasisLabel, type ObjectIdentityMatchBasis } from "../core
 import type { PrismPresetV1, UserPrismPresetV1 } from "../prism/prism-presets";
 import { executePrism } from "../prism/prism-executor";
 import {
-  compilePrismBuilderConditions,
   normalizePrismBuilderPath,
-  parsePrismBuilderConditions,
-  parsePrismBuilderValueFilter,
   prismBuilderConditionLabel,
-  serializePrismBuilderValueFilter,
   splitPrismBuilderValues,
   type PrismBuilderCondition,
   type PrismBuilderConditionOperator,
@@ -25,12 +21,7 @@ import {
   parsePrismParams,
   serializePrismBlock
 } from "../prism/prism-serializer";
-import type {
-  PrismConditionLogicV1,
-  PrismConditionV1,
-  PrismExecutionResultV1,
-  PrismValueFilterV1
-} from "../prism/prism-spec";
+import type { PrismExecutionResultV1 } from "../prism/prism-spec";
 import {
   collectPrismFieldCatalog,
   ensurePrismFieldOption,
@@ -80,6 +71,11 @@ import {
   type PrismBuilderFacetKey,
   type PrismBuilderFacetDimension
 } from "./prism-builder-facet-inputs";
+import {
+  prismBuilderConditionLogic,
+  prismBuilderReadConditions,
+  prismBuilderWriteConditions
+} from "./prism-builder-condition-state";
 
 export type PrismBlockCommit = (markdown: string) => Promise<void> | void;
 
@@ -1415,63 +1411,12 @@ export class PrismBuilderModal extends Modal {
   }
 
   private getConditions(): PrismBuilderCondition[] {
-    const filters = Object.entries(this.params)
-      .filter(([key]) => /^filter(?:\.\d+)?$/i.test(key))
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([, value]) => parsePrismBuilderValueFilter(value))
-      .filter((filter): filter is PrismValueFilterV1 => !!filter);
-    let condition: PrismConditionV1 | undefined;
-    if (this.params.condition?.trim()) {
-      try {
-        condition = JSON.parse(this.params.condition) as PrismConditionV1;
-      } catch {
-        condition = undefined;
-      }
-    }
-    return parsePrismBuilderConditions({
-      filters,
-      condition,
-      conditionLogic: this.conditionLogic()
-    }, { fieldOptions: this.conditionFieldOptions() }).conditions;
+    return prismBuilderReadConditions(this.params, this.conditionFieldOptions());
   }
 
   private setConditions(conditions: PrismBuilderCondition[], logic = this.conditionLogic()): void {
-    for (const key of Object.keys(this.params)) {
-      if (/^filter(?:\.\d+)?$/i.test(key)) delete this.params[key];
-    }
-    delete this.params.condition;
-    delete this.params.conditionLogic;
-    const compiled = compilePrismBuilderConditions(conditions, {
-      logic,
-      fieldOptions: this.conditionFieldOptions()
-    });
-    if (compiled.condition) {
-      const flat = this.flattenConditionForParams(compiled.condition);
-      if (flat) {
-        if (flat.logic === "or") this.params.conditionLogic = "or";
-        flat.filters.forEach((filter, index) => {
-          this.params[`filter.${index + 1}`] = serializePrismBuilderValueFilter(filter);
-        });
-      } else {
-        this.params.condition = JSON.stringify(compiled.condition);
-      }
-    } else {
-      compiled.filters?.forEach((filter, index) => {
-        this.params[`filter.${index + 1}`] = serializePrismBuilderValueFilter(filter);
-      });
-      if (logic === "or" && compiled.filters && compiled.filters.length > 1) this.params.conditionLogic = "or";
-    }
+    this.params = prismBuilderWriteConditions(this.params, conditions, logic, this.conditionFieldOptions());
     this.dirty = true;
-  }
-
-  private flattenConditionForParams(condition: PrismConditionV1): { logic: PrismConditionLogicV1; filters: PrismValueFilterV1[] } | null {
-    if (condition.kind !== "group") return null;
-    const filters: PrismValueFilterV1[] = [];
-    for (const child of condition.children) {
-      if (child.kind !== "rule") return null;
-      filters.push({ field: child.field, operator: child.operator, value: child.value });
-    }
-    return { logic: condition.logic, filters };
   }
 
   private conditionFieldOptions(): PrismFieldCatalogOption[] {
@@ -1502,16 +1447,7 @@ export class PrismBuilderModal extends Modal {
   }
 
   private conditionLogic(): "and" | "or" {
-    if (this.params.conditionLogic?.trim().toLowerCase() === "or") return "or";
-    if (this.params.condition?.trim()) {
-      try {
-        const condition = JSON.parse(this.params.condition) as PrismConditionV1;
-        if (condition.kind === "group" && condition.logic === "or") return "or";
-      } catch {
-        return "and";
-      }
-    }
-    return "and";
+    return prismBuilderConditionLogic(this.params);
   }
 
   private conditionForOperator(

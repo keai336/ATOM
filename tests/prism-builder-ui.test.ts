@@ -10,6 +10,7 @@ describe("Prism builder UI contract", () => {
   const builderState = readFileSync("src/plugin/prism-builder-state.ts", "utf8");
   const previewController = readFileSync("src/plugin/prism-builder-preview-controller.ts", "utf8");
   const facetInputs = readFileSync("src/plugin/prism-builder-facet-inputs.ts", "utf8");
+  const conditionState = readFileSync("src/plugin/prism-builder-condition-state.ts", "utf8");
   const styles = readFileSync("styles.css", "utf8");
 
   it("offers a first-class prism recipe and command entry", () => {
@@ -35,8 +36,12 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /添加 OR 分组/);
     assert.match(builder, /collectPrismFieldCatalog/);
     assert.match(builder, /prismFieldMetadataLabel/);
-    assert.match(builder, /compilePrismBuilderConditions/);
-    assert.match(builder, /parsePrismBuilderConditions/);
+    assert.match(conditionState, /compilePrismBuilderConditions/);
+    assert.match(conditionState, /parsePrismBuilderConditions/);
+    assert.match(conditionState, /prismBuilderReadConditions/);
+    assert.match(conditionState, /prismBuilderWriteConditions/);
+    assert.match(builder, /prismBuilderReadConditions/);
+    assert.match(builder, /prismBuilderWriteConditions/);
     assert.match(builder, /normalizePrismBuilderOperatorForField/);
     assert.match(builder, /renderConditionRow/);
     assert.match(builder, /atom-prism-builder-condition-range/);

@@ -18,6 +18,10 @@ import { createDefaultProjectionRegistry } from "../projection/builtin-projectio
 import { ProjectionEngine, projectionRegistryFingerprint, type ProjectionDefinition, type ProjectionOwnedFieldDefinition, type ProjectionRegistry } from "../projection/projection-engine";
 import { DirtySourceTracker, type DirtySourceSelectionOptions } from "./runtime/DirtySourceTracker";
 import { flushQueuedDirtySourceFiles, flushSelectedDirtySourceFiles, type RuntimeDirtyFlushInput } from "./runtime/RuntimeDirtyFlush";
+import {
+  recoverDirtySourcesFromStoredStats as recoverRuntimeDirtySourcesFromStoredStats,
+  type RuntimeSnapshotRecoveryInput
+} from "./runtime/RuntimeSnapshotRecovery";
 import { IndexSnapshotManager, runtimeNotStartedSnapshotDiagnostics } from "./runtime/IndexSnapshotManager";
 import { runtimeProjectionMaintenance } from "./runtime/ProjectionMaintenance";
 import { runtimeDiagnosticsSnapshot } from "./runtime/RuntimeDiagnostics";
@@ -37,7 +41,7 @@ import { evaluateStartupRebuild } from "./runtime/StartupReconciliation";
 import { VaultEventController } from "./runtime/VaultEventController";
 import { ObsidianSourceAdapter } from "../source/ObsidianSourceAdapter";
 import type { SourceAdapter, SourceFileInfo } from "../source/SourceAdapter";
-import type { DiagnosticTraceEvent, DiagnosticsSnapshot, SourceFileRecord } from "../types";
+import type { DiagnosticTraceEvent, DiagnosticsSnapshot } from "../types";
 import { AtomViewExtensionRegistry, type AtomViewExtension, type AtomViewExtensionOptions, ViewRegistry } from "../view/view-registry";
 import { registerDefaultViews } from "../view/views";
 import type { LifeOSSettings } from "../settings/types";
@@ -490,61 +494,7 @@ export class AtomRuntime {
   }
 
   private async recoverDirtySourcesFromStoredStats(): Promise<void> {
-    if (this.settings.enableBackgroundIndex) {
-      this.recordTrace({ scope: "dirty", event: "startupRecover.skip", details: { reason: "background-index-enabled" } });
-      return;
-    }
-    const startedAt = perfNow();
-    const currentFingerprint = this.contractRegistry.fingerprint();
-    const currentFiles = this.source.listMarkdownFiles();
-    const currentByPath = new Map(currentFiles.map((file) => [file.path, file]));
-    const storedFiles = await this.store.listSourceFiles();
-    const storedByPath = new Map(storedFiles.map((file) => [file.path, file]));
-    const hasIndexedFiles = storedFiles.some((file) => file.status === "indexed");
-    await this.refreshIndexSnapshotState(currentFiles);
-    if (!hasIndexedFiles) {
-      if (this.snapshotManager?.latestDiagnostics()?.exists) {
-        for (const file of currentFiles) this.markSourceDirty(file, "startup-snapshot-db-empty");
-        this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupRecoveredDirtyFiles, currentFiles.length);
-        this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupRecoveredDeletedFiles, 0);
-        this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupRecoverMs, elapsedMs(startedAt));
-        this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupRecoverReason, "db-empty-manifest-present");
-        this.recordTrace({
-          scope: "dirty",
-          event: "startupRecover.end",
-          durationMs: elapsedMs(startedAt),
-          details: { recovered: currentFiles.length, deleted: 0, currentFiles: currentFiles.length, storedFiles: 0, reason: "db-empty-manifest-present" }
-        });
-        return;
-      }
-      this.recordTrace({ scope: "dirty", event: "startupRecover.skip", details: { reason: "no-indexed-files-no-snapshot" } });
-      return;
-    }
-
-    let recovered = 0;
-    let deleted = 0;
-    for (const file of currentFiles) {
-      const previous = storedByPath.get(file.path) ?? null;
-      if (!previous || previous.status === "deleted" || sourceStatsChanged(previous, file, currentFingerprint)) {
-        this.markSourceDirty(file, "startup-recover");
-        recovered += 1;
-      }
-    }
-    for (const previous of storedFiles) {
-      if (previous.status !== "deleted" && !currentByPath.has(previous.path)) {
-        await this.indexer.deleteFile(previous.path);
-        deleted += 1;
-      }
-    }
-    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupRecoveredDirtyFiles, recovered);
-    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupRecoveredDeletedFiles, deleted);
-    this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexStartupRecoverMs, elapsedMs(startedAt));
-    this.recordTrace({
-      scope: "dirty",
-      event: "startupRecover.end",
-      durationMs: elapsedMs(startedAt),
-      details: { recovered, deleted, currentFiles: currentFiles.length, storedFiles: storedFiles.length }
-    });
+    await recoverRuntimeDirtySourcesFromStoredStats(this.snapshotRecoveryInput());
   }
 
   private async reconcileProjectionVersionsOnStartup(): Promise<void> {
@@ -712,6 +662,21 @@ export class AtomRuntime {
     };
   }
 
+  private snapshotRecoveryInput(): RuntimeSnapshotRecoveryInput {
+    return {
+      enableBackgroundIndex: this.settings.enableBackgroundIndex,
+      contractFingerprint: this.contractRegistry.fingerprint(),
+      source: this.source,
+      store: this.store,
+      indexer: this.indexer,
+      telemetry: this.telemetry,
+      trace: (event) => this.recordTrace(event),
+      markSourceDirty: (file, reason) => this.markSourceDirty(file, reason),
+      refreshIndexSnapshotState: (currentFiles) => this.refreshIndexSnapshotState(currentFiles),
+      latestSnapshotDiagnostics: () => this.snapshotManager?.latestDiagnostics() ?? null
+    };
+  }
+
   private selectDirtySourcePaths(options: DirtySourceSelectionOptions): string[] {
     return this.dirtySources.selectPaths(options);
   }
@@ -744,14 +709,6 @@ export class AtomRuntime {
   private clearStatusNotifyTimer(): void {
     this.statusNotifier.clear();
   }
-}
-
-function sourceStatsChanged(record: SourceFileRecord, file: SourceFileInfo, currentFingerprint: string): boolean {
-  return record.mtime !== file.stat.mtime
-    || record.size !== file.stat.size
-    || record.schemaVersion !== INDEX_SCHEMA_VERSION
-    || record.parserVersion !== PARSER_VERSION
-    || record.contractFingerprint !== currentFingerprint;
 }
 
 interface RuntimeDebugSnapshot {

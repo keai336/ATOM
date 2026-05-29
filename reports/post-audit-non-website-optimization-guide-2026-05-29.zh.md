@@ -125,6 +125,8 @@
 4. `RuntimeScheduler.ts`
    - 只在确有重复时收敛 delayed tasks、projection maintenance、snapshot write timer。
 
+进度注记（2026-05-29）：`RuntimeTelemetry.ts`、`RuntimeDirtyFlush.ts` 与 `RuntimeSnapshotRecovery.ts` 已分别落到 M25.4/M25.5/M25.6；下一步如继续 M25-C，应先确认 delayed task 重复度，再决定是否进入 `RuntimeScheduler.ts`，避免为了抽象而抽象。
+
 不建议：
 
 - 不要把 store、parser、projection engine 再包一层“大 RuntimeContext”。

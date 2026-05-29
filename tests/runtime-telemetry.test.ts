@@ -94,6 +94,7 @@ describe("runtime telemetry keys", () => {
       "src/core/AtomRuntime.ts",
       "src/core/runtime/IndexSnapshotManager.ts",
       "src/core/runtime/ProjectionMaintenance.ts",
+      "src/core/runtime/RuntimeSnapshotRecovery.ts",
       "src/core/runtime/VaultEventController.ts"
     ]) {
       const source = readFileSync(file, "utf8");

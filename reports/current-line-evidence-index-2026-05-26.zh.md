@@ -2,9 +2,9 @@
 
 日期：2026-05-26
 
-当前线：`atom@1.3.0-rc.19` M25.5 Runtime Dirty Flush Split 续线；M24.7 Runtime Projection Maintenance Split 是当前已签发 runtime artifact 基线，M25.2/M25.4/M25.5 runtime source 已进入下一 runtime artifact 候选但尚未刷新 zip，M25.3 dependency intent 仅为 maintenance docs/test，M24 Official Website docs/site 和 M25.1 非 runtime guardrail tooling 仍与插件 runtime 分离，M23 Product Readiness 是上一条完整产品验收基线，M22.40 Projection Payload Signoff 仍是上一条 persisted payload 签发基线，M22.41-M22.46 evidence/compatibility migration 继续保留为历史源码续线证据
+当前线：`atom@1.3.0-rc.19` M25.6 Runtime Snapshot Recovery Split 续线；M24.7 Runtime Projection Maintenance Split 是当前已签发 runtime artifact 基线，M25.2/M25.4/M25.5/M25.6 runtime source 已进入下一 runtime artifact 候选但尚未刷新 zip，M25.3 dependency intent 仅为 maintenance docs/test，M24 Official Website docs/site 和 M25.1 非 runtime guardrail tooling 仍与插件 runtime 分离，M23 Product Readiness 是上一条完整产品验收基线，M22.40 Projection Payload Signoff 仍是上一条 persisted payload 签发基线，M22.41-M22.46 evidence/compatibility migration 继续保留为历史源码续线证据
 
-分支：`codex/m23-product-readiness`
+分支：`codex/comprehensive-plugin-audit`
 
 索引性质：当前开发线证据导航，不代表 final release 签发。
 
@@ -16,8 +16,8 @@
 | Parser version | `PARSER_VERSION = 1.0.2` | `src/constants.ts` |
 | Index schema version | `INDEX_SCHEMA_VERSION = 4` | `src/constants.ts` |
 | Projection source versions | `walletSummary@10` / `personSummary@8` / `projectSummary@12` / `taskSummary@7` / `financeDailySummary@7` / `financeCategorySummary@3` / `livingCostSummary@7` | M22.39 V2 dual-write，并由 M22.40 纳入 rc11 artifact |
-| Latest packaged runtime | `dist/atom-1.3.0-rc.19.zip` | M24.7 runtime projection maintenance split 安装包；继承 rc18 startup reconciliation split、rc17 diagnostics split、rc16 IndexedDB hardening、rc15 parser diagnostics/bundle hardening、rc13 product readiness、rc12 Builder polish 与 rc11 persisted payload/rebuild 基线；M25.2/M25.4/M25.5 runtime source maintenance 尚未进入 zip，下一次 runtime artifact refresh 需 bump 到 rc20；parser/index/projection/Prism schema 不变 |
-| Source/artifact status | plugin runtime source ahead of artifact by M25.2/M25.4/M25.5；website docs/site source ahead；non-runtime guardrail/dependency docs source ahead | rc19 插件 runtime 已打包并通过 release/install/acceptance/perf/semantic gates；M25.2 是 behavior-preserving runtime helper 复用，M25.4 集中 telemetry key 且保持 key 名不变，M25.5 抽出 dirty flush 编排且保持 reason/telemetry/snapshot write 语义不变，尚未刷新 runtime artifact；M24 官网源码、M25.1 guardrail tooling 与 M25.3 dependency intent 不进入运行时行为面，只有 runtime/package artifact 语义变更才触发 runtime bump |
+| Latest packaged runtime | `dist/atom-1.3.0-rc.19.zip` | M24.7 runtime projection maintenance split 安装包；继承 rc18 startup reconciliation split、rc17 diagnostics split、rc16 IndexedDB hardening、rc15 parser diagnostics/bundle hardening、rc13 product readiness、rc12 Builder polish 与 rc11 persisted payload/rebuild 基线；M25.2/M25.4/M25.5/M25.6 runtime source maintenance 尚未进入 zip，下一次 runtime artifact refresh 需 bump 到 rc20；parser/index/projection/Prism schema 不变 |
+| Source/artifact status | plugin runtime source ahead of artifact by M25.2/M25.4/M25.5/M25.6；website docs/site source ahead；non-runtime guardrail/dependency docs source ahead | rc19 插件 runtime 已打包并通过 release/install/acceptance/perf/semantic gates；M25.2 是 behavior-preserving runtime helper 复用，M25.4 集中 telemetry key 且保持 key 名不变，M25.5 抽出 dirty flush 编排且保持 reason/telemetry/snapshot write 语义不变，M25.6 抽出 snapshot recovery 执行体且保持 startup dirty/delete 语义不变，尚未刷新 runtime artifact；M24 官网源码、M25.1 guardrail tooling 与 M25.3 dependency intent 不进入运行时行为面，只有 runtime/package artifact 语义变更才触发 runtime bump |
 | Browser smoke | `reports/plugin-ui-browser-smoke-2026-05-28.md` | M23 workflow/prism/settings/app graph/finance smoke，9/9 pass，包含 Prism Builder sticky/token/date range/enum token/advanced trace disclosure checks；M24.2 未改浏览器交互面 |
 | Bundle budget | `../reports/plugin-bundle-budget-1.3.0-rc.19.md` | rc19 bundle/stylesheet/zip budget evidence，3/3 pass |
 | Release package audit | `../reports/plugin-release-package-1.3.0-rc.19.md` | rc19 static release package audit，13/13 pass |
@@ -88,6 +88,7 @@
 | M25.3 Dependency Intent | `docs/maintenance/dependency-intent.md` / `docs/maintenance/README.md` / `tests/dependency-intent.test.ts` / `reports/m25.3-dependency-intent-2026-05-29.zh.md` | 按非官网优化报告处理 `chartjs-plugin-annotation` 依赖取舍：保留为 intentional dev dependency，明确当前 runtime 不直接导入、未来直接导入必须通过 bundle/UI/release gates；只改 maintenance docs/test/report，不改变 package dependency、runtime artifact 或版本 |
 | M25.4 Runtime Telemetry Keys | `src/core/runtime/RuntimeTelemetry.ts` / `src/core/AtomRuntime.ts` / `src/core/runtime/IndexSnapshotManager.ts` / `src/core/runtime/ProjectionMaintenance.ts` / `src/core/runtime/VaultEventController.ts` / `tests/runtime-telemetry.test.ts` / `reports/m25.4-runtime-telemetry-keys-2026-05-29.zh.md` | 按非官网优化报告推进 M25-C：集中 runtime telemetry key 常量、动态 error/trace key builder、typed setter/increment helper，并替换 runtime 写入点；测试证明 key 名不变且 runtime source 不再直接写静态 telemetry key；runtime source ahead，下一次 artifact refresh 需 bump rc20 |
 | M25.5 Runtime Dirty Flush Split | `src/core/runtime/RuntimeDirtyFlush.ts` / `src/core/AtomRuntime.ts` / `tests/runtime-dirty-flush.test.ts` / `reports/m25.5-runtime-dirty-flush-split-2026-05-29.zh.md` | 按非官网优化报告推进 M25-C：从 `AtomRuntime` 抽出 foreground selected dirty flush 与 queued lazy flush 执行体，保留 `DirtySourceTracker` 为状态容器；覆盖 live/missing path、source path reindex、telemetry、cache invalidation 和 snapshot write reason；runtime source ahead，下一次 artifact refresh 需 bump rc20 |
+| M25.6 Runtime Snapshot Recovery Split | `src/core/runtime/RuntimeSnapshotRecovery.ts` / `src/core/AtomRuntime.ts` / `tests/runtime-snapshot-recovery.test.ts` / `reports/m25.6-runtime-snapshot-recovery-split-2026-05-29.zh.md` | 按非官网优化报告推进 M25-C：从 `AtomRuntime` 抽出 startup snapshot recovery 执行体，保留 `IndexSnapshotManager` 的 snapshot IO/diagnostics 职责与 `DirtySourceTracker` 的状态职责；覆盖 background skip、manifest-present/db-empty 全量标脏、no-indexed/no-snapshot skip、增量 stat/schema/contract drift 与 missing indexed delete；runtime source ahead，下一次 artifact refresh 需 bump rc20 |
 
 说明：
 
@@ -402,6 +403,7 @@
 | M25.3 | 已签发 artifact 保持 `1.3.0-rc.19`；runtime source 仍为 M25.2 ahead | 保持 `1.0.2` | 不刷新 | Dependency Intent：文档化 `chartjs-plugin-annotation` 的 intentional dev dependency 决策和 bundle gate，不改变 package dependency、runtime source、parser 输出、index schema、projection persisted payload 或 PrismSpec 持久 schema |
 | M25.4 | 已签发 artifact 保持 `1.3.0-rc.19`；runtime source 进入 rc20 候选 | 保持 `1.0.2` | 本提交不刷新；下一次 runtime artifact refresh bump 到 `1.3.0-rc.20` | Runtime Telemetry Keys：集中 telemetry key 与 typed helper，保持所有既有 telemetry key 字符串不变；不改变 parser 输出、index schema、projection persisted payload 或 PrismSpec 持久 schema |
 | M25.5 | 已签发 artifact 保持 `1.3.0-rc.19`；runtime source 进入 rc20 候选 | 保持 `1.0.2` | 本提交不刷新；下一次 runtime artifact refresh bump 到 `1.3.0-rc.20` | Runtime Dirty Flush Split：抽出 selected/queued dirty flush 执行 helper，保持 dirty reason、telemetry key、cache invalidation reason、snapshot write reason 和 `DirtySourceTracker` 状态语义不变；不改变 parser 输出、index schema、projection persisted payload 或 PrismSpec 持久 schema |
+| M25.6 | 已签发 artifact 保持 `1.3.0-rc.19`；runtime source 进入 rc20 候选 | 保持 `1.0.2` | 本提交不刷新；下一次 runtime artifact refresh bump 到 `1.3.0-rc.20` | Runtime Snapshot Recovery Split：抽出 startup snapshot recovery 执行 helper，保持 background skip、db-empty manifest recovery、startup dirty reason、delete recovery、telemetry key 和 trace event 语义不变；不改变 parser 输出、index schema、projection persisted payload 或 PrismSpec 持久 schema |
 
 Parser bump 规则：
 
@@ -425,6 +427,7 @@ Parser bump 规则：
 - M25.3 仅新增 dependency intent maintenance docs/test/report；不改变 package dependency、runtime source、parser 输出、atom identity、index schema、projection persisted payload 或 PrismSpec 持久 schema，因此保持 rc19 且不刷新插件 zip。
 - M25.4 改变 runtime source 但只集中 telemetry key 常量与写入 helper，所有既有 telemetry key 字符串保持不变；不改变 parser 输出、atom identity、index schema、projection persisted payload 或 PrismSpec 持久 schema。本提交不刷新 rc19 artifact；下一次 runtime artifact refresh 必须 bump 到 rc20 并跑 release gates。
 - M25.5 改变 runtime source 但只拆出 dirty flush 编排 helper，dirty reason、telemetry key、cache invalidation reason、snapshot write reason 和 `DirtySourceTracker` 状态语义保持不变；不改变 parser 输出、atom identity、index schema、projection persisted payload 或 PrismSpec 持久 schema。本提交不刷新 rc19 artifact；下一次 runtime artifact refresh 必须 bump 到 rc20 并跑 release gates。
+- M25.6 改变 runtime source 但只拆出 startup snapshot recovery 执行 helper，background skip、db-empty manifest recovery、startup dirty reason、delete recovery、telemetry key 和 trace event 语义保持不变；不改变 parser 输出、atom identity、index schema、projection persisted payload 或 PrismSpec 持久 schema。本提交不刷新 rc19 artifact；下一次 runtime artifact refresh 必须 bump 到 rc20 并跑 release gates。
 
 ## 7. 历史材料边界
 

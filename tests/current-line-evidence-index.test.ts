@@ -98,7 +98,7 @@ describe("current line evidence index", () => {
     assert.match(index, /parser 输出、atom id、index schema/);
     assert.match(index, /Release package/);
     assert.match(index, /Source\/artifact status/);
-    assert.match(index, /plugin runtime source ahead of artifact by M25\.2\/M25\.4\/M25\.5/);
+    assert.match(index, /plugin runtime source ahead of artifact by M25\.2\/M25\.4\/M25\.5\/M25\.6/);
     assert.match(index, /M23 Product Readiness/);
     assert.match(index, /M24 Official Website/);
     assert.match(index, /site@0\.2\.0/);
@@ -116,6 +116,9 @@ describe("current line evidence index", () => {
     assert.match(index, /M25\.5 Runtime Dirty Flush Split/);
     assert.match(index, /RuntimeDirtyFlush\.ts/);
     assert.match(index, /DirtySourceTracker` 状态语义保持不变/);
+    assert.match(index, /M25\.6 Runtime Snapshot Recovery Split/);
+    assert.match(index, /RuntimeSnapshotRecovery\.ts/);
+    assert.match(index, /startup dirty reason、delete recovery、telemetry key 和 trace event 语义保持不变/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

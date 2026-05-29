@@ -3,62 +3,15 @@ import type { ViewRegistry } from "../../../../../view/view-registry";
 import { renderAppCollectionBar } from "../../../../collection-links";
 import * as Shared from "../../../../../view/views/shared";
 
-type ActivityAtom = Shared.ActivityAtom;
-type ActivityFilterAtom = Shared.ActivityFilterAtom;
-type ChartRow = Shared.ChartRow;
-type ProfileActivityModel = Shared.ProfileActivityModel;
-type WalletBill = Shared.WalletBill;
-type WalletProfileModel = Shared.WalletProfileModel;
-type LifeOSDataset = Shared.LifeOSDataset;
-type DiagnosticsSnapshot = Shared.DiagnosticsSnapshot;
-type FilterSortOption = Shared.FilterSortOption;
-type RankListRow = Shared.RankListRow;
-type ActivityDayBucket = Shared.ActivityDayBucket;
-
 const {
   ViewKit,
   LifeOSUICore,
   formatMoney,
-  formatSignedNumber,
-  formatTimestamp,
-  atomsToViewItems,
-  financeCategoryToViewItem,
-  financeDailyToViewItem,
   livingCostToViewItem,
-  objectToViewItem,
-  activityFilterAtoms,
-  averageNonZero,
   addDays,
-  compactSubtitle,
-  dateToTime,
-  dayKey,
-  exportFileName,
-  formatBirthday,
-  formatConfigValue,
-  formatShortDate,
-  groupActivityByDay,
-  isDebugEnabled,
-  objectSummaryFilterItem,
-  objectSummarySortFields,
-  objectTypeLabel,
   parseDayKey,
-  rankRows,
-  renderBarChartModule,
-  renderConfigModule,
-  renderDebugPanelIfRequested,
   renderDistributionRows,
-  renderFilterableAggregate,
-  renderFilterableTimelineSection,
-  renderFilterableTransactionSection,
-  renderObjectIdentityModule,
-  renderProfileActivitySections,
-  renderRankModule,
-  renderTimelineModule,
-  renderTransactionModule,
-  selectorFromParams,
-  startOfLocalDay,
-  sum,
-  renderProjectRankLists
+  startOfLocalDay
 } = Shared;
 
 export function registerLivingCostView(
@@ -92,20 +45,6 @@ export function registerLivingCostView(
         ]
       });
     });
-}
-
-function renderLivingCostSummaryModule(container: HTMLElement, dataset: LifeOSDataset): void {
-  const body = ViewKit.renderModuleShell(container, {
-    title: "生活成本总览",
-    count: dataset.items.length,
-    detail: "由 LIFE 原子投影"
-  });
-  ViewKit.renderDataTable(body, dataset as never, [
-    { key: "count", label: "项目数" },
-    { key: "totalDays", label: "预期覆盖人天" },
-    { key: "totalAmount", label: "总金额", format: formatMoney, numeric: true },
-    { key: "dailyAverage", label: "日均", format: formatMoney, numeric: true }
-  ]);
 }
 
 function renderLivingCostTrendOnly(container: HTMLElement, items: Array<Record<string, unknown>>): void {

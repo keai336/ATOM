@@ -8,7 +8,6 @@ import {
   type PrismBuilderCondition
 } from "../src/prism/prism-condition-builder";
 import type { PrismFieldCatalogOption, PrismFieldKind } from "../src/prism/prism-field-catalog";
-import type { PrismValueFilterV1 } from "../src/prism/prism-spec";
 
 describe("Prism condition builder", () => {
   const fields = [

@@ -492,12 +492,6 @@ function semanticText(text: string): string {
   return normalizeText(stripTags(stripProtocolText(stripTaskMarker(text))).replace(/\[\[[^\]]+\]\]/g, ""));
 }
 
-function linkLabelText(text: string): string {
-  return normalizeText(stripTags(stripProtocolText(stripTaskMarker(text)))
-    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_match, target: string, alias: string | undefined) => alias || target.split(/[\\/]/).pop() || target)
-    .replace(/[\[\]]/g, " "));
-}
-
 function hasDirectValueChild(node: { children?: Array<{ text: string }> }): boolean {
   return (node.children ?? []).some((child) => isValueLine(child.text));
 }

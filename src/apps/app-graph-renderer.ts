@@ -12,12 +12,10 @@ import {
   APP_GRAPH_LAYER_LABELS,
   APP_GRAPH_NODE_WIDTH,
   APP_GRAPH_PADDING,
-  appGraphSearchText,
   appGraphWarningNodeIndex,
   appIdFromGraphNode,
   buildAppWorkflowGraph,
   connectedAppGraphNodeIds,
-  groupAppGraphOverviewApps,
   layoutAppGraph,
   nodeKindLayer,
   pruneAppGraph,
@@ -32,113 +30,7 @@ export interface AppGraphRendererOptions {
   mode?: "workflow" | "simple" | "advanced" | "developer";
   selectedId?: string;
   focusAppId?: string;
-  onOpenApp?: (appId: string) => void;
   onOpenAction?: (actionId: string, appId: string) => void;
-}
-
-export function renderAppGraphOverview(container: HTMLElement, registry: AppPackageRegistry, options: AppGraphRendererOptions = {}): void {
-  const apps = registry.list();
-  const diagnostics = registry.diagnostics();
-  const mode = options.mode ?? "workflow";
-  const shell = container.createDiv({ cls: `atom-app-overview ${options.compact ? "is-compact" : "is-full"}` });
-  const header = shell.createDiv({ cls: "atom-app-overview-header" });
-  const titleWrap = header.createDiv();
-  titleWrap.createDiv({ cls: "atom-app-overview-title", text: options.title ?? "atom 应用地图" });
-  titleWrap.createDiv({
-    cls: "atom-app-overview-detail",
-    text: options.detail ?? "每个应用一张卡片，先看能做什么，再进入图谱细节。"
-  });
-  const metrics = header.createDiv({ cls: "atom-app-overview-metrics" });
-  renderGraphMetric(metrics, "应用", diagnostics.appCount);
-  if (mode === "developer") {
-    renderGraphMetric(metrics, "原子", diagnostics.atomDefinitionCount);
-    renderGraphMetric(metrics, "对象", diagnostics.objectDefinitionCount);
-  } else {
-    renderGraphMetric(metrics, "快捷指令", registry.actions().length);
-  }
-  renderGraphMetric(metrics, "警告", diagnostics.warningCount);
-
-  const toolbar = shell.createDiv({ cls: "atom-app-overview-toolbar" });
-  const filter = toolbar.createEl("input", {
-    attr: {
-      type: "search",
-      placeholder: "筛选应用"
-    }
-  });
-  const list = shell.createDiv({ cls: "atom-app-overview-grid" });
-  const state = { query: "" };
-  const render = () => {
-    list.empty();
-    const query = state.query.trim().toLowerCase();
-    const visible = apps.filter((app) => appGraphSearchText(app, registry.actions(app.id)).includes(query));
-    if (!visible.length) {
-      renderGraphEmptyState(list, "未找到匹配的应用", "换一个应用名、标识或能力关键词再试。");
-      return;
-    }
-    const groups = groupAppGraphOverviewApps(visible);
-    for (const group of groups) {
-      const groupEl = list.createDiv({ cls: "atom-app-overview-group" });
-      const groupHead = groupEl.createDiv({ cls: "atom-app-overview-group-head" });
-      groupHead.createDiv({ cls: "atom-app-overview-group-title", text: group.label });
-      groupHead.createDiv({ cls: "atom-app-overview-group-detail", text: group.detail });
-      const groupGrid = groupEl.createDiv({ cls: "atom-app-overview-group-grid" });
-      for (const app of group.apps) {
-        const appDiagnostics = registry.diagnostics(app.id);
-        const row = groupGrid.createEl("div", {
-          cls: `atom-app-overview-row${appDiagnostics.warningCount ? " has-warning" : ""}`,
-          attr: {
-            "data-app-id": app.id
-          }
-        });
-        const main = row.createDiv({ cls: "atom-app-overview-main" });
-        const titleLine = main.createDiv({ cls: "atom-app-overview-title-line" });
-        titleLine.createDiv({ cls: "atom-app-overview-app-title", text: app.title });
-        if (mode === "developer") titleLine.createDiv({ cls: "atom-app-overview-app-id", text: app.id });
-        main.createDiv({
-          cls: "atom-app-overview-summary",
-          text: mode === "developer"
-            ? `${app.atomRefs.length} atoms · ${app.objectRefs.length} objects · ${app.contracts.length} contracts · ${app.resources.length} resources · ${app.views.length} views`
-            : app.description
-        });
-        if (mode !== "simple") main.createDiv({ cls: "atom-app-overview-relation", text: app.relationGraph });
-        if (app.prismPresets?.length) {
-          main.createDiv({
-            cls: "atom-app-overview-presets",
-            text: `Prism 预设 · ${app.prismPresets.map((preset) => preset.label).join(" / ")}`
-          });
-        }
-        const actions = registry.actions(app.id);
-        if (actions.length) {
-          const actionBar = main.createDiv({ cls: "atom-app-overview-actions" });
-          for (const action of actions.slice(0, 3)) {
-            actionBar.createEl("button", {
-              cls: "atom-app-overview-action",
-              text: action.label,
-              attr: { type: "button", "data-action-id": action.id }
-            }).addEventListener("click", () => options.onOpenAction?.(action.id, app.id));
-          }
-        }
-        if (appDiagnostics.warningCount) {
-          main.createDiv({ cls: "atom-app-overview-warning", text: appDiagnostics.warnings[0] ?? `${appDiagnostics.warningCount} warnings` });
-        }
-        if (options.onOpenApp) {
-          row.createEl("button", {
-            cls: "atom-app-overview-open",
-            text: "打开图谱",
-            attr: {
-              type: "button",
-              "data-open-app": app.id
-            }
-          }).addEventListener("click", () => options.onOpenApp?.(app.id));
-        }
-      }
-    }
-  };
-  filter.addEventListener("input", () => {
-    state.query = filter.value;
-    render();
-  });
-  render();
 }
 
 export function renderAppGraphExplorer(container: HTMLElement, registry: AppPackageRegistry, options: AppGraphRendererOptions = {}): void {

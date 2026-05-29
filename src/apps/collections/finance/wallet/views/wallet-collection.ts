@@ -32,12 +32,6 @@ const {
   renderDebugPanelIfRequested
 } = Shared;
 
-const WALLET_COLLECTION_LINKS = [
-  { label: "钱包集合", sourcePath: "聚合/钱包集合.md" },
-  { label: "财务分析", sourcePath: "聚合/财务分析.md" },
-  { label: "生活成本", sourcePath: "聚合/生活成本.md" },
-  { label: "财务应用集", sourcePath: "聚合/财务应用集.md" }
-];
 const WALLET_COLLECTION_BILL_GROUP_PAGE_SIZE = 8;
 
 export function registerWalletCollectionView(registry: ViewRegistry): void {

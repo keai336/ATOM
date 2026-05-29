@@ -497,7 +497,7 @@ export function renderUnifiedInsertWizard(modal: IWizardModal, shell: TemplateWo
 }
 
 export function renderTemplateInfo(
-  modal: IWizardModal,
+  _modal: IWizardModal,
   contentEl: HTMLElement,
   template: TemplateInsertSpec,
   showDeveloperMeta = true

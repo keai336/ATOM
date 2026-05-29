@@ -6,41 +6,12 @@ import {
   type AppPackageManifest
 } from "../src/apps/app-registry";
 import type { AppActionTemplate } from "../src/apps/app-actions";
-import { renderAppGraphExplorer, renderAppGraphOverview } from "../src/apps/app-graph-renderer";
+import { renderAppGraphExplorer } from "../src/apps/app-graph-renderer";
 import { createDefaultApplicationContractRegistry } from "../src/contracts/application-contracts";
 import { createDefaultAtomRegistry, createDefaultObjectRegistry } from "../src/parser/registries";
-import { FakeElement, findByAttr, findByTag } from "./test-utils";
+import { FakeElement, findByAttr } from "./test-utils";
 
 describe("app graph renderer", () => {
-  it("renders app overview cards and opens the selected app", () => {
-    const registry = createDefaultAppPackageRegistry({
-      atomTypes: createDefaultAtomRegistry().list(),
-      objectTypes: createDefaultObjectRegistry().list(),
-      contracts: createDefaultApplicationContractRegistry().list()
-    });
-    const host = new FakeElement("div");
-    let opened = "";
-
-    renderAppGraphOverview(host as never, registry, {
-      compact: true,
-      onOpenApp: (appId) => {
-        opened = appId;
-      }
-    });
-
-    assert.match(host.text(), /atom-app-overview/);
-    assert.match(host.text(), /对象与任务|财务与成本|活动与时间/);
-    assert.match(host.text(), /data-app-id/);
-    assert.match(host.text(), /atom-app-overview-row/);
-    assert.match(host.text(), /wallet/);
-    assert.match(host.text(), /新建钱包/);
-
-    const walletButton = findByAttr(host, "data-open-app", "wallet");
-    assert.ok(walletButton);
-    walletButton.click();
-    assert.equal(opened, "wallet");
-  });
-
   it("renders a focused graph for one app and updates the inspector on click", () => {
     const registry = createDefaultAppPackageRegistry({
       atomTypes: createDefaultAtomRegistry().list(),
@@ -112,23 +83,6 @@ describe("app graph renderer", () => {
     assert.equal(opened, "living-cost.record");
   });
 
-  it("searches by action metadata in the overview", () => {
-    const registry = createDefaultAppPackageRegistry({
-      atomTypes: createDefaultAtomRegistry().list(),
-      objectTypes: createDefaultObjectRegistry().list(),
-      contracts: createDefaultApplicationContractRegistry().list()
-    });
-    const host = new FakeElement("div");
-
-    renderAppGraphOverview(host as never, registry, { compact: true });
-    const search = findByTag(host, "input");
-    assert.ok(search);
-    search.value = "情绪";
-    search.dispatch("input");
-
-    assert.match(host.text(), /情绪趋势|emotion/);
-  });
-
   it("shows app-owned Prism presets and their action provenance in the workflow graph", () => {
     const registry = createDefaultAppPackageRegistry({
       atomTypes: createDefaultAtomRegistry().list(),
@@ -146,21 +100,6 @@ describe("app graph renderer", () => {
     assert.match(host.text(), /支出标签排行/);
     assert.match(host.text(), /使用 Prism 预设/);
     assert.ok(findByAttr(host, "data-node-id", "preset:finance.prism-expense-tags"));
-  });
-
-  it("surfaces Prism preset ownership in the ordinary app overview", () => {
-    const registry = createDefaultAppPackageRegistry({
-      atomTypes: createDefaultAtomRegistry().list(),
-      objectTypes: createDefaultObjectRegistry().list(),
-      contracts: createDefaultApplicationContractRegistry().list()
-    });
-    const host = new FakeElement("div");
-
-    renderAppGraphOverview(host as never, registry, { compact: true, mode: "simple" });
-
-    assert.match(host.text(), /Prism 预设/);
-    assert.match(host.text(), /支出标签排行/);
-    assert.match(host.text(), /活动关联页面排行/);
   });
 
   it("renders actions registered through the app package registry", () => {
@@ -196,7 +135,7 @@ describe("app graph renderer", () => {
     registry.registerActions("custom-app", [action]);
     const host = new FakeElement("div");
 
-    renderAppGraphOverview(host as never, registry, { compact: true });
+    renderAppGraphExplorer(host as never, registry, { focusAppId: "custom-app", selectedId: "action:custom.open" });
 
     assert.match(host.text(), /Open Custom Surface/);
     assert.equal(registry.diagnostics("custom-app").warningCount, 0);

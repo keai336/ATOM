@@ -9,7 +9,7 @@ import {
   walletRepaymentBills,
   walletSummaryFromExtensions
 } from "../apps/collections/finance/wallet/domain";
-import { AtomQueryService, ObjectQueryService, linkedAtomsForObject } from "./query-services";
+import { linkedAtomsForObject } from "./query-services";
 import { elapsedMs, perfNow } from "../utils/time";
 import {
   type ObjectSelectorInput,
@@ -32,13 +32,7 @@ export interface WalletCollectionDataset extends LifeOSDataset<ProjectionRecord[
 }
 
 export class WalletConsumer {
-  private readonly atoms: AtomQueryService;
-  private readonly objects: ObjectQueryService;
-
-  constructor(private readonly store: IndexStore) {
-    this.atoms = new AtomQueryService(store);
-    this.objects = new ObjectQueryService(store);
-  }
+  constructor(private readonly store: IndexStore) {}
 
   async collection(): Promise<WalletCollectionDataset> {
     const startedAt = perfNow();

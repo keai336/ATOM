@@ -4,62 +4,18 @@ import * as Shared from "./shared";
 
 type ActivityAtom = Shared.ActivityAtom;
 type ActivityFilterAtom = Shared.ActivityFilterAtom;
-type ChartRow = Shared.ChartRow;
-type ProfileActivityModel = Shared.ProfileActivityModel;
-type WalletBill = Shared.WalletBill;
-type WalletProfileModel = Shared.WalletProfileModel;
-type LifeOSDataset = Shared.LifeOSDataset;
-type DiagnosticsSnapshot = Shared.DiagnosticsSnapshot;
-type FilterSortOption = Shared.FilterSortOption;
-type RankListRow = Shared.RankListRow;
 type ActivityDayBucket = Shared.ActivityDayBucket;
 
 const {
   ViewKit,
   LifeOSUICore,
-  formatMoney,
   formatSignedNumber,
-  formatTimestamp,
-  atomsToViewItems,
-  financeCategoryToViewItem,
-  financeDailyToViewItem,
-  livingCostToViewItem,
-  objectToViewItem,
   activityFilterAtoms,
   averageNonZero,
-  addDays,
-  compactSubtitle,
-  currentFilePath,
-  dateToTime,
-  dayKey,
-  exportFileName,
-  formatBirthday,
-  formatConfigValue,
-  formatShortDate,
   groupActivityByDay,
-  isDebugEnabled,
-  objectSummaryFilterItem,
-  objectSummarySortFields,
-  objectTypeLabel,
-  parseDayKey,
-  pathBaseName,
-  rankRows,
-  renderBarChartModule,
-  renderConfigModule,
-  renderDebugPanelIfRequested,
-  renderDistributionRows,
   renderFilterableAggregate,
-  renderFilterableTimelineSection,
-  renderFilterableTransactionSection,
-  renderObjectIdentityModule,
-  renderProfileActivitySections,
-  renderRankModule,
   renderTimelineModule,
-  renderTransactionModule,
-  selectorFromParams,
-  startOfLocalDay,
-  sum,
-  renderProjectRankLists
+  sum
 } = Shared;
 
 export function registerEmotionChartView(
@@ -97,7 +53,7 @@ function renderEmotionTrend(container: HTMLElement, context: { app: App }, items
     });
     return;
   }
-  const body = LifeOSUICore.renderDualAxisLineChart(container, {
+  LifeOSUICore.renderDualAxisLineChart(container, {
     title: "情绪趋势",
     count: byDay.length,
     detail: "当日情绪与 E-I 累积",

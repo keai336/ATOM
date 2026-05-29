@@ -6,7 +6,6 @@ import { INDEX_SCHEMA_VERSION, PARSER_VERSION } from "../src/constants";
 import { PRISM_SCHEMA_V1 } from "../src/prism/prism-spec";
 
 describe("rc10 signoff package", () => {
-  const version = "1.3.0-rc.10";
   const changelog = readFileSync("CHANGELOG.md", "utf8");
   const report = readFileSync("reports/m22.38-rc10-signoff-package-2026-05-27.zh.md", "utf8");
   const nextSourceReport = readFileSync("reports/m22.39-projection-payload-dual-write-rebuild-2026-05-27.zh.md", "utf8");

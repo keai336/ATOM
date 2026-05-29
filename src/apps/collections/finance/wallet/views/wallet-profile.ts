@@ -2,17 +2,8 @@ import type { App } from "obsidian";
 import type { ViewRegistry } from "../../../../../view/view-registry";
 import * as Shared from "../../../../../view/views/shared";
 
-type ActivityAtom = Shared.ActivityAtom;
-type ActivityFilterAtom = Shared.ActivityFilterAtom;
-type ChartRow = Shared.ChartRow;
-type ProfileActivityModel = Shared.ProfileActivityModel;
 type WalletBill = Shared.WalletBill;
 type WalletProfileModel = Shared.WalletProfileModel;
-type LifeOSDataset = Shared.LifeOSDataset;
-type DiagnosticsSnapshot = Shared.DiagnosticsSnapshot;
-type FilterSortOption = Shared.FilterSortOption;
-type RankListRow = Shared.RankListRow;
-type ActivityDayBucket = Shared.ActivityDayBucket;
 
 const WALLET_PROFILE_BILL_PAGE_SIZE = 5;
 
@@ -20,49 +11,15 @@ const {
   ViewKit,
   LifeOSUICore,
   formatMoney,
-  formatSignedNumber,
-  formatTimestamp,
   atomsToViewItems,
-  financeCategoryToViewItem,
-  financeDailyToViewItem,
-  livingCostToViewItem,
-  objectToViewItem,
-  activityFilterAtoms,
-  averageNonZero,
-  addDays,
-  compactSubtitle,
   currentFilePath,
   dateToTime,
-  dayKey,
-  exportFileName,
-  formatBirthday,
-  formatConfigValue,
   formatShortDate,
-  groupActivityByDay,
-  isDebugEnabled,
-  objectSummaryFilterItem,
-  objectSummarySortFields,
-  objectTypeLabel,
-  parseDayKey,
-  pathBaseName,
-  rankRows,
-  renderBarChartModule,
-  renderConfigModule,
   renderDebugPanelIfRequested,
-  renderDistributionRows,
-  renderFilterableAggregate,
-  renderFilterableTimelineSection,
   renderFilterableTransactionSection,
-  renderObjectIdentityModule,
-  renderProfileActivitySections,
   renderProfileExplanationIfDebugRequested,
-  renderRankModule,
   renderTimelineModule,
-  renderTransactionModule,
   selectorFromParams,
-  startOfLocalDay,
-  sum,
-  renderProjectRankLists
 } = Shared;
 
 export function registerWalletProfileView(

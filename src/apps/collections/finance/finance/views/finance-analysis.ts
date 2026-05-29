@@ -3,17 +3,8 @@ import type { ViewRegistry } from "../../../../../view/view-registry";
 import { renderAppCollectionBar } from "../../../../collection-links";
 import * as Shared from "../../../../../view/views/shared";
 
-type ActivityAtom = Shared.ActivityAtom;
-type ActivityFilterAtom = Shared.ActivityFilterAtom;
-type ChartRow = Shared.ChartRow;
-type ProfileActivityModel = Shared.ProfileActivityModel;
-type WalletBill = Shared.WalletBill;
-type WalletProfileModel = Shared.WalletProfileModel;
 type LifeOSDataset = Shared.LifeOSDataset;
-type DiagnosticsSnapshot = Shared.DiagnosticsSnapshot;
-type FilterSortOption = Shared.FilterSortOption;
 type RankListRow = Shared.RankListRow;
-type ActivityDayBucket = Shared.ActivityDayBucket;
 interface FinanceRow extends Record<string, unknown> {
   amount: number;
   day: string;
@@ -40,45 +31,10 @@ const {
   ViewKit,
   LifeOSUICore,
   formatMoney,
-  formatSignedNumber,
-  formatTimestamp,
-  atomsToViewItems,
-  financeDailyToViewItem,
-  livingCostToViewItem,
-  objectToViewItem,
-  activityFilterAtoms,
-  averageNonZero,
   addDays,
-  compactSubtitle,
-  dateToTime,
-  dayKey,
-  exportFileName,
-  formatBirthday,
-  formatConfigValue,
-  formatShortDate,
-  groupActivityByDay,
-  isDebugEnabled,
-  objectSummaryFilterItem,
-  objectSummarySortFields,
-  objectTypeLabel,
   parseDayKey,
-  rankRows,
   renderBarChartModule,
-  renderConfigModule,
-  renderDebugPanelIfRequested,
-  renderDistributionRows,
-  renderFilterableAggregate,
-  renderFilterableTimelineSection,
-  renderFilterableTransactionSection,
-  renderObjectIdentityModule,
-  renderProfileActivitySections,
-  renderRankModule,
-  renderTimelineModule,
-  renderTransactionModule,
-  selectorFromParams,
   startOfLocalDay,
-  sum,
-  renderProjectRankLists
 } = Shared;
 
 const FINANCE_PROTOCOL_TAGS = new Set(["记账", "转账", "贷款", "还款"]);
@@ -190,7 +146,6 @@ function renderDateField(container: HTMLElement, label: string, value: string): 
 
 function renderFinanceDrillPanel(
   container: HTMLElement,
-  context: { app: App },
   sign: "expense" | "income",
   title: string,
   state: FinanceAnalysisState,
@@ -539,24 +494,10 @@ function renderFinanceCategoryPage(
   refresh: () => void
 ): void {
   const chartGrid = container.createDiv({ cls: "atom-finance-pie-grid" });
-  renderFinanceDrillPanel(chartGrid, context, "expense", "支出分类", state, rows, refresh);
-  renderFinanceDrillPanel(chartGrid, context, "income", "收入分类", state, rows, refresh);
+  renderFinanceDrillPanel(chartGrid, "expense", "支出分类", state, rows, refresh);
+  renderFinanceDrillPanel(chartGrid, "income", "收入分类", state, rows, refresh);
   renderFinanceSelectedDetail(container, context, state, rows);
   renderFinanceCategoryRank(container, context, rows, window);
-}
-
-function renderFinanceCategoryChart(container: HTMLElement, context: { app: App }, rows: Array<Record<string, unknown>>): void {
-  renderBarChartModule(container, context, {
-    title: "分类收支图",
-    detail: "按金额绝对值排序",
-    rows: rows.map((item) => ({
-      label: String(item.category ?? "未分类"),
-      value: Number(item.amount ?? 0),
-      meta: Number(item.amount ?? 0) >= 0 ? "收入分类" : "支出分类"
-    })),
-    valueLabel: formatMoney,
-    className: "atom-finance-chart is-category"
-  });
 }
 
 function renderFinanceAccountChart(container: HTMLElement, context: { app: App }, rows: Array<Record<string, unknown>>): void {
@@ -797,39 +738,5 @@ function dateInputValue(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
-}
-
-function renderFinanceDailySummary(container: HTMLElement, dataset: LifeOSDataset, window?: FinanceWindow): void {
-  const rows = (dataset.items as Array<Record<string, unknown>>).map((item) => financeDailyToViewItem(item, formatMoney));
-  const shell = container.createDiv({ cls: "atom-filtered-module" });
-  const filterHost = shell.createDiv();
-  const body = shell.createDiv({ cls: "atom-activity-body" });
-  const renderRows = (visible: Array<Record<string, unknown>>) => {
-    body.empty();
-    const total = visible.reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
-    const moduleBody = ViewKit.renderModuleShell(body, {
-      title: "日汇总",
-      count: visible.length,
-      detail: `${window ? `${window.startDate} ~ ${window.endDate} · ` : ""}筛选合计 ${formatMoney(total)}`
-    });
-    const tableHost = moduleBody.createDiv({ cls: "atom-table-scroll" });
-    ViewKit.renderDataTable(tableHost, { ...dataset, items: visible }, [
-      { key: "day", label: "日期" },
-      { key: "amount", label: "金额", format: formatMoney, numeric: true }
-    ]);
-  };
-  ViewKit.renderFilterBar(filterHost, rows as never, (visible) => renderRows(visible as never), {
-    startDate: window?.startDate,
-    endDate: window?.endDate
-  }, {
-    placeholder: "筛选日期或金额",
-    storageKey: window ? `finance-analysis:daily:${window.startDate}:${window.endDate}` : "finance-analysis:daily",
-    dateRange: true,
-    emitInitial: true,
-    sortFields: [
-      { key: "day", label: "按日期", direction: "desc" },
-      { key: "amount", label: "按金额", numeric: true, absolute: true, direction: "desc" }
-    ]
-  });
 }
 

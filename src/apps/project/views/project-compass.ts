@@ -1,64 +1,12 @@
-import type { App } from "obsidian";
 import type { ViewRegistry } from "../../../view/view-registry";
 import * as Shared from "../../../view/views/shared";
-
-type ActivityAtom = Shared.ActivityAtom;
-type ActivityFilterAtom = Shared.ActivityFilterAtom;
-type ChartRow = Shared.ChartRow;
-type ProfileActivityModel = Shared.ProfileActivityModel;
-type WalletBill = Shared.WalletBill;
-type WalletProfileModel = Shared.WalletProfileModel;
-type LifeOSDataset = Shared.LifeOSDataset;
-type DiagnosticsSnapshot = Shared.DiagnosticsSnapshot;
-type FilterSortOption = Shared.FilterSortOption;
-type RankListRow = Shared.RankListRow;
-type ActivityDayBucket = Shared.ActivityDayBucket;
 
 const {
   ViewKit,
   LifeOSUICore,
   formatMoney,
-  formatSignedNumber,
   formatTimestamp,
-  atomsToViewItems,
-  financeCategoryToViewItem,
-  financeDailyToViewItem,
-  livingCostToViewItem,
-  objectToViewItem,
-  activityFilterAtoms,
-  averageNonZero,
-  addDays,
-  compactSubtitle,
-  currentFilePath,
-  dateToTime,
-  dayKey,
-  exportFileName,
-  formatBirthday,
-  formatConfigValue,
-  formatShortDate,
-  groupActivityByDay,
-  isDebugEnabled,
-  objectSummaryFilterItem,
-  objectSummarySortFields,
-  objectTypeLabel,
-  parseDayKey,
-  pathBaseName,
-  rankRows,
-  renderBarChartModule,
-  renderConfigModule,
-  renderDebugPanelIfRequested,
-  renderFilterableAggregate,
-  renderFilterableTimelineSection,
-  renderFilterableTransactionSection,
-  renderObjectIdentityModule,
-  renderProfileActivitySections,
-  renderRankModule,
-  renderTimelineModule,
-  renderTransactionModule,
-  selectorFromParams,
-  startOfLocalDay,
-  sum,
-  renderProjectRankLists
+  sum
 } = Shared;
 
 export function registerProjectCompassView(
@@ -440,34 +388,10 @@ function progressClassName(label: string): string {
   return "is-active";
 }
 
-function formatProjectProgress(value: unknown): string {
-  const progress = projectProgressValue(value);
-  return progress === null ? "未设置" : `${formatSignedNumber(progress)}%`;
-}
-
 function projectProgressValue(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
-}
-
-function projectRosterColumns() {
-  return [
-    { key: "name", label: "项目" },
-    { key: "status", label: "状态" },
-    { key: "progress", label: "进度", format: formatProjectProgress },
-    { key: "atomCount", label: "关联原子" },
-    { key: "eventCount", label: "事件" },
-    { key: "transactionCount", label: "交易" },
-    { key: "totalAmount", label: "收支", format: formatMoney, numeric: true },
-    { key: "lastActivityAt", label: "最近活动", format: formatTimestamp }
-  ];
-}
-
-function projectRosterSubtitle(item: Record<string, unknown>): string {
-  const status = String(item.status ?? "").trim();
-  const progress = formatProjectProgress(item.progress);
-  return compactSubtitle([status || "未设置状态", progress]);
 }
 
 

@@ -2,8 +2,6 @@ import type { App } from "obsidian";
 import type { ViewRegistry } from "../../../view/view-registry";
 import * as Shared from "../../../view/views/shared";
 
-type LifeOSDataset = Shared.LifeOSDataset;
-
 const {
   ViewKit,
   LifeOSUICore,

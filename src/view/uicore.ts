@@ -1041,13 +1041,6 @@ function formatShortDate(value: number): string {
   return `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-function formatDateWithWeek(value: number): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const week = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][date.getDay()];
-  return `${formatDate(value)} ${week}`;
-}
-
 function pathDate(path: string): string {
   return path.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? path.split("/").pop()?.replace(/\.md$/i, "") ?? path;
 }
@@ -1066,12 +1059,6 @@ function atomTime(atom: AtomRecord): number {
   if (Number.isFinite(direct) && direct > 0) return direct;
   const fromPath = Date.parse(pathDate(atom.sourcePath));
   return Number.isFinite(fromPath) ? fromPath : 0;
-}
-
-function isDiaryPath(path: string): boolean {
-  const normalized = path.replace(/\\/g, "/").toLowerCase();
-  return /(^|\/)(\d+\s*)?(日记|daily|diary|journal)(\/|$)/i.test(normalized)
-    || /\d{4}-\d{2}-\d{2}/.test(normalized);
 }
 
 function atomFacetList(atom: AtomRecord, key: "tags" | "links"): string[] {

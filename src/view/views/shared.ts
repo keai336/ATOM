@@ -1,14 +1,11 @@
 import type { App } from "obsidian";
-import type { AtomRecord, DiagnosticsSnapshot, LifeOSDataset, ObjectRecord } from "../../types";
+import type { AtomRecord, LifeOSDataset, ObjectRecord } from "../../types";
 import type { ObjectSelector } from "../../consumer/consumers";
-import { formatMoney, formatSignedNumber, formatTimestamp, ViewKit } from "../view-kit";
+import { formatMoney, formatTimestamp, ViewKit } from "../view-kit";
 import type { FilterSortOption, RankListRow } from "../view-kit";
 import { LifeOSUICore } from "../uicore";
 import {
   atomsToViewItems,
-  financeCategoryToViewItem,
-  financeDailyToViewItem,
-  livingCostToViewItem,
   objectToViewItem,
   type ActivityViewItem
 } from "../view-items";

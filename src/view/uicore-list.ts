@@ -1,5 +1,4 @@
 import type { App } from "obsidian";
-import type { AtomRecord } from "../types";
 import type {
   CompassListSpec,
   ListViewSpec,

@@ -451,55 +451,6 @@ export class IndexedDbIndexStore implements IndexStore {
     });
   }
 
-  private async deleteByIndexValue<T>(storeName: StoreName, indexName: string, value: IDBValidKey): Promise<void> {
-    if (!isValidIndexedDbKey(value)) return;
-    const tx = this.requireDb().transaction(storeName, "readwrite");
-    const store = tx.objectStore(storeName);
-    const index = store.indexNames.contains(indexName) ? store.index(indexName) : null;
-    if (!index) {
-      await this.deleteFromStore<T>(storeName, (record) => matchIndexedRecord(record, indexName, value));
-      return;
-    }
-    const cursorRequest = index.openCursor(value);
-    cursorRequest.onsuccess = () => {
-      const cursor = cursorRequest.result;
-      if (!cursor) return;
-      cursor.delete();
-      cursor.continue();
-    };
-    await new Promise<void>((resolve, reject) => {
-      cursorRequest.onerror = () => reject(cursorRequest.error ?? new Error("IndexedDB cursor failed"));
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error ?? new Error("IndexedDB transaction failed"));
-      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
-    });
-  }
-
-  private async deleteFromStore<T>(storeName: StoreName, predicate: (record: T) => boolean): Promise<void> {
-    const tx = this.requireDb().transaction(storeName, "readwrite");
-    const store = tx.objectStore(storeName);
-    const cursorRequest = store.openCursor();
-    cursorRequest.onsuccess = () => {
-      const cursor = cursorRequest.result;
-      if (!cursor) return;
-      if (predicate(cursor.value as T)) cursor.delete();
-      cursor.continue();
-    };
-    await new Promise<void>((resolve, reject) => {
-      cursorRequest.onerror = () => reject(cursorRequest.error ?? new Error("IndexedDB cursor failed"));
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error ?? new Error("IndexedDB transaction failed"));
-      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
-    });
-  }
-
-}
-
-function matchIndexedRecord<T>(record: T, indexName: string, value: IDBValidKey): boolean {
-  if (indexName === "sourcePath") return (record as { sourcePath?: string }).sourcePath === value;
-  if (indexName === "atomId") return (record as { atomId?: string }).atomId === value;
-  if (indexName === "ownerId") return (record as { ownerId?: string }).ownerId === value;
-  return false;
 }
 
 function normalizeIndexedDbKeys(values: readonly unknown[]): IDBValidKey[] {

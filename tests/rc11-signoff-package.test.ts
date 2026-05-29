@@ -6,7 +6,6 @@ import { INDEX_SCHEMA_VERSION, PARSER_VERSION, PROJECTION_VERSIONS } from "../sr
 import { PRISM_SCHEMA_V1 } from "../src/prism/prism-spec";
 
 describe("rc11 projection payload signoff package", () => {
-  const version = "1.3.0-rc.11";
   const changelog = readFileSync("CHANGELOG.md", "utf8");
   const report = readFileSync("reports/m22.40-rc11-projection-payload-signoff-2026-05-27.zh.md", "utf8");
   const goal = readFileSync("docs/goals/M22-semantic-system-optimization/M22.1-semantic-system-optimization-master-goal.md", "utf8");

@@ -6,7 +6,6 @@ import { createDefaultApplicationContractRegistry, type ContractSemanticDefiniti
 import { projectionPayloadLegacyView, projectionRecordWithReadablePayload } from "../projection/projection-payload";
 import { AtomQueryService, linkedAtomsForTargets, ObjectQueryService, profileAtomsForObject, objectTargetValues, targetCandidates, linkMatchesTargetSet } from "./query-services";
 import { extractProtocolTokenOccurrences, type SemanticProtocolTokenOccurrence } from "../parser/protocol-token-provenance";
-import { elapsedMs, perfNow } from "../utils/time";
 import {
   parseDateString,
   addDays,
@@ -99,8 +98,8 @@ export async function profileTimeline(store: IndexStore, selector: ObjectSelecto
 
 export async function objectProfileDataset(
   store: IndexStore,
-  objects: ObjectQueryService,
-  atoms: AtomQueryService,
+  _objects: ObjectQueryService,
+  _atoms: AtomQueryService,
   selector: ObjectSelectorInput,
   kind: string,
   configNamespace?: string,

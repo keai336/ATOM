@@ -13,7 +13,7 @@ export function walletKpis(extensions: ExtensionRecord[]): Record<string, number
   };
 }
 
-export function isWalletLiabilityMovement(payload: Record<string, unknown>, atom: AtomRecord | undefined, tagNames: Iterable<string>): boolean {
+export function isWalletLiabilityMovement(_payload: Record<string, unknown>, _atom: AtomRecord | undefined, tagNames: Iterable<string>): boolean {
   const tags = new Set([...tagNames].map((tag) => String(tag).trim()));
   return tags.has("贷款") || tags.has("loan");
 }

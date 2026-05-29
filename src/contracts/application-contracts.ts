@@ -1,4 +1,4 @@
-import { CONTRACT_VERSIONS, PARSER_VERSION, PROJECTION_VERSIONS } from "../constants";
+import { CONTRACT_VERSIONS, PARSER_VERSION } from "../constants";
 import { createBuiltInAppApplicationContracts } from "../apps/application-contracts";
 import type { AppPackageRegistry } from "../apps/app-registry";
 import type { AtomTypeDefinition, ObjectTypeDefinition } from "../parser/registries";
@@ -602,55 +602,6 @@ export function builtInApplicationContracts(input: ContractRegistryInput = {}): 
   ];
 }
 
-function objectContract(
-  id: "person" | "project" | "task",
-  label: string,
-  extensionNamespace: string,
-  version: string,
-  projectionNamespace: keyof typeof PROJECTION_VERSIONS,
-  collectionView: string,
-  profileView: string,
-  supertag: string,
-  description: string
-): LifeOSApplicationContractDefinition {
-  return contract({
-    id,
-    label,
-    namespace: id,
-    version,
-    description,
-    bindings: {
-      objects: [{ objectType: id, objectRef: id, supertags: [supertag], required: true, description: `${label} object page.` }],
-      extensions: [{ namespace: extensionNamespace, ownerType: "object", required: true, description: `${label} object frontmatter config.` }]
-    },
-    resources: {
-      projections: [{
-        namespace: projectionNamespace,
-        version: `${projectionNamespace}@${PROJECTION_VERSIONS[projectionNamespace]}`,
-        scope: "object",
-        owner: "contract",
-        description: `${label} object summary projection.`
-      }]
-    },
-    templates: [
-      template(`${id}.object`, `${label} page`, `Create a ${label.toLowerCase()} object page skeleton.`, "object", "---\ntags: [{{supertag}}]\nstatus: active\n---\n# {{name}}\n", [
-        field("name", "Name", "string", true, `新${supertag}`),
-        field("supertag", "Supertag", "string", true, supertag)
-      ], "new-note"),
-      template(`${id}.profile-view`, `${label} profile view`, `Insert ${label.toLowerCase()} profile view block.`, "view", `\`\`\`atom-view\ntype: ${profileView}\n\`\`\`\n`),
-      template(`${id}.collection-view`, `${label} collection view`, `Insert ${label.toLowerCase()} collection view block.`, "view", `\`\`\`atom-view\ntype: ${collectionView}\n\`\`\`\n`)
-    ],
-    views: [
-      view(`${id}.collection`, `${label} collection`, collectionView, "projection", [`${id}.collection-view`]),
-      view(`${id}.profile`, `${label} profile`, profileView, "mixed", [`${id}.profile-view`])
-    ],
-    docs: docs(label, `${label} pages are object identities; related atoms provide activity.`, `---\ntags: [${supertag}]\n---\n# Example ${label}`, [
-      docField("tags", "array", true, `Must include ${supertag}.`),
-      docField("status", "string", false, "Operational status.")
-    ], [`${label} summaries are rebuildable from object frontmatter and linked atoms.`])
-  });
-}
-
 function infrastructureContract(id: string, label: string, viewTypes: string[], description: string): LifeOSApplicationContractDefinition {
   return contract({
     id,
@@ -703,18 +654,6 @@ function template(
 
 function field(name: string, label: string, type: ContractFieldType, required = false, fallback?: string | number | boolean): ContractTemplateField {
   return { name, label, type, required, default: fallback };
-}
-
-function view(id: string, label: string, viewType: string, source: "projection" | "query" | "contract-resource" | "mixed", templates: string[]): ContractViewSpec {
-  return {
-    id,
-    label,
-    description: `${label} renders ${viewType}.`,
-    viewType,
-    owner: "contract",
-    dataset: { kind: viewType, source },
-    templates
-  };
 }
 
 function docs(summary: string, mentalModel: string, syntax: string, fields: ContractDocsSpec["fields"], semantics: string[]): ContractDocsSpec {

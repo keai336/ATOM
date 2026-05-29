@@ -373,29 +373,6 @@ export class ViewKit {
     LifeOSUICore.renderRecordList(container, options);
   }
 
-
-  private static renderRecordTag(container: HTMLElement, tag: string, app?: App): void {
-    const parsed = parseWikiTag(tag);
-    if (parsed && app) {
-      const link = container.createEl("a", {
-        cls: "internal-link atom-record-tag atom-transaction-tag",
-        text: parsed.label,
-        attr: {
-          href: parsed.target,
-          "data-href": parsed.target,
-          title: parsed.target
-        }
-      });
-      link.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        void app.workspace.openLinkText(parsed.target, parsed.target, false);
-      });
-      return;
-    }
-    container.createEl("span", { cls: "atom-record-tag atom-transaction-tag", text: parsed?.label ?? tag });
-  }
-
   static atomsToCsv(atoms: AtomRecord[]): string {
     const columns: Array<[string, (atom: AtomRecord) => unknown]> = [
       ["date", (atom) => atom.occurredAt ? formatDate(atom.occurredAt) : ""],
@@ -632,10 +609,6 @@ export class ViewKit {
   }
 }
 
-function isPrimaryLinkColumn(key: string): boolean {
-  return ["name", "title", "displayText", "description", "cleanText", "text", "wallet", "task", "project", "person", "method"].includes(key);
-}
-
 function dateQuickRangePresets(): Array<{ label: string; range: () => { startDate: string; endDate: string } }> {
   return [
     { label: "本周", range: () => dateRangeForPreset("week") },
@@ -669,7 +642,7 @@ function formatDateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-function renderFacetGroup<T extends FilterableItem>(
+function renderFacetGroup(
   container: HTMLElement,
   label: string,
   field: "tags" | "links",
@@ -787,25 +760,6 @@ function moduleMeta(count: number | undefined, detail: string | undefined, count
   ].filter(Boolean).join(" · ");
 }
 
-function rankValue(row: RankListRow): number {
-  return Number(row.value ?? row.count ?? row.money ?? row.time ?? 0) || 0;
-}
-
-function defaultRankMeta(row: RankListRow): string {
-  if (row.meta) return row.meta;
-  const parts = [];
-  if (row.count !== undefined) parts.push(`${row.count} 次`);
-  if (row.money !== undefined) parts.push(formatMoney(row.money));
-  if (row.time !== undefined) parts.push(`${formatSignedNumber(row.time)}h`);
-  return parts.join(" · ");
-}
-
-function defaultRankValue(row: RankListRow): string {
-  if (row.money !== undefined) return formatMoney(row.money);
-  if (row.time !== undefined) return formatSignedNumber(row.time);
-  return formatSignedNumber(rankValue(row));
-}
-
 /*
 function microbarClassName(row: HorizontalBarSummaryRow): string {
   const marker = `${row.className ?? ""} ${row.label}`.toLowerCase();
@@ -818,20 +772,6 @@ function microbarClassName(row: HorizontalBarSummaryRow): string {
 
 */
 
-function microbarClassName(row: HorizontalBarSummaryRow): string {
-  const marker = `${row.className ?? ""} ${row.label}`.toLowerCase();
-  if (marker.includes("done") || marker.includes("is-done") || marker.includes("positive")) return "is-positive";
-  if (marker.includes("paused") || marker.includes("warning")) return "is-warning";
-  if (marker.includes("planned") || marker.includes("muted")) return "is-muted";
-  if (row.value < 0) return "is-negative";
-  return "is-active";
-}
-
-function horizontalBarPercent(value: number, rows: HorizontalBarSummaryRow[]): number {
-  const max = Math.max(1, ...rows.map((row) => Math.abs(row.value)));
-  return Math.max(3, Math.min(100, Math.round(Math.abs(value) / max * 100)));
-}
-
 /*
 function unusedHorizontalBarColor(row: HorizontalBarSummaryRow, theme: { green: string; orange: string; muted: string; red: string; blue: string }): string {
   const marker = `${row.className ?? ""} ${row.label}`.toLowerCase();
@@ -843,56 +783,9 @@ function unusedHorizontalBarColor(row: HorizontalBarSummaryRow, theme: { green: 
 }
 */
 
-function defaultDebugRows(dataset?: DebugPanelOptions["dataset"], interaction?: unknown): Array<[string, unknown]> {
-  const rows: Array<[string, unknown]> = [];
-  if (dataset) {
-    rows.push(["kind", dataset.kind ?? ""]);
-    rows.push(["source", dataset.source ?? ""]);
-    rows.push(["items", Array.isArray(dataset.items) ? dataset.items.length : 0]);
-    rows.push(["metrics", dataset.metrics ?? {}]);
-    rows.push(["warnings", Array.isArray(dataset.warnings) ? dataset.warnings.length : 0]);
-    rows.push(["errors", Array.isArray(dataset.errors) ? dataset.errors.length : 0]);
-  }
-  if (interaction !== undefined) rows.push(["interaction", interaction]);
-  return rows.length ? rows : [["status", "no debug rows"]];
-}
-
-function formatDebugValue(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (value === undefined) return "";
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return String(value);
-  }
-}
-
-function sanitizeDebugValue(value: string): string {
-  return value
-    .replace(/[A-Za-z]:[\\/][^\n\r\t"]+/g, "本地路径")
-    .replace(/\\\\[^\\/\s"]+\\[^\n\r\t"]+/g, "本地路径");
-}
-
-function parseWikiTag(tag: string): { target: string; label: string } | null {
-  const match = tag.trim().match(/^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/);
-  if (!match) return null;
-  const target = match[1]?.trim() ?? "";
-  if (!target) return null;
-  const fileLabel = target.split(/[\\/]/).pop()?.replace(/\.md$/i, "") ?? target;
-  return {
-    target,
-    label: match[2]?.trim() || fileLabel
-  };
-}
-
 function formatDate(value: number): string {
   const date = new Date(value);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function formatShortDate(value: number): string {
-  const date = new Date(value);
-  return `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function formatDateWithWeek(value: number): string {
@@ -919,26 +812,6 @@ export function formatTimestamp(value: unknown): string {
   return number > 0 ? formatDate(number) : "";
 }
 
-function pathDate(path: string): string {
-  return path.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? path.split("/").pop()?.replace(/\.md$/i, "") ?? path;
-}
-
-function pathShortDate(path: string): string {
-  const full = path.match(/\d{4}-\d{2}-\d{2}/)?.[0];
-  return full ? full.slice(5) : pathDate(path);
-}
-
-function sortAtomsByRecent(atoms: AtomRecord[]): AtomRecord[] {
-  return [...atoms].sort((left, right) => atomTime(right) - atomTime(left) || Number(right.line ?? 0) - Number(left.line ?? 0));
-}
-
-function atomTime(atom: AtomRecord): number {
-  const direct = Number(atom.occurredAt ?? 0);
-  if (Number.isFinite(direct) && direct > 0) return direct;
-  const fromPath = Date.parse(pathDate(atom.sourcePath));
-  return Number.isFinite(fromPath) ? fromPath : 0;
-}
-
 function sourceLabel(item: Pick<AtomRecord, "sourcePath" | "line" | "occurredAt">): string {
   if (item.occurredAt && isDiaryPath(item.sourcePath ?? "")) return formatDateWithWeek(item.occurredAt);
   const path = String(item.sourcePath ?? "");
@@ -963,18 +836,6 @@ function atomFacetList(atom: AtomRecord, key: "tags" | "links"): string[] {
     : [];
 }
 
-function transactionDisplayTags(atom: AtomRecord, options: TransactionListOptions): string[] {
-  const baseTags = options.displayTags?.(atom) ?? atomFacetList(atom, "tags");
-  const amount = Number(atom.value?.amount ?? (atom as AtomRecord & { amount?: unknown }).amount ?? 0);
-  const direction = amount > 0 ? "收入" : amount < 0 ? "支出" : "";
-  const wallet = String((atom as AtomRecord & { wallet?: unknown }).wallet ?? "").trim();
-  const walletPath = String((atom as AtomRecord & { walletPath?: unknown }).walletPath ?? "").trim();
-  const walletTag = wallet && walletPath ? `[[${walletPath}|${wallet}]]` : wallet;
-  const tags = [direction, ...baseTags, walletTag]
-    .map((tag) => tag.replace(/^#/, "").trim())
-    .filter((tag) => tag && tag !== "转账");
-  return [...new Set(tags)];
-}
 
 function csvCell(value: unknown): string {
   const text = value === null || value === undefined

@@ -21,7 +21,7 @@ describe("settings mobile UI", () => {
     assert.match(settingsSource, /atom-settings-contract-cards/);
     assert.match(settingsSource, /Prism 预设/);
     assert.doesNotMatch(settingsSource, /createEl\("table"/);
-    assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-settings-app-surface \.atom-app-overview-toolbar input\[type="search"\][\s\S]*width: 100%/);
+    assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-settings-app-surface \.atom-app-graph-selector[\s\S]*width: 100%/);
     assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-settings-app-surface \.atom-app-graph-metrics[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
     assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-app-graph-inspector[\s\S]*position: static/);
     assert.match(styles, /\.atom-settings-contract-card-summary[\s\S]*grid-template-columns: minmax\(0, 1fr\) auto/);

@@ -69,6 +69,7 @@ import {
   prismBuilderUserPresetDefaultTitle,
   type PrismBuilderStateFields
 } from "./prism-builder-state";
+import { PrismBuilderPreviewController, type PrismBuilderPreviewRun } from "./prism-builder-preview-controller";
 
 export type PrismBlockCommit = (markdown: string) => Promise<void> | void;
 
@@ -131,7 +132,7 @@ export class PrismBuilderModal extends Modal {
   private previewMetaHost?: HTMLElement;
   private facetsHost?: HTMLElement;
   private sourceHost?: HTMLElement;
-  private generation = 0;
+  private readonly previewController = new PrismBuilderPreviewController((run) => this.refreshPreview(run));
   private pane: "config" | "preview" = "config";
   private fieldOptions: PrismFieldCatalogOption[] = [];
   private numericFieldOptions: PrismFieldCatalogOption[] = [];
@@ -150,7 +151,6 @@ export class PrismBuilderModal extends Modal {
   private activeUserPresetId = "";
   private sourceLabel = PRISM_BUILDER_EMPTY_SOURCE_LABEL;
   private dirty = false;
-  private previewTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     public readonly plugin: AtomPlugin,
@@ -246,8 +246,7 @@ export class PrismBuilderModal extends Modal {
   }
 
   onClose(): void {
-    if (this.previewTimer) clearTimeout(this.previewTimer);
-    this.previewTimer = null;
+    this.previewController.cancelScheduled();
   }
 
   private renderPresetSettings(container: HTMLElement): void {
@@ -1018,15 +1017,10 @@ export class PrismBuilderModal extends Modal {
   }
 
   private schedulePreviewRefresh(delayMs = 150): void {
-    if (this.previewTimer) clearTimeout(this.previewTimer);
-    this.previewTimer = setTimeout(() => {
-      this.previewTimer = null;
-      void this.refreshPreview();
-    }, delayMs);
+    this.previewController.schedule(delayMs);
   }
 
-  private async refreshPreview(): Promise<void> {
-    const generation = ++this.generation;
+  private async refreshPreview(run: PrismBuilderPreviewRun): Promise<void> {
     const host = this.previewHost;
     const metaHost = this.previewMetaHost;
     const facetsHost = this.facetsHost;
@@ -1044,7 +1038,7 @@ export class PrismBuilderModal extends Modal {
         sampleSize: 500,
         traceSampleSize: 8
       });
-      if (generation !== this.generation) return;
+      if (!run.isCurrent()) return;
       if (this.updateFieldCatalog(result)) {
         this.renderPreservingScroll();
         return;
@@ -1057,7 +1051,7 @@ export class PrismBuilderModal extends Modal {
       this.renderFacetOptions(facetsHost, result);
       renderPrismResult(host, this.plugin.app, result);
     } catch (error) {
-      if (generation !== this.generation) return;
+      if (!run.isCurrent()) return;
       host.createDiv({
         cls: "atom-prism-builder-error",
         text: error instanceof Error ? error.message : String(error)

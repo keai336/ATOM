@@ -8,6 +8,7 @@ describe("Prism builder UI contract", () => {
   const processors = readFileSync("src/plugin/code-block-processors.ts", "utf8");
   const commands = readFileSync("src/plugin/commands.ts", "utf8");
   const builderState = readFileSync("src/plugin/prism-builder-state.ts", "utf8");
+  const previewController = readFileSync("src/plugin/prism-builder-preview-controller.ts", "utf8");
   const styles = readFileSync("styles.css", "utf8");
 
   it("offers a first-class prism recipe and command entry", () => {
@@ -131,7 +132,10 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /排序依据/);
     assert.match(builder, /排序方向/);
     assert.match(builder, /来源显示/);
+    assert.match(builder, /PrismBuilderPreviewController/);
     assert.match(builder, /schedulePreviewRefresh/);
+    assert.match(previewController, /cancelScheduled/);
+    assert.match(previewController, /isCurrent/);
     assert.match(builder, /renderPreservingScroll/);
   });
 

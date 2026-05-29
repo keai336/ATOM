@@ -159,7 +159,7 @@
 6. `parser/syntax-warnings.ts`
    - 非持久 warnings：missing amount、multiple value lines、malformed value line。
 
-进度注记（2026-05-30）：`parser/frontmatter.ts` 已落到 M25.7，`parser/value-lines.ts` 已落到 M25.8，`parser/syntax-warnings.ts` 与共享 `parser/markdown-text.ts` 已落到 M25.9，均保留 `markdown-parser` 兼容导出并证明解析/diagnostics 语义不变；下一步可继续 `parser/display-links.ts`，但每步都必须用 parser focused suite 证明输出不变。
+进度注记（2026-05-30）：`parser/frontmatter.ts` 已落到 M25.7，`parser/value-lines.ts` 已落到 M25.8，`parser/syntax-warnings.ts` 与共享 `parser/markdown-text.ts` 已落到 M25.9，`parser/display-links.ts` 已落到 M25.10，均保留 parser 输出、atom id、link role、display text/tag extraction 或 diagnostics 语义不变；下一步如继续 M25-D，应优先评估 `parser/protocol-tokens.ts` 是否能在不改变业务解释的前提下抽出中立 token helper。
 
 硬约束：
 

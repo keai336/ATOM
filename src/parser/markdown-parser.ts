@@ -3,7 +3,6 @@ import type {
   AtomLinkRecord,
   AtomRecord,
   AtomTagRecord,
-  DisplayPart,
   FileIndexResult,
   MarkdownFileSnapshot,
   ObjectRecord,
@@ -14,9 +13,7 @@ import { parseFrontmatter } from "./frontmatter";
 import {
   hasJournalTag,
   INLINE_TAG_REGEX,
-  inlineTagNames,
   normalizeText,
-  stripTags,
   stripTaskMarker
 } from "./markdown-text";
 import {
@@ -33,9 +30,23 @@ import {
   isProtocolOnlyLine,
   isValueLine,
   parseBillValue,
-  parseEventValue,
-  stripProtocolText
+  parseEventValue
 } from "./value-lines";
+import {
+  cleanSourceText,
+  displaySourceText,
+  extractLinks,
+  extractTags,
+  isLinkOnly,
+  linkParts,
+  objectLinkParts,
+  partsToText,
+  semanticText,
+  sourceFileDisplayRaw,
+  sourceFileLabel,
+  toDisplayParts,
+  type ParserLinkPart
+} from "./display-links";
 
 export { parseFrontmatter } from "./frontmatter";
 export { collectMarkdownSyntaxWarnings } from "./syntax-warnings";
@@ -312,83 +323,6 @@ function inheritedTagText(node: { parent?: unknown }, text: string): string {
   return parts.join(" ");
 }
 
-function cleanSourceText(text: string, atomType: string, node: { parent?: { text: string; parent?: unknown } }): string {
-  const withoutTags = stripTags(stripProtocolText(stripTaskMarker(text)));
-  const withoutLinks = atomType === "bill"
-    ? removeWalletAndSourceLinks(withoutTags).replace(/\[\[[^\]]+\]\]/g, "")
-    : withoutTags.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, "");
-  const parent = node.parent;
-  const parentLinks = parent ? linkParts(parent.text) : [];
-  if (atomType === "event" && parent && !parentLinks.length && isLinkOnly(text)) {
-    return normalizeText(`${stripTags(parent.text)} ${linkParts(text).map((link) => link.text).join(" ")}`);
-  }
-  return normalizeText(withoutLinks);
-}
-
-function sourceFileTarget(snapshot: MarkdownFileSnapshot): string {
-  return String(snapshot.path || "").replace(/\.md$/i, "");
-}
-
-function sourceFileLabel(snapshot: MarkdownFileSnapshot): string {
-  return snapshot.basename || sourceFileTarget(snapshot).split(/[\\/]/).pop() || "";
-}
-
-function sourceFileDisplayRaw(snapshot: MarkdownFileSnapshot): string {
-  const target = sourceFileTarget(snapshot);
-  const label = sourceFileLabel(snapshot);
-  return target ? `[[${target}|${label}]]` : label;
-}
-
-function displaySourceText(
-  text: string,
-  atomType: string,
-  node: { parent?: { text: string; parent?: unknown } },
-  inheritedLinks: { target: string; alias?: string; text: string }[]
-): string {
-  const withoutTags = stripTags(stripProtocolText(stripTaskMarker(text)));
-  if (atomType === "bill") return removeWalletAndSourceLinks(withoutTags);
-  if (inheritedLinks.length && !linkParts(withoutTags).length) {
-    return normalizeText(`${withoutTags} ${inheritedLinks.map((link) => `[[${link.target}|${link.text}]]`).join(" ")}`);
-  }
-  const parent = node.parent;
-  if (parent && !linkParts(parent.text).length && isLinkOnly(text)) {
-    return normalizeText(`${stripTags(parent.text)} ${text}`);
-  }
-  return withoutTags;
-}
-
-function removeWalletAndSourceLinks(text: string): string {
-  let position = 0;
-  return text.replace(/\bSOURCE\s*:\s*\[\[[^\]]+\]\]/gi, "")
-    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (match) => {
-      position += 1;
-      return position === 1 ? "" : match;
-    });
-}
-
-function objectLinkParts(text: string): { target: string; alias?: string; text: string }[] {
-  const links: { target: string; alias?: string; text: string }[] = [];
-  const regex = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
-  let match: RegExpExecArray | null;
-  while ((match = regex.exec(text)) !== null) {
-    const before = text.slice(Math.max(0, match.index - 16), match.index).toUpperCase();
-    if (before.includes("SOURCE:")) continue;
-    const target = match[1].trim();
-    const alias = match[2]?.trim();
-    links.push({ target, alias, text: alias ?? target.split(/[\\/]/).pop() ?? target });
-  }
-  return links;
-}
-
-function isLinkOnly(text: string): boolean {
-  const normalized = stripTaskMarker(text);
-  return normalizeText(stripTags(normalized).replace(/\[\[[^\]]+\]\]/g, "")).length === 0 && linkParts(normalized).length > 0;
-}
-
-function semanticText(text: string): string {
-  return normalizeText(stripTags(stripProtocolText(stripTaskMarker(text))).replace(/\[\[[^\]]+\]\]/g, ""));
-}
-
 function hasDirectValueChild(node: { children?: Array<{ text: string }> }): boolean {
   return (node.children ?? []).some((child) => isValueLine(child.text));
 }
@@ -402,7 +336,7 @@ function isSuppressedDetailEvent(node: { parent?: { text: string; children?: Arr
   return !!parent && semanticText(parent.text).length > 0 && !hasCompleteEventChild(parent);
 }
 
-function nearestAncestorLinks(node: { parent?: { text: string; parent?: unknown } }): { target: string; alias?: string; text: string }[] {
+function nearestAncestorLinks(node: { parent?: { text: string; parent?: unknown } }): ParserLinkPart[] {
   let parent = node.parent;
   while (parent) {
     const links = objectLinkParts(parent.text);
@@ -435,106 +369,6 @@ function nearestPlainAncestorDescription(node: { parent?: { text: string; childr
     parent = parent.parent as typeof parent;
   }
   return "";
-}
-
-function linkParts(text: string): { target: string; alias?: string; text: string }[] {
-  const links: { target: string; alias?: string; text: string }[] = [];
-  const regex = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
-  let match: RegExpExecArray | null;
-  while ((match = regex.exec(text)) !== null) {
-    const target = match[1].trim();
-    const alias = match[2]?.trim();
-    links.push({ target, alias, text: alias ?? target.split("/").pop() ?? target });
-  }
-  return links;
-}
-
-function toDisplayParts(text: string): DisplayPart[] {
-  const parts: DisplayPart[] = [];
-  const linkRegex = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = linkRegex.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      const textPart = text.slice(lastIndex, match.index);
-      if (textPart.trim().length > 0) parts.push({ type: "text", text: textPart });
-    }
-    const target = match[1].trim();
-    const alias = match[2]?.trim();
-    parts.push({ type: "link", target, alias, text: alias ?? target });
-    lastIndex = linkRegex.lastIndex;
-  }
-  if (lastIndex < text.length) {
-    const textPart = text.slice(lastIndex);
-    if (textPart.trim().length > 0) parts.push({ type: "text", text: textPart });
-  }
-  return parts.length ? parts : [{ type: "text", text }];
-}
-
-function partsToText(parts: DisplayPart[]): string {
-  return parts.map((part) => part.type === "link" ? ` ${part.text} ` : part.text).join("").replace(/\s+/g, " ").trim();
-}
-
-function extractLinks(
-  atomId: string,
-  sourcePath: string,
-  text: string,
-  atomType: string,
-  inheritedLinks: { target: string; alias?: string; text: string }[] = []
-): AtomLinkRecord[] {
-  const links: AtomLinkRecord[] = [];
-  const regex = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
-  let match: RegExpExecArray | null;
-  let position = 0;
-  while ((match = regex.exec(text)) !== null) {
-    const targetName = match[1].trim();
-    const alias = match[2]?.trim();
-    const before = text.slice(Math.max(0, match.index - 16), match.index).toUpperCase();
-    const role: AtomLinkRecord["role"] = before.includes("SOURCE:") ? "source" : atomType === "bill" && position === 0 ? "wallet" : "object";
-    links.push({
-      id: `${atomId}:link:${position}`,
-      atomId,
-      sourcePath,
-      targetPath: `${targetName}.md`,
-      targetName,
-      alias,
-      role,
-      position
-    });
-    position += 1;
-  }
-  const hasOwnLinks = links.length > 0;
-  for (const inherited of inheritedLinks) {
-    if (links.some((link) => link.targetName === inherited.target)) continue;
-    links.push({
-      id: `${atomId}:link:${position}`,
-      atomId,
-      sourcePath,
-      targetPath: `${inherited.target}.md`,
-      targetName: inherited.target,
-      alias: inherited.alias,
-      role: atomType === "bill" && !hasOwnLinks && position === 0 ? "wallet" : "object",
-      position
-    });
-    position += 1;
-  }
-  return links;
-}
-
-function extractTags(atomId: string, sourcePath: string, text: string): AtomTagRecord[] {
-  const tags: AtomTagRecord[] = [];
-  let position = 0;
-  for (const tag of inlineTagNames(text)) {
-    tags.push({
-      id: `${atomId}:tag:${position}`,
-      atomId,
-      sourcePath,
-      tag,
-      role: "content"
-    });
-    position += 1;
-  }
-  return tags;
 }
 
 function extractDate(text: string, path: string): number | undefined {

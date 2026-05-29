@@ -49,8 +49,6 @@ import {
 import {
   normalizePrismFacetStoredValue,
   normalizePrismFacetValue,
-  parsePrismLinkTokenText,
-  parsePrismTagTokenText,
   prismFacetTokenLabel,
   splitPrismFacetValues
 } from "../prism/prism-token-input";
@@ -70,6 +68,18 @@ import {
   type PrismBuilderStateFields
 } from "./prism-builder-state";
 import { PrismBuilderPreviewController, type PrismBuilderPreviewRun } from "./prism-builder-preview-controller";
+import {
+  prismBuilderAvailableFacetSuggestions,
+  prismBuilderFacetSuggestionTokenText,
+  prismBuilderFacetSuggestionValue,
+  prismBuilderFacetTokenUpdates,
+  prismBuilderHasIncludeFacetValue,
+  prismBuilderRemoveFacetValue,
+  prismBuilderSelectedFacetChips,
+  prismBuilderToggleIncludeFacetValue,
+  type PrismBuilderFacetKey,
+  type PrismBuilderFacetDimension
+} from "./prism-builder-facet-inputs";
 
 export type PrismBlockCommit = (markdown: string) => Promise<void> | void;
 
@@ -402,17 +412,12 @@ export class PrismBuilderModal extends Modal {
 
   private renderSelectedFacetChips(container: HTMLElement): void {
     const selected = container.createDiv({ cls: "atom-prism-builder-selected-facets" });
-    const pairs: Array<[string, string, "includeTags" | "excludeTags" | "includeLinks" | "excludeLinks"]> = [
-      ...splitValues(this.params.includeTags).map((value): [string, string, "includeTags"] => [`#${value}`, value, "includeTags"]),
-      ...splitValues(this.params.excludeTags).map((value): [string, string, "excludeTags"] => [`排除 #${value}`, value, "excludeTags"]),
-      ...splitValues(this.params.includeLinks).map((value): [string, string, "includeLinks"] => [`[[${value}]]`, value, "includeLinks"]),
-      ...splitValues(this.params.excludeLinks).map((value): [string, string, "excludeLinks"] => [`排除 [[${value}]]`, value, "excludeLinks"])
-    ];
-    if (!pairs.length) {
+    const chips = prismBuilderSelectedFacetChips(this.params);
+    if (!chips.length) {
       selected.createDiv({ cls: "atom-prism-builder-empty-note", text: "点击下方候选标签或链接后，会在这里显示已选条件。" });
       return;
     }
-    for (const [label, value, key] of pairs) {
+    for (const { label, value, key } of chips) {
       this.removableChip(selected, label, () => this.removeValue(key, value));
     }
   }
@@ -420,8 +425,8 @@ export class PrismBuilderModal extends Modal {
   private renderFacetTokenInput(
     container: HTMLElement,
     label: string,
-    key: "includeTags" | "excludeTags" | "includeLinks" | "excludeLinks",
-    dimension: "tag" | "link",
+    key: PrismBuilderFacetKey,
+    dimension: PrismBuilderFacetDimension,
     placeholder: string
   ): void {
     const row = container.createDiv({ cls: "atom-prism-builder-token-row" });
@@ -522,20 +527,17 @@ export class PrismBuilderModal extends Modal {
 
   private renderFacetTokenSuggestions(
     container: HTMLElement,
-    key: "includeTags" | "excludeTags" | "includeLinks" | "excludeLinks",
-    dimension: "tag" | "link"
+    key: PrismBuilderFacetKey,
+    dimension: PrismBuilderFacetDimension
   ): HTMLButtonElement[] {
-    const selected = new Set(splitValues(this.params[key]).map(normalizeFacetValue));
     const suggestions = dimension === "tag"
-      ? this.tagSuggestions.filter((suggestion) => !selected.has(normalizeFacetValue(suggestion.label))).slice(0, 8)
-      : this.linkSuggestions.filter((suggestion) => !selected.has(normalizeFacetValue(suggestion.value))).slice(0, 8);
+      ? prismBuilderAvailableFacetSuggestions(this.params, key, dimension, this.tagSuggestions)
+      : prismBuilderAvailableFacetSuggestions(this.params, key, dimension, this.linkSuggestions);
     if (!suggestions.length) return [];
     const row = container.createDiv({ cls: `atom-prism-builder-token-suggestions is-${dimension}` });
     const buttons: HTMLButtonElement[] = [];
     for (const suggestion of suggestions) {
-      const value = dimension === "tag"
-        ? (suggestion as PrismBuilderTagSuggestion).label
-        : (suggestion as PrismBuilderLinkSuggestion).value;
+      const value = prismBuilderFacetSuggestionValue(dimension, suggestion);
       const tokenText = this.facetSuggestionTokenText(key, dimension, value);
       const button = row.createEl("button", {
         cls: "atom-prism-builder-token-suggestion",
@@ -572,12 +574,11 @@ export class PrismBuilderModal extends Modal {
   }
 
   private facetSuggestionTokenText(
-    key: "includeTags" | "excludeTags" | "includeLinks" | "excludeLinks",
-    dimension: "tag" | "link",
+    key: PrismBuilderFacetKey,
+    dimension: PrismBuilderFacetDimension,
     value: string
   ): string {
-    const prefix = key.startsWith("exclude") ? "!" : "";
-    return dimension === "tag" ? `${prefix}#${value}` : `${prefix}[[${value}]]`;
+    return prismBuilderFacetSuggestionTokenText(key, dimension, value);
   }
 
   private renderValueFilterSettings(container: HTMLElement): void {
@@ -1390,49 +1391,27 @@ export class PrismBuilderModal extends Modal {
   }
 
   private toggleInclude(key: "includeTags" | "includeLinks", value: string): void {
-    const values = splitValues(this.params[key]);
-    const normalized = normalizeFacetValue(value);
-    const next = values.some((item) => normalizeFacetValue(item) === normalized)
-      ? values.filter((item) => normalizeFacetValue(item) !== normalized)
-      : [...values, value];
-    this.setParam(key, next.join(", "));
+    this.setParam(key, prismBuilderToggleIncludeFacetValue(this.params, key, value));
   }
 
   private addFacetTokenText(
-    key: "includeTags" | "excludeTags" | "includeLinks" | "excludeLinks",
-    dimension: "tag" | "link",
+    key: PrismBuilderFacetKey,
+    dimension: PrismBuilderFacetDimension,
     text: string
   ): void {
-    const tokens = dimension === "tag" ? parsePrismTagTokenText(text) : parsePrismLinkTokenText(text);
-    if (!tokens.length) return;
-    let includeKey: "includeTags" | "includeLinks" = dimension === "tag" ? "includeTags" : "includeLinks";
-    let excludeKey: "excludeTags" | "excludeLinks" = dimension === "tag" ? "excludeTags" : "excludeLinks";
-    const defaultMode = key.startsWith("exclude") ? "exclude" : "include";
-    for (const token of tokens) {
-      const mode = token.mode ?? defaultMode;
-      const targetKey = mode === "exclude" ? excludeKey : includeKey;
-      this.addFacetValue(targetKey, token.value);
+    const updates = prismBuilderFacetTokenUpdates(this.params, key, dimension, text);
+    for (const [targetKey, value] of Object.entries(updates) as Array<[PrismBuilderFacetKey, string]>) {
+      this.setParam(targetKey, value);
     }
   }
 
-  private addFacetValue(key: "includeTags" | "excludeTags" | "includeLinks" | "excludeLinks", value: string): void {
-    const normalized = normalizeFacetValue(value);
-    if (!normalized) return;
-    const values = splitValues(this.params[key]);
-    if (!values.some((item) => normalizeFacetValue(item) === normalized)) {
-      this.setParam(key, [...values, normalizePrismFacetStoredValue(value)].join(", "));
-    }
-  }
-
-  private removeValue(key: "includeTags" | "excludeTags" | "includeLinks" | "excludeLinks", value: string): void {
-    const normalized = normalizeFacetValue(value);
-    this.setParam(key, splitValues(this.params[key]).filter((item) => normalizeFacetValue(item) !== normalized).join(", "));
+  private removeValue(key: PrismBuilderFacetKey, value: string): void {
+    this.setParam(key, prismBuilderRemoveFacetValue(this.params, key, value));
     this.renderPreservingScroll();
   }
 
   private hasValue(key: "includeTags" | "includeLinks", value: string): boolean {
-    const normalized = normalizeFacetValue(value);
-    return splitValues(this.params[key]).some((item) => normalizeFacetValue(item) === normalized);
+    return prismBuilderHasIncludeFacetValue(this.params, key, value);
   }
 
   private getConditions(): PrismBuilderCondition[] {

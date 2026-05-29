@@ -9,6 +9,7 @@ describe("Prism builder UI contract", () => {
   const commands = readFileSync("src/plugin/commands.ts", "utf8");
   const builderState = readFileSync("src/plugin/prism-builder-state.ts", "utf8");
   const previewController = readFileSync("src/plugin/prism-builder-preview-controller.ts", "utf8");
+  const facetInputs = readFileSync("src/plugin/prism-builder-facet-inputs.ts", "utf8");
   const styles = readFileSync("styles.css", "utf8");
 
   it("offers a first-class prism recipe and command entry", () => {
@@ -75,8 +76,8 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /renderFacetTokenInput/);
     assert.match(builder, /atom-prism-builder-token-box/);
     assert.match(builder, /prism-token-input/);
-    assert.match(builder, /parsePrismTagTokenText/);
-    assert.match(builder, /parsePrismLinkTokenText/);
+    assert.match(facetInputs, /parsePrismTagTokenText/);
+    assert.match(facetInputs, /parsePrismLinkTokenText/);
     assert.match(builder, /linked-to-supertag/);
     assert.match(builder, /记录链接了某类对象/);
     assert.match(builder, /链接角色（高级）/);
@@ -94,6 +95,9 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /protocolTagSuggestions/);
     assert.match(builder, /tagSuggestionOptionLabel/);
     assert.match(builder, /renderFacetTokenSuggestions/);
+    assert.match(builder, /prismBuilderAvailableFacetSuggestions/);
+    assert.match(facetInputs, /prismBuilderFacetTokenUpdates/);
+    assert.match(facetInputs, /prismBuilderSelectedFacetChips/);
     assert.match(builder, /atom-prism-builder-token-suggestions/);
     assert.match(builder, /ArrowDown/);
     assert.match(builder, /ArrowUp/);

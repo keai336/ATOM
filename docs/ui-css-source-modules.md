@@ -1,42 +1,46 @@
-# UI CSS Source Modules Plan
+# UI CSS Source Modules
 
-This document defines the source-module plan for eventually splitting the current root `styles.css` while still shipping one Obsidian stylesheet.
+This document defines the actual source-module build for the root `styles.css` while still shipping one Obsidian stylesheet.
 
-Status: M25.26 planning guardrail. The root `styles.css` remains the canonical packaged stylesheet. Do not create partial generated CSS output or multiple plugin CSS entries until a full module build is added and verified.
+Status: M25.30 source-module parity gate. The root `styles.css` remains the only packaged stylesheet, but it is now rebuildable from `styles-src/` with generated-output parity.
 
 ## Output Rule
 
 - `styles.css` is the only packaged stylesheet accepted by release and install audits.
-- Future source files must build into that same root `styles.css`.
-- Source modules must live under `styles-src/`.
-- The first build implementation must be all-or-nothing: either every planned source module exists and rebuilds `styles.css`, or no `styles-src/` directory is present.
+- Source files live under `styles-src/`.
+- `npm run build:css-modules` concatenates the source modules into the root `styles.css`.
+- `npm run check:css-source-modules` verifies every module is documented, every source file exists, `build:css-modules` is registered, and the module concatenation matches `styles.css`.
+- The first actual split is source-order preserving. Do not reorder selectors in the same change as a module move; generated output may clean blank-line whitespace only when parity is rechecked.
 - Generated `styles.css` changes require `npm run check:css-source-modules`, `npm run check:css-ownership`, `npm run audit:bundle-budget`, UI-focused tests, and release gate review.
 
-## Planned Module Order
+## Source Module Order
 
-| Order | Module id | Future source | Owner | Prefix / scope |
+| Order | Module id | Source | Owner | Prefix / scope |
 | ---: | --- | --- | --- | --- |
 | 0 | `theme-tokens` | `styles-src/00-theme-tokens.css` | shared theme tokens | `:root`, `--atom-*` |
-| 10 | `shared-view-shell` | `styles-src/10-shared-view-shell.css` | shared view shell | `.atom-view`, `.atom-section`, `.atom-panel`, `.atom-module`, `.atom-card-grid`, `.atom-metrics`, `.atom-empty`, `.atom-warning`, `.atom-source`, `.atom-debug` |
-| 20 | `plugin-shell` | `styles-src/20-plugin-shell.css` | plugin shell | `.atom-status-bar`, `.atom-settings`, `.atom-template`, `.atom-workflow`, `.atom-action`, `.atom-contract`, `.atom-app-graph`, `.atom-diagnostics` |
-| 30 | `uicore-primitives` | `styles-src/30-uicore-primitives.css` | UICore / ViewKit primitives | `.atom-uicore`, `.atom-calendar`, `.atom-heatmap`, `.atom-rank`, `.atom-timeline`, `.atom-table`, `.atom-progressive`, `.atom-filterbar`, `.atom-segment`, `.atom-roster`, `.atom-chart-grid`, `.atom-doughnut`, `.atom-distribution`, `.atom-dual-axis`, `.atom-horizontal-bar`, `.atom-microbar` |
-| 40 | `query-script-prism` | `styles-src/40-query-script-prism.css` | query, script, and Prism renderers | `.atom-query`, `.atom-script`, `.atom-prism` |
-| 50 | `app-surfaces` | `styles-src/50-app-surfaces.css` | built-in app surfaces | `.atom-wallet`, `.atom-finance`, `.atom-living`, `.atom-cost`, `.atom-bill`, `.atom-transaction`, `.atom-card-simulator`, `.atom-object`, `.atom-person`, `.atom-project`, `.atom-profile`, `.atom-birthday`, `.atom-diary`, `.atom-emotion`, `.atom-activity`, `.atom-aggregate`, `.atom-suite`, `.atom-quick-action` |
-| 90 | `responsive-compat` | `styles-src/90-responsive-compat.css` | cross-surface responsive and compatibility rules | `@media`, compatibility glue, source-order overrides |
+| 10 | `shared-view-foundation` | `styles-src/10-shared-view-foundation.css` | shared view foundation and early shell selectors | `.atom-diagnostics`, `.atom-view`, `.atom-status-bar`, `.atom-section`, `.atom-metrics`, `.atom-panel` |
+| 20 | `app-summary-surfaces` | `styles-src/20-app-summary-surfaces.css` | source-order app summary and shared debug surfaces | `.atom-wallet`, `.atom-finance`, `.atom-living`, `.atom-suite`, `.atom-object`, `.atom-rank`, `.atom-debug` |
+| 30 | `uicore-filter-prism-roster` | `styles-src/30-uicore-filter-prism-roster.css` | filter, UICore, Prism view, and roster surfaces | `.atom-filterbar`, `.atom-uicore`, `.atom-person`, `.atom-project`, `.atom-prism`, `.atom-roster` |
+| 40 | `app-profile-finance-surfaces` | `styles-src/40-app-profile-finance-surfaces.css` | built-in app profile, bill, cost, and finance surfaces | `.atom-diary`, `.atom-profile`, `.atom-activity`, `.atom-module`, `.atom-bill`, `.atom-birthday`, `.atom-cost`, `.atom-finance`, `.atom-aggregate` |
+| 50 | `uicore-calendar-query-script` | `styles-src/50-uicore-calendar-query-script.css` | calendar, timeline, table, query, and script surfaces | `.atom-heatmap`, `.atom-calendar`, `.atom-emotion`, `.atom-progressive`, `.atom-table`, `.atom-source`, `.atom-timeline`, `.atom-transaction`, `.atom-empty`, `.atom-query`, `.atom-script` |
+| 60 | `plugin-settings-contract-graph` | `styles-src/60-plugin-settings-contract-graph.css` | settings, contract, app graph, and diagnostics plugin shells | `.atom-contract`, `.atom-settings`, `.atom-action`, `.atom-app-graph`, `.atom-warning` |
+| 70 | `responsive-compact` | `styles-src/70-responsive-compact.css` | source-order compact responsive overrides | `@media`, `max-width: 640px` |
+| 80 | `plugin-builder-workflow` | `styles-src/80-plugin-builder-workflow.css` | card simulator, template workflow, Prism Builder, and quick action shells | `.atom-card-simulator`, `.atom-preview-source`, `.atom-template`, `.atom-prism-builder`, `.atom-workflow`, `.atom-quick-action` |
 
 ## Guardrail
 
 `npm run check:css-source-modules` runs `scripts/check-css-source-modules.mjs`.
 
-The checker currently verifies:
+The checker verifies:
 
-- the package script exists;
-- this document records every planned module id and future source path;
-- `styles.css` remains the only packaged stylesheet;
-- no partial `styles-src/` split exists without a complete future build setup.
+- the package scripts exist;
+- this document records every source module id, source path, owner, and prefix scope;
+- every `styles-src/` module exists;
+- root `styles.css` exists and remains the only packaged stylesheet;
+- concatenating the modules in source order matches `styles.css`.
 
-When the real split starts, add `scripts/build-css-modules.mjs` and a `build:css-modules` script in the same change that creates `styles-src/`. Do not land partial module files without a rebuild path and parity evidence.
+`npm run build:css-modules` runs `scripts/build-css-modules.mjs` and rebuilds the root stylesheet from the modules. Use `node scripts/build-css-modules.mjs --check` for a direct parity-only check.
 
 ## Version Boundary
 
-M25.26 only adds docs, tooling, and tests. It does not change `styles.css`, runtime code, parser output, index schema, projection payload, PrismSpec schema, or release package contents. Keep `atom@1.3.0-rc.19` and refresh the plugin artifact only when a future CSS build or runtime/UI source change is productized.
+M25.30 adds the actual `styles-src/` source modules and build/parity scripts. It preserves CSS selector order and rule semantics, with only generated blank-line whitespace cleanup in root `styles.css`; it does not change runtime code, parser output, index schema, projection payload, PrismSpec schema, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.

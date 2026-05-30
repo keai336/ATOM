@@ -1,0 +1,453 @@
+.atom-filterbar {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--background-secondary) 64%, transparent);
+}
+
+.atom-filterbar-summary,
+.atom-filterbar-content {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.atom-filterbar-summary {
+  justify-content: space-between;
+}
+
+.atom-filterbar.is-collapsed {
+  padding: 6px 8px;
+}
+
+.atom-filterbar.is-collapsed .atom-filterbar-content {
+  display: none;
+}
+
+.atom-filterbar input,
+.atom-filterbar select {
+  min-width: 220px;
+  min-height: 32px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  padding: 4px 8px;
+}
+
+.atom-filterbar input[type="date"] {
+  min-width: 142px;
+}
+
+.atom-filterbar-facets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+  min-width: min(100%, 420px);
+  flex: 1 1 420px;
+}
+
+.atom-filterbar-facet-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+}
+
+.atom-filterbar-facet-label,
+.atom-filterbar-count,
+.atom-filterbar-more {
+  color: var(--text-muted);
+  font-size: 0.82em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.atom-filterbar-chip,
+.atom-filterbar-toggle,
+.atom-filterbar-mode,
+.atom-filterbar-clear,
+.atom-filterbar-date-preset,
+.atom-filterbar-more {
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-muted);
+  font-size: 0.82em;
+  cursor: pointer;
+}
+
+.atom-filterbar-chip:hover,
+.atom-filterbar-chip.is-active,
+.atom-filterbar-toggle:hover,
+.atom-filterbar-mode:hover,
+.atom-filterbar-clear:hover,
+.atom-filterbar-date-preset:hover,
+.atom-filterbar-more:hover {
+  color: var(--text-normal);
+  border-color: color-mix(in srgb, var(--interactive-accent) 48%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+}
+
+.atom-filterbar-date-presets {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.atom-filterbar-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+}
+
+.atom-uicore-page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.atom-uicore-layout-module {
+  min-width: 0;
+}
+
+.atom-uicore-layout-module.is-primary {
+  order: 0;
+}
+
+.atom-uicore-layout-module.is-secondary {
+  order: 1;
+}
+
+.atom-uicore-layout-module.is-debug {
+  order: 2;
+}
+
+.atom-uicore-layout-title {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 0.82em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.atom-uicore-bounded-list {
+  max-height: 520px;
+  overflow: auto;
+}
+
+.atom-uicore-compass-list,
+.atom-person-compass-list,
+.atom-project-compass-list {
+  max-height: 480px;
+  padding: 10px;
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  -webkit-overflow-scrolling: touch;
+}
+
+.atom-person-compass-search-row,
+.atom-project-compass-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.atom-person-compass-search,
+.atom-project-compass-search {
+  flex: 1 1 180px;
+  min-width: 180px;
+}
+
+.atom-person-compass-sort-select,
+.atom-project-compass-sort-select {
+  flex: 0 0 auto;
+  min-width: 120px;
+}
+
+.atom-project-compass-tag-select {
+  flex: 0 0 auto;
+  min-width: 110px;
+}
+
+.atom-uicore-list {
+  display: grid;
+  gap: 10px;
+}
+
+.atom-uicore-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(72px, auto);
+  gap: 8px 12px;
+  align-items: start;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.atom-uicore-list-row:last-child {
+  border-bottom: none;
+}
+
+.atom-uicore-list-main {
+  min-width: 0;
+}
+
+.atom-uicore-list-title {
+  color: var(--text-normal);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.atom-uicore-list-meta {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+
+.atom-uicore-list-value {
+  justify-self: end;
+  color: var(--text-muted);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.atom-profile-timeline-list,
+.atom-profile-transaction-list {
+  display: grid;
+  gap: 10px;
+}
+
+.atom-profile-timeline-list {
+  position: relative;
+  padding-left: 16px;
+}
+
+.atom-uicore-chart-shell {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
+.atom-uicore-chart-shell canvas,
+.atom-uicore-chart-shell svg {
+  display: block;
+  min-width: 320px;
+  min-height: 220px;
+  max-width: 100%;
+}
+
+.atom-prism-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.atom-prism-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.atom-prism-edit-button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+
+.atom-prism-drilldown {
+  min-width: 0;
+}
+
+.atom-prism-bucket-controls {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 0 8px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.atom-prism-bucket-button {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-muted);
+}
+
+.atom-prism-bucket-button.is-active,
+.atom-prism-bucket-button:hover {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+
+.atom-prism-drilldown-host .atom-uicore-bounded-list {
+  max-height: 360px;
+}
+
+.atom-roster-list {
+  min-width: 0;
+}
+
+.atom-roster-table {
+  display: block;
+  max-height: 520px;
+  overflow: auto;
+}
+
+.atom-roster-cards {
+  display: none;
+}
+
+.atom-roster-card-list {
+  display: grid;
+  gap: 10px;
+}
+
+.atom-roster-card {
+  min-width: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 10px;
+  background: var(--background-primary);
+}
+
+.atom-roster-card-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.atom-roster-card-subtitle {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 0.84em;
+  overflow-wrap: anywhere;
+}
+
+.atom-roster-card-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.atom-roster-card-stat-label {
+  color: var(--text-muted);
+  font-size: 0.8em;
+}
+
+.atom-roster-card-stat-value {
+  margin-top: 2px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 760px) {
+  .atom-chart-grid,
+  .atom-rank-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 520px) {
+  .atom-finance-compare-row {
+    grid-template-columns: 1fr;
+  }
+
+  .atom-finance-compare-values {
+    justify-items: start;
+    white-space: normal;
+  }
+
+  .atom-filterbar input,
+  .atom-filterbar select,
+  .atom-filterbar-chip,
+  .atom-filterbar-toggle,
+  .atom-filterbar-mode,
+  .atom-filterbar-clear,
+  .atom-filterbar-date-preset {
+    min-height: 44px;
+  }
+
+  .atom-filterbar-content,
+  .atom-filterbar input,
+  .atom-filterbar select,
+  .atom-filterbar-facets,
+  .atom-filterbar-controls {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .atom-filterbar-controls {
+    margin-left: 0;
+  }
+
+  .atom-roster-table {
+    display: none;
+  }
+
+  .atom-roster-cards {
+    display: block;
+  }
+
+  .atom-roster-card,
+  .atom-rank-row,
+  .atom-transaction-row {
+    min-height: 44px;
+  }
+
+  .atom-uicore-chart-shell canvas,
+  .atom-uicore-chart-shell svg {
+    min-width: 360px;
+  }
+
+  .atom-prism-bucket-controls {
+    gap: 6px;
+  }
+
+  .atom-prism-bucket-button {
+    min-height: 44px;
+    max-width: min(78vw, 260px);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .atom-person-compass-search,
+  .atom-project-compass-search,
+  .atom-person-compass-sort-select,
+  .atom-project-compass-sort-select,
+  .atom-project-compass-tag-select {
+    flex-basis: 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .atom-person-compass-list,
+  .atom-project-compass-list {
+    max-height: 420px;
+  }
+}

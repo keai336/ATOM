@@ -1,0 +1,899 @@
+.atom-contract-explorer {
+  display: grid;
+  gap: 14px;
+}
+
+.atom-settings-tabs-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+
+.atom-settings-tab-btn {
+  flex: 1 1 132px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.atom-settings-tab-btn.is-active {
+  border-color: var(--interactive-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  color: var(--text-normal);
+}
+
+.atom-settings-app-surface,
+.atom-settings-status,
+.atom-settings-contract-surface {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.atom-settings-contract-surface {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.atom-settings-health-strip {
+  margin: 0 0 14px;
+}
+
+.atom-settings-health-strip.is-idle {
+  border-color: color-mix(in srgb, var(--color-green) 34%, var(--background-modifier-border));
+}
+
+.atom-settings-health-strip.is-indexing,
+.atom-settings-health-strip.is-dirty {
+  border-color: color-mix(in srgb, var(--color-orange) 40%, var(--background-modifier-border));
+}
+
+.atom-settings-health-strip.is-failed {
+  border-color: color-mix(in srgb, var(--text-error) 45%, var(--background-modifier-border));
+}
+
+.atom-settings-contract-note {
+  color: var(--text-muted);
+  font-size: 0.92em;
+}
+
+.atom-settings-contract-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.atom-settings-contract-cards {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.atom-settings-contract-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.atom-settings-contract-card-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.atom-settings-contract-card-title {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.atom-settings-contract-label {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.atom-settings-contract-namespace {
+  color: var(--text-muted);
+  font-size: 0.82em;
+  overflow-wrap: anywhere;
+}
+
+.atom-settings-contract-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.atom-settings-contract-chip {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  padding: 3px 8px;
+  color: var(--text-muted);
+  font-size: 0.8em;
+  line-height: 1.2;
+  background: var(--background-primary);
+  white-space: nowrap;
+}
+
+.atom-settings-contract-chip strong {
+  color: var(--text-normal);
+}
+
+.atom-settings-contract-card-body {
+  display: grid;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.atom-settings-contract-field {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.atom-settings-contract-field-label {
+  color: var(--text-muted);
+  font-size: 0.82em;
+  font-weight: 650;
+}
+
+.atom-settings-contract-field-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-normal);
+}
+
+.atom-settings-advanced {
+  padding: 14px;
+}
+
+.atom-settings-advanced > summary {
+  cursor: pointer;
+}
+
+.atom-action-mode-tabs,
+.atom-app-graph-action-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.atom-action-mode-tabs {
+  margin: 10px 0 14px;
+}
+
+.atom-action-mode-tab,
+.atom-action-choice,
+.atom-app-graph-action {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.atom-action-mode-tab {
+  padding: 6px 10px;
+}
+
+.atom-action-mode-tab.is-active,
+.atom-action-choice.is-selected {
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-hover);
+}
+
+.atom-action-choice {
+  width: 100%;
+  min-height: 72px;
+  padding: 12px;
+  text-align: left;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+  white-space: normal;
+}
+
+.atom-action-choice-label {
+  font-weight: 700;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.atom-action-choice-desc {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+}
+
+.atom-app-graph-action {
+  padding: 5px 8px;
+  font-size: var(--font-ui-smaller);
+}
+
+.atom-contract-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  padding-bottom: 8px;
+}
+
+.atom-contract-tabs button {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  background: var(--background-secondary);
+}
+
+.atom-contract-tabs button.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
+
+.atom-contract-body input[type="search"] {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.atom-app-graph-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.atom-app-graph-title {
+  font-weight: 700;
+  color: var(--text-normal);
+}
+
+.atom-app-graph-detail {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+.atom-app-graph-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.atom-app-graph-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.atom-app-graph {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.atom-app-graph-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 240px;
+}
+
+.atom-app-graph-selector-label,
+.atom-app-graph-inspector-section-title {
+  color: var(--text-muted);
+  font-size: 0.75em;
+  text-transform: uppercase;
+}
+
+.atom-app-graph-selector select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+
+.atom-app-graph-toolbar-info {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.atom-app-graph-toolbar-title {
+  font-weight: 700;
+}
+
+.atom-app-graph-toolbar-detail {
+  color: var(--text-muted);
+  font-size: 0.84em;
+  overflow-wrap: anywhere;
+}
+
+.atom-app-graph-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 12px;
+  align-items: start;
+}
+
+.atom-app-graph-metric {
+  min-width: 54px;
+  padding: 6px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.atom-app-graph-metric-value {
+  font-weight: 700;
+}
+
+.atom-app-graph-metric-label {
+  color: var(--text-muted);
+  font-size: 0.75em;
+  text-transform: uppercase;
+}
+
+.atom-app-graph-stage {
+  position: relative;
+  min-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, rgba(120, 120, 120, 0.06) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(120, 120, 120, 0.04) 1px, transparent 1px),
+    var(--background-primary);
+  background-size: 28px 28px;
+}
+
+.atom-app-graph.is-compact .atom-app-graph-stage {
+  min-height: 230px;
+}
+
+.atom-app-graph-svg {
+  position: absolute;
+  inset: 0;
+  min-width: 100%;
+  min-height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.atom-app-graph-nodes {
+  position: relative;
+  min-width: 100%;
+  z-index: 3;
+}
+
+.atom-app-graph-lanes {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 0;
+}
+
+.atom-app-graph-lane {
+  position: absolute;
+  top: 0;
+  border-left: 1px solid rgba(120, 120, 120, 0.15);
+  border-right: 1px solid rgba(120, 120, 120, 0.08);
+}
+
+.atom-app-graph-lane-label {
+  position: sticky;
+  top: 0;
+  padding: 8px 6px;
+  color: var(--text-faint);
+  font-size: 0.68em;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.atom-app-graph-edge {
+  stroke: var(--background-modifier-border);
+  stroke-width: 1.5;
+  fill: none;
+  opacity: 0.65;
+}
+
+.atom-app-graph-edge.is-active {
+  stroke: var(--interactive-accent);
+  stroke-width: 2.5;
+  opacity: 1;
+}
+
+.atom-app-graph-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 10px;
+  overflow: hidden;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.10);
+  text-align: left;
+}
+
+.atom-app-graph-node::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--interactive-accent);
+}
+
+.atom-app-graph-node.kind-app::before {
+  background: #2f8f83;
+}
+
+.atom-app-graph-node.kind-action::before,
+.atom-app-graph-node.kind-template::before {
+  background: #8a6f2a;
+}
+
+.atom-app-graph-node.kind-atom::before,
+.atom-app-graph-node.kind-object::before {
+  background: #5d76c9;
+}
+
+.atom-app-graph-node.kind-contract::before,
+.atom-app-graph-node.kind-resource::before {
+  background: #9a5f8f;
+}
+
+.atom-app-graph-node.kind-view::before {
+  background: #2d7bbd;
+}
+
+.atom-app-graph-node.kind-script::before,
+.atom-app-graph-node.kind-doc::before {
+  background: #7b8794;
+}
+
+.atom-app-graph-node:hover,
+.atom-app-graph-node.is-selected {
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-hover);
+}
+
+.atom-app-graph-node.is-connected:not(.is-selected) {
+  border-color: var(--text-accent);
+}
+
+.atom-app-graph-node.has-warning {
+  border-color: var(--text-error);
+}
+
+.atom-app-graph-node-kind {
+  color: var(--text-muted);
+  font-size: 0.68em;
+  text-transform: uppercase;
+}
+
+.atom-app-graph-node-label {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atom-app-graph-node-desc {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.72em;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atom-app-graph-node-warning {
+  color: var(--text-error);
+  font-size: 0.7em;
+}
+
+.atom-app-graph-inspector {
+  position: sticky;
+  top: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.atom-app-graph-inspector-title {
+  font-weight: 700;
+}
+
+.atom-app-graph-inspector-meta,
+.atom-app-graph-inspector-desc {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.86em;
+}
+
+.atom-app-graph-inspector-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.atom-app-graph-workflow-summary,
+.atom-action-execution-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.atom-app-graph-workflow-summary-item,
+.atom-action-summary-item {
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+}
+
+.atom-app-graph-workflow-summary-label,
+.atom-action-summary-label {
+  color: var(--text-muted);
+  font-size: 0.72em;
+}
+
+.atom-app-graph-workflow-summary-value,
+.atom-action-summary-value {
+  margin-top: 2px;
+  color: var(--text-normal);
+  font-size: 0.84em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.atom-action-endpoint-section {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.atom-action-endpoint-title {
+  color: var(--text-muted);
+  font-size: 0.78em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.atom-action-endpoint-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.atom-action-endpoint-item {
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  color: var(--text-muted);
+  font-size: 0.78em;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+}
+
+.atom-action-endpoint-item.kind-view {
+  border-color: rgba(45, 123, 189, 0.45);
+}
+
+.atom-action-endpoint-item.kind-template {
+  border-color: rgba(138, 111, 42, 0.45);
+}
+
+.atom-action-endpoint-item.kind-resource {
+  border-color: rgba(154, 95, 143, 0.45);
+}
+
+.atom-app-graph-ref-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.atom-app-graph-ref {
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  color: var(--text-muted);
+  font-size: 0.78em;
+  overflow-wrap: anywhere;
+}
+
+.atom-app-graph-ref.is-primary {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+
+.atom-app-graph-inspector-stats {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.atom-app-graph-inspector-stats > div {
+  padding: 3px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  color: var(--text-muted);
+  font-size: 0.78em;
+}
+
+.atom-app-graph-inspector-edge {
+  padding: 3px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  font-size: 0.82em;
+}
+
+.atom-app-graph-warning-list {
+  margin-top: 8px;
+}
+
+.atom-app-graph-impact-path,
+.atom-action-impact-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.atom-action-impact-title {
+  flex-basis: 100%;
+  color: var(--text-muted);
+  font-size: 0.78em;
+  font-weight: 700;
+}
+
+.atom-app-graph-impact-step,
+.atom-action-impact-step {
+  position: relative;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: 0.8em;
+  overflow-wrap: anywhere;
+}
+
+.atom-app-graph-impact-step:not(:last-child)::after,
+.atom-action-impact-step:not(:last-child)::after {
+  content: "→";
+  margin-left: 6px;
+  color: var(--text-faint);
+}
+
+.atom-contract-graph-canvas {
+  display: grid;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, rgba(120, 120, 120, 0.06) 1px, transparent 1px),
+    var(--background-primary);
+  background-size: 32px 32px;
+}
+
+.atom-contract-graph-lanes,
+.atom-contract-graph-row {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) minmax(180px, 0.9fr) minmax(170px, 1fr) minmax(210px, 1.25fr) minmax(170px, 0.95fr);
+  gap: 18px;
+  min-width: 1060px;
+  align-items: center;
+}
+
+.atom-contract-graph-lane-title {
+  color: var(--text-faint);
+  font-size: 0.72em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.atom-contract-graph-row {
+  position: relative;
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.atom-contract-graph-row::before,
+.atom-contract-graph-row::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  background: var(--background-modifier-border);
+  transform: translateY(-50%);
+}
+
+.atom-contract-graph-row::before {
+  left: 20%;
+  right: 62%;
+}
+
+.atom-contract-graph-row::after {
+  left: 38%;
+  right: 18%;
+}
+
+.atom-contract-graph-stack {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.atom-contract-graph-node {
+  position: relative;
+  z-index: 1;
+  padding: 10px 12px;
+  border: 1px solid var(--interactive-accent);
+  border-radius: 8px;
+  background: var(--background-primary);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.10);
+}
+
+.atom-contract-graph-node-title {
+  font-weight: 700;
+}
+
+.atom-contract-graph-node-meta {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-contract-graph-chip {
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: 0.78em;
+  overflow-wrap: anywhere;
+}
+
+.atom-contract-graph-stack.is-bindings .atom-contract-graph-chip {
+  border-color: rgba(93, 118, 201, 0.55);
+}
+
+.atom-contract-graph-stack.is-resources .atom-contract-graph-chip {
+  border-color: rgba(154, 95, 143, 0.55);
+}
+
+.atom-contract-graph-stack.is-surfaces .atom-contract-graph-chip {
+  border-color: rgba(45, 123, 189, 0.55);
+}
+
+.atom-contract-graph-stack.is-conflicts .atom-contract-graph-chip,
+.atom-contract-graph-row.has-semantic-conflict .atom-contract-graph-node {
+  border-color: rgba(214, 116, 58, 0.75);
+}
+
+.atom-contract-semantic-conflicts {
+  margin-top: 12px;
+}
+
+.atom-contract-semantic-conflict {
+  border-top: 1px solid var(--background-modifier-border);
+  padding: 8px 0;
+}
+
+.atom-contract-semantic-conflict-title {
+  font-weight: 700;
+  color: var(--text-normal);
+}
+
+.atom-contract-semantic-conflict-message {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 0.88em;
+}
+
+.atom-contract-graph-chip.is-empty,
+.atom-contract-graph-chip.is-more {
+  color: var(--text-muted);
+}
+
+.atom-contract-graph-details {
+  margin-top: 12px;
+}
+
+.atom-contract-detail-group,
+.atom-contract-template-group {
+  margin-top: 14px;
+}
+
+.atom-contract-template {
+  border-top: 1px solid var(--background-modifier-border);
+  padding: 10px 0;
+}
+
+.atom-contract-template-title {
+  font-weight: 700;
+}
+
+.atom-contract-template-desc {
+  color: var(--text-muted);
+  font-size: 0.9em;
+  margin-top: 2px;
+}
+
+.atom-contract-template pre,
+.atom-contract-template-preview {
+  margin: 8px 0 0;
+  padding: 10px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+}
+
+.atom-warning {
+  color: var(--color-orange);
+  overflow-wrap: anywhere;
+}

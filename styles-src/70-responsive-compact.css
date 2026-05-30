@@ -1,0 +1,125 @@
+@media (max-width: 640px) {
+  .atom-template-insert-title-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .atom-template-insert-section {
+    padding: 10px;
+  }
+
+  .atom-app-graph-header {
+    flex-direction: column;
+  }
+
+  .atom-settings-tabs-container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .atom-settings-tab-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .atom-settings-contract-card-summary {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .atom-settings-contract-chips {
+    justify-content: flex-start;
+  }
+
+  .atom-settings-contract-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .atom-settings-app-surface .atom-app-graph-toolbar {
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .atom-settings-app-surface .atom-app-graph-selector,
+  .atom-settings-app-surface .atom-app-graph-toolbar-info {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .atom-settings-app-surface .atom-app-graph-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .atom-settings-app-surface .atom-app-graph-metric {
+    min-width: 0;
+  }
+
+  .atom-app-graph-workbench {
+    grid-template-columns: 1fr;
+  }
+
+  .atom-app-graph-workflow-summary,
+  .atom-action-execution-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .atom-app-graph-stage {
+    min-height: 260px;
+    max-width: 100%;
+  }
+
+  .atom-app-graph-inspector {
+    position: static;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .atom-metrics,
+  .atom-card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .atom-diary-related,
+  .atom-diary-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .atom-table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .atom-timeline-item {
+    grid-template-columns: 64px minmax(0, 1fr) minmax(36px, auto);
+    gap: 5px 8px;
+    padding: 9px 10px;
+  }
+
+  .atom-transaction-row {
+    grid-template-columns: minmax(0, 1fr) minmax(64px, auto);
+  }
+
+  .atom-uicore-list-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .atom-uicore-list-value {
+    justify-self: start;
+  }
+
+  .atom-timeline-evidence {
+    grid-column: auto;
+  }
+
+  .atom-timeline-meta {
+    justify-content: flex-end;
+  }
+
+  .atom-transaction-amount {
+    justify-self: end;
+  }
+}

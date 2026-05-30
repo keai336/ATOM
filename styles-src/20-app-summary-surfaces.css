@@ -1,0 +1,575 @@
+.atom-wallet-collection-bar,
+.atom-finance-collection-bar,
+.atom-living-cost-collection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 10px;
+}
+
+.atom-wallet-collection-chip,
+.atom-finance-collection-chip,
+.atom-living-cost-collection-chip,
+.atom-finance-range-chip,
+.atom-finance-drill-chip {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  padding: 6px 12px;
+  font-size: 0.88em;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.atom-wallet-collection-chip.is-active,
+.atom-finance-collection-chip.is-active,
+.atom-living-cost-collection-chip.is-active {
+  border-color: var(--interactive-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  color: var(--text-normal);
+}
+
+.atom-finance-range-controls {
+  display: grid;
+  gap: 10px;
+}
+
+.atom-finance-range-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.atom-finance-range-label {
+  color: var(--text-muted);
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.atom-finance-range-input {
+  width: 100%;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+
+.atom-finance-quick-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.atom-finance-pie-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
+}
+
+.atom-finance-drill-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0 10px;
+}
+
+.atom-finance-crumbs {
+  min-width: 0;
+}
+
+.atom-finance-crumb-label {
+  color: var(--text-muted);
+  font-size: 0.88em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.atom-finance-drill-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.atom-finance-drill-chart {
+  margin-top: 8px;
+}
+
+.atom-finance-subsummary {
+  margin-top: 10px;
+}
+
+.atom-finance-analysis-shell {
+  display: grid;
+  gap: 14px;
+}
+
+.atom-finance-dashboard-tabs {
+  display: grid;
+  gap: 10px;
+}
+
+.atom-finance-dashboard-body {
+  min-width: 0;
+}
+
+.atom-finance-overview-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.atom-finance-category-snapshot,
+.atom-finance-category-rank-grid,
+.atom-finance-top-grid {
+  align-items: start;
+}
+
+.atom-finance-compare-list {
+  display: grid;
+  gap: 8px;
+}
+
+.atom-finance-compare-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+}
+
+.atom-finance-compare-main,
+.atom-finance-compare-values {
+  min-width: 0;
+}
+
+.atom-finance-compare-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.atom-finance-compare-meta,
+.atom-finance-compare-value {
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-finance-compare-values {
+  display: grid;
+  gap: 3px;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.atom-finance-compare-delta {
+  font-weight: 800;
+}
+
+.atom-finance-compare-delta.is-up {
+  color: var(--color-red);
+}
+
+.atom-finance-compare-delta.is-down {
+  color: var(--color-green);
+}
+
+.atom-doughnut-fallback {
+  display: grid;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 0.88em;
+}
+
+.atom-suite-rules {
+  margin: 10px 0 0;
+  padding-left: 20px;
+}
+
+.atom-suite-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.atom-suite-entry {
+  min-width: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--background-primary);
+}
+
+.atom-suite-entry-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.atom-suite-entry-title {
+  font-weight: 700;
+  font-size: 1em;
+}
+
+.atom-suite-entry-meta,
+.atom-suite-entry-purpose {
+  color: var(--text-muted);
+  font-size: 0.88em;
+  line-height: 1.45;
+}
+
+.atom-suite-template {
+  margin: 10px 0 0;
+  padding: 10px;
+  overflow-x: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  font-size: 0.82em;
+}
+
+.atom-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 10px 0 14px;
+}
+
+.atom-object-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--background-primary);
+}
+
+.atom-object-title {
+  font-size: 1.05em;
+  font-weight: 700;
+}
+
+.atom-object-subtitle {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.82em;
+  overflow-wrap: anywhere;
+}
+
+.atom-object-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.atom-object-stat-value {
+  font-weight: 700;
+}
+
+.atom-object-profile-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+}
+
+.atom-object-profile-title {
+  font-weight: 700;
+}
+
+.atom-object-profile-meta {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 0.84em;
+  overflow-wrap: anywhere;
+}
+
+.atom-object-profile-source {
+  justify-self: end;
+}
+
+.atom-property-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.atom-property-row {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+}
+
+.atom-property-key {
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-property-value {
+  margin-top: 3px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.atom-rank-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.atom-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.atom-wallet-prediction {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.atom-wallet-prediction-title {
+  color: var(--text-normal);
+  font-size: 0.98em;
+  font-weight: 750;
+}
+
+.atom-wallet-prediction-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 8px;
+}
+
+.atom-wallet-prediction-field {
+  display: grid;
+  gap: 4px;
+}
+
+.atom-wallet-prediction-label {
+  color: var(--text-muted);
+  font-size: 0.82em;
+  font-weight: 600;
+}
+
+.atom-wallet-prediction-input {
+  width: 100%;
+  min-height: 34px;
+}
+
+.atom-wallet-prediction-result {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+
+.atom-wallet-prediction-item {
+  min-width: 0;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: var(--background-primary);
+  font-size: 0.9em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.atom-wallet-prediction-item.is-warning {
+  color: var(--text-error);
+}
+
+.atom-wallet-js-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.88fr) minmax(360px, 1.12fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.atom-wallet-js-column {
+  min-width: 0;
+}
+
+.atom-wallet-js-column .atom-module-body {
+  max-height: clamp(360px, 58vh, 650px);
+  overflow-y: auto;
+}
+
+.atom-wallet-transaction-controls {
+  margin-bottom: 10px;
+}
+
+@container (max-width: 760px) {
+  .atom-wallet-js-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.atom-rank-list {
+  display: grid;
+  gap: 8px;
+}
+
+.atom-rank-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(92px, auto);
+  gap: 8px;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--background-modifier-border);
+}
+
+.atom-rank-row:last-child {
+  border-bottom: none;
+}
+
+.atom-rank-index {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.atom-rank-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.atom-rank-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.atom-rank-tag-badge {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: 0.75em;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.atom-rank-meta,
+.atom-rank-evidence {
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-rank-bar {
+  margin-top: 6px;
+}
+
+.atom-rank-side {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+}
+
+.atom-rank-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.atom-horizontal-bar-summary {
+  display: grid;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.atom-horizontal-bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  align-items: baseline;
+}
+
+.atom-horizontal-bar-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.atom-horizontal-bar-meta {
+  grid-column: 1;
+  color: var(--text-muted);
+  font-size: 0.82em;
+  overflow-wrap: anywhere;
+}
+
+.atom-horizontal-bar-value {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  justify-self: end;
+  color: var(--text-muted);
+  font-size: 0.84em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.atom-microbar-track {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 12%, transparent);
+}
+
+.atom-microbar-fill {
+  height: 100%;
+  min-width: 3px;
+  border-radius: inherit;
+  background: var(--color-blue);
+}
+
+.atom-microbar-fill.is-positive {
+  background: var(--color-green);
+}
+
+.atom-microbar-fill.is-negative {
+  background: var(--color-red);
+}
+
+.atom-microbar-fill.is-warning {
+  background: var(--color-orange);
+}
+
+.atom-microbar-fill.is-muted {
+  background: var(--text-muted);
+}
+
+.atom-debug-body {
+  display: grid;
+  gap: 6px;
+}
+
+.atom-debug-row {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 0.86em;
+}
+
+.atom-debug-key {
+  color: var(--text-muted);
+}
+
+.atom-debug-value {
+  overflow-wrap: anywhere;
+  font-family: var(--font-monospace);
+}

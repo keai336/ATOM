@@ -1,0 +1,795 @@
+.atom-diary-related {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 9px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--background-secondary) 74%, transparent);
+}
+
+.atom-diary-related-label {
+  color: var(--text-muted);
+  font-size: 0.84em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.atom-diary-related-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.atom-diary-related-item {
+  min-height: 28px;
+  max-width: 220px;
+  padding: 3px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: 0.84em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.atom-diary-related-item:hover {
+  color: var(--text-accent);
+  border-color: color-mix(in srgb, var(--interactive-accent) 50%, var(--background-modifier-border));
+}
+
+.atom-diary-related-empty {
+  color: var(--text-muted);
+  font-size: 0.84em;
+}
+
+.atom-diary-dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 10px;
+}
+
+.atom-diary-kpi {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.atom-diary-kpi-value {
+  font-size: 1.26em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.atom-diary-kpi-label {
+  margin-top: 4px;
+  color: var(--text-normal);
+  font-size: 0.86em;
+  font-weight: 700;
+}
+
+.atom-diary-kpi-detail {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 0.8em;
+  overflow-wrap: anywhere;
+}
+
+.atom-diary-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.atom-diary-column {
+  min-width: 0;
+}
+
+.atom-segmented {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  margin: 8px 0;
+  padding: 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.atom-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.atom-segment:hover,
+.atom-segment.is-active {
+  color: var(--text-normal);
+  border-color: color-mix(in srgb, var(--interactive-accent) 44%, transparent);
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+}
+
+.atom-segment-count {
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-living-status-switch .atom-segmented {
+  background: color-mix(in srgb, var(--interactive-accent) 6%, var(--background-secondary));
+}
+
+.atom-living-status-switch .atom-segment {
+  min-height: 38px;
+  padding: 0 14px;
+  font-weight: 650;
+}
+
+.atom-profile-activity {
+  display: grid;
+  gap: 8px;
+}
+
+.atom-profile-explanation {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+}
+
+.atom-profile-explanation-toggle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 8px 11px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.atom-profile-explanation-toggle-title {
+  color: var(--text-normal);
+  font-size: 0.9em;
+  font-weight: 700;
+}
+
+.atom-profile-explanation-toggle-meta {
+  min-width: 0;
+  font-size: 0.78em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atom-profile-explanation-body {
+  display: grid;
+  gap: 10px;
+  padding: 10px 11px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.atom-profile-explanation-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+
+.atom-profile-explanation-step {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+}
+
+.atom-profile-explanation-stage {
+  color: var(--text-faint);
+  font-size: 0.74em;
+  font-weight: 700;
+}
+
+.atom-profile-explanation-label,
+.atom-profile-explanation-record-title {
+  min-width: 0;
+  color: var(--text-normal);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.atom-profile-explanation-detail,
+.atom-profile-explanation-reason-text {
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.82em;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.atom-profile-explanation-count {
+  justify-self: start;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  color: var(--text-accent);
+  font-size: 0.74em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.atom-profile-explanation-records {
+  margin-top: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+}
+
+.atom-profile-explanation-records summary {
+  padding: 8px 10px;
+  color: var(--text-normal);
+  font-size: 0.86em;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.atom-profile-explanation-record-list {
+  display: grid;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.atom-profile-explanation-record {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.atom-profile-explanation-record:last-child {
+  border-bottom: none;
+}
+
+.atom-profile-explanation-record-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
+}
+
+.atom-profile-explanation-record-status {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  color: var(--text-accent);
+  font-size: 0.72em;
+  font-weight: 800;
+}
+
+.atom-profile-explanation-record-source {
+  margin-inline-start: auto;
+}
+
+.atom-profile-explanation-reasons {
+  display: grid;
+  gap: 4px;
+}
+
+.atom-profile-explanation-reason {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 7px;
+  align-items: start;
+}
+
+.atom-profile-explanation-reason-stage {
+  color: var(--text-faint);
+  font-size: 0.78em;
+  font-weight: 700;
+}
+
+.atom-activity-body {
+  display: grid;
+  gap: 10px;
+}
+
+.atom-module {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  overflow: hidden;
+}
+
+.atom-module-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+
+.atom-module-title {
+  font-weight: 700;
+}
+
+.atom-module-meta {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-module-body {
+  padding: 10px;
+}
+
+.atom-module-action {
+  min-height: 32px;
+}
+
+.atom-bill-list {
+  display: grid;
+  gap: 8px;
+}
+
+.atom-bill-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.atom-bill-row:last-child {
+  border-bottom: none;
+}
+
+.atom-bill-date {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.atom-bill-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.atom-bill-meta {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-bill-wallet-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.atom-bill-wallet-link:hover {
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+
+.atom-bill-amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.atom-bill-amount.is-income {
+  color: var(--color-green);
+}
+
+.atom-bill-amount.is-expense {
+  color: var(--color-red);
+}
+
+.atom-bill-source {
+  grid-column: 2 / -1;
+  min-width: 0;
+  justify-self: start;
+}
+
+.atom-birthday-list {
+  display: grid;
+  gap: 8px;
+}
+
+.atom-birthday-card {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-left: 4px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--background-secondary) 42%, transparent);
+}
+
+.atom-birthday-card.is-critical {
+  border-left-color: var(--color-red);
+}
+
+.atom-birthday-card.is-urgent {
+  border-left-color: var(--color-orange);
+}
+
+.atom-birthday-card.is-soon {
+  border-left-color: var(--color-yellow);
+}
+
+.atom-birthday-card.is-normal {
+  border-left-color: var(--color-blue);
+}
+
+.atom-birthday-countdown {
+  font-weight: 800;
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.atom-birthday-main {
+  min-width: 0;
+}
+
+.atom-birthday-title {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.atom-birthday-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atom-birthday-badge {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: 0.72em;
+}
+
+.atom-birthday-meta {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-birthday-progress {
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.atom-birthday-progress-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--interactive-accent);
+}
+
+.atom-distribution-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 10px 0 14px;
+}
+
+.atom-distribution-list {
+  display: grid;
+  gap: 9px;
+}
+
+.atom-distribution-row {
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--background-modifier-border);
+}
+
+.atom-cost-list {
+  display: grid;
+  gap: 9px;
+}
+
+.atom-cost-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--background-modifier-border);
+}
+
+.atom-cost-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.atom-cost-main {
+  min-width: 0;
+}
+
+.atom-cost-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.atom-cost-meta {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-cost-progress {
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.atom-cost-progress-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--interactive-accent);
+}
+
+.atom-cost-side {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+
+.atom-cost-daily {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.atom-cost-trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 4px 0 8px;
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-cost-trend-legend-item {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.atom-cost-trend-legend-item::before {
+  content: "";
+  width: 18px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--interactive-accent);
+}
+
+.atom-cost-trend-legend-item.is-actual::before {
+  background: var(--color-orange);
+}
+
+.atom-cost-trend-chart {
+  min-height: 250px;
+  overflow: hidden;
+}
+
+.atom-cost-trend-svg {
+  display: block;
+  width: 100%;
+  min-height: 230px;
+}
+
+.atom-cost-trend-gridline {
+  stroke: var(--background-modifier-border);
+  stroke-width: 1;
+}
+
+.atom-cost-trend-axis {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+
+.atom-cost-trend-line {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.atom-cost-trend-line.is-expected {
+  stroke: var(--interactive-accent);
+}
+
+.atom-cost-trend-line.is-actual {
+  stroke: var(--color-orange);
+  stroke-dasharray: 6 4;
+}
+
+.atom-cost-trend-point {
+  cursor: pointer;
+  stroke: var(--background-primary);
+  stroke-width: 2;
+}
+
+.atom-cost-trend-point.is-expected {
+  fill: var(--interactive-accent);
+}
+
+.atom-cost-trend-point.is-actual {
+  fill: var(--color-orange);
+}
+
+.atom-cost-trend-point:hover {
+  opacity: 0.84;
+}
+
+.atom-cost-trend-fallback {
+  display: grid;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 0.84em;
+}
+
+.atom-finance-chart,
+.atom-finance-trend-svg {
+  display: block;
+  width: 100%;
+  min-height: 220px;
+}
+
+.atom-finance-axis,
+.atom-finance-gridline {
+  stroke: var(--background-modifier-border);
+  stroke-width: 1;
+}
+
+.atom-finance-gridline.is-zero {
+  stroke: var(--text-muted);
+  stroke-dasharray: 5 4;
+}
+
+.atom-finance-label,
+.atom-finance-axis-label {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+
+.atom-finance-value {
+  fill: var(--text-normal);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.atom-finance-value.is-income {
+  fill: var(--color-green);
+}
+
+.atom-finance-value.is-expense {
+  fill: var(--color-red);
+}
+
+.atom-finance-bar {
+  cursor: pointer;
+  opacity: 0.88;
+}
+
+.atom-finance-bar.is-income {
+  fill: var(--color-green);
+}
+
+.atom-finance-bar.is-expense {
+  fill: var(--color-red);
+}
+
+.atom-finance-bar:hover,
+.atom-finance-trend-point:hover {
+  opacity: 1;
+  filter: brightness(1.08);
+}
+
+.atom-finance-trend-line {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.atom-finance-trend-line.is-income {
+  stroke: var(--color-green);
+}
+
+.atom-finance-trend-line.is-expense {
+  stroke: var(--color-red);
+}
+
+.atom-finance-trend-line.is-net {
+  stroke: var(--interactive-accent);
+  stroke-dasharray: 6 4;
+}
+
+.atom-finance-trend-point {
+  stroke: var(--background-primary);
+  stroke-width: 2;
+}
+
+.atom-finance-trend-point.is-income {
+  fill: var(--color-green);
+}
+
+.atom-finance-trend-point.is-expense {
+  fill: var(--color-red);
+}
+
+.atom-finance-trend-point.is-net {
+  fill: var(--interactive-accent);
+}
+
+.atom-finance-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-finance-legend-item {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.atom-finance-legend-line {
+  width: 18px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--interactive-accent);
+}
+
+.atom-finance-legend-item.is-income .atom-finance-legend-line {
+  background: var(--color-green);
+}
+
+.atom-finance-legend-item.is-expense .atom-finance-legend-line {
+  background: var(--color-red);
+}
+
+.atom-aggregate-body {
+  display: grid;
+  gap: 10px;
+}

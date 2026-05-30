@@ -1,0 +1,972 @@
+.atom-heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+  gap: 6px;
+}
+
+.atom-heatmap-cell {
+  min-height: 44px;
+  padding: 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-secondary));
+}
+
+.atom-heatmap-cell.is-level-2 {
+  background: color-mix(in srgb, var(--interactive-accent) 18%, var(--background-secondary));
+}
+
+.atom-heatmap-cell.is-level-3 {
+  background: color-mix(in srgb, var(--interactive-accent) 30%, var(--background-secondary));
+}
+
+.atom-heatmap-cell.is-level-4 {
+  background: color-mix(in srgb, var(--interactive-accent) 44%, var(--background-secondary));
+}
+
+.atom-heatmap-day {
+  color: var(--text-muted);
+  font-size: 0.78em;
+}
+
+.atom-heatmap-value {
+  margin-top: 2px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.atom-calendar-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.atom-calendar-controls .atom-segmented {
+  margin: 0;
+}
+
+.atom-calendar-nav {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+}
+
+.atom-calendar-nav button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 6px;
+}
+
+.atom-calendar-nav-label {
+  min-width: 0;
+  text-align: center;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.atom-calendar-stage {
+  display: grid;
+  gap: 10px;
+}
+
+.atom-calendar-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 0.86em;
+}
+
+.atom-calendar-stats > div {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--background-secondary);
+}
+
+.atom-calendar-month-grid,
+.atom-calendar-week-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.atom-calendar-month-grid {
+  grid-template-columns: repeat(7, minmax(34px, 1fr));
+}
+
+.atom-calendar-week-grid {
+  grid-template-columns: repeat(7, minmax(56px, 1fr));
+}
+
+.atom-calendar-dow {
+  color: var(--text-muted);
+  font-size: 0.78em;
+  font-weight: 700;
+  text-align: center;
+}
+
+.atom-calendar-cell,
+.atom-calendar-year-cell {
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.atom-calendar-cell.has-data,
+.atom-calendar-year-cell.has-data {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.atom-calendar-cell.has-data:hover,
+.atom-calendar-year-cell.has-data:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
+}
+
+.atom-calendar-cell.is-empty,
+.atom-calendar-year-cell.is-outside {
+  visibility: hidden;
+}
+
+.atom-calendar-cell-label {
+  color: var(--text-muted);
+  font-size: 0.75em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.atom-calendar-cell-value {
+  margin-top: 3px;
+  font-size: 0.84em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .atom-profile-explanation-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .atom-profile-explanation-toggle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .atom-profile-explanation-record-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .atom-profile-explanation-record-source {
+    margin-inline-start: 0;
+  }
+
+  .atom-profile-explanation-reason {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .atom-calendar-month-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .atom-calendar-cell {
+    padding: 4px;
+  }
+
+  .atom-calendar-cell-value {
+    font-size: 0.72em;
+  }
+}
+
+.atom-calendar-year-wrap {
+  display: grid;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.atom-calendar-year-months {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(64px, 1fr));
+  min-width: 760px;
+  color: var(--text-muted);
+  font-size: 0.72em;
+}
+
+.atom-calendar-year-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 14px;
+  gap: 2px;
+  min-width: 760px;
+}
+
+.atom-calendar-year-column {
+  display: grid;
+  gap: 2px;
+}
+
+.atom-calendar-year-cell {
+  min-height: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 3px;
+}
+
+.atom-calendar-year-cell .atom-calendar-cell-label,
+.atom-calendar-year-cell .atom-calendar-cell-value {
+  display: none;
+}
+
+.atom-calendar-bars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
+  gap: 8px;
+  align-items: end;
+  min-height: 180px;
+}
+
+.atom-calendar-bar-column {
+  display: grid;
+  grid-template-rows: minmax(96px, 1fr) auto auto;
+  gap: 4px;
+  min-width: 0;
+  justify-items: center;
+}
+
+.atom-calendar-bar-track {
+  width: 100%;
+  max-width: 34px;
+  height: 100%;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--background-secondary);
+  overflow: hidden;
+}
+
+.atom-calendar-bar-fill {
+  width: 100%;
+  min-height: 4px;
+  border-radius: 6px 6px 0 0;
+}
+
+.atom-calendar-bar-fill.is-negative {
+  border-radius: 0 0 6px 6px;
+}
+
+.atom-calendar-bar-value,
+.atom-calendar-bar-label {
+  max-width: 100%;
+  color: var(--text-muted);
+  font-size: 0.72em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atom-uicore-gradient-legend,
+.atom-calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 0.78em;
+}
+
+.atom-uicore-gradient-legend-item,
+.atom-calendar-legend-item {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.atom-uicore-gradient-legend-bar,
+.atom-calendar-legend-bar {
+  width: 78px;
+  height: 9px;
+  border-radius: 999px;
+}
+
+.atom-calendar-gradient-expense {
+  background: linear-gradient(90deg, var(--background-secondary), var(--color-red));
+}
+
+.atom-calendar-gradient-income {
+  background: linear-gradient(90deg, var(--background-secondary), var(--color-green));
+}
+
+.atom-calendar-gradient-time {
+  background: linear-gradient(90deg, var(--background-secondary), var(--color-blue));
+}
+
+.atom-emotion-list {
+  display: grid;
+  gap: 8px;
+}
+
+.atom-emotion-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.atom-emotion-day,
+.atom-emotion-value {
+  color: var(--text-muted);
+  font-size: 0.82em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.atom-emotion-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.atom-emotion-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-green);
+}
+
+.atom-emotion-row.is-negative .atom-emotion-bar {
+  background: var(--color-red);
+}
+
+.atom-emotion-chart {
+  position: relative;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--background-secondary);
+  overflow: hidden;
+}
+
+.atom-emotion-svg {
+  display: block;
+  width: 100%;
+  min-height: 240px;
+}
+
+.atom-emotion-gridline {
+  stroke: rgba(156, 163, 175, 0.24);
+  stroke-width: 1;
+}
+
+.atom-emotion-gridline.is-zero {
+  stroke: #9CA3AF;
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.atom-emotion-axis {
+  font-size: 11px;
+}
+
+.atom-emotion-axis.is-daily {
+  fill: #60A5FA;
+}
+
+.atom-emotion-axis.is-ei {
+  fill: #F59E0B;
+}
+
+.atom-emotion-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.atom-emotion-line.is-daily {
+  stroke: #60A5FA;
+  stroke-width: 3;
+}
+
+.atom-emotion-line.is-ei {
+  stroke: #F59E0B;
+  stroke-width: 2.5;
+  stroke-dasharray: 6 4;
+}
+
+.atom-emotion-point {
+  stroke: var(--background-primary);
+  cursor: pointer;
+  stroke-width: 2;
+  transition: r 0.16s ease, opacity 0.16s ease;
+}
+
+.atom-emotion-point.is-daily {
+  fill: #60A5FA;
+}
+
+.atom-emotion-point.is-ei {
+  fill: #F59E0B;
+  stroke-width: 1.5;
+}
+
+.atom-emotion-point:hover {
+  opacity: 0.86;
+}
+
+.atom-emotion-tooltip {
+  position: absolute;
+  z-index: 2;
+  max-width: min(280px, calc(100% - 20px));
+  padding: 9px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.16);
+  color: var(--text-normal);
+  font-size: 0.82em;
+  line-height: 1.45;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  transition: opacity 0.12s ease;
+}
+
+.atom-emotion-tooltip.is-visible {
+  opacity: 1;
+}
+
+.atom-emotion-tooltip-date {
+  font-weight: 800;
+}
+
+.atom-emotion-tooltip-sample {
+  margin-top: 4px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.atom-emotion-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  justify-content: center;
+  align-items: center;
+  padding-top: 10px;
+  border-top: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: 0.84em;
+}
+
+.atom-emotion-legend-item {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.atom-emotion-legend-line {
+  width: 28px;
+  height: 3px;
+  border-radius: 999px;
+}
+
+.atom-emotion-legend-daily {
+  background: #60A5FA;
+}
+
+.atom-emotion-legend-ei {
+  background: repeating-linear-gradient(90deg, #F59E0B, #F59E0B 5px, transparent 5px, transparent 9px);
+}
+
+.atom-emotion-chart .atom-dual-axis-legend {
+  justify-content: center;
+  padding-top: 10px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.atom-emotion-chart .atom-dual-axis-legend .is-left .atom-finance-legend-line {
+  width: 28px;
+  background: #60A5FA;
+}
+
+.atom-emotion-chart .atom-dual-axis-legend .is-right .atom-finance-legend-line {
+  width: 28px;
+  background: repeating-linear-gradient(90deg, #F59E0B, #F59E0B 5px, transparent 5px, transparent 9px);
+}
+
+.atom-emotion-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.atom-emotion-stat {
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  text-align: center;
+}
+
+.atom-emotion-stat-value {
+  font-size: 1.28em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.atom-emotion-stat.is-positive .atom-emotion-stat-value {
+  color: var(--color-green);
+}
+
+.atom-emotion-stat.is-negative .atom-emotion-stat-value {
+  color: var(--color-red);
+}
+
+.atom-emotion-stat-label {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 0.8em;
+}
+
+.atom-progressive-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0 2px;
+}
+
+.atom-progressive-footer.is-auto {
+  padding: 6px 0 2px;
+}
+
+.atom-progressive-status {
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-progressive-sentinel {
+  width: 100%;
+  height: 1px;
+}
+
+.atom-progressive-button {
+  min-height: 34px;
+  padding: 4px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.atom-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 0.92em;
+}
+
+.atom-table-scroll {
+  max-height: 320px;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.atom-table-scroll .atom-table {
+  min-width: 420px;
+}
+
+.atom-table-scroll .atom-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--background-primary);
+}
+
+.atom-table th,
+.atom-table td {
+  border-bottom: 1px solid var(--background-modifier-border);
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.atom-table th {
+  color: var(--text-muted);
+  font-size: 0.86em;
+  font-weight: 600;
+}
+
+.atom-table-link {
+  color: var(--link-color);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.atom-table-link:hover {
+  color: var(--link-color-hover);
+  text-decoration: underline;
+}
+
+.atom-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.atom-source-ref {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  max-width: 100%;
+  min-height: 1.45em;
+  margin-right: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.82em;
+  line-height: 1.35;
+  cursor: pointer;
+  overflow: hidden;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atom-source-ref:hover {
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+}
+
+.atom-source-openable {
+  cursor: pointer;
+}
+
+.atom-source-openable:hover {
+  background: color-mix(in srgb, var(--interactive-accent) 5%, transparent);
+}
+
+.atom-timeline {
+  display: grid;
+  gap: 0;
+  margin-top: 10px;
+  position: relative;
+  padding-left: 16px;
+}
+
+.atom-timeline::before,
+.atom-profile-timeline-list::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: var(--background-modifier-border);
+}
+
+.atom-timeline-item {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) minmax(42px, auto);
+  gap: 6px 12px;
+  align-items: start;
+  position: relative;
+  margin-bottom: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--background-secondary) 46%, transparent);
+}
+
+.atom-timeline-item::before {
+  content: "";
+  position: absolute;
+  left: -17px;
+  top: 16px;
+  width: 7px;
+  height: 7px;
+  border: 2px solid color-mix(in srgb, var(--interactive-accent) 55%, var(--text-muted));
+  border-radius: 999px;
+  background: var(--background-primary);
+}
+
+.atom-timeline-date {
+  color: var(--text-muted);
+  font-size: 0.82em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.atom-timeline-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.atom-timeline-main {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.atom-timeline-source-row {
+  color: var(--text-muted);
+  font-size: 0.86em;
+  line-height: 1.35;
+  min-width: 0;
+}
+
+.atom-timeline-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-content: flex-start;
+  gap: 5px;
+  min-width: 48px;
+}
+
+.atom-timeline-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 0.82em;
+  font-weight: 700;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--background-primary) 80%, transparent);
+  color: var(--text-muted);
+}
+
+.atom-timeline-badge.is-time {
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  color: var(--text-accent);
+}
+
+.atom-timeline-badge.is-emotion {
+  background: rgba(233, 30, 99, 0.12);
+  color: #d81b60;
+}
+
+.atom-timeline-badge.is-income {
+  background: rgba(76, 175, 80, 0.12);
+  color: #2e7d32;
+}
+
+.atom-timeline-badge.is-expense {
+  background: rgba(244, 67, 54, 0.12);
+  color: #c62828;
+}
+
+.atom-timeline-evidence {
+  grid-column: 2;
+  color: var(--text-muted);
+  font-size: 0.84em;
+}
+
+.atom-transaction-list {
+  display: grid;
+  gap: 8px;
+}
+
+.atom-transaction-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(72px, auto);
+  gap: 12px;
+  align-items: start;
+  padding: 12px 0;
+  border-bottom: 1px dashed var(--background-modifier-border);
+}
+
+.atom-transaction-row:last-child {
+  border-bottom: none;
+}
+
+.atom-transaction-main {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.atom-transaction-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+
+.atom-transaction-meta {
+  display: grid;
+  gap: 2px;
+  align-items: start;
+  color: var(--text-muted);
+  font-size: 0.82em;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+
+.atom-transaction-date {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atom-transaction-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.atom-transaction-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 20px;
+  padding: 1px 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--background-secondary) 72%, transparent);
+  color: var(--text-muted);
+  font-size: 0.88em;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atom-transaction-amount {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  justify-self: end;
+  padding-top: 2px;
+}
+
+.atom-transaction-row.is-income .atom-transaction-amount {
+  color: var(--color-green);
+}
+
+.atom-transaction-row.is-expense .atom-transaction-amount {
+  color: var(--color-red);
+}
+
+.atom-empty {
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 14px;
+  color: var(--text-muted);
+}
+
+.atom-empty-title {
+  color: var(--text-normal);
+  font-weight: 700;
+}
+
+.atom-query-row {
+  border-bottom: 1px solid var(--background-modifier-border);
+  padding: 10px 0;
+}
+
+.atom-query-row:last-child {
+  border-bottom: none;
+}
+
+.atom-query-row-title {
+  color: var(--text-normal);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.atom-query-row-meta {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+
+.atom-script-error-panel,
+.atom-script-empty {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 14px;
+  background: var(--background-secondary);
+}
+
+.atom-script-error-panel {
+  border-color: var(--color-red);
+}
+
+.atom-script-error-title,
+.atom-script-empty-title {
+  color: var(--text-normal);
+  font-weight: 750;
+}
+
+.atom-script-error-message,
+.atom-script-empty-detail {
+  margin-top: 6px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.atom-script-error-detail {
+  margin-top: 6px;
+  color: var(--color-orange);
+  font-size: 0.9em;
+}
+
+.atom-script-code-frame {
+  margin: 12px 0 0;
+  padding: 10px;
+  overflow-x: auto;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+}
+
+.atom-script-code-frame div {
+  display: grid;
+  grid-template-columns: 4ch minmax(0, 1fr);
+  gap: 10px;
+}
+
+.atom-script-code-frame .is-error-line {
+  background: color-mix(in srgb, var(--color-red) 14%, transparent);
+}
+
+.atom-script-code-line-no {
+  color: var(--text-faint);
+  user-select: none;
+}
+
+.atom-script-error-stack {
+  margin-top: 10px;
+}
+
+.atom-script-error-stack pre {
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.atom-script-error-copy {
+  margin-top: 10px;
+}

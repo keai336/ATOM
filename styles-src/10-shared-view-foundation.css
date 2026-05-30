@@ -1,0 +1,85 @@
+.atom-diagnostics {
+  display: grid;
+  gap: 12px;
+}
+
+.atom-view {
+  display: grid;
+  gap: 14px;
+  container-type: inline-size;
+}
+
+.atom-view-meta {
+  color: var(--text-muted);
+  font-size: 0.9em;
+  font-weight: 600;
+}
+
+.atom-status-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.atom-status-bar:hover {
+  color: var(--text-normal);
+}
+
+.atom-status-bar.is-indexing {
+  color: var(--text-accent);
+}
+
+.atom-status-bar.is-dirty {
+  color: var(--color-orange);
+}
+
+.atom-status-bar.is-failed {
+  color: var(--text-error);
+}
+
+.atom-section-title {
+  margin: 4px 0 0;
+  font-size: 1.1em;
+  font-weight: 700;
+}
+
+.atom-subsection-title {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 0.92em;
+  font-weight: 600;
+}
+
+.atom-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 10px;
+  margin: 10px 0 12px;
+}
+
+.atom-metric-card,
+.atom-panel {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.atom-metric-card {
+  background: var(--background-secondary);
+}
+
+.atom-metric-label,
+.atom-object-stat-label,
+.atom-empty-detail {
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-metric-value {
+  margin-top: 4px;
+  font-size: 1.35em;
+  font-weight: 700;
+}

@@ -1,0 +1,26 @@
+:root {
+  /* HSL 颜色设计变量系统 */
+  --atom-cyan-h: 190;
+  --atom-cyan-s: 90%;
+  --atom-cyan-l: 45%;
+
+  --atom-green-h: 134;
+  --atom-green-s: 60%;
+  --atom-green-l: 40%;
+
+  --atom-orange-h: 32;
+  --atom-orange-s: 85%;
+  --atom-orange-l: 50%;
+
+  --atom-purple-h: 270;
+  --atom-purple-s: 75%;
+  --atom-purple-l: 50%;
+
+  --atom-color-cyan: hsl(var(--atom-cyan-h), var(--atom-cyan-s), var(--atom-cyan-l));
+  --atom-color-green: hsl(var(--atom-green-h), var(--atom-green-s), var(--atom-green-l));
+  --atom-color-orange: hsl(var(--atom-orange-h), var(--atom-orange-s), var(--atom-orange-l));
+  --atom-color-purple: hsl(var(--atom-purple-h), var(--atom-purple-s), var(--atom-purple-l));
+
+  /* 通用过渡变量 */
+  --atom-transition-bezier: cubic-bezier(0.16, 1, 0.3, 1);
+}

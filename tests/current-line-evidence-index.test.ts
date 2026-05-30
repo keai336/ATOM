@@ -164,6 +164,9 @@ describe("current line evidence index", () => {
     assert.match(index, /M25\.26 CSS Source Modules Guardrail/);
     assert.match(index, /planned-only source module order、single `styles\.css` output rule/);
     assert.match(index, /check:css-source-modules/);
+    assert.match(index, /M25\.30 CSS Source Modules Build/);
+    assert.match(index, /actual source-order modules/);
+    assert.match(index, /CSS rule\/order 不变/);
     assert.match(index, /M25\.27 Prism Builder Modal Responsibilities/);
     assert.match(index, /Modal 剩余 host\/preview\/catalog\/conflict\/commit\/scroll 职责/);
     assert.match(index, /docs\/test-only，不改变 PrismSpec、user preset schema、runtime、parser、index、projection、CSS 或 release artifact/);

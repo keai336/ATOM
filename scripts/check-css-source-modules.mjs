@@ -3,60 +3,11 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
+import { outputStylesheet, sortedSourceModules } from "./css-source-modules.mjs";
+
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const pluginRoot = path.resolve(scriptDir, "..");
-
-const sourceModules = [
-  {
-    order: 0,
-    id: "theme-tokens",
-    source: "styles-src/00-theme-tokens.css",
-    owner: "shared theme tokens",
-    prefixes: [":root", "--atom-*"]
-  },
-  {
-    order: 10,
-    id: "shared-view-shell",
-    source: "styles-src/10-shared-view-shell.css",
-    owner: "shared view shell",
-    prefixes: [".atom-view", ".atom-section", ".atom-panel", ".atom-module", ".atom-card-grid", ".atom-metrics", ".atom-empty", ".atom-warning", ".atom-source", ".atom-debug"]
-  },
-  {
-    order: 20,
-    id: "plugin-shell",
-    source: "styles-src/20-plugin-shell.css",
-    owner: "plugin shell",
-    prefixes: [".atom-status-bar", ".atom-settings", ".atom-template", ".atom-workflow", ".atom-action", ".atom-contract", ".atom-app-graph", ".atom-diagnostics"]
-  },
-  {
-    order: 30,
-    id: "uicore-primitives",
-    source: "styles-src/30-uicore-primitives.css",
-    owner: "UICore / ViewKit primitives",
-    prefixes: [".atom-uicore", ".atom-calendar", ".atom-heatmap", ".atom-rank", ".atom-timeline", ".atom-table", ".atom-progressive", ".atom-filterbar", ".atom-segment", ".atom-roster", ".atom-chart-grid", ".atom-doughnut", ".atom-distribution", ".atom-dual-axis", ".atom-horizontal-bar", ".atom-microbar"]
-  },
-  {
-    order: 40,
-    id: "query-script-prism",
-    source: "styles-src/40-query-script-prism.css",
-    owner: "query, script, and Prism renderers",
-    prefixes: [".atom-query", ".atom-script", ".atom-prism"]
-  },
-  {
-    order: 50,
-    id: "app-surfaces",
-    source: "styles-src/50-app-surfaces.css",
-    owner: "built-in app surfaces",
-    prefixes: [".atom-wallet", ".atom-finance", ".atom-living", ".atom-cost", ".atom-bill", ".atom-transaction", ".atom-card-simulator", ".atom-object", ".atom-person", ".atom-project", ".atom-profile", ".atom-birthday", ".atom-diary", ".atom-emotion", ".atom-activity", ".atom-aggregate", ".atom-suite", ".atom-quick-action"]
-  },
-  {
-    order: 90,
-    id: "responsive-compat",
-    source: "styles-src/90-responsive-compat.css",
-    owner: "cross-surface responsive and compatibility rules",
-    prefixes: ["@media", "compatibility glue", "source-order overrides"]
-  }
-];
+const sourceModules = sortedSourceModules();
 
 const args = parseArgs(process.argv.slice(2));
 const packageJson = JSON.parse(readFileSync(path.join(pluginRoot, "package.json"), "utf8"));
@@ -66,12 +17,14 @@ const sourceDir = path.join(pluginRoot, "styles-src");
 const hasSourceDir = existsSync(sourceDir);
 
 requireText(packageJson.scripts?.["check:css-source-modules"], "node scripts/check-css-source-modules.mjs", "package script check:css-source-modules");
-requireText(docs, "styles.css", "document output rule");
+requireText(packageJson.scripts?.["build:css-modules"], "node scripts/build-css-modules.mjs", "package script build:css-modules");
+requireText(docs, outputStylesheet, "document output rule");
 requireText(docs, "styles-src/", "document source directory");
 requireText(docs, "npm run check:css-source-modules", "document check command");
+requireText(docs, "npm run build:css-modules", "document build command");
 
-if (!existsSync(path.join(pluginRoot, "styles.css"))) {
-  failures.push("root styles.css is missing");
+if (!existsSync(path.join(pluginRoot, outputStylesheet))) {
+  failures.push(`root ${outputStylesheet} is missing`);
 }
 
 const orders = new Set();
@@ -89,17 +42,23 @@ for (const module of sourceModules) {
   }
 }
 
-if (hasSourceDir) {
-  requireText(packageJson.scripts?.["build:css-modules"], "node scripts/build-css-modules.mjs", "package script build:css-modules");
-  if (!existsSync(path.join(pluginRoot, "scripts", "build-css-modules.mjs"))) {
-    failures.push("styles-src exists but scripts/build-css-modules.mjs is missing");
-  }
+requireText(packageJson.scripts?.["build:css-modules"], "node scripts/build-css-modules.mjs", "package script build:css-modules");
+if (!existsSync(path.join(pluginRoot, "scripts", "build-css-modules.mjs"))) {
+  failures.push("scripts/build-css-modules.mjs is missing");
+}
+
+if (!hasSourceDir) {
+  failures.push("styles-src/ is missing");
+} else {
+  const builtCss = sourceModules.map((module) => readFileSync(path.join(pluginRoot, module.source), "utf8")).join("\n");
+  const rootCss = readFileSync(path.join(pluginRoot, outputStylesheet), "utf8");
+  if (builtCss !== rootCss) failures.push(`${outputStylesheet} is out of sync with styles-src modules`);
 }
 
 const result = {
   status: failures.length === 0 ? "pass" : "fail",
-  mode: hasSourceDir ? "source-modules" : "planned-only",
-  output: "styles.css",
+  mode: "source-modules",
+  output: outputStylesheet,
   modules: sourceModules,
   failures
 };
@@ -108,9 +67,7 @@ if (args.json) {
   writeFileSync(path.resolve(pluginRoot, args.json), `${JSON.stringify(result, null, 2)}\n`);
 }
 
-for (const module of sourceModules) {
-  console.log(`pass module:${module.id}: ${module.source} planned for ${module.owner}`);
-}
+for (const module of sourceModules) console.log(`pass module:${module.id}: ${module.source} builds ${module.owner}`);
 for (const failure of failures) {
   console.log(`fail ${failure}`);
 }

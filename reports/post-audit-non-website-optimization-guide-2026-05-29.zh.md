@@ -61,16 +61,16 @@
 
 | 维度 | 评分 | 当前依据 | 主要扣分点 |
 | --- | ---: | --- | --- |
-| 总体健康度 | 86/100 | full test suite 440 pass / 0 fail；strict-unused 0 diagnostics；worktree hygiene 14/14 pass；版本边界记录清楚；M25.20 继续压缩 Builder facet token DOM 热点 | parser 单文件残留、projection legacy mirror 兼容债、UICore/ViewKit/CSS 热点仍未完成 |
+| 总体健康度 | 86/100 | full test suite 441 pass / 0 fail；strict-unused 0 diagnostics；worktree hygiene 19/19 pass；版本边界记录清楚；M25.21 固定 line-ending policy 与 attributes hygiene gate | parser 单文件残留、projection legacy mirror 兼容债、UICore/ViewKit/CSS 热点仍未完成 |
 | 架构边界 | 82/100 | Core / parser / runtime / plugin UI / app packages / UICore 边界已经基本成形，Runtime 已完成多轮拆分 | `AtomRuntime` 仍是生命周期、dirty、snapshot、telemetry 的集中编排层 |
 | 职责划分与模块化 | 84/100 | M25.4-M25.20 已拆 telemetry、dirty flush、parser helpers、Prism Builder state/preview/facet/condition/persistence/footer/condition renderer/preview semantics/facet renderer | `PrismBuilderModal` 仍承担 preview execution、catalog refresh、Notice/prompt/confirm、Markdown editor 写入和 commit 编排，`LifeOSUICore`/`ViewKit`/CSS 仍是维护热点 |
 | 数据流与状态管理 | 84/100 | indexer、dirty tracker、snapshot recovery、projection maintenance、Prism preview generation guard 均有测试保护 | UI 层仍存在 modal-local state 和 DOM rerender/scroll restore 组合风险 |
-| 测试与回归保护 | 92/100 | 440 项测试全绿，runtime/parser/projection/UI/release/hygiene 覆盖面高，current-line evidence 可机检 | 浏览器级真实交互和截图 gate 不是每个 UI 小切片必跑 |
+| 测试与回归保护 | 92/100 | 441 项测试全绿，runtime/parser/projection/UI/release/hygiene 覆盖面高，current-line evidence 可机检 | 浏览器级真实交互和截图 gate 不是每个 UI 小切片必跑 |
 | 性能与预算 | 85/100 | perf budget、bundle budget、IndexedDB batch coalescing、CachedIndexStore clone 行为已有证据 | UI 大文件和 CSS 单文件仍可能拖慢后续维护与审查 |
 | UI/UX 稳定性 | 81/100 | Prism、settings mobile、template mobile、UICore view specs 均有契约测试；condition row/value、preview semantics 与 facet token renderer 已从 Modal 移出 | Prism Builder 仍是复杂 modal；真实 Obsidian 端到端验证仍需加强 |
 | 扩展能力 | 83/100 | app package loader、validator、extension API schema、external Prism presets、semantic preflight 已具备基础 | SDK compatibility matrix、examples、命名 alias/deprecation policy 仍需完善 |
 | 版本与发布治理 | 90/100 | rc evidence、release package audit、install simulation、acceptance install、current-line index 与版本 bump 规则明确 | source 已 ahead rc19；下一次 artifact refresh 必须 bump rc20 并重新跑 release gates |
-| 依赖与配置卫生 | 86/100 | dependency intent、strict-unused、worktree hygiene 已落地 | `chartjs-plugin-annotation` 仍需最终取舍；line ending policy 可进一步固定 |
+| 依赖与配置卫生 | 87/100 | dependency intent、strict-unused、worktree hygiene 与 `.gitattributes` line-ending policy 已落地 | `chartjs-plugin-annotation` 仍需最终取舍；历史文件如需批量 renormalize 必须单独切片处理 |
 | 文档与可追溯性 | 88/100 | reports/evidence 丰富，决策边界记录细 | 报告体系长期会膨胀，需要 retention policy 和 milestone 摘要机制 |
 | 可维护性 | 85/100 | 小切片提交、模块拆分和测试门禁已经形成节奏，Builder 条件 DOM、preview semantics 与 facet token DOM 已有独立 renderer | 核心热点还没完全拆完，部分历史命名和兼容债需要长期计划 |
 
@@ -81,7 +81,7 @@
 短期最优路线：
 
 1. 继续 M25-E：condition row/value renderer 已落到 M25.18，preview semantics renderer 已落到 M25.19，facet token renderer 已落到 M25.20；下一步优先转 CSS ownership 方案，或回到 parser protocol/list-tree 纯函数拆分。每步只移动 UI 组装或纯函数边界，不改 PrismSpec、preview 查询或保存语义。
-2. 补 line ending policy 或至少在报告中固定 CRLF/LF 决策，减少 `git diff --check` 的重复提示。
+2. line ending policy 已落到 M25.21：`.gitattributes` 默认文本 LF、Windows scripts CRLF、binary artifacts 标记为 binary，并由 worktree hygiene gate 检查；不要把历史 renormalize 混入功能提交。
 3. 回到 M25-D，评估 `parser/protocol-tokens.ts` 和 `parser/list-tree.ts` 是否能纯函数抽出；只有 parser output 证明不变时推进。
 4. M25-C 暂不急着抽 `RuntimeScheduler`；先用重复度证据证明 delayed task 抽象有收益。
 5. CSS 拆分要等 UI 小切片稳定后再做，采用 source CSS modules -> build single `styles.css`，并配 selector tests。
@@ -96,14 +96,14 @@
 - 新增 `check:unused` 脚本，固定 strict-unused 命令。
 - 新增 `check:worktree-hygiene` 脚本，检查 `.codegraph/`、`dist/`、coverage、临时日志、本地 release zip 不进入 tracked set。
 - 新增 dependency intent 清单：`dependency`, `used-by`, `intent`, `bundle-risk`, `decision`。
-- 建议单独加 `.gitattributes`，锁定 Markdown/TS/JSON 的 line ending 策略。
+- `.gitattributes` 已在 M25.21 落地，锁定文本、Windows scripts 与 binary artifact 策略。
 - current-line evidence 登记这些 gate，但不改变 runtime 版本。
 
 建议提交：
 
 - `chore: add unused and worktree hygiene gates`
 - `chore: document dependency intent`
-- `chore: add line ending policy`
+- `chore: add line ending policy`（已由 M25.21 落地）
 
 验收：
 
@@ -413,7 +413,7 @@
 第一周：
 
 1. 收口 M25-E：完成 M25.20 后转 CSS ownership 方案，或回到 parser protocol/list-tree 纯函数拆分。
-2. 补 line ending policy 决策，避免 Markdown/TS 文件反复出现 CRLF/LF 提示。
+2. line ending policy 已由 M25.21 固定；若要历史 renormalize，单独开切片并只做机械换行变更。
 3. 复核 `chartjs-plugin-annotation`：保留则写清 intent，移除则单独跑 build/bundle/release static audit。
 4. 对 `PrismBuilderModal` 做一次剩余职责清单，明确哪些仍必须留在 modal。
 

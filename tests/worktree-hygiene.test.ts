@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 describe("non-website worktree hygiene guardrails", () => {
@@ -27,6 +27,21 @@ describe("non-website worktree hygiene guardrails", () => {
     }
   });
 
+  it("locks repository line-ending and binary artifact attributes", () => {
+    const attributes = readFileSync(".gitattributes", "utf8");
+    assert.ok(existsSync(".gitattributes"));
+    for (const token of [
+      "* text=auto eol=lf",
+      "*.ps1 text eol=crlf",
+      "*.cmd text eol=crlf",
+      "*.zip binary",
+      "*.png binary"
+    ]) {
+      assert.match(attributes, new RegExp(escapeRegExp(token)));
+      assert.match(script, new RegExp(escapeRegExp(token)));
+    }
+  });
+
   it("passes on the current tracked file set", () => {
     const output = execFileSync(process.execPath, ["scripts/check-worktree-hygiene.mjs"], {
       cwd: process.cwd(),
@@ -34,6 +49,7 @@ describe("non-website worktree hygiene guardrails", () => {
       stdio: ["ignore", "pipe", "pipe"]
     });
     assert.match(output, /Worktree hygiene check passed/);
+    assert.match(output, /19\/19 checks passed/);
   });
 });
 

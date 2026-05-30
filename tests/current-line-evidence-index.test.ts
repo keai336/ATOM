@@ -147,6 +147,9 @@ describe("current line evidence index", () => {
     assert.match(index, /preview step counts、execution flow\/warning notes 与 sample trace renderer/);
     assert.match(index, /M25\.20 Prism Builder Facet Renderer Split/);
     assert.match(index, /facet token row\/chip\/datalist\/suggestion button renderer 与 active suggestion keyboard state/);
+    assert.match(index, /M25\.21 Non-Website Line Ending Policy/);
+    assert.match(index, /repo-level `\.gitattributes`/);
+    assert.match(index, /worktree hygiene attributes 检查/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

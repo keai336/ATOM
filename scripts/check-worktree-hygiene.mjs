@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -27,13 +27,19 @@ const forbiddenTrackedRules = [
   { id: "root-release-zip", test: (file) => /^[^/]+\.zip$/i.test(file) }
 ];
 
+const requiredAttributeEntries = [
+  "* text=auto eol=lf",
+  "*.ps1 text eol=crlf",
+  "*.cmd text eol=crlf",
+  "*.zip binary",
+  "*.png binary"
+];
+
 const checks = [];
 
 const trackedFiles = listTrackedFiles();
-const gitignore = readFileSync(path.join(pluginRoot, ".gitignore"), "utf8")
-  .split(/\r?\n/)
-  .map((line) => line.trim())
-  .filter(Boolean);
+const gitignore = readConfigLines(".gitignore");
+const gitattributes = readConfigLines(".gitattributes");
 
 for (const entry of requiredIgnoreEntries) {
   record(
@@ -49,6 +55,14 @@ for (const rule of forbiddenTrackedRules) {
     `tracked:${rule.id}`,
     matches.length === 0,
     matches.length === 0 ? `No tracked ${rule.id} artifacts.` : `Tracked ${rule.id} artifacts: ${matches.join(", ")}`
+  );
+}
+
+for (const entry of requiredAttributeEntries) {
+  record(
+    `attributes:${entry}`,
+    gitattributes.includes(entry),
+    gitattributes.includes(entry) ? `.gitattributes contains ${entry}` : `.gitattributes is missing ${entry}`
   );
 }
 
@@ -73,6 +87,15 @@ function listTrackedFiles() {
     stdio: ["ignore", "pipe", "pipe"]
   });
   return output.split("\0").filter(Boolean).map((file) => file.replace(/\\/g, "/"));
+}
+
+function readConfigLines(fileName) {
+  const filePath = path.join(pluginRoot, fileName);
+  if (!existsSync(filePath)) return [];
+  return readFileSync(filePath, "utf8")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"));
 }
 
 function record(id, passed, detail) {

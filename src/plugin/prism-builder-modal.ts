@@ -33,7 +33,6 @@ import {
 import {
   normalizePrismFacetStoredValue,
   normalizePrismFacetValue,
-  prismFacetTokenLabel,
   splitPrismFacetValues
 } from "../prism/prism-token-input";
 import { protocolTokenDefinitionsFromSemanticDefinitions, type SemanticProtocolTokenDefinition } from "../parser/protocol-token-provenance";
@@ -51,9 +50,6 @@ import {
 } from "./prism-builder-state";
 import { PrismBuilderPreviewController, type PrismBuilderPreviewRun } from "./prism-builder-preview-controller";
 import {
-  prismBuilderAvailableFacetSuggestions,
-  prismBuilderFacetSuggestionTokenText,
-  prismBuilderFacetSuggestionValue,
   prismBuilderFacetTokenUpdates,
   prismBuilderHasIncludeFacetValue,
   prismBuilderRemoveFacetValue,
@@ -62,6 +58,7 @@ import {
   type PrismBuilderFacetKey,
   type PrismBuilderFacetDimension
 } from "./prism-builder-facet-inputs";
+import { renderPrismBuilderFacetTokenInput } from "./prism-builder-facet-renderer";
 import {
   prismBuilderConditionLogic,
   prismBuilderReadConditions,
@@ -412,132 +409,29 @@ export class PrismBuilderModal extends Modal {
     dimension: PrismBuilderFacetDimension,
     placeholder: string
   ): void {
-    const row = container.createDiv({ cls: "atom-prism-builder-token-row" });
-    row.createDiv({ cls: "atom-prism-builder-token-label", text: label });
-    const box = row.createDiv({ cls: `atom-prism-builder-token-box is-${dimension}` });
-    for (const value of splitValues(this.params[key])) {
-      const chip = box.createEl("button", {
-        cls: `atom-prism-builder-chip atom-prism-builder-token is-${key.startsWith("exclude") ? "exclude" : "include"}`,
-        text: `${prismFacetTokenLabel(value, dimension)} ×`,
-        attr: { type: "button" }
-      });
-      chip.addEventListener("click", () => this.removeValue(key, value));
-    }
-    const input = box.createEl("input", {
-      cls: "atom-prism-builder-token-input",
-      attr: {
-        type: "text",
-        placeholder,
-        "aria-label": label,
-        list: `atom-prism-${key}-suggestions`
-      }
-    });
     const suggestions = dimension === "tag" ? this.tagSuggestions : this.linkSuggestions;
-    const datalist = box.createEl("datalist", { attr: { id: `atom-prism-${key}-suggestions` } });
-    for (const suggestion of suggestions) {
-      if (dimension === "link") {
-        const linkSuggestion = suggestion as PrismBuilderLinkSuggestion;
-        datalist.createEl("option", {
-          attr: { value: `[[${linkSuggestion.value}]]`, label: this.linkSuggestionOptionLabel(linkSuggestion) }
-        });
-        continue;
-      }
-      const tagSuggestion = suggestion as PrismBuilderTagSuggestion;
-      datalist.createEl("option", {
-        attr: { value: `#${tagSuggestion.label}`, label: this.tagSuggestionOptionLabel(tagSuggestion) }
-      });
-    }
-    const commit = () => {
-      const text = input.value.trim();
-      if (!text) return;
-      this.addFacetTokenText(key, dimension, text);
-      input.value = "";
-      this.renderPreservingScroll();
-    };
-    const suggestionButtons = this.renderFacetTokenSuggestions(row, key, dimension);
-    let activeSuggestionIndex = -1;
-    const setActiveSuggestion = (nextIndex: number) => {
-      activeSuggestionIndex = suggestionButtons.length ? (nextIndex + suggestionButtons.length) % suggestionButtons.length : -1;
-      suggestionButtons.forEach((button, index) => {
-        button.toggleClass("is-active", index === activeSuggestionIndex);
-        button.setAttr("aria-selected", index === activeSuggestionIndex ? "true" : "false");
-      });
-    };
-    const commitActiveSuggestion = (): boolean => {
-      const button = suggestionButtons[activeSuggestionIndex];
-      const token = button?.dataset.prismToken;
-      if (!token) return false;
-      this.addFacetTokenText(key, dimension, token);
-      input.value = "";
-      this.renderPreservingScroll();
-      return true;
-    };
-    input.addEventListener("keydown", (event) => {
-      if ((event.key === "ArrowDown" || event.key === "ArrowUp") && suggestionButtons.length) {
-        event.preventDefault();
-        setActiveSuggestion(activeSuggestionIndex + (event.key === "ArrowDown" ? 1 : -1));
-        return;
-      }
-      if (event.key === "Enter" || event.key === "," || event.key === "，") {
-        event.preventDefault();
-        if (event.key === "Enter" && commitActiveSuggestion()) return;
-        commit();
-      }
-      if (event.key === "Escape" && activeSuggestionIndex >= 0) {
-        event.preventDefault();
-        suggestionButtons.forEach((button) => {
-          button.removeClass("is-active");
-          button.setAttr("aria-selected", "false");
-        });
-        activeSuggestionIndex = -1;
-      }
-      if (event.key === " " && dimension === "tag") {
-        event.preventDefault();
-        commit();
-      }
-      if (event.key === "Backspace" && !input.value) {
-        const values = splitValues(this.params[key]);
-        if (values.length) {
-          values.pop();
-          this.setParam(key, values.join(", "));
-          this.renderPreservingScroll();
-        }
+    renderPrismBuilderFacetTokenInput(container, {
+      label,
+      key,
+      dimension,
+      placeholder,
+      params: this.params,
+      suggestions,
+      suggestionOptionLabel: (suggestion) => dimension === "tag"
+        ? this.tagSuggestionOptionLabel(suggestion as PrismBuilderTagSuggestion)
+        : this.linkSuggestionOptionLabel(suggestion as PrismBuilderLinkSuggestion),
+      suggestionButtonLabel: (suggestion) => this.facetSuggestionButtonLabel(dimension, suggestion as PrismBuilderTagSuggestion | PrismBuilderLinkSuggestion)
+    }, {
+      onCommitTokenText: (text) => {
+        this.addFacetTokenText(key, dimension, text);
+        this.renderPreservingScroll();
+      },
+      onRemoveValue: (value) => this.removeValue(key, value),
+      onValuesChange: (values) => {
+        this.setParam(key, values.join(", "));
+        this.renderPreservingScroll();
       }
     });
-    input.addEventListener("blur", commit);
-    input.addEventListener("paste", () => setTimeout(commit, 0));
-  }
-
-  private renderFacetTokenSuggestions(
-    container: HTMLElement,
-    key: PrismBuilderFacetKey,
-    dimension: PrismBuilderFacetDimension
-  ): HTMLButtonElement[] {
-    const suggestions = dimension === "tag"
-      ? prismBuilderAvailableFacetSuggestions(this.params, key, dimension, this.tagSuggestions)
-      : prismBuilderAvailableFacetSuggestions(this.params, key, dimension, this.linkSuggestions);
-    if (!suggestions.length) return [];
-    const row = container.createDiv({ cls: `atom-prism-builder-token-suggestions is-${dimension}` });
-    const buttons: HTMLButtonElement[] = [];
-    for (const suggestion of suggestions) {
-      const value = prismBuilderFacetSuggestionValue(dimension, suggestion);
-      const tokenText = this.facetSuggestionTokenText(key, dimension, value);
-      const button = row.createEl("button", {
-        cls: "atom-prism-builder-token-suggestion",
-        text: this.facetSuggestionButtonLabel(dimension, suggestion),
-        attr: { type: "button", "data-prism-token": tokenText, "aria-selected": "false" }
-      });
-      button.addEventListener("mouseenter", () => {
-        buttons.forEach((item) => item.removeClass("is-active"));
-        button.addClass("is-active");
-      });
-      button.addEventListener("click", () => {
-        this.addFacetTokenText(key, dimension, tokenText);
-        this.renderPreservingScroll();
-      });
-      buttons.push(button);
-    }
-    return buttons;
   }
 
   private facetSuggestionButtonLabel(
@@ -554,14 +448,6 @@ export class PrismBuilderModal extends Modal {
     const type = [link.supertag, link.objectType].filter(Boolean).join("/");
     const meta = [link.count ? `${link.count}` : "", compactPath(path, link.label), type, link.objectCandidateCount && link.objectCandidateCount > 1 ? `候选${link.objectCandidateCount}` : ""].filter(Boolean).join(" · ");
     return meta ? `[[${link.label}]] · ${meta}` : `[[${link.label}]]`;
-  }
-
-  private facetSuggestionTokenText(
-    key: PrismBuilderFacetKey,
-    dimension: PrismBuilderFacetDimension,
-    value: string
-  ): string {
-    return prismBuilderFacetSuggestionTokenText(key, dimension, value);
   }
 
   private renderValueFilterSettings(container: HTMLElement): void {

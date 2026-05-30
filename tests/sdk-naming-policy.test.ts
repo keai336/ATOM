@@ -11,15 +11,15 @@ describe("SDK naming alias and deprecation policy", () => {
 
   it("publishes the naming policy and links it from SDK-facing docs", () => {
     assert.ok(existsSync(policyPath));
-    assert.match(policy, /Status: M25\.37 docs\/test policy/);
-    assert.match(policy, /documentation and test evidence only/);
+    assert.match(policy, /Status: M25\.38 no-alias compatibility decision/);
+    assert.match(policy, /current RC line must not add `Atom\*` compatibility aliases/);
     assert.match(extensionApi, new RegExp(escapeRegExp(policyPath)));
     assert.match(postAudit, new RegExp(escapeRegExp(policyPath)));
     assert.match(currentLine, new RegExp(escapeRegExp(policyPath)));
   });
 
-  it("classifies every current LifeOS naming surface with an Atom alias decision", () => {
-    for (const [current, alias, classification] of [
+  it("classifies every current LifeOS naming surface with an Atom rename target decision", () => {
+    for (const [current, target, classification] of [
       ["LifeOSConsumers", "AtomConsumers", "Stable public facade"],
       ["LifeOSUICore", "AtomUICore", "Stable public facade"],
       ["LifeOSApplicationContractDefinition", "AtomApplicationContractDefinition", "SDK-facing type"],
@@ -28,21 +28,21 @@ describe("SDK naming alias and deprecation policy", () => {
       ["LifeOSChartTheme", "AtomChartTheme", "Internal UI helper type"]
     ]) {
       assert.match(policy, new RegExp(escapeRegExp(current)));
-      assert.match(policy, new RegExp(escapeRegExp(alias)));
+      assert.match(policy, new RegExp(escapeRegExp(target)));
       assert.match(policy, new RegExp(escapeRegExp(classification)));
       assert.match(sourceFor(current), new RegExp(escapeRegExp(current)));
     }
   });
 
-  it("locks the additive-first deprecation phases and no-go boundaries", () => {
+  it("locks the no-alias migration phases and no-go boundaries", () => {
     for (const token of [
       "Phase 0 inventory",
-      "Phase 1 additive aliases",
-      "Phase 2 docs preference",
-      "Phase 3 deprecation window",
-      "Phase 4 removal decision",
-      "Atom* names must be additive aliases first",
-      "Removing `LifeOS*` names requires a separate deprecation signoff",
+      "Phase 1 no-alias decision",
+      "Phase 2 breaking rename proposal",
+      "Phase 3 release/deprecation plan",
+      "Phase 4 implementation/removal decision",
+      "`Atom*` compatibility aliases are not exported in the current RC line",
+      "Any future `Atom*` rename must be a separate breaking rename proposal",
       "Do not mass-edit historical reports"
     ]) {
       assert.match(policy, new RegExp(escapeRegExp(token)));
@@ -52,15 +52,21 @@ describe("SDK naming alias and deprecation policy", () => {
     assert.match(policy, /Do not change .*`ViewExtensionContext\.ui`/);
     assert.match(policy, /Do not change .*dataset payload shape/);
     assert.match(policy, /No version bump; docs\/test-only/);
-    assert.match(policy, /1\.3\.0-rc\.20/);
+    assert.match(policy, /approved release plan/);
   });
 
-  it("keeps Phase 0 docs-only without source aliases or version changes", () => {
+  it("keeps the current line free of Atom compatibility aliases", () => {
     const apiTypes = readFileSync("src/api-types.d.ts", "utf8");
     assert.doesNotMatch(apiTypes, /AtomConsumers|AtomUICore|AtomApplicationContractDefinition|AtomDataset/);
-    assert.match(policy, /does not add aliases, remove symbols, change runtime behavior/);
+    assert.doesNotMatch(sourceFor("LifeOSConsumers"), /as AtomConsumers/);
+    assert.doesNotMatch(sourceFor("LifeOSUICore"), /as AtomUICore/);
+    assert.doesNotMatch(sourceFor("LifeOSApplicationContractDefinition"), /AtomApplicationContractDefinition/);
+    assert.doesNotMatch(sourceFor("LifeOSDataset"), /AtomDataset/);
+    assert.match(extensionApi, /no-alias compatibility decision/);
+    assert.match(policy, /Do not add `AtomConsumers`/);
     assert.match(currentLine, /M25\.37 SDK Naming Alias Policy/);
-    assert.match(currentLine, /docs\/test-only/);
+    assert.match(currentLine, /M25\.38 SDK Naming No-Alias Decision/);
+    assert.match(currentLine, /不新增 `Atom\*` compatibility alias/);
   });
 });
 

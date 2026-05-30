@@ -98,6 +98,6 @@ Experimental registration and admin operations are available to trusted extensio
 
 ## Naming Compatibility
 
-The current trusted Extension API still exposes several historical `LifeOS*` names through consumer, view, contract, dataset, settings, and chart-theme surfaces. Their migration is governed by `docs/rfcs/sdk-naming-alias-deprecation-policy.md`.
+The trusted Extension API currently exposes `LifeOS*` names through consumer, view, contract, dataset, settings, and chart-theme surfaces. Their migration is governed by `docs/rfcs/sdk-naming-alias-deprecation-policy.md`.
 
-New `Atom*` names must be added as additive aliases before SDK docs prefer them. Existing `LifeOS*` names remain compatibility names until a separate deprecation window, release note, compatibility test, and release signoff are complete.
+M25.38 records the no-alias compatibility decision: no `Atom*` compatibility aliases are exported in the current RC line. Existing `LifeOS*` names remain the current supported names until a separate breaking rename proposal, release note, compatibility audit, migration plan, rollback plan, and release signoff are complete.

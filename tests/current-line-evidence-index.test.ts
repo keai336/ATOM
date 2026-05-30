@@ -91,6 +91,7 @@ describe("current line evidence index", () => {
       "node --test --import tsx tests/application-contracts.test.ts tests/prism-field-catalog.test.ts tests/prism-builder-ui.test.ts tests/semantic-boundary.test.ts",
       "node --test --import tsx tests/app-package-examples.test.ts",
       "node --test --import tsx tests/sdk-naming-policy.test.ts",
+      "node --test --import tsx tests/sdk-naming-policy.test.ts tests/extension-api-schema.test.ts tests/current-line-evidence-index.test.ts",
       "npm run export:app",
       "npm run parity:check",
       "node --test --import tsx tests/website-official.test.ts"
@@ -205,6 +206,12 @@ describe("current line evidence index", () => {
     assert.match(index, /LifeOSConsumers/);
     assert.match(index, /additive-first phases/);
     assert.match(index, /不新增 alias、不移除旧名/);
+    assert.match(index, /M25\.38 SDK Naming No-Alias Decision/);
+    assert.ok(existsSync("reports/m25.38-sdk-naming-no-alias-decision-2026-05-30.zh.md"));
+    assert.match(index, /reports\/m25\.38-sdk-naming-no-alias-decision-2026-05-30\.zh\.md/);
+    assert.match(index, /不新增 `Atom\*` compatibility alias/);
+    assert.match(index, /breaking rename proposal/);
+    assert.match(index, /不新增 `AtomConsumers`、`AtomUICore`、`AtomApplicationContractDefinition` 或 `AtomDataset` 导出/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

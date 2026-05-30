@@ -37,11 +37,11 @@
 
 - `AtomRuntime` 仍有 dirty flush、snapshot wiring、telemetry 等全局编排职责。
 - `src/parser/markdown-parser.ts` 的主流程已拆出多轮 helper，list tree builder 也已拆出；parser integration 仍需小步维护。
-- `PrismBuilderModal` 剩余职责清单已落到 M25.27，catalog helper 已落到 M25.28，semantic conflict helper 已落到 M25.29，preview orchestration helper 已落到 M25.31，HostAdapter 前置边界测试已落到 M25.32，HostAdapter source split 已落到 M25.33，preview execution helper 已落到 M25.34；Extension SDK compatibility matrix 已落到 M25.35，SDK richer examples 已落到 M25.36；CSS source modules build/parity 已落到 M25.30，但 `PrismBuilderModal`、`LifeOSUICore`、`ViewKit` 和 CSS owner-pure 重组仍是 UI 维护热点。
+- `PrismBuilderModal` 剩余职责清单已落到 M25.27，catalog helper 已落到 M25.28，semantic conflict helper 已落到 M25.29，preview orchestration helper 已落到 M25.31，HostAdapter 前置边界测试已落到 M25.32，HostAdapter source split 已落到 M25.33，preview execution helper 已落到 M25.34；Extension SDK compatibility matrix 已落到 M25.35，SDK richer examples 已落到 M25.36，SDK naming no-alias decision 已落到 M25.38；CSS source modules build/parity 已落到 M25.30，但 `PrismBuilderModal`、`LifeOSUICore`、`ViewKit` 和 CSS owner-pure 重组仍是 UI 维护热点。
 - `IndexSnapshotManager.runtimeNotStartedDiagnostics()` 残留已由 M25.2 处理，runtime-not-started diagnostics 行为保持测试覆盖。
 - `chartjs-plugin-annotation` 已由 M25.3 记录为 intentional dependency；后续只有决定移除或直接导入时才需要新切片。
 - projection legacy mirror 退出仍处于 policy/evidence 阶段，不能直接删除。
-- `LifeOS*` 内部命名仍存在；SDK alias/deprecation policy 已由 `docs/rfcs/sdk-naming-alias-deprecation-policy.md` 落到 M25.37，后续仍需 additive aliases 与 deprecation window。
+- `LifeOS*` 内部命名仍存在；SDK alias/deprecation policy 已由 `docs/rfcs/sdk-naming-alias-deprecation-policy.md` 落到 M25.37，M25.38 已按用户方向明确当前 RC 线不兼容 `Atom*` alias。后续不做 additive alias；如确实要改名，只能另走 breaking rename proposal、consumer audit、migration/rollback plan、release note 与 release signoff。
 - reports/evidence 可追溯性强，但长期会膨胀，需要保留策略。
 
 ## 2. 总体方向
@@ -61,26 +61,26 @@
 
 | 维度 | 评分 | 当前依据 | 主要扣分点 |
 | --- | ---: | --- | --- |
-| 总体健康度 | 89/100 | full test suite 490 pass / 0 fail；strict-unused 0 diagnostics；worktree hygiene 19/19 pass；CSS ownership 596/596 selectors covered；M25.26 增加 CSS source modules planned-only gate；M25.27 增加 Prism Builder Modal responsibilities inventory；M25.28 抽出 Builder catalog helper；M25.29 抽出 Builder semantic conflict helper；M25.30 落地 CSS source modules build/parity；M25.31 抽出 Builder preview result action helper；M25.32 补 HostAdapter 前置边界测试；M25.33 抽出 HostAdapter source；M25.34 抽出 preview execution helper；M25.35 补 Extension SDK compatibility matrix；M25.36 补 SDK richer examples；M25.37 补 SDK naming alias/deprecation policy；版本边界记录清楚 | projection legacy mirror 兼容债、SDK additive aliases 尚未实现、UICore/ViewKit、preview render/error continuation 和 CSS owner-pure 重组仍未完成 |
+| 总体健康度 | 89/100 | full test suite 490 pass / 0 fail；strict-unused 0 diagnostics；worktree hygiene 19/19 pass；CSS ownership 596/596 selectors covered；M25.26 增加 CSS source modules planned-only gate；M25.27 增加 Prism Builder Modal responsibilities inventory；M25.28 抽出 Builder catalog helper；M25.29 抽出 Builder semantic conflict helper；M25.30 落地 CSS source modules build/parity；M25.31 抽出 Builder preview result action helper；M25.32 补 HostAdapter 前置边界测试；M25.33 抽出 HostAdapter source；M25.34 抽出 preview execution helper；M25.35 补 Extension SDK compatibility matrix；M25.36 补 SDK richer examples；M25.37 补 SDK naming alias/deprecation policy；M25.38 补 SDK naming no-alias decision；版本边界记录清楚 | projection legacy mirror 兼容债、`LifeOS*` 未来若改名需 breaking proposal、UICore/ViewKit、preview render/error continuation 和 CSS owner-pure 重组仍未完成 |
 | 架构边界 | 82/100 | Core / parser / runtime / plugin UI / app packages / UICore 边界已经基本成形，Runtime 已完成多轮拆分 | `AtomRuntime` 仍是生命周期、dirty、snapshot、telemetry 的集中编排层 |
 | 职责划分与模块化 | 92/100 | M25.4-M25.25 已拆 telemetry、dirty flush、parser helpers/list context/protocol tokens/list tree builder、Prism Builder state/preview/facet/condition/persistence/footer/condition renderer/preview semantics/facet renderer；M25.27 已记录 Modal 剩余职责与后续拆分边界；M25.28 已拆 Builder field/facet/object catalog helper；M25.29 已拆 Builder semantic conflict key/marker/chip helper；M25.31 已拆 preview result action helper；M25.32 已补 host-effect boundary tests；M25.33 已拆 HostAdapter；M25.34 已拆 preview execution helper | `PrismBuilderModal` 仍承担 preview DOM/stale/error/render continuation、host-effect workflow ordering、Markdown commit 成功态选择和 scroll restoration，`LifeOSUICore`/`ViewKit`/CSS 仍是维护热点 |
 | 数据流与状态管理 | 84/100 | indexer、dirty tracker、snapshot recovery、projection maintenance、Prism preview generation guard 均有测试保护 | UI 层仍存在 modal-local state 和 DOM rerender/scroll restore 组合风险 |
-| 测试与回归保护 | 92/100 | 490 项测试全绿，runtime/parser/projection/UI/release/hygiene/CSS ownership/source-module plan/Builder responsibilities/catalog helpers/semantic conflict helpers/preview orchestration helper/preview execution helper/host adapter boundary/SDK compatibility matrix/SDK examples/SDK naming policy 覆盖面高，current-line evidence 可机检 | 浏览器级真实交互和截图 gate 不是每个 UI 小切片必跑 |
+| 测试与回归保护 | 92/100 | 490 项测试全绿，runtime/parser/projection/UI/release/hygiene/CSS ownership/source-module plan/Builder responsibilities/catalog helpers/semantic conflict helpers/preview orchestration helper/preview execution helper/host adapter boundary/SDK compatibility matrix/SDK examples/SDK naming policy/no-alias decision 覆盖面高，current-line evidence 可机检 | 浏览器级真实交互和截图 gate 不是每个 UI 小切片必跑 |
 | 性能与预算 | 86/100 | perf budget、bundle budget、CSS ownership selector gate、CSS source modules build/parity gate、IndexedDB batch coalescing、CachedIndexStore clone 行为已有证据 | root CSS 仍是单一 packaged output，后续 owner-pure CSS 重组和截图 parity 还没做 |
 | UI/UX 稳定性 | 82/100 | Prism、settings mobile、template mobile、UICore view specs 均有契约测试；condition row/value、preview semantics、facet token renderer 与 semantic conflict label helper 已从 Modal 移出 | Prism Builder 仍是复杂 modal；真实 Obsidian 端到端验证仍需加强 |
-| 扩展能力 | 88/100 | app package loader、validator、extension API schema、external Prism presets、semantic preflight、SDK compatibility matrix、loader-compatible richer examples 与 naming alias/deprecation policy 已具备基础 | `Atom*` additive aliases 与外部脚本执行信任里程碑仍需独立规划 |
+| 扩展能力 | 88/100 | app package loader、validator、extension API schema、external Prism presets、semantic preflight、SDK compatibility matrix、loader-compatible richer examples 与 naming no-alias/deprecation policy 已具备基础 | 外部脚本执行信任里程碑仍需独立规划；`LifeOS*` 若未来改名必须另走 breaking rename signoff |
 | 版本与发布治理 | 90/100 | rc evidence、release package audit、install simulation、acceptance install、current-line index 与版本 bump 规则明确 | source 已 ahead rc19；下一次 artifact refresh 必须 bump rc20 并重新跑 release gates |
 | 依赖与配置卫生 | 88/100 | dependency intent、strict-unused、worktree hygiene、`.gitattributes` line-ending policy 与 CSS ownership gate 已落地 | `chartjs-plugin-annotation` 仍需最终取舍；历史文件如需批量 renormalize 必须单独切片处理 |
 | 文档与可追溯性 | 89/100 | reports/evidence 丰富，决策边界记录细；CSS source module build/parity 边界已文档化 | 报告体系长期会膨胀，需要 retention policy 和 milestone 摘要机制 |
 | 可维护性 | 90/100 | 小切片提交、模块拆分和测试门禁已经形成节奏，Builder 条件 DOM、preview semantics、facet token DOM、CSS source modules、CSS ownership selector gate、parser list context、protocol token 与 list tree builder helper 已落地 | 核心热点还没完全拆完，部分历史命名和兼容债需要长期计划 |
 
-结论：当前代码库不是“脏乱不可控”，而是“强测试和强证据保护下的中大型插件维护期”。短期不应扩功能，应继续做行为不变的模块化和兼容债收口。当前总体可给 89/100；M25.29 已完成 Builder semantic conflict helper 拆分，M25.30 已完成 actual CSS source build/parity，M25.31 已完成 Builder preview result action helper 拆分，M25.32 已完成 HostAdapter 前置边界测试，M25.33 已完成 HostAdapter source split，M25.34 已完成 preview execution helper split，M25.35 已完成 Extension SDK compatibility matrix，M25.36 已完成 SDK richer examples，M25.37 已完成 SDK naming alias/deprecation policy。剩余主要门槛是 `Atom*` additive aliases、preview render/error continuation、projection legacy mirror 退出和 CSS owner-pure 重组；projection legacy mirror 真正退出并完成 release signoff 后，才有机会稳定在 90+。
+结论：当前代码库不是“脏乱不可控”，而是“强测试和强证据保护下的中大型插件维护期”。短期不应扩功能，应继续做行为不变的模块化和兼容债收口。当前总体可给 89/100；M25.29 已完成 Builder semantic conflict helper 拆分，M25.30 已完成 actual CSS source build/parity，M25.31 已完成 Builder preview result action helper 拆分，M25.32 已完成 HostAdapter 前置边界测试，M25.33 已完成 HostAdapter source split，M25.34 已完成 preview execution helper split，M25.35 已完成 Extension SDK compatibility matrix，M25.36 已完成 SDK richer examples，M25.37 已完成 SDK naming alias/deprecation policy，M25.38 已完成 SDK naming no-alias decision。剩余主要门槛是 preview render/error continuation、projection legacy mirror 退出、CSS owner-pure 重组，以及 `LifeOS*` 若未来确需改名时的 breaking rename signoff；projection legacy mirror 真正退出并完成 release signoff 后，才有机会稳定在 90+。
 
 ### 当前执行指导（排除官网）
 
 短期最优路线：
 
-1. 继续 M25-E/M25-G/M25-H：condition row/value renderer 已落到 M25.18，preview semantics renderer 已落到 M25.19，facet token renderer 已落到 M25.20，CSS ownership selector gate 已落到 M25.22，CSS source modules planned-only gate 已落到 M25.26，Prism Builder Modal 剩余职责清单已落到 M25.27，Builder catalog helper 已落到 M25.28，Builder semantic conflict helper 已落到 M25.29，CSS source modules build/parity 已落到 M25.30，preview result action helper 已落到 M25.31，HostAdapter 前置边界测试已落到 M25.32，HostAdapter source split 已落到 M25.33，preview execution helper 已落到 M25.34，SDK compatibility matrix 已落到 M25.35，SDK richer examples 已落到 M25.36，SDK naming alias/deprecation policy 已落到 M25.37；下一步可继续切 preview render/error continuation，或进入 additive `Atom*` aliases 前置测试。每步只移动 UI 组装、样式构建边界、文档/测试边界或纯函数边界，不改 PrismSpec、preview 查询或保存语义。
+1. 继续 M25-E/M25-G/M25-H：condition row/value renderer 已落到 M25.18，preview semantics renderer 已落到 M25.19，facet token renderer 已落到 M25.20，CSS ownership selector gate 已落到 M25.22，CSS source modules planned-only gate 已落到 M25.26，Prism Builder Modal 剩余职责清单已落到 M25.27，Builder catalog helper 已落到 M25.28，Builder semantic conflict helper 已落到 M25.29，CSS source modules build/parity 已落到 M25.30，preview result action helper 已落到 M25.31，HostAdapter 前置边界测试已落到 M25.32，HostAdapter source split 已落到 M25.33，preview execution helper 已落到 M25.34，SDK compatibility matrix 已落到 M25.35，SDK richer examples 已落到 M25.36，SDK naming alias/deprecation policy 已落到 M25.37，SDK naming no-alias decision 已落到 M25.38；下一步优先切 preview render/error continuation、CSS owner-pure 重组前置证据，或在产品明确要求时另开 breaking rename proposal。每步只移动 UI 组装、样式构建边界、文档/测试边界或纯函数边界，不改 PrismSpec、preview 查询或保存语义。
 2. line ending policy 已落到 M25.21：`.gitattributes` 默认文本 LF、Windows scripts CRLF、binary artifacts 标记为 binary，并由 worktree hygiene gate 检查；不要把历史 renormalize 混入功能提交。
 3. 回到 M25-D：`parser/list-context.ts` 已落到 M25.23，`parser/protocol-tokens.ts` 已落到 M25.24，`parser/list-tree-builder.ts` 已落到 M25.25；后续 parser 只做收益明确的小切片，必须证明 parser output 不变。
 4. M25-C 暂不急着抽 `RuntimeScheduler`；先用重复度证据证明 delayed task 抽象有收益。
@@ -313,9 +313,9 @@
   - stable
   - experimental
   - internal
-  - compatibility alias
+  - naming compatibility boundary
 
-进度注记（2026-05-30）：`docs/extension-sdk-compatibility-matrix.md` 已落到 M25.35，并由 `tests/extension-sdk-compatibility-matrix.test.ts` 机检当前 schema enums、loader non-execution boundary、Extension API stability levels、minimal example coverage 与 required gates；`examples/app-package/read-only-dashboard`、`examples/app-package/prism-preset`、`examples/app-package/semantic-shadow` 与 `tests/app-package-examples.test.ts` 已落到 M25.36，验证 loader-compatible richer examples 可被 validator 接受、可被 external loader 发现，且 semantic shadow 只产生 warning 不阻塞加载；`docs/rfcs/sdk-naming-alias-deprecation-policy.md` 与 `tests/sdk-naming-policy.test.ts` 已落到 M25.37，锁定 `LifeOS*` -> `Atom*` alias/deprecation policy。本阶段只改 docs/examples/test/report，不改变 loader、schema、runtime、parser、index、projection、CSS、PrismSpec 或 release artifact。下一步如继续 M25-G/M25-H，应补 additive alias type/export tests。
+进度注记（2026-05-30）：`docs/extension-sdk-compatibility-matrix.md` 已落到 M25.35，并由 `tests/extension-sdk-compatibility-matrix.test.ts` 机检当前 schema enums、loader non-execution boundary、Extension API stability levels、minimal example coverage 与 required gates；`examples/app-package/read-only-dashboard`、`examples/app-package/prism-preset`、`examples/app-package/semantic-shadow` 与 `tests/app-package-examples.test.ts` 已落到 M25.36，验证 loader-compatible richer examples 可被 validator 接受、可被 external loader 发现，且 semantic shadow 只产生 warning 不阻塞加载；`docs/rfcs/sdk-naming-alias-deprecation-policy.md` 与 `tests/sdk-naming-policy.test.ts` 已落到 M25.37，锁定 `LifeOS*` -> `Atom*` naming policy；M25.38 已按用户方向明确当前 RC 线不支持 `Atom*` compatibility alias。本阶段只改 docs/examples/test/report，不改变 loader、schema、runtime、parser、index、projection、CSS、PrismSpec 或 release artifact。下一步如继续 M25-G，应优先补 external app package developer guide 或 script trust model milestone；如继续 M25-H，只能先写 breaking rename proposal，不能补 additive alias。
 
 验收：
 
@@ -338,24 +338,26 @@
    - public exported API
    - internal-only symbol
    - docs-only legacy wording
-   - compatibility alias
-3. 新增 `Atom*` alias：
-   - `AtomUICore` alias `LifeOSUICore`
-   - `AtomConsumers` alias `LifeOSConsumers`
-   - app contract types 逐步提供 `AtomApplicationContractDefinition`
-4. 旧命名保留一个 deprecation window。
-5. 文档优先改当前入口和 SDK 文档，不重写历史报告。
+   - no-alias compatibility boundary
+3. 当前 RC 线不新增 `Atom*` compatibility alias：
+   - 不导出 `AtomUICore`
+   - 不导出 `AtomConsumers`
+   - 不导出 `AtomApplicationContractDefinition`
+   - 不导出 `AtomDataset`
+4. 如产品未来明确要求 `Atom*` 命名，先写 breaking rename proposal，并补 consumer audit、migration examples、rollback plan、release note 与 release signoff。
+5. 文档继续使用当前 `LifeOS*` supported names，不重写历史报告。
 
-进度注记（2026-05-30）：`docs/rfcs/sdk-naming-alias-deprecation-policy.md` 已落到 M25.37，分类 `LifeOSConsumers`、`LifeOSUICore`、`LifeOSApplicationContractDefinition`、`LifeOSDataset`、`LifeOSSettings` 与 `LifeOSChartTheme`，并规定 Phase 0 inventory、Phase 1 additive aliases、Phase 2 docs preference、Phase 3 deprecation window、Phase 4 removal decision；`tests/sdk-naming-policy.test.ts` 机检 policy 链接、分类、no-go 边界和 Phase 0 docs-only。下一步如继续 M25-H，应先补 additive alias type/export tests，再实现 `AtomConsumers`、`AtomUICore`、`AtomApplicationContractDefinition` 与 `AtomDataset` aliases。
+进度注记（2026-05-30）：`docs/rfcs/sdk-naming-alias-deprecation-policy.md` 已落到 M25.37，分类 `LifeOSConsumers`、`LifeOSUICore`、`LifeOSApplicationContractDefinition`、`LifeOSDataset`、`LifeOSSettings` 与 `LifeOSChartTheme`；M25.38 已按用户方向改为 no-alias compatibility decision，并由 `tests/sdk-naming-policy.test.ts` 机检 policy 链接、分类、no-go 边界、Extension API docs 和 source/type barrel 不导出 `Atom*` alias。下一步如继续 M25-H，不做 alias compatibility；只在产品明确要求改名时，先补 breaking rename proposal。
 
 验收：
 
-- extension API docs 声明 alias。
+- extension API docs 声明 no-alias boundary。
+- source/type barrel 不导出 `Atom*` compatibility alias。
 - no breaking type exports。
 - `npm run typecheck`
 - `npm test`
 
-版本边界：如果只加 alias 不移除旧名，可不改变持久 schema；若 public API 移除旧名，必须走 deprecation/release signoff。
+版本边界：no-alias docs/test decision 不 bump 版本、不刷新 artifact；若 public API 未来改名或移除旧名，必须走 breaking rename proposal、deprecation/release signoff 和完整 release gates。
 
 ## 11. M25-I Release / Evidence 治理
 
@@ -420,18 +422,18 @@
 
 第一周：
 
-1. 收口 M25-E/M25-G/M25-H：M25.26 已完成 CSS source modules planned-only gate，M25.27 已完成 Prism Builder 剩余职责清单，M25.28 已切出 Builder catalog helper，M25.29 已切出 Builder semantic conflict helper，M25.30 已完成 CSS source modules build/parity，M25.31 已切出 preview result action helper，M25.32 已补 HostAdapter 前置边界测试，M25.33 已切出 HostAdapter source，M25.34 已切出 preview execution helper，M25.35 已补 SDK compatibility matrix，M25.36 已补 SDK richer examples，M25.37 已补 SDK naming alias/deprecation policy；下一步切 preview render/error continuation 或补 additive `Atom*` aliases。
+1. 收口 M25-E/M25-G/M25-H：M25.26 已完成 CSS source modules planned-only gate，M25.27 已完成 Prism Builder 剩余职责清单，M25.28 已切出 Builder catalog helper，M25.29 已切出 Builder semantic conflict helper，M25.30 已完成 CSS source modules build/parity，M25.31 已切出 preview result action helper，M25.32 已补 HostAdapter 前置边界测试，M25.33 已切出 HostAdapter source，M25.34 已切出 preview execution helper，M25.35 已补 SDK compatibility matrix，M25.36 已补 SDK richer examples，M25.37 已补 SDK naming alias/deprecation policy，M25.38 已补 SDK naming no-alias decision；下一步切 preview render/error continuation 或 CSS owner-pure 重组前置证据。
 2. line ending policy 已由 M25.21 固定；若要历史 renormalize，单独开切片并只做机械换行变更。
 3. 复核 `chartjs-plugin-annotation`：保留则写清 intent，移除则单独跑 build/bundle/release static audit。
 4. 基于 `docs/prism-builder-modal-responsibilities.md` 继续拆 preview orchestration 或 host adapter，不碰 Markdown commit、scroll restore 或保存语义。
 
 第二周：
 
-1. 保留 parser 小步维护节奏，但不继续为了拆而拆；下一步更适合转向 preview render/error continuation、additive `Atom*` aliases 或 CSS owner-pure 重组。
+1. 保留 parser 小步维护节奏，但不继续为了拆而拆；下一步更适合转向 preview render/error continuation、CSS owner-pure 重组，或仅在产品明确要求时先写 `LifeOS*` breaking rename proposal。
 2. 只在重复度足够时设计 `RuntimeScheduler`，否则保留现有 runtime helper 分层。
 3. 基于 M25.30 的 `styles-src/` build/parity，评估是否需要 owner-pure CSS 重组；若做，必须单独跑截图/视觉 parity。
 4. 写 projection mirror removal plan，不实际移除 mirror。
 
 ## 15. 结论
 
-非官网部分的后续优化重点是维护性，不是功能扩张。当前最值得优先推进的是：守住工程门禁、只在证据充分时继续 runtime 调度拆分、保留 parser 小步维护节奏、按 `docs/rfcs/sdk-naming-alias-deprecation-policy.md` 小步补 additive `Atom*` aliases，并在收益明确时继续切 Prism Builder preview render/error continuation。projection legacy mirror 和 `LifeOS*` 旧名移除属于长期兼容工程，必须在 RFC、consumer audit、deprecation window 和 release signoff 完整后再执行。
+非官网部分的后续优化重点是维护性，不是功能扩张。当前最值得优先推进的是：守住工程门禁、只在证据充分时继续 runtime 调度拆分、保留 parser 小步维护节奏，并在收益明确时继续切 Prism Builder preview render/error continuation。`Atom*` alias compatibility 当前明确不做；projection legacy mirror 和 `LifeOS*` 旧名改名/移除属于长期兼容工程，必须在 breaking RFC、consumer audit、migration/rollback plan、deprecation window 和 release signoff 完整后再执行。

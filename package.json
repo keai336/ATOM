@@ -29,6 +29,7 @@
     "check:unused": "tsc --noEmit --noUnusedLocals --noUnusedParameters --pretty false",
     "check:worktree-hygiene": "node scripts/check-worktree-hygiene.mjs",
     "check:css-ownership": "node scripts/check-css-ownership.mjs",
+    "check:css-source-modules": "node scripts/check-css-source-modules.mjs",
     "test": "node --test --import tsx tests/*.test.ts",
     "test:coverage": "node --test --experimental-test-coverage --import tsx tests/*.test.ts",
     "typecheck": "tsc --noEmit",

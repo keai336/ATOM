@@ -45,6 +45,10 @@ ViewKit stays below UICore. App, script, query, and Prism-facing surfaces should
 | `query-script-prism` | query, script, and Prism renderers | `.atom-query`, `.atom-script`, `.atom-prism` |
 | `app-surfaces` | built-in app surfaces | `.atom-wallet`, `.atom-finance`, `.atom-living`, `.atom-cost`, `.atom-bill`, `.atom-transaction`, `.atom-card-simulator`, `.atom-object`, `.atom-person`, `.atom-project`, `.atom-profile`, `.atom-birthday`, `.atom-diary`, `.atom-emotion`, `.atom-activity`, `.atom-aggregate`, `.atom-suite`, `.atom-quick-action` |
 
+## Source Module Plan
+
+M25.26 adds a source module plan without changing runtime styles. `docs/ui-css-source-modules.md` defines the future `styles-src/` order and `npm run check:css-source-modules` verifies that the plan stays documented while the root `styles.css` remains the only packaged stylesheet.
+
 ## Budget Rule
 
 Run `npm run audit:bundle-budget` after build or release preparation when changing UI, styles, build output, or large app surfaces.

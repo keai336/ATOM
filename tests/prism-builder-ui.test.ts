@@ -15,6 +15,7 @@ describe("Prism builder UI contract", () => {
   const semanticConflicts = readFileSync("src/plugin/prism-builder-semantic-conflicts.ts", "utf8");
   const previewOrchestration = readFileSync("src/plugin/prism-builder-preview-orchestration.ts", "utf8");
   const previewExecution = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
+  const previewRenderer = readFileSync("src/plugin/prism-builder-preview-renderer.ts", "utf8");
   const conditionState = readFileSync("src/plugin/prism-builder-condition-state.ts", "utf8");
   const conditionEditor = readFileSync("src/plugin/prism-builder-condition-editor.ts", "utf8");
   const conditionRenderer = readFileSync("src/plugin/prism-builder-condition-renderer.ts", "utf8");
@@ -83,7 +84,10 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /atom-prism-builder-context-panel/);
     assert.match(builder, /atom-prism-builder-execution-flow/);
     assert.match(builder, /执行链路/);
-    assert.match(builder, /renderPrismBuilderPreviewSemantics/);
+    assert.match(builder, /renderPrismBuilderPreviewResult/);
+    assert.match(previewRenderer, /renderPrismBuilderPreviewSemantics/);
+    assert.match(previewRenderer, /renderPrismResult/);
+    assert.match(previewRenderer, /atom-prism-builder-error/);
     assert.match(previewSemantics, /prismBuilderPreviewStepRows/);
     assert.match(previewSemantics, /renderPrismBuilderSemanticTrace/);
     assert.match(previewSemantics, /高级排查：样本解释/);

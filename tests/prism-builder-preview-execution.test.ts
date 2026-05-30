@@ -50,26 +50,35 @@ describe("Prism Builder preview execution", () => {
     assert.match(helper, /serializePrismBlock/);
     assert.match(helper, /executePrism/);
 
-    const sourceIndex = modal.indexOf("sourceHost.setText(preview.source)");
+    const sourceIndex = modal.indexOf("renderPrismBuilderPreviewSource(renderHosts, preview.source)");
     const executeIndex = modal.indexOf("await preview.execute()");
     assert.ok(sourceIndex >= 0, "Modal should still render serialized Markdown source");
     assert.ok(executeIndex >= 0, "Modal should still await preview execution");
     assert.ok(sourceIndex < executeIndex, "serialized source should render before async execution can fail");
   });
 
-  it("leaves stale-run guard, rerender decision, and rendering flow in the Modal", () => {
+  it("leaves stale-run guard and rerender decision in the Modal while delegating render continuation", () => {
     const modal = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
+    const renderer = readFileSync("src/plugin/prism-builder-preview-renderer.ts", "utf8");
 
     for (const token of [
       "run.isCurrent",
       "prismBuilderPreviewResultAction",
       "renderPreservingScroll",
+      "renderPrismBuilderPreviewResult",
+      "renderPrismBuilderPreviewError",
+      "renderFacetOptions"
+    ]) {
+      assert.match(modal, new RegExp(escapeRegExp(token)));
+    }
+
+    for (const token of [
       "renderPrismBuilderPreviewSemantics",
       "renderFacetOptions",
       "renderPrismResult",
       "atom-prism-builder-error"
     ]) {
-      assert.match(modal, new RegExp(escapeRegExp(token)));
+      assert.match(renderer, new RegExp(escapeRegExp(token)));
     }
   });
 });

@@ -92,6 +92,7 @@ describe("current line evidence index", () => {
       "node --test --import tsx tests/app-package-examples.test.ts",
       "node --test --import tsx tests/sdk-naming-policy.test.ts",
       "node --test --import tsx tests/sdk-naming-policy.test.ts tests/extension-api-schema.test.ts tests/current-line-evidence-index.test.ts",
+      "node --test --import tsx tests/prism-builder-preview-renderer.test.ts tests/prism-builder-preview-execution.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts",
       "npm run export:app",
       "npm run parity:check",
       "node --test --import tsx tests/website-official.test.ts"
@@ -212,6 +213,13 @@ describe("current line evidence index", () => {
     assert.match(index, /不新增 `Atom\*` compatibility alias/);
     assert.match(index, /breaking rename proposal/);
     assert.match(index, /不新增 `AtomConsumers`、`AtomUICore`、`AtomApplicationContractDefinition` 或 `AtomDataset` 导出/);
+    assert.match(index, /M25\.39 Prism Builder Preview Renderer Split/);
+    assert.ok(existsSync("reports/m25.39-prism-builder-preview-renderer-split-2026-05-30.zh.md"));
+    assert.match(index, /src\/plugin\/prism-builder-preview-renderer\.ts/);
+    assert.match(index, /tests\/prism-builder-preview-renderer\.test\.ts/);
+    assert.match(index, /reports\/m25\.39-prism-builder-preview-renderer-split-2026-05-30\.zh\.md/);
+    assert.match(index, /preview host reset、Markdown source write、successful preview render continuation/);
+    assert.match(index, /source-before-execute timing、generation stale guard、field\/facet catalog rerender decision、scroll restoration、error class\/message/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

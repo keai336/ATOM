@@ -28,7 +28,6 @@ import {
   normalizePrismFacetValue,
   splitPrismFacetValues
 } from "../prism/prism-token-input";
-import { renderPrismResult } from "../view/views/prism";
 import type { ObjectRecord } from "../types";
 import {
   createInitialPrismBuilderState,
@@ -62,7 +61,12 @@ import {
 } from "./prism-builder-condition-editor";
 import { renderPrismBuilderConditionRow, type PrismBuilderConditionRowHandlers } from "./prism-builder-condition-renderer";
 import { prismBuilderPreviewResultAction } from "./prism-builder-preview-orchestration";
-import { renderPrismBuilderPreviewSemantics } from "./prism-builder-preview-semantics";
+import {
+  renderPrismBuilderPreviewError,
+  renderPrismBuilderPreviewResult,
+  renderPrismBuilderPreviewSource,
+  resetPrismBuilderPreviewRenderHosts
+} from "./prism-builder-preview-renderer";
 import {
   prismBuilderDeleteUserPreset,
   prismBuilderMarkdownFromParams,
@@ -746,10 +750,13 @@ export class PrismBuilderModal extends Modal {
     const facetsHost = this.facetsHost;
     const sourceHost = this.sourceHost;
     if (!host || !metaHost || !facetsHost || !sourceHost) return;
-    host.empty();
-    metaHost.empty();
-    facetsHost.empty();
-    sourceHost.setText("");
+    const renderHosts = {
+      resultHost: host,
+      metaHost,
+      facetsHost,
+      sourceHost
+    };
+    resetPrismBuilderPreviewRenderHosts(renderHosts);
     try {
       const preview = createPrismBuilderPreviewExecution({
         params: this.params,
@@ -758,7 +765,7 @@ export class PrismBuilderModal extends Modal {
         sampleSize: 500,
         traceSampleSize: 8
       });
-      sourceHost.setText(preview.source);
+      renderPrismBuilderPreviewSource(renderHosts, preview.source);
       const result = await preview.execute();
       if (!run.isCurrent()) return;
       const action = prismBuilderPreviewResultAction({
@@ -770,15 +777,15 @@ export class PrismBuilderModal extends Modal {
         this.renderPreservingScroll();
         return;
       }
-      renderPrismBuilderPreviewSemantics(metaHost, result, this.executionFlowSteps());
-      this.renderFacetOptions(facetsHost, result);
-      renderPrismResult(host, this.plugin.app, result);
+      renderPrismBuilderPreviewResult(renderHosts, {
+        app: this.plugin.app,
+        result,
+        executionFlowSteps: this.executionFlowSteps(),
+        renderFacetOptions: (container, previewResult) => this.renderFacetOptions(container, previewResult)
+      });
     } catch (error) {
       if (!run.isCurrent()) return;
-      host.createDiv({
-        cls: "atom-prism-builder-error",
-        text: error instanceof Error ? error.message : String(error)
-      });
+      renderPrismBuilderPreviewError(renderHosts, error);
     }
   }
 

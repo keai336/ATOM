@@ -188,6 +188,9 @@ describe("current line evidence index", () => {
     assert.match(index, /M25\.34 Prism Builder Preview Execution Split/);
     assert.match(index, /src\/plugin\/prism-builder-preview-execution\.ts/);
     assert.match(index, /source-before-execute timing、generation stale guard、catalog rerender、error rendering、scroll restoration/);
+    assert.match(index, /M25\.35 Extension SDK Compatibility Matrix/);
+    assert.match(index, /docs\/extension-sdk-compatibility-matrix\.md/);
+    assert.match(index, /manifest schema、action declarations、Prism preset schema、semantic preflight、unsupported script execution boundary/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

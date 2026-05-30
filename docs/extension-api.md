@@ -50,6 +50,7 @@ External and built-in app packages use `AppPackageManifest` metadata for package
 Schema artifact:
 
 - `schemas/atom-app-package.schema.json`
+- Compatibility matrix: `docs/extension-sdk-compatibility-matrix.md`
 
 Local validation command:
 

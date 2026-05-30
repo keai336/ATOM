@@ -13,6 +13,7 @@ describe("Prism builder UI contract", () => {
   const conditionState = readFileSync("src/plugin/prism-builder-condition-state.ts", "utf8");
   const conditionEditor = readFileSync("src/plugin/prism-builder-condition-editor.ts", "utf8");
   const persistence = readFileSync("src/plugin/prism-builder-persistence.ts", "utf8");
+  const footer = readFileSync("src/plugin/prism-builder-footer.ts", "utf8");
   const styles = readFileSync("styles.css", "utf8");
 
   it("offers a first-class prism recipe and command entry", () => {
@@ -165,9 +166,10 @@ describe("Prism builder UI contract", () => {
     assert.match(persistence, /prismBuilderUpdatedUserPreset/);
     assert.match(persistence, /prismBuilderDeleteUserPreset/);
     assert.match(builder, /prismBuilderUserPresetFromParams/);
-    assert.match(builder, /另存为我的预设/);
-    assert.match(builder, /更新我的预设/);
-    assert.match(builder, /删除预设/);
+    assert.match(footer, /另存为我的预设/);
+    assert.match(footer, /更新我的预设/);
+    assert.match(footer, /删除预设/);
+    assert.match(builder, /renderPrismBuilderFooter/);
   });
 
   it("loads existing blocks for in-place editing", () => {

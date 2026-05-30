@@ -84,6 +84,7 @@ import {
   prismBuilderUpdatedUserPreset,
   prismBuilderUserPresetFromParams
 } from "./prism-builder-persistence";
+import { renderPrismBuilderFooter } from "./prism-builder-footer";
 
 export type PrismBlockCommit = (markdown: string) => Promise<void> | void;
 
@@ -229,33 +230,15 @@ export class PrismBuilderModal extends Modal {
     details.createEl("summary", { text: "Markdown" });
     this.sourceHost = details.createEl("pre");
 
-    const footer = contentEl.createDiv({ cls: "atom-prism-builder-footer" });
-    const saveAs = footer.createEl("button", {
-      cls: "atom-prism-builder-secondary",
-      text: "另存为我的预设",
-      attr: { type: "button" }
+    renderPrismBuilderFooter(contentEl, {
+      activeUserPresetId: this.activeUserPresetId,
+      hasExistingBlock: Boolean(this.commitBlock)
+    }, {
+      onSaveAs: () => void this.saveAsUserPreset(),
+      onUpdateOrSave: () => void this.updateOrSaveUserPreset(),
+      onDelete: () => void this.deleteUserPreset(),
+      onSubmit: () => void this.commit()
     });
-    saveAs.addEventListener("click", () => void this.saveAsUserPreset());
-    const update = footer.createEl("button", {
-      cls: "atom-prism-builder-secondary",
-      text: this.activeUserPresetId ? "更新我的预设" : "保存为我的预设",
-      attr: { type: "button" }
-    });
-    update.addEventListener("click", () => void this.updateOrSaveUserPreset());
-    if (this.activeUserPresetId) {
-      const remove = footer.createEl("button", {
-        cls: "atom-prism-builder-secondary",
-        text: "删除预设",
-        attr: { type: "button" }
-      });
-      remove.addEventListener("click", () => void this.deleteUserPreset());
-    }
-    const submit = footer.createEl("button", {
-      cls: "mod-cta atom-prism-builder-submit",
-      text: this.commitBlock ? "更新视图" : "插入视图",
-      attr: { type: "button" }
-    });
-    submit.addEventListener("click", () => void this.commit());
     this.schedulePreviewRefresh(0);
   }
 

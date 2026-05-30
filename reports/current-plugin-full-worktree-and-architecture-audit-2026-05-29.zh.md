@@ -294,7 +294,7 @@ UI 面由四层组成：
 判断：
 
 - 当前用户面已经以 `atom` 为主，不是阻塞。
-- 内部 API 若要对外 SDK 化，建议一次性规划 symbol rename 和 compatibility alias，而不是零散改名。
+- 内部 API 若要对外 SDK 化，应先确认当前 no-alias 边界；`Atom*` compatibility alias 当前不做，未来若改名只能走 breaking rename proposal、consumer audit、migration/rollback plan、release note 与 release signoff。
 
 ## 5. Git 工作区分类
 

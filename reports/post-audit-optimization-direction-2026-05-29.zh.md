@@ -185,14 +185,15 @@ UICore/ViewKit 方向：
 
 建议策略：
 
-- 先出命名 RFC：哪些是 public API、哪些是 internal symbol、哪些保留 compatibility alias。
-- 新增 `AtomUICore` / `AtomConsumers` alias，旧 `LifeOS*` 保留一段兼容期。
-- 文档先改用户面和新示例，代码符号迁移最后做。
+- 当前 RC 线不兼容 `Atom*` alias；不得新增 `AtomUICore`、`AtomConsumers`、`AtomApplicationContractDefinition` 或 `AtomDataset` 兼容导出。
+- `LifeOS*` 继续作为当前 supported names；如产品未来明确要求改名，先写 breaking rename proposal。
+- breaking rename proposal 必须包含 public/internal symbol inventory、consumer audit、migration examples、rollback plan、release note、deprecation window 与 release signoff。
+- 文档可以先说明 no-alias boundary；代码符号迁移必须最后做，且只能在 breaking rename 签发后做。
 
 验收：
 
-- extension API docs 说明 alias/稳定性等级。
-- 所有导出 symbol 有兼容策略。
+- extension API docs 说明 no-alias boundary 和当前 supported names。
+- source/type barrel 不导出 `Atom*` compatibility alias。
 - 不一次性改动所有历史文档，只改当前入口和 SDK 文档。
 
 ## 4. 推荐提交顺序

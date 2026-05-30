@@ -13,6 +13,7 @@ describe("Prism builder UI contract", () => {
   const facetRenderer = readFileSync("src/plugin/prism-builder-facet-renderer.ts", "utf8");
   const catalogs = readFileSync("src/plugin/prism-builder-catalogs.ts", "utf8");
   const semanticConflicts = readFileSync("src/plugin/prism-builder-semantic-conflicts.ts", "utf8");
+  const previewCatalogState = readFileSync("src/plugin/prism-builder-preview-catalog-state.ts", "utf8");
   const previewOrchestration = readFileSync("src/plugin/prism-builder-preview-orchestration.ts", "utf8");
   const previewExecution = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
   const previewFlow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
@@ -48,7 +49,8 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /条件逻辑/);
     assert.match(builder, /任一满足 OR/);
     assert.match(builder, /添加 OR 分组/);
-    assert.match(builder, /prismBuilderFieldCatalogFromResult/);
+    assert.match(builder, /updatePrismBuilderFieldCatalogState/);
+    assert.match(previewCatalogState, /prismBuilderFieldCatalogFromResult/);
     assert.match(catalogs, /collectPrismFieldCatalog/);
     assert.match(builder, /prismFieldMetadataLabel/);
     assert.match(conditionState, /compilePrismBuilderConditions/);
@@ -118,9 +120,12 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /fieldKindLabel/);
     assert.match(builder, /refreshObjectScopeSuggestions/);
     assert.match(builder, /applicationContracts\.semanticDefinitions/);
+    assert.match(builder, /updatePrismBuilderObjectScopeSuggestionState/);
     assert.match(catalogs, /protocolTokenDefinitionsFromSemanticDefinitions/);
     assert.match(builder, /applicationContracts\.projectionFields/);
     assert.match(builder, /prismFieldMetadataFromProjectionFields/);
+    assert.match(previewCatalogState, /prismBuilderFacetSuggestionCatalogFromResult/);
+    assert.match(previewCatalogState, /prismBuilderObjectScopeSuggestions/);
     assert.match(catalogs, /prismBuilderProtocolTagSuggestions/);
     assert.match(catalogs, /prismBuilderObjectScopeSuggestions/);
     assert.match(builder, /tagSuggestionOptionLabel/);

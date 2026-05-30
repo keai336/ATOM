@@ -20,8 +20,7 @@ import {
   fieldKindLabel,
   prismFieldMetadataFromProjectionFields,
   prismFieldMetadataLabel,
-  type PrismFieldCatalogOption,
-  type PrismFieldMetadataRegistry
+  type PrismFieldCatalogOption
 } from "../prism/prism-field-catalog";
 import {
   normalizePrismFacetStoredValue,
@@ -78,10 +77,7 @@ import {
 } from "./prism-builder-persistence";
 import { renderPrismBuilderFooter } from "./prism-builder-footer";
 import {
-  prismBuilderFacetSuggestionCatalogFromResult,
-  prismBuilderFieldCatalogFromResult,
   prismBuilderLinkSuggestionFromBucket,
-  prismBuilderObjectScopeSuggestions,
   type PrismBuilderLinkSuggestion,
   type PrismBuilderObjectScopeSuggestion,
   type PrismBuilderTagSuggestion
@@ -95,6 +91,12 @@ import {
   type PrismBuilderBlockCommit,
   type PrismBuilderHostAdapter
 } from "./prism-builder-host-adapter";
+import {
+  createPrismBuilderPreviewCatalogState,
+  updatePrismBuilderFacetSuggestionCatalogState,
+  updatePrismBuilderFieldCatalogState,
+  updatePrismBuilderObjectScopeSuggestionState
+} from "./prism-builder-preview-catalog-state";
 
 export type PrismBlockCommit = PrismBuilderBlockCommit;
 
@@ -117,19 +119,7 @@ export class PrismBuilderModal extends Modal {
   private sourceHost?: HTMLElement;
   private readonly previewController = new PrismBuilderPreviewController((run) => this.refreshPreview(run));
   private pane: "config" | "preview" = "config";
-  private fieldOptions: PrismFieldCatalogOption[] = [];
-  private numericFieldOptions: PrismFieldCatalogOption[] = [];
-  private projectionFieldMetadata: PrismFieldMetadataRegistry = {};
-  private fieldSignature = "";
-  private tagSuggestions: PrismBuilderTagSuggestion[] = [];
-  private linkSuggestions: PrismBuilderLinkSuggestion[] = [];
-  private objectScopeSuggestions: PrismBuilderObjectScopeSuggestion[] = [
-    { label: "钱包", count: 0 },
-    { label: "项目", count: 0 },
-    { label: "人物", count: 0 },
-    { label: "任务", count: 0 }
-  ];
-  private facetSignature = "";
+  private readonly catalogState = createPrismBuilderPreviewCatalogState();
   private activeAppPresetId = "";
   private activeUserPresetId = "";
   private sourceLabel = PRISM_BUILDER_EMPTY_SOURCE_LABEL;
@@ -159,7 +149,7 @@ export class PrismBuilderModal extends Modal {
   private async initialize(): Promise<void> {
     if (!this.plugin.runtime.status().started) await this.plugin.runtime.start();
     await this.plugin.runtime.ensureFresh("view");
-    this.projectionFieldMetadata = prismFieldMetadataFromProjectionFields(this.plugin.runtime.applicationContracts.projectionFields());
+    this.catalogState.projectionFieldMetadata = prismFieldMetadataFromProjectionFields(this.plugin.runtime.applicationContracts.projectionFields());
     await this.refreshObjectScopeSuggestions();
     if (this.initialPresetId && this.sourceLabel === "空白配置") {
       this.loadAppPreset(this.initialPresetId, false);
@@ -329,10 +319,10 @@ export class PrismBuilderModal extends Modal {
       ["linked-to-supertag", "记录链接了某类对象"]
     ], true);
     if (this.params.scope === "linked-to-target") {
-      this.textWithSuggestions(section, "指定页面", "target", "[[目标笔记]] 或路径", this.linkSuggestions.map((item) => this.linkTextSuggestion(item)), true);
+      this.textWithSuggestions(section, "指定页面", "target", "[[目标笔记]] 或路径", this.catalogState.linkSuggestions.map((item) => this.linkTextSuggestion(item)), true);
       section.createDiv({ cls: "atom-prism-builder-empty-note", text: "这是范围条件：只保留记录中直接出现该页面链接的原子。" });
     } else if (this.params.scope === "linked-to-supertag") {
-      this.textWithSuggestions(section, "对象类型或标签", "target", "例如：钱包、wallet、项目", this.objectScopeSuggestions.map((item) => ({
+      this.textWithSuggestions(section, "对象类型或标签", "target", "例如：钱包、wallet、项目", this.catalogState.objectScopeSuggestions.map((item) => ({
         value: item.label,
         label: this.objectScopeSuggestionOptionLabel(item)
       })), true);
@@ -387,7 +377,7 @@ export class PrismBuilderModal extends Modal {
     dimension: PrismBuilderFacetDimension,
     placeholder: string
   ): void {
-    const suggestions = dimension === "tag" ? this.tagSuggestions : this.linkSuggestions;
+    const suggestions = dimension === "tag" ? this.catalogState.tagSuggestions : this.catalogState.linkSuggestions;
     renderPrismBuilderFacetTokenInput(container, {
       label,
       key,
@@ -818,43 +808,30 @@ export class PrismBuilderModal extends Modal {
   }
 
   private updateFieldCatalog(result: PrismExecutionResultV1): boolean {
-    const catalog = prismBuilderFieldCatalogFromResult({
+    return updatePrismBuilderFieldCatalogState(this.catalogState, {
       result,
-      projectionFieldMetadata: this.projectionFieldMetadata,
       valueField: this.params.valueField,
       conditionFields: this.getConditions()
         .filter((condition): condition is PrismBuilderFieldCondition => condition.kind === "field")
-        .map((condition) => condition.field),
-      previousSignature: this.fieldSignature
+        .map((condition) => condition.field)
     });
-    if (!catalog.changed) return false;
-    this.fieldOptions = catalog.fieldOptions;
-    this.numericFieldOptions = catalog.numericFieldOptions;
-    this.fieldSignature = catalog.fieldSignature;
-    return true;
   }
 
   private updateFacetSuggestionCatalog(result: PrismExecutionResultV1): boolean {
-    const catalog = prismBuilderFacetSuggestionCatalogFromResult({
+    return updatePrismBuilderFacetSuggestionCatalogState(this.catalogState, {
       result,
       semanticDefinitions: this.plugin.runtime.applicationContracts.semanticDefinitions(),
       semanticConflictMarker: (value, kinds) => prismBuilderSemanticConflictMarker({
         value,
         kinds,
         conflicts: this.plugin.runtime.applicationContracts.semanticConflicts()
-      }),
-      previousSignature: this.facetSignature
+      })
     });
-    if (!catalog.changed) return false;
-    this.tagSuggestions = catalog.tagSuggestions;
-    this.linkSuggestions = catalog.linkSuggestions;
-    this.facetSignature = catalog.facetSignature;
-    return true;
   }
 
   private linkSuggestionForBucket(bucket: PrismExecutionResultV1["facetBuckets"][number]): PrismBuilderLinkSuggestion | undefined {
-    return this.linkSuggestions.find((suggestion) => normalizeFacetValue(suggestion.value) === normalizeFacetValue(prismBuilderLinkSuggestionFromBucket(bucket).value))
-      ?? this.linkSuggestions.find((suggestion) => suggestion.label === bucket.label && suggestion.count === bucket.count);
+    return this.catalogState.linkSuggestions.find((suggestion) => normalizeFacetValue(suggestion.value) === normalizeFacetValue(prismBuilderLinkSuggestionFromBucket(bucket).value))
+      ?? this.catalogState.linkSuggestions.find((suggestion) => suggestion.label === bucket.label && suggestion.count === bucket.count);
   }
 
   private linkTextSuggestion(suggestion: PrismBuilderLinkSuggestion): PrismBuilderTextSuggestion {
@@ -901,10 +878,9 @@ export class PrismBuilderModal extends Modal {
     } catch {
       // Suggestions are an affordance only; the scope itself is validated by the executor.
     }
-    this.objectScopeSuggestions = prismBuilderObjectScopeSuggestions({
+    updatePrismBuilderObjectScopeSuggestionState(this.catalogState, {
       objects,
       semanticDefinitions: this.plugin.runtime.applicationContracts.semanticDefinitions(),
-      fallbackSuggestions: this.objectScopeSuggestions,
       semanticConflictMarker: (value, kinds) => prismBuilderSemanticConflictMarker({
         value,
         kinds,
@@ -966,17 +942,23 @@ export class PrismBuilderModal extends Modal {
   }
 
   private conditionFieldOptions(): PrismFieldCatalogOption[] {
-    return this.fieldOptions.length ? this.fieldOptions : fallbackPrismFieldCatalog(this.projectionFieldMetadata);
+    return this.catalogState.fieldOptions.length
+      ? this.catalogState.fieldOptions
+      : fallbackPrismFieldCatalog(this.catalogState.projectionFieldMetadata);
   }
 
   private fieldSelectOptions(current?: string): Array<[string, string]> {
-    const options = this.fieldOptions.length ? this.fieldOptions : fallbackPrismFieldCatalog(this.projectionFieldMetadata);
-    return ensurePrismFieldOption(options, current, this.projectionFieldMetadata).map((option) => [option.field, this.builderFieldOptionLabel(option)]);
+    const options = this.catalogState.fieldOptions.length
+      ? this.catalogState.fieldOptions
+      : fallbackPrismFieldCatalog(this.catalogState.projectionFieldMetadata);
+    return ensurePrismFieldOption(options, current, this.catalogState.projectionFieldMetadata).map((option) => [option.field, this.builderFieldOptionLabel(option)]);
   }
 
   private numericFieldSelectOptions(current?: string): Array<[string, string]> {
-    const options = this.numericFieldOptions.length ? this.numericFieldOptions : fallbackPrismNumericFieldCatalog(this.projectionFieldMetadata);
-    return ensurePrismFieldOption(options, current, this.projectionFieldMetadata).map((option) => [option.field, this.builderFieldOptionLabel(option)]);
+    const options = this.catalogState.numericFieldOptions.length
+      ? this.catalogState.numericFieldOptions
+      : fallbackPrismNumericFieldCatalog(this.catalogState.projectionFieldMetadata);
+    return ensurePrismFieldOption(options, current, this.catalogState.projectionFieldMetadata).map((option) => [option.field, this.builderFieldOptionLabel(option)]);
   }
 
   private builderFieldOptionLabel(option: PrismFieldCatalogOption): string {
@@ -985,11 +967,11 @@ export class PrismBuilderModal extends Modal {
   }
 
   private defaultNumericField(): string {
-    return this.numericFieldOptions[0]?.field ?? "amount";
+    return this.catalogState.numericFieldOptions[0]?.field ?? "amount";
   }
 
   private defaultFilterField(): string {
-    return this.fieldOptions[0]?.field ?? this.numericFieldOptions[0]?.field ?? "amount";
+    return this.catalogState.fieldOptions[0]?.field ?? this.catalogState.numericFieldOptions[0]?.field ?? "amount";
   }
 
   private conditionLogic(): "and" | "or" {
@@ -1005,9 +987,12 @@ export class PrismBuilderModal extends Modal {
 
   private fieldOption(field: string | undefined): PrismFieldCatalogOption {
     const value = field?.trim() || this.defaultFilterField();
-    return ensurePrismFieldOption(this.fieldOptions.length ? this.fieldOptions : fallbackPrismFieldCatalog(this.projectionFieldMetadata), value, this.projectionFieldMetadata)
+    const options = this.catalogState.fieldOptions.length
+      ? this.catalogState.fieldOptions
+      : fallbackPrismFieldCatalog(this.catalogState.projectionFieldMetadata);
+    return ensurePrismFieldOption(options, value, this.catalogState.projectionFieldMetadata)
       .find((option) => option.field === value)
-      ?? fallbackPrismFieldCatalog(this.projectionFieldMetadata)[0];
+      ?? fallbackPrismFieldCatalog(this.catalogState.projectionFieldMetadata)[0];
   }
 
   private conditionChipLabel(condition: PrismBuilderCondition): string {
@@ -1093,7 +1078,7 @@ export class PrismBuilderModal extends Modal {
       }
     }
     for (const target of [...new Set([...includeLinks, ...splitValues(this.params.excludeLinks), this.params.scope === "linked-to-target" ? this.params.target : ""].filter(Boolean))]) {
-      const matches = this.linkSuggestions.filter((suggestion) =>
+      const matches = this.catalogState.linkSuggestions.filter((suggestion) =>
         targetsOverlap(target, suggestion.value)
         || targetsOverlap(target, suggestion.label)
         || Boolean(suggestion.objectSourcePath && targetsOverlap(target, suggestion.objectSourcePath))

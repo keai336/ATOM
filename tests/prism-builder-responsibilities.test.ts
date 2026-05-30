@@ -6,6 +6,7 @@ describe("Prism Builder remaining responsibilities", () => {
   const doc = readFileSync("docs/prism-builder-modal-responsibilities.md", "utf8");
   const modal = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
   const hostAdapter = readFileSync("src/plugin/prism-builder-host-adapter.ts", "utf8");
+  const previewCatalogState = readFileSync("src/plugin/prism-builder-preview-catalog-state.ts", "utf8");
   const previewExecution = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
   const previewFlow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
   const previewResultController = readFileSync("src/plugin/prism-builder-preview-result-controller.ts", "utf8");
@@ -20,6 +21,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "src/plugin/prism-builder-condition-state.ts",
       "src/plugin/prism-builder-condition-editor.ts",
       "src/plugin/prism-builder-condition-renderer.ts",
+      "src/plugin/prism-builder-preview-catalog-state.ts",
       "src/plugin/prism-builder-preview-orchestration.ts",
       "src/plugin/prism-builder-preview-execution.ts",
       "src/plugin/prism-builder-preview-flow.ts",
@@ -47,6 +49,7 @@ describe("Prism Builder remaining responsibilities", () => {
 
     assert.match(previewRenderer, /\.\/prism-builder-preview-semantics/);
     assert.match(previewResultController, /\.\/prism-builder-preview-orchestration/);
+    assert.match(previewCatalogState, /\.\/prism-builder-catalogs/);
   });
 
   it("keeps the current Modal-owned orchestration responsibilities explicit", () => {
@@ -54,6 +57,9 @@ describe("Prism Builder remaining responsibilities", () => {
       "createPrismBuilderPreviewExecution",
       "runPrismBuilderPreviewFlow",
       "handlePrismBuilderPreviewResult",
+      "updatePrismBuilderFieldCatalogState",
+      "updatePrismBuilderFacetSuggestionCatalogState",
+      "updatePrismBuilderObjectScopeSuggestionState",
       "run.isCurrent",
       "renderPrismBuilderPreviewResult",
       "renderPrismBuilderPreviewError",
@@ -120,6 +126,17 @@ describe("Prism Builder remaining responsibilities", () => {
     ]) {
       assert.match(previewResultController, new RegExp(escapeRegExp(token)));
     }
+
+    for (const token of [
+      "prismBuilderFieldCatalogFromResult",
+      "prismBuilderFacetSuggestionCatalogFromResult",
+      "prismBuilderObjectScopeSuggestions",
+      "state.fieldOptions",
+      "state.tagSuggestions",
+      "state.objectScopeSuggestions"
+    ]) {
+      assert.match(previewCatalogState, new RegExp(escapeRegExp(token)));
+    }
   });
 
   it("keeps Obsidian/browser host effects inside PrismBuilderHostAdapter", () => {
@@ -149,6 +166,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "M25.39",
       "M25.40",
       "M25.41",
+      "M25.42",
       "plugin UI source only",
       "Do not change PrismSpec schema",
       "Do not change live preview",
@@ -156,6 +174,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "Do not change user preset schema",
       "docs/prism-builder-host-adapter-boundary.md",
       "prism-builder-host-adapter.ts",
+      "prism-builder-preview-catalog-state.ts",
       "prism-builder-preview-execution.ts",
       "prism-builder-preview-flow.ts",
       "prism-builder-preview-result-controller.ts",

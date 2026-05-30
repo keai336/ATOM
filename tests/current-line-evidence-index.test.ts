@@ -179,6 +179,9 @@ describe("current line evidence index", () => {
     assert.match(index, /M25\.31 Prism Builder Preview Orchestration Split/);
     assert.match(index, /preview result action helper/);
     assert.match(index, /field\/facet catalog rerender decision/);
+    assert.match(index, /M25\.32 Prism Builder Host Boundary Tests/);
+    assert.match(index, /PrismBuilderHostAdapter/);
+    assert.match(index, /Notice、prompt\/confirm、settings save、active editor insert、existing block replace/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

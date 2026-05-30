@@ -61,26 +61,26 @@
 
 | 维度 | 评分 | 当前依据 | 主要扣分点 |
 | --- | ---: | --- | --- |
-| 总体健康度 | 85/100 | full test suite 433 pass / 0 fail；strict-unused 0 diagnostics；worktree hygiene 14/14 pass；版本边界记录清楚；M25.18 继续压缩 Builder DOM 热点 | parser 单文件残留、projection legacy mirror 兼容债、UICore/ViewKit/CSS 热点仍未完成 |
+| 总体健康度 | 85/100 | full test suite 436 pass / 0 fail；strict-unused 0 diagnostics；worktree hygiene 14/14 pass；版本边界记录清楚；M25.19 继续压缩 Builder preview DOM 热点 | parser 单文件残留、projection legacy mirror 兼容债、UICore/ViewKit/CSS 热点仍未完成 |
 | 架构边界 | 82/100 | Core / parser / runtime / plugin UI / app packages / UICore 边界已经基本成形，Runtime 已完成多轮拆分 | `AtomRuntime` 仍是生命周期、dirty、snapshot、telemetry 的集中编排层 |
-| 职责划分与模块化 | 82/100 | M25.4-M25.18 已拆 telemetry、dirty flush、parser helpers、Prism Builder state/preview/facet/condition/persistence/footer/condition renderer | `PrismBuilderModal` 仍承担 preview、catalog、facet suggestion、Notice/prompt/confirm 和 commit 编排，`LifeOSUICore`/`ViewKit`/CSS 仍是维护热点 |
+| 职责划分与模块化 | 83/100 | M25.4-M25.19 已拆 telemetry、dirty flush、parser helpers、Prism Builder state/preview/facet/condition/persistence/footer/condition renderer/preview semantics | `PrismBuilderModal` 仍承担 preview execution、catalog、facet suggestion、Notice/prompt/confirm 和 commit 编排，`LifeOSUICore`/`ViewKit`/CSS 仍是维护热点 |
 | 数据流与状态管理 | 84/100 | indexer、dirty tracker、snapshot recovery、projection maintenance、Prism preview generation guard 均有测试保护 | UI 层仍存在 modal-local state 和 DOM rerender/scroll restore 组合风险 |
-| 测试与回归保护 | 92/100 | 430 项测试全绿，runtime/parser/projection/UI/release/hygiene 覆盖面高，current-line evidence 可机检 | 浏览器级真实交互和截图 gate 不是每个 UI 小切片必跑 |
+| 测试与回归保护 | 92/100 | 436 项测试全绿，runtime/parser/projection/UI/release/hygiene 覆盖面高，current-line evidence 可机检 | 浏览器级真实交互和截图 gate 不是每个 UI 小切片必跑 |
 | 性能与预算 | 85/100 | perf budget、bundle budget、IndexedDB batch coalescing、CachedIndexStore clone 行为已有证据 | UI 大文件和 CSS 单文件仍可能拖慢后续维护与审查 |
-| UI/UX 稳定性 | 79/100 | Prism、settings mobile、template mobile、UICore view specs 均有契约测试；condition row/value renderer 已从 Modal 移出 | Prism Builder 仍是复杂 modal；facet suggestion DOM、preview semantics 与真实 Obsidian 端到端验证仍需加强 |
+| UI/UX 稳定性 | 80/100 | Prism、settings mobile、template mobile、UICore view specs 均有契约测试；condition row/value 与 preview semantics renderer 已从 Modal 移出 | Prism Builder 仍是复杂 modal；facet suggestion DOM 与真实 Obsidian 端到端验证仍需加强 |
 | 扩展能力 | 83/100 | app package loader、validator、extension API schema、external Prism presets、semantic preflight 已具备基础 | SDK compatibility matrix、examples、命名 alias/deprecation policy 仍需完善 |
 | 版本与发布治理 | 90/100 | rc evidence、release package audit、install simulation、acceptance install、current-line index 与版本 bump 规则明确 | source 已 ahead rc19；下一次 artifact refresh 必须 bump rc20 并重新跑 release gates |
 | 依赖与配置卫生 | 86/100 | dependency intent、strict-unused、worktree hygiene 已落地 | `chartjs-plugin-annotation` 仍需最终取舍；line ending policy 可进一步固定 |
 | 文档与可追溯性 | 88/100 | reports/evidence 丰富，决策边界记录细 | 报告体系长期会膨胀，需要 retention policy 和 milestone 摘要机制 |
-| 可维护性 | 83/100 | 小切片提交、模块拆分和测试门禁已经形成节奏，Builder 条件 DOM 已有独立 renderer | 核心热点还没完全拆完，部分历史命名和兼容债需要长期计划 |
+| 可维护性 | 84/100 | 小切片提交、模块拆分和测试门禁已经形成节奏，Builder 条件 DOM 与 preview semantics 已有独立 renderer | 核心热点还没完全拆完，部分历史命名和兼容债需要长期计划 |
 
-结论：当前代码库不是“脏乱不可控”，而是“强测试和强证据保护下的中大型插件维护期”。短期不应扩功能，应继续做行为不变的模块化和兼容债收口。当前可给 85/100；若完成 Builder 剩余 facet suggestion/preview DOM 拆分、CSS ownership、parser protocol token/list tree 拆分，并补齐 SDK compatibility matrix，可提升到 88-90；projection legacy mirror 真正退出并完成 release signoff 后，才有机会稳定在 90+。
+结论：当前代码库不是“脏乱不可控”，而是“强测试和强证据保护下的中大型插件维护期”。短期不应扩功能，应继续做行为不变的模块化和兼容债收口。当前可给 85/100；若完成 Builder 剩余 facet suggestion DOM 拆分、CSS ownership、parser protocol token/list tree 拆分，并补齐 SDK compatibility matrix，可提升到 88-90；projection legacy mirror 真正退出并完成 release signoff 后，才有机会稳定在 90+。
 
 ### 当前执行指导（排除官网）
 
 短期最优路线：
 
-1. 继续 M25-E：condition row/value renderer 已落到 M25.18；下一步优先拆 facet suggestion DOM 或 preview semantics renderer。每步只移动 UI 组装，不改 PrismSpec、preview 查询或保存语义。
+1. 继续 M25-E：condition row/value renderer 已落到 M25.18，preview semantics renderer 已落到 M25.19；下一步优先拆 facet suggestion DOM。每步只移动 UI 组装，不改 PrismSpec、preview 查询或保存语义。
 2. 补 line ending policy 或至少在报告中固定 CRLF/LF 决策，减少 `git diff --check` 的重复提示。
 3. 回到 M25-D，评估 `parser/protocol-tokens.ts` 和 `parser/list-tree.ts` 是否能纯函数抽出；只有 parser output 证明不变时推进。
 4. M25-C 暂不急着抽 `RuntimeScheduler`；先用重复度证据证明 delayed task 抽象有收益。
@@ -234,7 +234,7 @@
 - scroll state 不因结构重渲染丢失。
 - mobile compact pane switch 不退化。
 
-进度注记（2026-05-30）：`src/plugin/prism-builder-state.ts` 已落到 M25.11，承接默认参数、初始状态、app/user 预设合并、source label、dirty reset、用户预设创建与删除 fallback；`src/plugin/prism-builder-preview-controller.ts` 已落到 M25.12，承接 preview debounce timer、cancelScheduled 与 generation stale guard；`src/plugin/prism-builder-facet-inputs.ts` 已落到 M25.13，承接 selected chips、candidate filtering、token text、token updates、include toggle、remove 与 has-value 纯逻辑；`src/plugin/prism-builder-condition-state.ts` 已落到 M25.14，承接 condition params read/write、conditionLogic 推断、filter flatten 与 advanced JSON fallback 纯逻辑；`src/plugin/prism-builder-condition-editor.ts` 已落到 M25.15，承接 operator switch、value fallback、single/range input type 与 date/number/path input display/storage conversion 纯逻辑；`src/plugin/prism-builder-persistence.ts` 已落到 M25.16，承接 params-to-Markdown、user preset create/update/replace/delete 纯编排；`src/plugin/prism-builder-footer.ts` 已落到 M25.17，承接 footer action button specs 与 renderer；`src/plugin/prism-builder-condition-renderer.ts` 已落到 M25.18，承接 condition row/value DOM、multi-value chip/datalist 与 remove button renderer；`PrismBuilderModal` 仍保留 Notice/prompt/confirm、Markdown editor insert/replace、live preview 查询、field/facet catalog update、键盘 active suggestion、scroll restore、preview semantics 和 existing block edit 工作流。下一步如继续 M25-E，应优先拆 facet suggestion DOM 或 preview semantics renderer，每步都要证明 Builder UI contract 和 Prism condition/view renderer 不退化。
+进度注记（2026-05-30）：`src/plugin/prism-builder-state.ts` 已落到 M25.11，承接默认参数、初始状态、app/user 预设合并、source label、dirty reset、用户预设创建与删除 fallback；`src/plugin/prism-builder-preview-controller.ts` 已落到 M25.12，承接 preview debounce timer、cancelScheduled 与 generation stale guard；`src/plugin/prism-builder-facet-inputs.ts` 已落到 M25.13，承接 selected chips、candidate filtering、token text、token updates、include toggle、remove 与 has-value 纯逻辑；`src/plugin/prism-builder-condition-state.ts` 已落到 M25.14，承接 condition params read/write、conditionLogic 推断、filter flatten 与 advanced JSON fallback 纯逻辑；`src/plugin/prism-builder-condition-editor.ts` 已落到 M25.15，承接 operator switch、value fallback、single/range input type 与 date/number/path input display/storage conversion 纯逻辑；`src/plugin/prism-builder-persistence.ts` 已落到 M25.16，承接 params-to-Markdown、user preset create/update/replace/delete 纯编排；`src/plugin/prism-builder-footer.ts` 已落到 M25.17，承接 footer action button specs 与 renderer；`src/plugin/prism-builder-condition-renderer.ts` 已落到 M25.18，承接 condition row/value DOM、multi-value chip/datalist 与 remove button renderer；`src/plugin/prism-builder-preview-semantics.ts` 已落到 M25.19，承接 preview step counts、execution flow/warning notes 与 sample trace renderer；`PrismBuilderModal` 仍保留 Notice/prompt/confirm、Markdown editor insert/replace、live preview 查询、field/facet catalog update、键盘 active suggestion、scroll restore 和 existing block edit 工作流。下一步如继续 M25-E，应优先拆 facet suggestion DOM，每步都要证明 Builder UI contract 和 Prism condition/view renderer 不退化。
 
 ### UICore / ViewKit
 
@@ -254,7 +254,7 @@
 
 验收：
 
-- `node --test --import tsx tests/prism-builder-condition-renderer.test.ts tests/prism-builder-footer.test.ts tests/prism-builder-persistence.test.ts tests/prism-builder-condition-editor.test.ts tests/prism-builder-condition-state.test.ts tests/prism-builder-facet-inputs.test.ts tests/prism-builder-preview-controller.test.ts tests/prism-builder-state.test.ts tests/prism-builder-ui.test.ts tests/prism-condition-builder.test.ts tests/prism-view-renderer.test.ts tests/settings-mobile-ui.test.ts tests/template-insert-mobile-ui.test.ts`
+- `node --test --import tsx tests/prism-builder-preview-semantics.test.ts tests/prism-builder-condition-renderer.test.ts tests/prism-builder-footer.test.ts tests/prism-builder-persistence.test.ts tests/prism-builder-condition-editor.test.ts tests/prism-builder-condition-state.test.ts tests/prism-builder-facet-inputs.test.ts tests/prism-builder-preview-controller.test.ts tests/prism-builder-state.test.ts tests/prism-builder-ui.test.ts tests/prism-condition-builder.test.ts tests/prism-view-renderer.test.ts tests/settings-mobile-ui.test.ts tests/template-insert-mobile-ui.test.ts`
 - `npm run audit:ui-screenshots -- --strict`
 - `npm run build`
 
@@ -412,7 +412,7 @@
 
 第一周：
 
-1. 收口 M25-E：继续拆 facet suggestion DOM 或 preview semantics renderer。
+1. 收口 M25-E：继续拆 facet suggestion DOM。
 2. 补 line ending policy 决策，避免 Markdown/TS 文件反复出现 CRLF/LF 提示。
 3. 复核 `chartjs-plugin-annotation`：保留则写清 intent，移除则单独跑 build/bundle/release static audit。
 4. 对 `PrismBuilderModal` 做一次剩余职责清单，明确哪些仍必须留在 modal。

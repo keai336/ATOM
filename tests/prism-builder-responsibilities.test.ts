@@ -15,6 +15,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "src/plugin/prism-builder-condition-state.ts",
       "src/plugin/prism-builder-condition-editor.ts",
       "src/plugin/prism-builder-condition-renderer.ts",
+      "src/plugin/prism-builder-preview-orchestration.ts",
       "src/plugin/prism-builder-preview-semantics.ts",
       "src/plugin/prism-builder-persistence.ts",
       "src/plugin/prism-builder-footer.ts",
@@ -56,6 +57,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "M25.27",
       "M25.28",
       "M25.29",
+      "M25.31",
       "plugin UI source only",
       "Do not change PrismSpec schema",
       "Do not change live preview",
@@ -63,6 +65,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "Do not change user preset schema",
       "prism-builder-catalogs.ts",
       "prism-builder-semantic-conflicts.ts",
+      "prism-builder-preview-orchestration.ts",
       "PrismBuilderHostAdapter",
       "1.3.0-rc.20"
     ]) {

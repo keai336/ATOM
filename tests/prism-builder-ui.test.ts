@@ -13,6 +13,7 @@ describe("Prism builder UI contract", () => {
   const facetRenderer = readFileSync("src/plugin/prism-builder-facet-renderer.ts", "utf8");
   const catalogs = readFileSync("src/plugin/prism-builder-catalogs.ts", "utf8");
   const semanticConflicts = readFileSync("src/plugin/prism-builder-semantic-conflicts.ts", "utf8");
+  const previewOrchestration = readFileSync("src/plugin/prism-builder-preview-orchestration.ts", "utf8");
   const conditionState = readFileSync("src/plugin/prism-builder-condition-state.ts", "utf8");
   const conditionEditor = readFileSync("src/plugin/prism-builder-condition-editor.ts", "utf8");
   const conditionRenderer = readFileSync("src/plugin/prism-builder-condition-renderer.ts", "utf8");
@@ -160,6 +161,10 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /来源显示/);
     assert.match(builder, /PrismBuilderPreviewController/);
     assert.match(builder, /schedulePreviewRefresh/);
+    assert.match(builder, /prismBuilderPreviewResultAction/);
+    assert.match(previewOrchestration, /field-catalog/);
+    assert.match(previewOrchestration, /facet-catalog/);
+    assert.match(previewOrchestration, /render-preview/);
     assert.match(previewController, /cancelScheduled/);
     assert.match(previewController, /isCurrent/);
     assert.match(builder, /renderPreservingScroll/);

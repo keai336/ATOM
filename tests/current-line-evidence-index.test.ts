@@ -176,6 +176,9 @@ describe("current line evidence index", () => {
     assert.match(index, /M25\.29 Prism Builder Semantic Conflict Split/);
     assert.match(index, /semantic conflict key\/marker\/chip helper/);
     assert.match(index, /key normalization、kind filtering、owner sorting、chip wording/);
+    assert.match(index, /M25\.31 Prism Builder Preview Orchestration Split/);
+    assert.match(index, /preview result action helper/);
+    assert.match(index, /field\/facet catalog rerender decision/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

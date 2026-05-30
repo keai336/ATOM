@@ -65,6 +65,7 @@ import {
   prismBuilderConditionForOperator
 } from "./prism-builder-condition-editor";
 import { renderPrismBuilderConditionRow, type PrismBuilderConditionRowHandlers } from "./prism-builder-condition-renderer";
+import { prismBuilderPreviewResultAction } from "./prism-builder-preview-orchestration";
 import { renderPrismBuilderPreviewSemantics } from "./prism-builder-preview-semantics";
 import {
   prismBuilderDeleteUserPreset,
@@ -754,11 +755,12 @@ export class PrismBuilderModal extends Modal {
         traceSampleSize: 8
       });
       if (!run.isCurrent()) return;
-      if (this.updateFieldCatalog(result)) {
-        this.renderPreservingScroll();
-        return;
-      }
-      if (this.updateFacetSuggestionCatalog(result)) {
+      const action = prismBuilderPreviewResultAction({
+        result,
+        updateFieldCatalog: (previewResult) => this.updateFieldCatalog(previewResult),
+        updateFacetSuggestionCatalog: (previewResult) => this.updateFacetSuggestionCatalog(previewResult)
+      });
+      if (action.kind === "rerender") {
         this.renderPreservingScroll();
         return;
       }

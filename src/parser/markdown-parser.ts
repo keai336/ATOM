@@ -25,6 +25,15 @@ import {
 } from "./registries";
 import { extractMarkdownListTree, extractMarkdownListTreeFromMetadata, flattenListTree } from "./list-tree";
 import {
+  ancestorHasJournalTag,
+  hasCompleteEventChild,
+  inheritedTagText,
+  isSuppressedDetailEvent,
+  nearestAncestorBusinessDescription,
+  nearestAncestorLinks,
+  nearestPlainAncestorDescription
+} from "./list-context";
+import {
   hasInlineCurrencyAmount,
   hasNonZeroVector,
   isProtocolOnlyLine,
@@ -44,8 +53,7 @@ import {
   semanticText,
   sourceFileDisplayRaw,
   sourceFileLabel,
-  toDisplayParts,
-  type ParserLinkPart
+  toDisplayParts
 } from "./display-links";
 
 export { parseFrontmatter } from "./frontmatter";
@@ -301,74 +309,6 @@ export function snapshotFromMarkdown(path: string, content: string, frontmatter?
 export function markdownSnapshotIndexInput(snapshot: MarkdownFileSnapshot): string {
   if (!snapshot.markdownMetadata) return snapshot.content;
   return `${snapshot.content}\n\n<!-- lifeos-metadata:${stableHashSync(JSON.stringify(snapshot.markdownMetadata))} -->`;
-}
-
-function ancestorHasJournalTag(node: { parent?: { text: string; children?: Array<{ text: string }>; parent?: unknown } }): boolean {
-  let parent = node.parent;
-  while (parent) {
-    if (hasDirectValueChild(parent)) return false;
-    if (hasJournalTag(parent.text)) return true;
-    parent = parent.parent as typeof parent;
-  }
-  return false;
-}
-
-function inheritedTagText(node: { parent?: unknown }, text: string): string {
-  const parts = [stripTaskMarker(text)];
-  let parent = (node as { parent?: { text: string; children?: Array<{ text: string }>; parent?: unknown } }).parent;
-  while (parent) {
-    if (!hasJournalTag(parent.text) || !hasDirectValueChild(parent)) parts.push(stripTaskMarker(parent.text));
-    parent = parent.parent as typeof parent;
-  }
-  return parts.join(" ");
-}
-
-function hasDirectValueChild(node: { children?: Array<{ text: string }> }): boolean {
-  return (node.children ?? []).some((child) => isValueLine(child.text));
-}
-
-function hasCompleteEventChild(node: { children?: Array<{ text: string; children?: Array<{ text: string }> }> }): boolean {
-  return (node.children ?? []).some((child) => !isValueLine(child.text) && hasDirectValueChild(child) && !hasJournalTag(child.text));
-}
-
-function isSuppressedDetailEvent(node: { parent?: { text: string; children?: Array<{ text: string; children?: Array<{ text: string }> }> } }): boolean {
-  const parent = node.parent;
-  return !!parent && semanticText(parent.text).length > 0 && !hasCompleteEventChild(parent);
-}
-
-function nearestAncestorLinks(node: { parent?: { text: string; parent?: unknown } }): ParserLinkPart[] {
-  let parent = node.parent;
-  while (parent) {
-    const links = objectLinkParts(parent.text);
-    if (links.length) return links;
-    parent = parent.parent as typeof parent;
-  }
-  return [];
-}
-
-function nearestAncestorBusinessDescription(node: { parent?: { text: string; children?: Array<{ text: string }>; parent?: unknown } }): string {
-  let parent = node.parent;
-  while (parent) {
-    if (hasDirectValueChild(parent)) break;
-    const description = semanticText(parent.text);
-    if (description) return description;
-    parent = parent.parent as typeof parent;
-  }
-  return "";
-}
-
-function nearestPlainAncestorDescription(node: { parent?: { text: string; children?: Array<{ text: string; children?: Array<{ text: string }> }>; parent?: unknown } }): string {
-  let parent = node.parent;
-  while (parent) {
-    if (hasDirectValueChild(parent)) break;
-    if (objectLinkParts(parent.text).length > 0) return "";
-    const nonValueChildren = (parent.children ?? []).filter((child) => !isValueLine(stripTaskMarker(child.text)));
-    if (nonValueChildren.length > 0 && !nonValueChildren.some((child) => hasDirectValueChild(child))) return "";
-    const description = semanticText(parent.text);
-    if (description) return description;
-    parent = parent.parent as typeof parent;
-  }
-  return "";
 }
 
 function extractDate(text: string, path: string): number | undefined {

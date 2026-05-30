@@ -128,6 +128,8 @@ describe("current line evidence index", () => {
     assert.match(index, /warning code\/message、SourceIndexer diagnostics、parser output、atom id、object identity、link role、tag extraction、`PARSER_VERSION` 与 `INDEX_SCHEMA_VERSION` 不变/);
     assert.match(index, /M25\.10 Parser Display Links Split/);
     assert.match(index, /display text、displayParts、source link、inherited wallet fallback、object link inheritance 与 tag extraction 语义不变/);
+    assert.match(index, /M25\.23 Parser List Context Split/);
+    assert.match(index, /inherited journal signal、tag inheritance、nearest ancestor links、business\/plain description 与 detail event suppression/);
     assert.match(index, /M25\.11 Prism Builder State Split/);
     assert.match(index, /默认参数、初始状态、预设合并、用户预设 origin、source label 与 dirty reset 语义不变/);
     assert.match(index, /M25\.12 Prism Builder Preview Controller Split/);

@@ -61,20 +61,20 @@
 
 | 维度 | 评分 | 当前依据 | 主要扣分点 |
 | --- | ---: | --- | --- |
-| 总体健康度 | 86/100 | full test suite 444 pass / 0 fail；strict-unused 0 diagnostics；worktree hygiene 19/19 pass；CSS ownership 596/596 selectors covered；版本边界记录清楚 | parser 单文件残留、projection legacy mirror 兼容债、UICore/ViewKit/CSS 源文件拆分仍未完成 |
+| 总体健康度 | 87/100 | full test suite 449 pass / 0 fail；strict-unused 0 diagnostics；worktree hygiene 19/19 pass；CSS ownership 596/596 selectors covered；M25.23 继续压缩 parser list context 热点；版本边界记录清楚 | parser protocol token helper 残留、projection legacy mirror 兼容债、UICore/ViewKit/CSS 源文件拆分仍未完成 |
 | 架构边界 | 82/100 | Core / parser / runtime / plugin UI / app packages / UICore 边界已经基本成形，Runtime 已完成多轮拆分 | `AtomRuntime` 仍是生命周期、dirty、snapshot、telemetry 的集中编排层 |
-| 职责划分与模块化 | 84/100 | M25.4-M25.20 已拆 telemetry、dirty flush、parser helpers、Prism Builder state/preview/facet/condition/persistence/footer/condition renderer/preview semantics/facet renderer | `PrismBuilderModal` 仍承担 preview execution、catalog refresh、Notice/prompt/confirm、Markdown editor 写入和 commit 编排，`LifeOSUICore`/`ViewKit`/CSS 仍是维护热点 |
+| 职责划分与模块化 | 85/100 | M25.4-M25.23 已拆 telemetry、dirty flush、parser helpers/list context、Prism Builder state/preview/facet/condition/persistence/footer/condition renderer/preview semantics/facet renderer | `PrismBuilderModal` 仍承担 preview execution、catalog refresh、Notice/prompt/confirm、Markdown editor 写入和 commit 编排，`LifeOSUICore`/`ViewKit`/CSS 仍是维护热点 |
 | 数据流与状态管理 | 84/100 | indexer、dirty tracker、snapshot recovery、projection maintenance、Prism preview generation guard 均有测试保护 | UI 层仍存在 modal-local state 和 DOM rerender/scroll restore 组合风险 |
-| 测试与回归保护 | 92/100 | 444 项测试全绿，runtime/parser/projection/UI/release/hygiene/CSS ownership 覆盖面高，current-line evidence 可机检 | 浏览器级真实交互和截图 gate 不是每个 UI 小切片必跑 |
+| 测试与回归保护 | 92/100 | 449 项测试全绿，runtime/parser/projection/UI/release/hygiene/CSS ownership 覆盖面高，current-line evidence 可机检 | 浏览器级真实交互和截图 gate 不是每个 UI 小切片必跑 |
 | 性能与预算 | 85/100 | perf budget、bundle budget、CSS ownership selector gate、IndexedDB batch coalescing、CachedIndexStore clone 行为已有证据 | UI 大文件和 CSS 单文件仍可能拖慢后续维护与审查 |
 | UI/UX 稳定性 | 81/100 | Prism、settings mobile、template mobile、UICore view specs 均有契约测试；condition row/value、preview semantics 与 facet token renderer 已从 Modal 移出 | Prism Builder 仍是复杂 modal；真实 Obsidian 端到端验证仍需加强 |
 | 扩展能力 | 83/100 | app package loader、validator、extension API schema、external Prism presets、semantic preflight 已具备基础 | SDK compatibility matrix、examples、命名 alias/deprecation policy 仍需完善 |
 | 版本与发布治理 | 90/100 | rc evidence、release package audit、install simulation、acceptance install、current-line index 与版本 bump 规则明确 | source 已 ahead rc19；下一次 artifact refresh 必须 bump rc20 并重新跑 release gates |
 | 依赖与配置卫生 | 88/100 | dependency intent、strict-unused、worktree hygiene、`.gitattributes` line-ending policy 与 CSS ownership gate 已落地 | `chartjs-plugin-annotation` 仍需最终取舍；历史文件如需批量 renormalize 必须单独切片处理 |
 | 文档与可追溯性 | 88/100 | reports/evidence 丰富，决策边界记录细 | 报告体系长期会膨胀，需要 retention policy 和 milestone 摘要机制 |
-| 可维护性 | 86/100 | 小切片提交、模块拆分和测试门禁已经形成节奏，Builder 条件 DOM、preview semantics、facet token DOM 与 CSS ownership selector gate 已落地 | 核心热点还没完全拆完，部分历史命名和兼容债需要长期计划 |
+| 可维护性 | 87/100 | 小切片提交、模块拆分和测试门禁已经形成节奏，Builder 条件 DOM、preview semantics、facet token DOM、CSS ownership selector gate 与 parser list context helper 已落地 | 核心热点还没完全拆完，部分历史命名和兼容债需要长期计划 |
 
-结论：当前代码库不是“脏乱不可控”，而是“强测试和强证据保护下的中大型插件维护期”。短期不应扩功能，应继续做行为不变的模块化和兼容债收口。当前可给 86/100；若完成 CSS ownership、parser protocol token/list tree 拆分，并补齐 SDK compatibility matrix，可提升到 88-90；projection legacy mirror 真正退出并完成 release signoff 后，才有机会稳定在 90+。
+结论：当前代码库不是“脏乱不可控”，而是“强测试和强证据保护下的中大型插件维护期”。短期不应扩功能，应继续做行为不变的模块化和兼容债收口。当前可给 87/100；若完成 CSS source modules、parser protocol token/list-tree 拆分，并补齐 SDK compatibility matrix，可提升到 88-90；projection legacy mirror 真正退出并完成 release signoff 后，才有机会稳定在 90+。
 
 ### 当前执行指导（排除官网）
 
@@ -82,7 +82,7 @@
 
 1. 继续 M25-E：condition row/value renderer 已落到 M25.18，preview semantics renderer 已落到 M25.19，facet token renderer 已落到 M25.20，CSS ownership selector gate 已落到 M25.22；下一步可做 CSS source modules 方案，或回到 parser protocol/list-tree 纯函数拆分。每步只移动 UI 组装、样式构建边界或纯函数边界，不改 PrismSpec、preview 查询或保存语义。
 2. line ending policy 已落到 M25.21：`.gitattributes` 默认文本 LF、Windows scripts CRLF、binary artifacts 标记为 binary，并由 worktree hygiene gate 检查；不要把历史 renormalize 混入功能提交。
-3. 回到 M25-D，评估 `parser/protocol-tokens.ts` 和 `parser/list-tree.ts` 是否能纯函数抽出；只有 parser output 证明不变时推进。
+3. 回到 M25-D：`parser/list-context.ts` 已落到 M25.23，下一步优先评估 `parser/protocol-tokens.ts` 是否能抽出中立 token helper；只有 parser output 证明不变时推进。
 4. M25-C 暂不急着抽 `RuntimeScheduler`；先用重复度证据证明 delayed task 抽象有收益。
 5. CSS 拆分已具备 selector ownership gate；下一步采用 source CSS modules -> build single `styles.css`，并保持 `check:css-ownership` 覆盖。
 6. projection legacy mirror、`LifeOS*` 命名迁移、SDK compatibility matrix 分别开独立分支，不和 UI/parser 清债混在同一提交里。
@@ -191,7 +191,7 @@
 6. `parser/syntax-warnings.ts`
    - 非持久 warnings：missing amount、multiple value lines、malformed value line。
 
-进度注记（2026-05-30）：`parser/frontmatter.ts` 已落到 M25.7，`parser/value-lines.ts` 已落到 M25.8，`parser/syntax-warnings.ts` 与共享 `parser/markdown-text.ts` 已落到 M25.9，`parser/display-links.ts` 已落到 M25.10，均保留 parser 输出、atom id、link role、display text/tag extraction 或 diagnostics 语义不变；下一步如继续 M25-D，应优先评估 `parser/protocol-tokens.ts` 是否能在不改变业务解释的前提下抽出中立 token helper。
+进度注记（2026-05-30）：`parser/frontmatter.ts` 已落到 M25.7，`parser/value-lines.ts` 已落到 M25.8，`parser/syntax-warnings.ts` 与共享 `parser/markdown-text.ts` 已落到 M25.9，`parser/display-links.ts` 已落到 M25.10，`parser/list-context.ts` 已落到 M25.23，分别保留 parser 输出、atom id、link role、display text/tag extraction、diagnostics 或 list ancestor context 语义不变；下一步如继续 M25-D，应优先评估 `parser/protocol-tokens.ts` 是否能在不改变业务解释的前提下抽出中立 token helper。
 
 硬约束：
 
@@ -412,14 +412,14 @@
 
 第一周：
 
-1. 收口 M25-E：M25.22 已完成 CSS ownership selector gate；下一步做 CSS source modules 方案，或回到 parser protocol/list-tree 纯函数拆分。
+1. 收口 M25-E：M25.22 已完成 CSS ownership selector gate；下一步做 CSS source modules 方案，或继续 parser protocol token 纯函数拆分。
 2. line ending policy 已由 M25.21 固定；若要历史 renormalize，单独开切片并只做机械换行变更。
 3. 复核 `chartjs-plugin-annotation`：保留则写清 intent，移除则单独跑 build/bundle/release static audit。
 4. 对 `PrismBuilderModal` 做一次剩余职责清单，明确哪些仍必须留在 modal。
 
 第二周：
 
-1. 评估并拆 `parser/protocol-tokens.ts` 或 `parser/list-tree.ts`，保持 parser output 不变。
+1. 评估并拆 `parser/protocol-tokens.ts`，保持 parser output 不变。
 2. 只在重复度足够时设计 `RuntimeScheduler`，否则保留现有 runtime helper 分层。
 3. 起草 CSS source modules 构建方案；selector test 策略已由 M25.22 落地，不急于一次性拆完整个 `styles.css`。
 4. 写 projection mirror removal plan，不实际移除 mirror。

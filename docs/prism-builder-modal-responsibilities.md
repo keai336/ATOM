@@ -1,6 +1,6 @@
 # Prism Builder Modal Responsibilities
 
-Status: M25.27 remaining-responsibility inventory. This document is a guardrail for future Prism Builder splits; it does not authorize behavior changes by itself.
+Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog split. This document is a guardrail for future Prism Builder splits; it does not authorize behavior changes by itself.
 
 ## Already Split
 
@@ -16,6 +16,7 @@ Status: M25.27 remaining-responsibility inventory. This document is a guardrail 
 | `src/plugin/prism-builder-preview-semantics.ts` | Preview step counts, execution-flow notes, warning notes, and sample trace rendering. |
 | `src/plugin/prism-builder-persistence.ts` | Prism block serialization and pure user preset create/update/replace/delete helpers. |
 | `src/plugin/prism-builder-footer.ts` | Footer action button specs and footer renderer. |
+| `src/plugin/prism-builder-catalogs.ts` | Field catalog signatures, facet suggestion catalogs, protocol tag suggestions, link suggestion normalization, and object scope suggestion merge helpers. |
 
 ## Still Owned By `PrismBuilderModal`
 
@@ -23,7 +24,7 @@ Status: M25.27 remaining-responsibility inventory. This document is a guardrail 
 | --- | --- | --- | --- |
 | Obsidian modal lifecycle and pane shell | `extends Modal`, `contentEl`, `render()`, `renderPaneButton()` | It owns the actual modal host and Obsidian DOM lifecycle. | Keep in modal unless a generic modal shell exists. |
 | Host-side preview execution | `refreshPreview()`, `executePrism()` | Preview reads runtime store, handles stale runs, and triggers structural rerenders. | Extract preview result/catalog orchestration only after preserving stale-run and scroll tests. |
-| Field/facet/object catalog refresh | `updateFieldCatalog()`, `updateFacetSuggestionCatalog()`, `refreshObjectScopeSuggestions()` | Catalogs are live-preview-derived UI state and tightly coupled to suggestions. | Extract catalog update helpers with equivalence tests for signatures and suggestions. |
+| Field/facet/object catalog refresh orchestration | `updateFieldCatalog()`, `updateFacetSuggestionCatalog()`, `refreshObjectScopeSuggestions()` | Modal still applies helper output, owns signatures, and decides whether a catalog change triggers `renderPreservingScroll()`. | Keep orchestration in Modal unless preview execution is split; pure catalog math now lives in `prism-builder-catalogs.ts`. |
 | Semantic conflict labels | `semanticConflictMarker()`, `semanticConflictChip()` | Conflict labels depend on application contract diagnostics and Builder-specific wording. | Extract marker/label helper after preserving Builder UI conflict tests. |
 | Obsidian host side effects | `new Notice`, `window.prompt`, `window.confirm`, `plugin.saveSettings()` | These are host effects, not pure Builder state. | Introduce a host adapter only when tests cover Notice/prompt/confirm and settings save paths. |
 | Markdown editor commit | `MarkdownView`, `replaceSelection()`, `commitBlock` | Insert/replace is the real write boundary for Prism blocks. | Keep until commit adapter has source-range and active-editor coverage. |
@@ -41,10 +42,10 @@ Status: M25.27 remaining-responsibility inventory. This document is a guardrail 
 
 ## Recommended Next Cuts
 
-1. `prism-builder-catalogs.ts`: pure helpers for field signature, facet signature, tag/link/object suggestion merge, and catalog-change detection.
-2. `prism-builder-semantic-conflicts.ts`: pure marker/chip/label helpers backed by application contract conflicts.
+1. `prism-builder-semantic-conflicts.ts`: pure marker/chip/label helpers backed by application contract conflicts.
+2. Preview result orchestration: only after preserving `executePrism()` input, stale-run guard, catalog rerender, and scroll restoration tests.
 3. `PrismBuilderHostAdapter`: only after host-effect tests cover Notice, prompt/confirm, settings save, active editor insert, and existing block replace.
 
 ## Version Boundary
 
-M25.27 is docs/test-only evidence. It does not change `PrismBuilderModal`, PrismSpec, user preset schema, runtime source, parser output, index schema, projection payload, CSS, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.
+M25.28 moved pure catalog math into `prism-builder-catalogs.ts`. It changes plugin UI source only, with PrismSpec, user preset schema, runtime source, parser output, index schema, projection payload, CSS, and release package contents unchanged. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.

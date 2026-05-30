@@ -17,7 +17,8 @@ describe("Prism Builder remaining responsibilities", () => {
       "src/plugin/prism-builder-condition-renderer.ts",
       "src/plugin/prism-builder-preview-semantics.ts",
       "src/plugin/prism-builder-persistence.ts",
-      "src/plugin/prism-builder-footer.ts"
+      "src/plugin/prism-builder-footer.ts",
+      "src/plugin/prism-builder-catalogs.ts"
     ]) {
       assert.match(doc, new RegExp(escapeRegExp(module)));
       assert.match(modal, new RegExp(escapeRegExp(module.replace("src/plugin/", "./").replace(".ts", ""))));
@@ -51,7 +52,8 @@ describe("Prism Builder remaining responsibilities", () => {
   it("records future split boundaries without authorizing behavior changes", () => {
     for (const token of [
       "M25.27",
-      "docs/test-only evidence",
+      "M25.28",
+      "plugin UI source only",
       "Do not change PrismSpec schema",
       "Do not change live preview",
       "Do not lose existing block source range replacement",

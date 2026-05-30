@@ -11,6 +11,7 @@ describe("Prism builder UI contract", () => {
   const previewController = readFileSync("src/plugin/prism-builder-preview-controller.ts", "utf8");
   const facetInputs = readFileSync("src/plugin/prism-builder-facet-inputs.ts", "utf8");
   const facetRenderer = readFileSync("src/plugin/prism-builder-facet-renderer.ts", "utf8");
+  const catalogs = readFileSync("src/plugin/prism-builder-catalogs.ts", "utf8");
   const conditionState = readFileSync("src/plugin/prism-builder-condition-state.ts", "utf8");
   const conditionEditor = readFileSync("src/plugin/prism-builder-condition-editor.ts", "utf8");
   const conditionRenderer = readFileSync("src/plugin/prism-builder-condition-renderer.ts", "utf8");
@@ -40,7 +41,8 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /条件逻辑/);
     assert.match(builder, /任一满足 OR/);
     assert.match(builder, /添加 OR 分组/);
-    assert.match(builder, /collectPrismFieldCatalog/);
+    assert.match(builder, /prismBuilderFieldCatalogFromResult/);
+    assert.match(catalogs, /collectPrismFieldCatalog/);
     assert.match(builder, /prismFieldMetadataLabel/);
     assert.match(conditionState, /compilePrismBuilderConditions/);
     assert.match(conditionState, /parsePrismBuilderConditions/);
@@ -106,10 +108,11 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /fieldKindLabel/);
     assert.match(builder, /refreshObjectScopeSuggestions/);
     assert.match(builder, /applicationContracts\.semanticDefinitions/);
-    assert.match(builder, /protocolTokenDefinitionsFromSemanticDefinitions/);
+    assert.match(catalogs, /protocolTokenDefinitionsFromSemanticDefinitions/);
     assert.match(builder, /applicationContracts\.projectionFields/);
     assert.match(builder, /prismFieldMetadataFromProjectionFields/);
-    assert.match(builder, /protocolTagSuggestions/);
+    assert.match(catalogs, /prismBuilderProtocolTagSuggestions/);
+    assert.match(catalogs, /prismBuilderObjectScopeSuggestions/);
     assert.match(builder, /tagSuggestionOptionLabel/);
     assert.match(builder, /renderPrismBuilderFacetTokenInput/);
     assert.match(facetRenderer, /prismBuilderAvailableFacetSuggestions/);

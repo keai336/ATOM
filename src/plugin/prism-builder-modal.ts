@@ -1,6 +1,6 @@
 import { MarkdownView, Modal, Notice, Setting } from "obsidian";
 import type AtomPlugin from "../main";
-import { objectIdentityBasisLabel, type ObjectIdentityMatchBasis } from "../core/object-identity";
+import { objectIdentityBasisLabel } from "../core/object-identity";
 import type { PrismPresetV1, UserPrismPresetV1 } from "../prism/prism-presets";
 import { executePrism } from "../prism/prism-executor";
 import {
@@ -19,14 +19,12 @@ import {
 } from "../prism/prism-serializer";
 import type { PrismExecutionResultV1 } from "../prism/prism-spec";
 import {
-  collectPrismFieldCatalog,
   ensurePrismFieldOption,
   fallbackPrismFieldCatalog,
   fallbackPrismNumericFieldCatalog,
   fieldKindLabel,
   prismFieldMetadataFromProjectionFields,
   prismFieldMetadataLabel,
-  sortPrismFieldCatalog,
   type PrismFieldCatalogOption,
   type PrismFieldMetadataRegistry
 } from "../prism/prism-field-catalog";
@@ -35,9 +33,9 @@ import {
   normalizePrismFacetValue,
   splitPrismFacetValues
 } from "../prism/prism-token-input";
-import { protocolTokenDefinitionsFromSemanticDefinitions, type SemanticProtocolTokenDefinition } from "../parser/protocol-token-provenance";
 import type { ContractSemanticConflictKind } from "../contracts/application-contracts";
 import { renderPrismResult } from "../view/views/prism";
+import type { ObjectRecord } from "../types";
 import {
   createInitialPrismBuilderState,
   PRISM_BUILDER_EMPTY_SOURCE_LABEL,
@@ -78,6 +76,16 @@ import {
   prismBuilderUserPresetFromParams
 } from "./prism-builder-persistence";
 import { renderPrismBuilderFooter } from "./prism-builder-footer";
+import {
+  prismBuilderFacetSuggestionCatalogFromResult,
+  prismBuilderFieldCatalogFromResult,
+  prismBuilderLinkSuggestionFromBucket,
+  prismBuilderObjectScopeSuggestions,
+  type PrismBuilderLinkSuggestion,
+  type PrismBuilderObjectScopeSuggestion,
+  type PrismBuilderSemanticConflictMarker,
+  type PrismBuilderTagSuggestion
+} from "./prism-builder-catalogs";
 
 export type PrismBlockCommit = (markdown: string) => Promise<void> | void;
 
@@ -85,48 +93,6 @@ interface PrismBuilderScrollState {
   contentTop: number;
   configTop: number;
   previewTop: number;
-}
-
-interface PrismBuilderLinkSuggestion {
-  label: string;
-  value: string;
-  count: number;
-  targetPath?: string;
-  role?: string;
-  objectSourcePath?: string;
-  objectType?: string;
-  supertag?: string;
-  objectMatchBasis?: ObjectIdentityMatchBasis;
-  objectCandidateCount?: number;
-}
-
-interface PrismBuilderSemanticConflictMarker {
-  semanticConflictCount?: number;
-  semanticConflictKinds?: ContractSemanticConflictKind[];
-  semanticConflictOwners?: string[];
-  semanticConflictMessages?: string[];
-}
-
-interface PrismBuilderTagSuggestion extends PrismBuilderSemanticConflictMarker {
-  label: string;
-  count: number;
-  token?: string;
-  ownerApp?: string;
-  namespace?: string;
-  contractId?: string;
-  kind?: SemanticProtocolTokenDefinition["kind"];
-  source?: SemanticProtocolTokenDefinition["source"];
-}
-
-interface PrismBuilderObjectScopeSuggestion extends PrismBuilderSemanticConflictMarker {
-  label: string;
-  count: number;
-  objectType?: string;
-  supertag?: string;
-  ownerApp?: string;
-  namespace?: string;
-  contractId?: string;
-  source?: string;
 }
 
 interface PrismBuilderTextSuggestion {
@@ -840,72 +806,38 @@ export class PrismBuilderModal extends Modal {
   }
 
   private updateFieldCatalog(result: PrismExecutionResultV1): boolean {
-    const records = result.trace.scoped.records.length ? result.trace.scoped.records : result.trace.selected.records;
-    const options = collectPrismFieldCatalog(records, this.projectionFieldMetadata);
-    const numeric = options.filter((option) => option.kind === "number" || option.numericCount > 0);
-    const required = new Set([
-      this.params.valueField,
-      ...this.getConditions().filter((condition): condition is PrismBuilderFieldCondition => condition.kind === "field").map((condition) => condition.field)
-    ].filter((value): value is string => !!value));
-    for (const field of required) {
-      if (!options.some((option) => option.field === field)) {
-        options.push(...ensurePrismFieldOption([], field, this.projectionFieldMetadata));
-      }
-      if (!numeric.some((option) => option.field === field) && field === this.params.valueField) {
-        numeric.push(...ensurePrismFieldOption([], field, this.projectionFieldMetadata));
-      }
-    }
-    sortPrismFieldCatalog(options);
-    sortPrismFieldCatalog(numeric);
-    const signature = JSON.stringify({
-      fields: options.map((option) => [option.field, option.kind, option.count, option.numericCount, option.dateCount]),
-      numeric: numeric.map((option) => [option.field, option.kind, option.count, option.numericCount])
+    const catalog = prismBuilderFieldCatalogFromResult({
+      result,
+      projectionFieldMetadata: this.projectionFieldMetadata,
+      valueField: this.params.valueField,
+      conditionFields: this.getConditions()
+        .filter((condition): condition is PrismBuilderFieldCondition => condition.kind === "field")
+        .map((condition) => condition.field),
+      previousSignature: this.fieldSignature
     });
-    if (signature === this.fieldSignature) return false;
-    this.fieldOptions = options;
-    this.numericFieldOptions = numeric;
-    this.fieldSignature = signature;
+    if (!catalog.changed) return false;
+    this.fieldOptions = catalog.fieldOptions;
+    this.numericFieldOptions = catalog.numericFieldOptions;
+    this.fieldSignature = catalog.fieldSignature;
     return true;
   }
 
   private updateFacetSuggestionCatalog(result: PrismExecutionResultV1): boolean {
-    const tagRows = result.facetBuckets
-      .filter((bucket) => bucket.dimension === "tag")
-      .map((bucket) => ({ label: bucket.label, count: bucket.count }))
-      .slice(0, 60);
-    const tags = this.mergeProtocolTagSuggestions(tagRows);
-    const links = result.facetBuckets
-      .filter((bucket) => bucket.dimension === "link")
-      .map((bucket) => this.linkSuggestionFromBucket(bucket))
-      .slice(0, 60);
-    const signature = JSON.stringify({ tags, links });
-    if (signature === this.facetSignature) return false;
-    this.tagSuggestions = tags;
-    this.linkSuggestions = links;
-    this.facetSignature = signature;
+    const catalog = prismBuilderFacetSuggestionCatalogFromResult({
+      result,
+      semanticDefinitions: this.plugin.runtime.applicationContracts.semanticDefinitions(),
+      semanticConflictMarker: (value, kinds) => this.semanticConflictMarker(value, kinds),
+      previousSignature: this.facetSignature
+    });
+    if (!catalog.changed) return false;
+    this.tagSuggestions = catalog.tagSuggestions;
+    this.linkSuggestions = catalog.linkSuggestions;
+    this.facetSignature = catalog.facetSignature;
     return true;
   }
 
-  private linkSuggestionFromBucket(bucket: PrismExecutionResultV1["facetBuckets"][number]): PrismBuilderLinkSuggestion {
-    const links = bucket.items.flatMap((item) => item.facetLinks).filter((link) => link.key === bucket.key);
-    const link = links.find((candidate) => candidate.objectSourcePath) ?? links[0];
-    const stableValue = link?.objectSourcePath || link?.targetPath || bucket.label;
-    return {
-      label: bucket.label,
-      value: normalizePrismFacetStoredValue(stableValue),
-      count: bucket.count,
-      targetPath: link?.targetPath,
-      role: link?.role,
-      objectSourcePath: link?.objectSourcePath,
-      objectType: link?.objectType,
-      supertag: link?.supertag,
-      objectMatchBasis: link?.objectMatchBasis,
-      objectCandidateCount: link?.objectCandidateCount
-    };
-  }
-
   private linkSuggestionForBucket(bucket: PrismExecutionResultV1["facetBuckets"][number]): PrismBuilderLinkSuggestion | undefined {
-    return this.linkSuggestions.find((suggestion) => normalizeFacetValue(suggestion.value) === normalizeFacetValue(this.linkSuggestionFromBucket(bucket).value))
+    return this.linkSuggestions.find((suggestion) => normalizeFacetValue(suggestion.value) === normalizeFacetValue(prismBuilderLinkSuggestionFromBucket(bucket).value))
       ?? this.linkSuggestions.find((suggestion) => suggestion.label === bucket.label && suggestion.count === bucket.count);
   }
 
@@ -935,45 +867,6 @@ export class PrismBuilderModal extends Modal {
     return `[[${suggestion.label}]] (${suggestion.count}) · ${path}${type ? ` · ${type}` : ""}${ambiguity}`;
   }
 
-  private mergeProtocolTagSuggestions(rows: PrismBuilderTagSuggestion[]): PrismBuilderTagSuggestion[] {
-    const byLabel = new Map<string, PrismBuilderTagSuggestion>();
-    for (const row of rows) {
-      const label = normalizePrismFacetStoredValue(row.label);
-      if (!label) continue;
-      byLabel.set(label, { ...row, label });
-    }
-    for (const suggestion of this.protocolTagSuggestions()) {
-      const existing = byLabel.get(suggestion.label);
-      byLabel.set(suggestion.label, existing ? { ...suggestion, count: existing.count } : suggestion);
-    }
-    return [...byLabel.values()]
-      .sort((left, right) => right.count - left.count || Number(Boolean(right.ownerApp)) - Number(Boolean(left.ownerApp)) || left.label.localeCompare(right.label, "zh-CN"))
-      .slice(0, 80);
-  }
-
-  private protocolTagSuggestions(): PrismBuilderTagSuggestion[] {
-    const byLabel = new Map<string, PrismBuilderTagSuggestion>();
-    const definitions = protocolTokenDefinitionsFromSemanticDefinitions(this.plugin.runtime.applicationContracts.semanticDefinitions());
-    for (const definition of definitions.filter((item) => item.kind === "tag")) {
-      for (const alias of definition.aliases) {
-        const label = normalizePrismFacetStoredValue(alias);
-        if (!label) continue;
-        byLabel.set(label, {
-          label,
-          count: 0,
-          token: definition.token,
-          ownerApp: definition.ownerApp,
-          namespace: definition.namespace,
-          contractId: definition.contractId,
-          kind: definition.kind,
-          source: definition.source,
-          ...this.semanticConflictMarker(label, ["protocol-token", "protocol-alias"])
-        });
-      }
-    }
-    return [...byLabel.values()];
-  }
-
   private tagSuggestionOptionLabel(suggestion: PrismBuilderTagSuggestion): string {
     const parts = [
       `${suggestion.count} 条`,
@@ -986,46 +879,18 @@ export class PrismBuilderModal extends Modal {
   }
 
   private async refreshObjectScopeSuggestions(): Promise<void> {
-    const byLabel = new Map<string, PrismBuilderObjectScopeSuggestion>();
-    const upsert = (value: string | undefined, patch: Partial<PrismBuilderObjectScopeSuggestion> = {}) => {
-      const label = normalizePrismFacetStoredValue(value ?? "");
-      if (!label) return;
-      const existing = byLabel.get(label) ?? { label, count: 0 };
-      byLabel.set(label, { ...existing, ...patch, label, count: patch.count ?? existing.count });
-    };
+    let objects: ObjectRecord[] = [];
     try {
-      for (const object of await this.plugin.runtime.store.queryObjects({})) {
-        for (const value of [object.supertag, object.objectType]) {
-          const label = normalizePrismFacetStoredValue(value ?? "");
-          if (!label) continue;
-          const existing = byLabel.get(label);
-          upsert(label, { count: (existing?.count ?? 0) + 1, objectType: object.objectType, supertag: object.supertag });
-        }
-      }
+      objects = await this.plugin.runtime.store.queryObjects({});
     } catch {
       // Suggestions are an affordance only; the scope itself is validated by the executor.
     }
-    for (const definition of this.plugin.runtime.applicationContracts.semanticDefinitions().objectDefinitions) {
-      for (const label of [definition.objectType, ...definition.supertags]) {
-        upsert(label, {
-          objectType: definition.objectType,
-          supertag: definition.supertags[0],
-          ownerApp: definition.ownerApp,
-          namespace: definition.namespace,
-          contractId: definition.contractId,
-          source: definition.source,
-          ...this.semanticConflictMarker(label, ["object-type", "object-supertag"])
-        });
-      }
-    }
-    for (const fallback of this.objectScopeSuggestions) {
-      if (!byLabel.has(fallback.label)) {
-        upsert(fallback.label, fallback);
-      }
-    }
-    this.objectScopeSuggestions = [...byLabel.values()]
-      .sort((left, right) => right.count - left.count || Number(Boolean(right.ownerApp)) - Number(Boolean(left.ownerApp)) || left.label.localeCompare(right.label, "zh-CN"))
-      .slice(0, 40);
+    this.objectScopeSuggestions = prismBuilderObjectScopeSuggestions({
+      objects,
+      semanticDefinitions: this.plugin.runtime.applicationContracts.semanticDefinitions(),
+      fallbackSuggestions: this.objectScopeSuggestions,
+      semanticConflictMarker: (value, kinds) => this.semanticConflictMarker(value, kinds)
+    });
   }
 
   private objectScopeSuggestionOptionLabel(suggestion: PrismBuilderObjectScopeSuggestion): string {

@@ -6,6 +6,7 @@ import {
   protocolTokenDefinitionsFromSemanticDefinitions,
   type ProtocolTokenDefinitionInventoryLike
 } from "../src/parser/protocol-token-provenance";
+import { extractProtocolTokenOccurrencesFromDefinitions, normalizeProtocolTokenDefinitions } from "../src/parser/protocol-tokens";
 
 describe("parser protocol token provenance", () => {
   it("extracts neutral protocol token occurrences from app-owned semantic definitions", () => {
@@ -91,5 +92,19 @@ describe("parser protocol token provenance", () => {
     assert.deepEqual(tokens, ["#记账", "BILL", "LIFE", "MULTI", "REPAY/还款", "SOURCE"].sort());
     assert.ok(definitions.every((definition) => definition.ownerApp && definition.contractId && definition.namespace));
     assert.ok(definitions.every((definition) => definition.aliases.length > 0));
+  });
+
+  it("keeps the compatibility provenance facade equivalent to the split token helpers", () => {
+    const semantic = createDefaultApplicationContractRegistry().semanticDefinitions();
+    const text = [
+      "- [[中国银行]] 支出 #记账",
+      "  - BILL:2026-05-20; SOURCE:[[票据]]",
+      "  - REPAY:2026-06-15"
+    ].join("\n");
+
+    const viaFacade = extractProtocolTokenOccurrences(text, semantic);
+    const viaHelpers = extractProtocolTokenOccurrencesFromDefinitions(text, normalizeProtocolTokenDefinitions(semantic));
+
+    assert.deepEqual(viaHelpers, viaFacade);
   });
 });

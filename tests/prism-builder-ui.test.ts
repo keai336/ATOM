@@ -12,6 +12,7 @@ describe("Prism builder UI contract", () => {
   const facetInputs = readFileSync("src/plugin/prism-builder-facet-inputs.ts", "utf8");
   const conditionState = readFileSync("src/plugin/prism-builder-condition-state.ts", "utf8");
   const conditionEditor = readFileSync("src/plugin/prism-builder-condition-editor.ts", "utf8");
+  const persistence = readFileSync("src/plugin/prism-builder-persistence.ts", "utf8");
   const styles = readFileSync("styles.css", "utf8");
 
   it("offers a first-class prism recipe and command entry", () => {
@@ -160,6 +161,10 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /prismBuilderStateFromUserPreset/);
     assert.match(builderState, /USER_PRISM_PRESET_SCHEMA_V1/);
     assert.match(builderState, /PRISM_BUILDER_DEFAULT_PARAMS/);
+    assert.match(persistence, /prismBuilderUserPresetFromParams/);
+    assert.match(persistence, /prismBuilderUpdatedUserPreset/);
+    assert.match(persistence, /prismBuilderDeleteUserPreset/);
+    assert.match(builder, /prismBuilderUserPresetFromParams/);
     assert.match(builder, /另存为我的预设/);
     assert.match(builder, /更新我的预设/);
     assert.match(builder, /删除预设/);
@@ -170,6 +175,8 @@ describe("Prism builder UI contract", () => {
     assert.match(processors, /import\("\.\/prism-builder-modal"\)/);
     assert.match(processors, /getSectionInfo/);
     assert.match(processors, /replaceRange/);
+    assert.match(persistence, /prismBuilderMarkdownFromParams/);
+    assert.match(builder, /prismBuilderMarkdownFromParams/);
     assert.match(builder, /已更新棱镜视图/);
   });
 

@@ -44,9 +44,7 @@ import type { ContractSemanticConflictKind } from "../contracts/application-cont
 import { renderPrismResult } from "../view/views/prism";
 import {
   createInitialPrismBuilderState,
-  createUserPrismPreset,
   PRISM_BUILDER_EMPTY_SOURCE_LABEL,
-  prismBuilderSourceLabelAfterUserPresetDelete,
   prismBuilderSourceLabelForAppPreset,
   prismBuilderSourceLabelForUserPreset,
   prismBuilderStateFromAppPreset,
@@ -78,6 +76,14 @@ import {
   prismBuilderConditionValueFromInput,
   prismBuilderSingleConditionInputType
 } from "./prism-builder-condition-editor";
+import {
+  prismBuilderDeleteUserPreset,
+  prismBuilderMarkdownFromParams,
+  prismBuilderPrependUserPreset,
+  prismBuilderReplaceUserPreset,
+  prismBuilderUpdatedUserPreset,
+  prismBuilderUserPresetFromParams
+} from "./prism-builder-persistence";
 
 export type PrismBlockCommit = (markdown: string) => Promise<void> | void;
 
@@ -1598,12 +1604,12 @@ export class PrismBuilderModal extends Modal {
       return;
     }
     try {
-      preset.spec = parsePrismParams(this.params);
-      preset.updatedAt = Date.now();
+      const updated = prismBuilderUpdatedUserPreset(preset, this.params, Date.now());
+      this.plugin.settings.userPrismPresets = prismBuilderReplaceUserPreset(this.userPresets(), updated);
       await this.plugin.saveSettings();
-      this.sourceLabel = prismBuilderSourceLabelForUserPreset(preset);
+      this.sourceLabel = prismBuilderSourceLabelForUserPreset(updated);
       this.dirty = false;
-      new Notice(`已更新 Prism 预设：${preset.label}`);
+      new Notice(`已更新 Prism 预设：${updated.label}`);
       this.renderPreservingScroll();
     } catch (error) {
       new Notice(error instanceof Error ? error.message : String(error));
@@ -1612,21 +1618,20 @@ export class PrismBuilderModal extends Modal {
 
   private async saveAsUserPreset(): Promise<void> {
     try {
-      const spec = parsePrismParams(this.params);
       const title = prismBuilderUserPresetDefaultTitle(this.params, this.sourceLabel);
       const label = window.prompt("保存为我的 Prism 预设", title)?.trim();
       if (!label) return;
       const now = Date.now();
       const sourceAppPreset = this.activeAppPresetId ? this.plugin.runtime.appPackages.findPreset(this.activeAppPresetId) : undefined;
-      const preset = createUserPrismPreset({
+      const preset = prismBuilderUserPresetFromParams({
         label,
-        spec,
+        params: this.params,
         now,
         activeAppPresetId: this.activeAppPresetId,
         activeAppPresetAppId: sourceAppPreset?.appId,
         fromViewBlock: Boolean(this.commitBlock)
       });
-      this.plugin.settings.userPrismPresets = [preset, ...this.userPresets()];
+      this.plugin.settings.userPrismPresets = prismBuilderPrependUserPreset(this.userPresets(), preset);
       await this.plugin.saveSettings();
       this.activeUserPresetId = preset.id;
       this.sourceLabel = prismBuilderSourceLabelForUserPreset(preset);
@@ -1642,13 +1647,16 @@ export class PrismBuilderModal extends Modal {
     const preset = this.userPresets().find((item) => item.id === this.activeUserPresetId);
     if (!preset) return;
     if (!window.confirm(`删除 Prism 预设「${preset.label}」？`)) return;
-    this.plugin.settings.userPrismPresets = this.userPresets().filter((item) => item.id !== preset.id);
-    await this.plugin.saveSettings();
-    this.activeUserPresetId = "";
-    this.sourceLabel = prismBuilderSourceLabelAfterUserPresetDelete(
+    const next = prismBuilderDeleteUserPreset(
+      this.userPresets(),
+      preset.id,
       this.activeAppPresetId ? this.plugin.runtime.appPackages.findPreset(this.activeAppPresetId) : undefined
     );
-    this.dirty = true;
+    this.plugin.settings.userPrismPresets = next.userPrismPresets;
+    await this.plugin.saveSettings();
+    this.activeUserPresetId = next.activeUserPresetId;
+    this.sourceLabel = next.sourceLabel;
+    this.dirty = next.dirty;
     new Notice(`已删除 Prism 预设：${preset.label}`);
     this.renderPreservingScroll();
   }
@@ -1713,7 +1721,7 @@ export class PrismBuilderModal extends Modal {
 
   private async commit(): Promise<void> {
     try {
-      const markdown = serializePrismBlock(parsePrismParams(this.params));
+      const markdown = prismBuilderMarkdownFromParams(this.params);
       if (this.commitBlock) {
         await this.commitBlock(markdown);
         new Notice("已更新棱镜视图");

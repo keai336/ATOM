@@ -202,7 +202,7 @@
 - scroll state 不因结构重渲染丢失。
 - mobile compact pane switch 不退化。
 
-进度注记（2026-05-30）：`src/plugin/prism-builder-state.ts` 已落到 M25.11，承接默认参数、初始状态、app/user 预设合并、source label、dirty reset、用户预设创建与删除 fallback；`src/plugin/prism-builder-preview-controller.ts` 已落到 M25.12，承接 preview debounce timer、cancelScheduled 与 generation stale guard；`src/plugin/prism-builder-facet-inputs.ts` 已落到 M25.13，承接 selected chips、candidate filtering、token text、token updates、include toggle、remove 与 has-value 纯逻辑；`src/plugin/prism-builder-condition-state.ts` 已落到 M25.14，承接 condition params read/write、conditionLogic 推断、filter flatten 与 advanced JSON fallback 纯逻辑；`src/plugin/prism-builder-condition-editor.ts` 已落到 M25.15，承接 operator switch、value fallback、single/range input type 与 date/number/path input display/storage conversion 纯逻辑；`PrismBuilderModal` 仍保留 DOM 渲染、condition row/multi-value token UI、live preview 查询、field/facet catalog update、键盘 active suggestion、scroll restore 和 existing block edit 工作流。下一步如继续 M25-E，应优先拆 `PrismConditionEditor` DOM renderer 或 `PrismBlockPersistence`，每步都要证明 Builder UI contract 和 Prism condition/view renderer 不退化。
+进度注记（2026-05-30）：`src/plugin/prism-builder-state.ts` 已落到 M25.11，承接默认参数、初始状态、app/user 预设合并、source label、dirty reset、用户预设创建与删除 fallback；`src/plugin/prism-builder-preview-controller.ts` 已落到 M25.12，承接 preview debounce timer、cancelScheduled 与 generation stale guard；`src/plugin/prism-builder-facet-inputs.ts` 已落到 M25.13，承接 selected chips、candidate filtering、token text、token updates、include toggle、remove 与 has-value 纯逻辑；`src/plugin/prism-builder-condition-state.ts` 已落到 M25.14，承接 condition params read/write、conditionLogic 推断、filter flatten 与 advanced JSON fallback 纯逻辑；`src/plugin/prism-builder-condition-editor.ts` 已落到 M25.15，承接 operator switch、value fallback、single/range input type 与 date/number/path input display/storage conversion 纯逻辑；`src/plugin/prism-builder-persistence.ts` 已落到 M25.16，承接 params-to-Markdown、user preset create/update/replace/delete 纯编排；`PrismBuilderModal` 仍保留 DOM 渲染、condition row/multi-value token UI、Notice/prompt/confirm、Markdown editor insert/replace、live preview 查询、field/facet catalog update、键盘 active suggestion、scroll restore 和 existing block edit 工作流。下一步如继续 M25-E，应优先拆 `PrismConditionEditor` DOM renderer 或 Builder footer/action renderer，每步都要证明 Builder UI contract 和 Prism condition/view renderer 不退化。
 
 ### UICore / ViewKit
 
@@ -222,7 +222,7 @@
 
 验收：
 
-- `node --test --import tsx tests/prism-builder-condition-editor.test.ts tests/prism-builder-condition-state.test.ts tests/prism-builder-facet-inputs.test.ts tests/prism-builder-preview-controller.test.ts tests/prism-builder-state.test.ts tests/prism-builder-ui.test.ts tests/prism-condition-builder.test.ts tests/prism-view-renderer.test.ts tests/settings-mobile-ui.test.ts tests/template-insert-mobile-ui.test.ts`
+- `node --test --import tsx tests/prism-builder-persistence.test.ts tests/prism-builder-condition-editor.test.ts tests/prism-builder-condition-state.test.ts tests/prism-builder-facet-inputs.test.ts tests/prism-builder-preview-controller.test.ts tests/prism-builder-state.test.ts tests/prism-builder-ui.test.ts tests/prism-condition-builder.test.ts tests/prism-view-renderer.test.ts tests/settings-mobile-ui.test.ts tests/template-insert-mobile-ui.test.ts`
 - `npm run audit:ui-screenshots -- --strict`
 - `npm run build`
 

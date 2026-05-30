@@ -2,7 +2,6 @@ import { Modal, Setting } from "obsidian";
 import type AtomPlugin from "../main";
 import { objectIdentityBasisLabel } from "../core/object-identity";
 import type { PrismPresetV1, UserPrismPresetV1 } from "../prism/prism-presets";
-import { executePrism } from "../prism/prism-executor";
 import {
   prismBuilderConditionLabel,
   type PrismBuilderCondition,
@@ -13,10 +12,6 @@ import {
   normalizePrismBuilderOperatorForField,
   prismBuilderOperatorOptions
 } from "../prism/prism-condition-operators";
-import {
-  parsePrismParams,
-  serializePrismBlock
-} from "../prism/prism-serializer";
 import type { PrismExecutionResultV1 } from "../prism/prism-spec";
 import {
   ensurePrismFieldOption,
@@ -46,6 +41,7 @@ import {
   type PrismBuilderStateFields
 } from "./prism-builder-state";
 import { PrismBuilderPreviewController, type PrismBuilderPreviewRun } from "./prism-builder-preview-controller";
+import { createPrismBuilderPreviewExecution } from "./prism-builder-preview-execution";
 import {
   prismBuilderFacetTokenUpdates,
   prismBuilderHasIncludeFacetValue,
@@ -755,13 +751,15 @@ export class PrismBuilderModal extends Modal {
     facetsHost.empty();
     sourceHost.setText("");
     try {
-      const spec = parsePrismParams(this.params);
-      sourceHost.setText(serializePrismBlock(spec));
-      const result = await executePrism(this.plugin.runtime.store, spec, {
+      const preview = createPrismBuilderPreviewExecution({
+        params: this.params,
+        store: this.plugin.runtime.store,
         currentPath: this.plugin.app.workspace.getActiveFile?.()?.path,
         sampleSize: 500,
         traceSampleSize: 8
       });
+      sourceHost.setText(preview.source);
+      const result = await preview.execute();
       if (!run.isCurrent()) return;
       const action = prismBuilderPreviewResultAction({
         result,

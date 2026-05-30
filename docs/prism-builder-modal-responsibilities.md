@@ -1,6 +1,6 @@
 # Prism Builder Modal Responsibilities
 
-Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog split, M25.29 semantic conflict split, M25.31 preview orchestration split, M25.32 host-effect boundary tests, and M25.33 HostAdapter split. This document is a guardrail for future Prism Builder splits; it does not authorize behavior changes by itself.
+Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog split, M25.29 semantic conflict split, M25.31 preview orchestration split, M25.32 host-effect boundary tests, M25.33 HostAdapter split, and M25.34 preview execution split. This document is a guardrail for future Prism Builder splits; it does not authorize behavior changes by itself.
 
 ## Already Split
 
@@ -14,6 +14,7 @@ Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog spl
 | `src/plugin/prism-builder-condition-editor.ts` | Operator transitions, value fallback, input type, and date/number/path display/storage conversion. |
 | `src/plugin/prism-builder-condition-renderer.ts` | Condition row/value DOM renderer and multi-value chip/datalist rendering. |
 | `src/plugin/prism-builder-preview-orchestration.ts` | Preview result action decision for field catalog rerender, facet catalog rerender, or direct preview render. |
+| `src/plugin/prism-builder-preview-execution.ts` | Preview `parsePrismParams()`, `serializePrismBlock()`, and read-only `executePrism()` input assembly for `currentPath`, `sampleSize`, and `traceSampleSize`. |
 | `src/plugin/prism-builder-preview-semantics.ts` | Preview step counts, execution-flow notes, warning notes, and sample trace rendering. |
 | `src/plugin/prism-builder-persistence.ts` | Prism block serialization and pure user preset create/update/replace/delete helpers. |
 | `src/plugin/prism-builder-footer.ts` | Footer action button specs and footer renderer. |
@@ -27,6 +28,7 @@ Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog spl
 | --- | --- |
 | `docs/prism-builder-host-adapter-boundary.md` | Defines the `PrismBuilderHostAdapter` boundary for Notice, prompt/confirm, settings save, active editor insert, existing block replace, and modal close. |
 | `tests/prism-builder-host-boundary.test.ts` | Locks the adapter-owned host effects and Modal-owned call-order signals. |
+| `tests/prism-builder-preview-execution.test.ts` | Locks preview parse/source/execute input assembly while keeping stale-run guard, rerender decision, render flow, and error display in the Modal. |
 | Host adapter code signals | `new Notice`, `window.prompt`, `window.confirm`, `plugin.saveSettings`, `MarkdownView`, `replaceSelection`, and `commitBlock` now belong behind `prism-builder-host-adapter.ts`. |
 
 ## Still Owned By `PrismBuilderModal`
@@ -34,7 +36,7 @@ Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog spl
 | Responsibility | Current code signal | Why it stays for now | Next safe cut |
 | --- | --- | --- | --- |
 | Obsidian modal lifecycle and pane shell | `extends Modal`, `contentEl`, `render()`, `renderPaneButton()` | It owns the actual modal host and Obsidian DOM lifecycle. | Keep in modal unless a generic modal shell exists. |
-| Host-side preview execution | `refreshPreview()`, `executePrism()` | Preview reads runtime store, handles stale runs, owns DOM hosts, and catches errors. | Keep execution in Modal until a host adapter can preserve stale-run and error-render tests. |
+| Host-side preview flow | `refreshPreview()`, `createPrismBuilderPreviewExecution()`, `run.isCurrent()` | Preview execution input now lives in `prism-builder-preview-execution.ts`; Modal still owns DOM hosts, source assignment timing, stale-run guard, catalog rerender, result rendering, and error display. | Keep stale guard and DOM/error rendering in Modal unless a controller can preserve source-before-execute timing, catalog rerender, and scroll restoration tests. |
 | Field/facet/object catalog state application | `updateFieldCatalog()`, `updateFacetSuggestionCatalog()`, `refreshObjectScopeSuggestions()` | Modal still applies helper output, owns signatures, and owns object-scope async refresh. Preview result action choice now lives in `prism-builder-preview-orchestration.ts`. | Keep state writes in Modal unless preview execution is split further; pure catalog math already lives in `prism-builder-catalogs.ts`. |
 | Semantic conflict warning placement | `prismBuilderSemanticConflictMarker()`, `prismBuilderSemanticConflictChip()`, `semanticWarnings()` | Modal still decides where conflict warnings appear in facet suggestions, object scope suggestions, and current-condition warnings. | Keep placement in Modal unless preview/result orchestration is split. |
 | Host-effect orchestration | `this.host.notice()`, `this.host.prompt()`, `this.host.confirm()`, `this.host.saveSettings()` | The adapter owns host effects; Modal still owns workflow order, state mutation, rerender, and error handling. | Keep orchestration in Modal unless a controller can preserve prompt/confirm aborts, settings save order, and Notice wording. |
@@ -54,9 +56,9 @@ Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog spl
 ## Recommended Next Cuts
 
 1. Host-effect orchestration controller: only if it reduces Modal branching while preserving Notice/prompt/confirm/settings save/insert/replace ordering.
-2. Preview execution host adapter: only after preserving `executePrism()` input, stale-run guard, error render, catalog rerender, and scroll restoration tests.
+2. Preview render/error continuation controller: only after preserving `executePrism()` input, stale-run guard, source-before-execute timing, catalog rerender, error render, and scroll restoration tests.
 3. Legacy form controls: only if a local form renderer removes duplication without hiding direct `setParam()` and rerender transitions.
 
 ## Version Boundary
 
-M25.33 moves Obsidian/browser host effects into `prism-builder-host-adapter.ts`. It changes plugin UI source only, with PrismSpec, user preset schema, runtime source, parser output, index schema, projection payload, CSS, and release package contents unchanged. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.
+M25.34 moves preview parse/source/`executePrism()` input assembly into `prism-builder-preview-execution.ts`. It changes plugin UI source only, with PrismSpec, user preset schema, runtime source, parser output, index schema, projection payload, CSS, and release package contents unchanged. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.

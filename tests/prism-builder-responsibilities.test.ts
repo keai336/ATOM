@@ -6,6 +6,7 @@ describe("Prism Builder remaining responsibilities", () => {
   const doc = readFileSync("docs/prism-builder-modal-responsibilities.md", "utf8");
   const modal = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
   const hostAdapter = readFileSync("src/plugin/prism-builder-host-adapter.ts", "utf8");
+  const previewExecution = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
 
   it("documents every already-split Prism Builder helper module", () => {
     for (const module of [
@@ -17,6 +18,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "src/plugin/prism-builder-condition-editor.ts",
       "src/plugin/prism-builder-condition-renderer.ts",
       "src/plugin/prism-builder-preview-orchestration.ts",
+      "src/plugin/prism-builder-preview-execution.ts",
       "src/plugin/prism-builder-preview-semantics.ts",
       "src/plugin/prism-builder-persistence.ts",
       "src/plugin/prism-builder-footer.ts",
@@ -31,7 +33,8 @@ describe("Prism Builder remaining responsibilities", () => {
 
   it("keeps the current Modal-owned orchestration responsibilities explicit", () => {
     for (const token of [
-      "executePrism",
+      "createPrismBuilderPreviewExecution",
+      "run.isCurrent",
       "updateFieldCatalog",
       "updateFacetSuggestionCatalog",
       "refreshObjectScopeSuggestions",
@@ -48,6 +51,29 @@ describe("Prism Builder remaining responsibilities", () => {
       "restoreScrollState"
     ]) {
       assert.match(doc, new RegExp(escapeRegExp(token)));
+      assert.match(modal, new RegExp(escapeRegExp(token)));
+    }
+  });
+
+  it("keeps preview parse, source serialization, and executePrism input in the preview execution helper", () => {
+    for (const token of [
+      "parsePrismParams",
+      "serializePrismBlock",
+      "executePrism",
+      "currentPath",
+      "sampleSize",
+      "traceSampleSize"
+    ]) {
+      assert.match(doc, new RegExp(escapeRegExp(token)));
+      assert.match(previewExecution, new RegExp(escapeRegExp(token)));
+    }
+
+    for (const token of [
+      "renderPrismBuilderPreviewSemantics",
+      "renderFacetOptions",
+      "renderPrismResult",
+      "atom-prism-builder-error"
+    ]) {
       assert.match(modal, new RegExp(escapeRegExp(token)));
     }
   });
@@ -75,6 +101,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "M25.31",
       "M25.32",
       "M25.33",
+      "M25.34",
       "plugin UI source only",
       "Do not change PrismSpec schema",
       "Do not change live preview",
@@ -82,6 +109,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "Do not change user preset schema",
       "docs/prism-builder-host-adapter-boundary.md",
       "prism-builder-host-adapter.ts",
+      "prism-builder-preview-execution.ts",
       "prism-builder-catalogs.ts",
       "prism-builder-semantic-conflicts.ts",
       "prism-builder-preview-orchestration.ts",

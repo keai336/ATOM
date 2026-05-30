@@ -185,6 +185,9 @@ describe("current line evidence index", () => {
     assert.match(index, /M25\.33 Prism Builder HostAdapter Split/);
     assert.match(index, /src\/plugin\/prism-builder-host-adapter\.ts/);
     assert.match(index, /success\/error Notice 文案、prompt\/confirm abort、commit close timing/);
+    assert.match(index, /M25\.34 Prism Builder Preview Execution Split/);
+    assert.match(index, /src\/plugin\/prism-builder-preview-execution\.ts/);
+    assert.match(index, /source-before-execute timing、generation stale guard、catalog rerender、error rendering、scroll restoration/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

@@ -14,6 +14,7 @@ describe("Prism builder UI contract", () => {
   const catalogs = readFileSync("src/plugin/prism-builder-catalogs.ts", "utf8");
   const semanticConflicts = readFileSync("src/plugin/prism-builder-semantic-conflicts.ts", "utf8");
   const previewOrchestration = readFileSync("src/plugin/prism-builder-preview-orchestration.ts", "utf8");
+  const previewExecution = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
   const conditionState = readFileSync("src/plugin/prism-builder-condition-state.ts", "utf8");
   const conditionEditor = readFileSync("src/plugin/prism-builder-condition-editor.ts", "utf8");
   const conditionRenderer = readFileSync("src/plugin/prism-builder-condition-renderer.ts", "utf8");
@@ -29,8 +30,9 @@ describe("Prism builder UI contract", () => {
   });
 
   it("builds tag and link facets against live read-only previews", () => {
-    assert.match(builder, /executePrism/);
-    assert.match(builder, /serializePrismBlock/);
+    assert.match(builder, /createPrismBuilderPreviewExecution/);
+    assert.match(previewExecution, /executePrism/);
+    assert.match(previewExecution, /serializePrismBlock/);
     assert.match(builder, /includeTags/);
     assert.match(builder, /includeLinks/);
     assert.match(builder, /atom-prism-builder-candidate/);
@@ -89,7 +91,7 @@ describe("Prism builder UI contract", () => {
     assert.match(previewSemantics, /\.\.\.trace\.provenance/);
     assert.match(previewSemantics, /stage === "provenance"/);
     assert.match(previewSemantics, /return "解析"/);
-    assert.match(builder, /traceSampleSize/);
+    assert.match(previewExecution, /traceSampleSize/);
     assert.match(previewSemantics, /atom-prism-builder-step-counts/);
     assert.match(previewSemantics, /atom-prism-builder-trace/);
     assert.match(builder, /semanticWarnings/);

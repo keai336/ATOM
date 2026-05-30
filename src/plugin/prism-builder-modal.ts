@@ -5,16 +5,13 @@ import type { PrismPresetV1, UserPrismPresetV1 } from "../prism/prism-presets";
 import { executePrism } from "../prism/prism-executor";
 import {
   prismBuilderConditionLabel,
-  splitPrismBuilderValues,
   type PrismBuilderCondition,
-  type PrismBuilderConditionOperator,
   type PrismBuilderFieldCondition
 } from "../prism/prism-condition-builder";
 import {
   defaultPrismBuilderCondition,
   normalizePrismBuilderOperatorForField,
-  prismBuilderOperatorOptions,
-  prismBuilderValueMode
+  prismBuilderOperatorOptions
 } from "../prism/prism-condition-operators";
 import {
   parsePrismParams,
@@ -71,11 +68,9 @@ import {
   prismBuilderWriteConditions
 } from "./prism-builder-condition-state";
 import {
-  prismBuilderConditionForOperator,
-  prismBuilderConditionInputValue,
-  prismBuilderConditionValueFromInput,
-  prismBuilderSingleConditionInputType
+  prismBuilderConditionForOperator
 } from "./prism-builder-condition-editor";
+import { renderPrismBuilderConditionRow, type PrismBuilderConditionRowHandlers } from "./prism-builder-condition-renderer";
 import {
   prismBuilderDeleteUserPreset,
   prismBuilderMarkdownFromParams,
@@ -611,11 +606,8 @@ export class PrismBuilderModal extends Modal {
   }
 
   private renderConditionRow(container: HTMLElement, condition: PrismBuilderCondition, index: number): void {
-    const row = container.createDiv({ cls: `atom-prism-builder-filter-row${condition.kind === "advanced" ? " is-advanced" : ""}` });
     if (condition.kind === "advanced") {
-      row.createDiv({ cls: "atom-prism-builder-condition-static", text: condition.label || "高级条件" });
-      row.createEl("code", { cls: "atom-prism-builder-condition-json", text: JSON.stringify(condition.condition) });
-      this.renderConditionRemove(row, index);
+      renderPrismBuilderConditionRow(container, { condition, index }, this.conditionRowHandlers(index));
       return;
     }
     const fieldOption = this.fieldOption(condition.field);
@@ -626,201 +618,90 @@ export class PrismBuilderModal extends Modal {
       this.setConditions(next);
       this.schedulePreviewRefresh();
     }
-    this.inlineSelect(row, condition.field, this.fieldSelectOptions(condition.field), (value) => {
-      const next = this.getConditions();
-      const option = this.fieldOption(value);
-      const current = next[index];
-      const fallback = defaultPrismBuilderCondition(option);
-      const previous: PrismBuilderFieldCondition = current.kind === "field"
-        ? current
-        : fallback.kind === "field"
-          ? fallback
-          : { kind: "field", field: value, operator: "=", value: "" };
-      const operator = normalizePrismBuilderOperatorForField(previous.operator, option);
-      next[index] = prismBuilderConditionForOperator({
-        ...previous,
-        field: value,
-        operator
-      }, operator, option);
-      this.setConditions(next);
-      this.schedulePreviewRefresh();
-      this.renderPreservingScroll();
-    });
-    this.inlineSelect(row, normalizedOperator, prismBuilderOperatorOptions(fieldOption), (value) => {
-      const next = this.getConditions();
-      const current = next[index];
-      if (current.kind === "field") next[index] = prismBuilderConditionForOperator(current, value as PrismBuilderConditionOperator, fieldOption);
-      this.setConditions(next);
-      this.schedulePreviewRefresh();
-      this.renderPreservingScroll();
-    });
-    this.renderConditionValueControl(row, { ...condition, operator: normalizedOperator }, index, fieldOption);
-    this.renderConditionRemove(row, index);
-    row.createDiv({ cls: "atom-prism-builder-field-meta", text: prismFieldMetadataLabel(fieldOption) });
+    renderPrismBuilderConditionRow(container, {
+      condition: { ...condition, operator: normalizedOperator },
+      index,
+      fieldOption,
+      fieldOptions: this.fieldSelectOptions(condition.field),
+      operatorOptions: prismBuilderOperatorOptions(fieldOption),
+      fieldMetadataLabel: prismFieldMetadataLabel(fieldOption)
+    }, this.conditionRowHandlers(index, fieldOption));
   }
 
-  private renderConditionValueControl(
-    row: HTMLElement,
-    condition: PrismBuilderFieldCondition,
-    index: number,
-    fieldOption: PrismFieldCatalogOption
-  ): void {
-    const mode = prismBuilderValueMode(condition.operator);
-    if (mode === "none") {
-      row.createDiv({
-        cls: "atom-prism-builder-condition-static",
-        text: condition.operator === "thisMonth" ? "保存时写入固定月份范围" : "无需输入"
-      });
-      return;
-    }
-    if (mode === "range") {
-      const range = row.createDiv({ cls: "atom-prism-builder-condition-range" });
-      const inputType = fieldOption.kind === "date" ? "date" : "number";
-      const start = range.createEl("input", {
-        cls: "atom-prism-builder-filter-value",
-        attr: { type: inputType, value: prismBuilderConditionInputValue(condition.value ?? "", fieldOption) }
-      });
-      const end = range.createEl("input", {
-        cls: "atom-prism-builder-filter-value",
-        attr: { type: inputType, value: prismBuilderConditionInputValue(condition.valueEnd ?? "", fieldOption) }
-      });
-      const update = () => {
+  private conditionRowHandlers(index: number, fieldOption?: PrismFieldCatalogOption): PrismBuilderConditionRowHandlers {
+    return {
+      onFieldChange: (value: string) => {
         const next = this.getConditions();
+        const option = this.fieldOption(value);
         const current = next[index];
-        if (current.kind === "field") {
-          next[index] = {
-            ...current,
-            value: prismBuilderConditionValueFromInput(start.value, fieldOption),
-            valueEnd: prismBuilderConditionValueFromInput(end.value, fieldOption)
-          };
-          this.setConditions(next);
-          this.schedulePreviewRefresh();
-        }
-      };
-      start.addEventListener("input", update);
-      end.addEventListener("input", update);
-      return;
-    }
-    if (mode === "multi") {
-      this.renderConditionMultiValueInput(row, condition, index, fieldOption);
-      return;
-    }
-    if (mode === "days") {
-      const input = row.createEl("input", {
-        cls: "atom-prism-builder-filter-value",
-        attr: { type: "number", min: "1", value: String(condition.days ?? condition.value ?? 30) }
-      });
-      input.addEventListener("input", () => {
-        const next = this.getConditions();
-        const current = next[index];
-        if (current.kind === "field") {
-          next[index] = { ...current, days: Number(input.value), value: input.value };
-          this.setConditions(next);
-          this.schedulePreviewRefresh();
-        }
-      });
-      return;
-    }
-    const input = row.createEl("input", {
-      cls: "atom-prism-builder-filter-value",
-      attr: {
-        type: prismBuilderSingleConditionInputType(condition.operator, fieldOption),
-        value: prismBuilderConditionInputValue(condition.value ?? "", fieldOption),
-        list: fieldOption.uniqueValues.length ? `atom-prism-field-${index}` : ""
-      }
-    });
-    if (fieldOption.uniqueValues.length) {
-      const list = row.createEl("datalist", { attr: { id: `atom-prism-field-${index}` } });
-      for (const value of fieldOption.uniqueValues) list.createEl("option", { attr: { value } });
-    }
-    input.addEventListener("input", () => {
-      const next = this.getConditions();
-      const current = next[index];
-      if (current.kind === "field") {
-        next[index] = { ...current, value: prismBuilderConditionValueFromInput(input.value, fieldOption) };
+        const fallback = defaultPrismBuilderCondition(option);
+        const previous: PrismBuilderFieldCondition = current.kind === "field"
+          ? current
+          : fallback.kind === "field"
+            ? fallback
+            : { kind: "field", field: value, operator: "=", value: "" };
+        const operator = normalizePrismBuilderOperatorForField(previous.operator, option);
+        next[index] = prismBuilderConditionForOperator({
+          ...previous,
+          field: value,
+          operator
+        }, operator, option);
         this.setConditions(next);
         this.schedulePreviewRefresh();
-      }
-    });
-  }
-
-  private renderConditionMultiValueInput(
-    row: HTMLElement,
-    condition: PrismBuilderFieldCondition,
-    index: number,
-    fieldOption: PrismFieldCatalogOption
-  ): void {
-    const box = row.createDiv({ cls: "atom-prism-builder-condition-token-box" });
-    const values = condition.values?.length ? condition.values : splitPrismBuilderValues(condition.value);
-    for (const value of values) {
-      const chip = box.createEl("button", {
-        cls: "atom-prism-builder-chip atom-prism-builder-token",
-        text: `${value} ×`,
-        attr: { type: "button" }
-      });
-      chip.addEventListener("click", () => {
+        this.renderPreservingScroll();
+      },
+      onOperatorChange: (value) => {
+        if (!fieldOption) return;
+        const next = this.getConditions();
+        const current = next[index];
+        if (current.kind === "field") next[index] = prismBuilderConditionForOperator(current, value, fieldOption);
+        this.setConditions(next);
+        this.schedulePreviewRefresh();
+        this.renderPreservingScroll();
+      },
+      onRangeInput: (value: string, valueEnd: string) => {
         const next = this.getConditions();
         const current = next[index];
         if (current.kind === "field") {
-          next[index] = { ...current, values: values.filter((item) => item !== value) };
+          next[index] = { ...current, value, valueEnd };
+          this.setConditions(next);
+          this.schedulePreviewRefresh();
+        }
+      },
+      onDaysInput: (value: string) => {
+        const next = this.getConditions();
+        const current = next[index];
+        if (current.kind === "field") {
+          next[index] = { ...current, days: Number(value), value };
+          this.setConditions(next);
+          this.schedulePreviewRefresh();
+        }
+      },
+      onSingleInput: (value: string) => {
+        const next = this.getConditions();
+        const current = next[index];
+        if (current.kind === "field") {
+          next[index] = { ...current, value };
+          this.setConditions(next);
+          this.schedulePreviewRefresh();
+        }
+      },
+      onMultiValuesChange: (values: string[]) => {
+        const next = this.getConditions();
+        const current = next[index];
+        if (current.kind === "field") {
+          next[index] = { ...current, values };
           this.setConditions(next);
           this.renderPreservingScroll();
         }
-      });
-    }
-    const input = box.createEl("input", {
-      cls: "atom-prism-builder-token-input",
-      attr: {
-        type: "text",
-        placeholder: fieldOption.kind === "enum" ? "输入枚举值" : "输入值",
-        list: `atom-prism-field-multi-${index}`
-      }
-    });
-    const list = box.createEl("datalist", { attr: { id: `atom-prism-field-multi-${index}` } });
-    for (const value of fieldOption.uniqueValues.filter((value) => !values.includes(value))) list.createEl("option", { attr: { value } });
-    const commit = () => {
-      const committed = splitPrismBuilderValues(input.value);
-      if (!committed.length) return;
-      const next = this.getConditions();
-      const current = next[index];
-      if (current.kind === "field") {
-        next[index] = { ...current, values: [...new Set([...values, ...committed])] };
+      },
+      onRemove: () => {
+        const next = this.getConditions();
+        next.splice(index, 1);
         this.setConditions(next);
-        input.value = "";
         this.renderPreservingScroll();
       }
     };
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === "," || event.key === "，") {
-        event.preventDefault();
-        commit();
-      }
-      if (event.key === "Backspace" && !input.value && values.length) {
-        const next = this.getConditions();
-        const current = next[index];
-        if (current.kind === "field") {
-          next[index] = { ...current, values: values.slice(0, -1) };
-          this.setConditions(next);
-          this.renderPreservingScroll();
-        }
-      }
-    });
-    input.addEventListener("blur", commit);
-    input.addEventListener("paste", () => setTimeout(commit, 0));
-  }
-
-  private renderConditionRemove(row: HTMLElement, index: number): void {
-    const remove = row.createEl("button", {
-      cls: "atom-prism-builder-filter-remove",
-      text: "移除",
-      attr: { type: "button" }
-    });
-    remove.addEventListener("click", () => {
-      const next = this.getConditions();
-      next.splice(index, 1);
-      this.setConditions(next);
-      this.renderPreservingScroll();
-    });
   }
 
   private renderTransformSettings(container: HTMLElement): void {
@@ -900,15 +781,6 @@ export class PrismBuilderModal extends Modal {
       dropdown.setValue(value);
       dropdown.onChange(onChange);
     });
-  }
-
-  private inlineSelect(container: HTMLElement, value: string, options: Array<[string, string]>, onChange: (value: string) => void): void {
-    const select = container.createEl("select");
-    for (const [optionValue, optionLabel] of options) {
-      select.createEl("option", { text: optionLabel, value: optionValue });
-    }
-    select.value = value;
-    select.addEventListener("change", () => onChange(select.value));
   }
 
   private text(container: HTMLElement, label: string, key: string, placeholder: string, rerender = false): void {

@@ -141,6 +141,8 @@ describe("current line evidence index", () => {
     assert.match(index, /insert\/edit、source label、dirty reset、origin metadata 与 settings order 语义不变/);
     assert.match(index, /M25\.17 Prism Builder Footer Actions Split/);
     assert.match(index, /保存\/更新\/删除\/提交按钮顺序、active preset 删除按钮显示条件、insert\/edit 文案与回调语义不变/);
+    assert.match(index, /M25\.18 Prism Builder Condition Renderer Split/);
+    assert.match(index, /field\/operator\/range\/days\/single\/multi\/remove 输入回调、preview scheduling、scroll restore 与 condition params serialization 语义不变/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

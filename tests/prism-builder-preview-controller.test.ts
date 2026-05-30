@@ -20,18 +20,34 @@ describe("Prism builder preview controller", () => {
   it("marks older async preview runs stale when a newer run starts", async () => {
     const runs: PrismBuilderPreviewRun[] = [];
     const firstRunCurrentAfterSecondRun: boolean[] = [];
+    let releaseFirstRun: () => void = () => undefined;
+    let resolveFirstStarted: () => void = () => undefined;
+    let resolveSecondStarted: () => void = () => undefined;
+    const firstStarted = new Promise<void>((resolve) => {
+      resolveFirstStarted = resolve;
+    });
+    const secondStarted = new Promise<void>((resolve) => {
+      resolveSecondStarted = resolve;
+    });
+    const firstCanFinish = new Promise<void>((resolve) => {
+      releaseFirstRun = resolve;
+    });
     const controller = new PrismBuilderPreviewController(async (run) => {
       runs.push(run);
       if (run.generation === 1) {
-        await sleep(20);
+        resolveFirstStarted();
+        await firstCanFinish;
         firstRunCurrentAfterSecondRun.push(run.isCurrent());
       }
+      if (run.generation === 2) resolveSecondStarted();
     });
 
     controller.schedule(0);
-    await sleep(5);
+    await firstStarted;
     controller.schedule(0);
-    await sleep(40);
+    await secondStarted;
+    releaseFirstRun();
+    await sleep(0);
 
     assert.deepEqual(runs.map((run) => run.generation), [1, 2]);
     assert.deepEqual(firstRunCurrentAfterSecondRun, [false]);

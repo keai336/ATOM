@@ -12,6 +12,7 @@ describe("Prism builder UI contract", () => {
   const facetInputs = readFileSync("src/plugin/prism-builder-facet-inputs.ts", "utf8");
   const conditionState = readFileSync("src/plugin/prism-builder-condition-state.ts", "utf8");
   const conditionEditor = readFileSync("src/plugin/prism-builder-condition-editor.ts", "utf8");
+  const conditionRenderer = readFileSync("src/plugin/prism-builder-condition-renderer.ts", "utf8");
   const persistence = readFileSync("src/plugin/prism-builder-persistence.ts", "utf8");
   const footer = readFileSync("src/plugin/prism-builder-footer.ts", "utf8");
   const styles = readFileSync("styles.css", "utf8");
@@ -47,9 +48,12 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /prismBuilderWriteConditions/);
     assert.match(builder, /normalizePrismBuilderOperatorForField/);
     assert.match(builder, /renderConditionRow/);
-    assert.match(builder, /atom-prism-builder-condition-range/);
-    assert.match(builder, /atom-prism-builder-condition-token-box/);
-    assert.match(builder, /atom-prism-builder-field-meta/);
+    assert.match(builder, /renderPrismBuilderConditionRow/);
+    assert.match(conditionRenderer, /atom-prism-builder-condition-range/);
+    assert.match(conditionRenderer, /atom-prism-builder-condition-token-box/);
+    assert.match(conditionRenderer, /atom-prism-builder-field-meta/);
+    assert.match(conditionRenderer, /prismBuilderConditionDatalistValues/);
+    assert.match(conditionRenderer, /onMultiValuesChange/);
     assert.match(conditionEditor, /prismFilterInputType/);
     assert.match(conditionEditor, /prismBuilderConditionValueOrFallback/);
     assert.match(conditionEditor, /prismBuilderConditionForOperator/);

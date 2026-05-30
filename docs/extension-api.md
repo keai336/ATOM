@@ -51,6 +51,7 @@ Schema artifact:
 
 - `schemas/atom-app-package.schema.json`
 - Compatibility matrix: `docs/extension-sdk-compatibility-matrix.md`
+- Naming alias/deprecation policy: `docs/rfcs/sdk-naming-alias-deprecation-policy.md`
 
 Local validation command:
 
@@ -94,3 +95,9 @@ External app package loading remains metadata-first. Runtime execution of extern
 Stable readonly and metadata registration surfaces should remain source-compatible within the current beta line unless a release note explicitly says otherwise.
 
 Experimental registration and admin operations are available to trusted extensions, but callers should treat them as lifecycle-sensitive and pin to the plugin version they were tested against.
+
+## Naming Compatibility
+
+The current trusted Extension API still exposes several historical `LifeOS*` names through consumer, view, contract, dataset, settings, and chart-theme surfaces. Their migration is governed by `docs/rfcs/sdk-naming-alias-deprecation-policy.md`.
+
+New `Atom*` names must be added as additive aliases before SDK docs prefer them. Existing `LifeOS*` names remain compatibility names until a separate deprecation window, release note, compatibility test, and release signoff are complete.

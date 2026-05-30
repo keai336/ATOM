@@ -1,0 +1,44 @@
+{
+  "id": "semantic-shadow",
+  "title": "Semantic Shadow",
+  "version": "0.1.0",
+  "description": "Loader-compatible semantic preflight warning example.",
+  "atomRefs": [
+    "bill"
+  ],
+  "objectRefs": [],
+  "contracts": [],
+  "consumes": [
+    {
+      "atomRef": "bill",
+      "relation": "any",
+      "description": "Reads bill atoms while declaring a shadowed protocol token."
+    }
+  ],
+  "resources": [],
+  "views": [],
+  "templates": [],
+  "actions": [],
+  "semanticDefinitions": {
+    "protocolTokens": [
+      {
+        "token": "#记账",
+        "aliases": [
+          "#记账",
+          "记账"
+        ],
+        "kind": "tag",
+        "source": "app-contract",
+        "appliesToAtomTypes": [
+          "bill"
+        ],
+        "description": "Reuses the built-in bill protocol tag to demonstrate shadowed diagnostics."
+      }
+    ]
+  },
+  "scripts": [],
+  "docs": [
+    "README.md"
+  ],
+  "relationGraph": "bill -> semantic shadow warning"
+}

@@ -89,6 +89,7 @@ describe("current line evidence index", () => {
       "node --test --import tsx tests/graph-query-rfc.test.ts",
       "node --test --import tsx tests/consumer-debug-trace.test.ts tests/parser-protocol-token-provenance.test.ts tests/application-contracts.test.ts",
       "node --test --import tsx tests/application-contracts.test.ts tests/prism-field-catalog.test.ts tests/prism-builder-ui.test.ts tests/semantic-boundary.test.ts",
+      "node --test --import tsx tests/app-package-examples.test.ts",
       "npm run export:app",
       "npm run parity:check",
       "node --test --import tsx tests/website-official.test.ts"
@@ -191,6 +192,12 @@ describe("current line evidence index", () => {
     assert.match(index, /M25\.35 Extension SDK Compatibility Matrix/);
     assert.match(index, /docs\/extension-sdk-compatibility-matrix\.md/);
     assert.match(index, /manifest schema、action declarations、Prism preset schema、semantic preflight、unsupported script execution boundary/);
+    assert.match(index, /M25\.36 SDK Richer Examples/);
+    assert.match(index, /examples\/app-package\/read-only-dashboard\/manifest\.json/);
+    assert.match(index, /examples\/app-package\/prism-preset\/manifest\.json/);
+    assert.match(index, /examples\/app-package\/semantic-shadow\/manifest\.json/);
+    assert.match(index, /tests\/app-package-examples\.test\.ts/);
+    assert.match(index, /validator、external loader、script non-execution 和 shadowed semantic warning/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

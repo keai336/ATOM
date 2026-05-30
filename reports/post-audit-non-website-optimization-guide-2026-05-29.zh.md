@@ -37,9 +37,9 @@
 
 - `AtomRuntime` 仍有 dirty flush、snapshot wiring、telemetry 等全局编排职责。
 - `src/parser/markdown-parser.ts` 的主流程已拆出多轮 helper，list tree builder 也已拆出；parser integration 仍需小步维护。
-- `PrismBuilderModal` 剩余职责清单已落到 M25.27，catalog helper 已落到 M25.28，semantic conflict helper 已落到 M25.29，preview orchestration helper 已落到 M25.31，HostAdapter 前置边界测试已落到 M25.32，HostAdapter source split 已落到 M25.33，preview execution helper 已落到 M25.34；Extension SDK compatibility matrix 已落到 M25.35；CSS source modules build/parity 已落到 M25.30，但 `PrismBuilderModal`、`LifeOSUICore`、`ViewKit` 和 CSS owner-pure 重组仍是 UI 维护热点。
-- `IndexSnapshotManager.runtimeNotStartedDiagnostics()` 仍需删除或复用。
-- `chartjs-plugin-annotation` 仍是“历史上有意安装但当前未直接导入”的依赖，需要明确取舍。
+- `PrismBuilderModal` 剩余职责清单已落到 M25.27，catalog helper 已落到 M25.28，semantic conflict helper 已落到 M25.29，preview orchestration helper 已落到 M25.31，HostAdapter 前置边界测试已落到 M25.32，HostAdapter source split 已落到 M25.33，preview execution helper 已落到 M25.34；Extension SDK compatibility matrix 已落到 M25.35，SDK richer examples 已落到 M25.36；CSS source modules build/parity 已落到 M25.30，但 `PrismBuilderModal`、`LifeOSUICore`、`ViewKit` 和 CSS owner-pure 重组仍是 UI 维护热点。
+- `IndexSnapshotManager.runtimeNotStartedDiagnostics()` 残留已由 M25.2 处理，runtime-not-started diagnostics 行为保持测试覆盖。
+- `chartjs-plugin-annotation` 已由 M25.3 记录为 intentional dependency；后续只有决定移除或直接导入时才需要新切片。
 - projection legacy mirror 退出仍处于 policy/evidence 阶段，不能直接删除。
 - `LifeOS*` 内部命名仍存在，SDK 化前需要迁移策略。
 - reports/evidence 可追溯性强，但长期会膨胀，需要保留策略。
@@ -61,26 +61,26 @@
 
 | 维度 | 评分 | 当前依据 | 主要扣分点 |
 | --- | ---: | --- | --- |
-| 总体健康度 | 89/100 | full test suite 484 pass / 0 fail；strict-unused 0 diagnostics；worktree hygiene 19/19 pass；CSS ownership 596/596 selectors covered；M25.26 增加 CSS source modules planned-only gate；M25.27 增加 Prism Builder Modal responsibilities inventory；M25.28 抽出 Builder catalog helper；M25.29 抽出 Builder semantic conflict helper；M25.30 落地 CSS source modules build/parity；M25.31 抽出 Builder preview result action helper；M25.32 补 HostAdapter 前置边界测试；M25.33 抽出 HostAdapter source；M25.34 抽出 preview execution helper；M25.35 补 Extension SDK compatibility matrix；版本边界记录清楚 | projection legacy mirror 兼容债、SDK examples/alias-deprecation policy 不完整、UICore/ViewKit、preview render/error continuation 和 CSS owner-pure 重组仍未完成 |
+| 总体健康度 | 89/100 | full test suite 486 pass / 0 fail；strict-unused 0 diagnostics；worktree hygiene 19/19 pass；CSS ownership 596/596 selectors covered；M25.26 增加 CSS source modules planned-only gate；M25.27 增加 Prism Builder Modal responsibilities inventory；M25.28 抽出 Builder catalog helper；M25.29 抽出 Builder semantic conflict helper；M25.30 落地 CSS source modules build/parity；M25.31 抽出 Builder preview result action helper；M25.32 补 HostAdapter 前置边界测试；M25.33 抽出 HostAdapter source；M25.34 抽出 preview execution helper；M25.35 补 Extension SDK compatibility matrix；M25.36 补 SDK richer examples；版本边界记录清楚 | projection legacy mirror 兼容债、SDK alias-deprecation policy 不完整、UICore/ViewKit、preview render/error continuation 和 CSS owner-pure 重组仍未完成 |
 | 架构边界 | 82/100 | Core / parser / runtime / plugin UI / app packages / UICore 边界已经基本成形，Runtime 已完成多轮拆分 | `AtomRuntime` 仍是生命周期、dirty、snapshot、telemetry 的集中编排层 |
 | 职责划分与模块化 | 92/100 | M25.4-M25.25 已拆 telemetry、dirty flush、parser helpers/list context/protocol tokens/list tree builder、Prism Builder state/preview/facet/condition/persistence/footer/condition renderer/preview semantics/facet renderer；M25.27 已记录 Modal 剩余职责与后续拆分边界；M25.28 已拆 Builder field/facet/object catalog helper；M25.29 已拆 Builder semantic conflict key/marker/chip helper；M25.31 已拆 preview result action helper；M25.32 已补 host-effect boundary tests；M25.33 已拆 HostAdapter；M25.34 已拆 preview execution helper | `PrismBuilderModal` 仍承担 preview DOM/stale/error/render continuation、host-effect workflow ordering、Markdown commit 成功态选择和 scroll restoration，`LifeOSUICore`/`ViewKit`/CSS 仍是维护热点 |
 | 数据流与状态管理 | 84/100 | indexer、dirty tracker、snapshot recovery、projection maintenance、Prism preview generation guard 均有测试保护 | UI 层仍存在 modal-local state 和 DOM rerender/scroll restore 组合风险 |
-| 测试与回归保护 | 92/100 | 484 项测试全绿，runtime/parser/projection/UI/release/hygiene/CSS ownership/source-module plan/Builder responsibilities/catalog helpers/semantic conflict helpers/preview orchestration helper/preview execution helper/host adapter boundary/SDK compatibility matrix 覆盖面高，current-line evidence 可机检 | 浏览器级真实交互和截图 gate 不是每个 UI 小切片必跑 |
+| 测试与回归保护 | 92/100 | 486 项测试全绿，runtime/parser/projection/UI/release/hygiene/CSS ownership/source-module plan/Builder responsibilities/catalog helpers/semantic conflict helpers/preview orchestration helper/preview execution helper/host adapter boundary/SDK compatibility matrix/SDK examples 覆盖面高，current-line evidence 可机检 | 浏览器级真实交互和截图 gate 不是每个 UI 小切片必跑 |
 | 性能与预算 | 86/100 | perf budget、bundle budget、CSS ownership selector gate、CSS source modules build/parity gate、IndexedDB batch coalescing、CachedIndexStore clone 行为已有证据 | root CSS 仍是单一 packaged output，后续 owner-pure CSS 重组和截图 parity 还没做 |
 | UI/UX 稳定性 | 82/100 | Prism、settings mobile、template mobile、UICore view specs 均有契约测试；condition row/value、preview semantics、facet token renderer 与 semantic conflict label helper 已从 Modal 移出 | Prism Builder 仍是复杂 modal；真实 Obsidian 端到端验证仍需加强 |
-| 扩展能力 | 85/100 | app package loader、validator、extension API schema、external Prism presets、semantic preflight 与 SDK compatibility matrix 已具备基础 | richer examples、命名 alias/deprecation policy 与外部脚本执行信任里程碑仍需独立规划 |
+| 扩展能力 | 87/100 | app package loader、validator、extension API schema、external Prism presets、semantic preflight、SDK compatibility matrix 与 loader-compatible richer examples 已具备基础 | 命名 alias/deprecation policy 与外部脚本执行信任里程碑仍需独立规划 |
 | 版本与发布治理 | 90/100 | rc evidence、release package audit、install simulation、acceptance install、current-line index 与版本 bump 规则明确 | source 已 ahead rc19；下一次 artifact refresh 必须 bump rc20 并重新跑 release gates |
 | 依赖与配置卫生 | 88/100 | dependency intent、strict-unused、worktree hygiene、`.gitattributes` line-ending policy 与 CSS ownership gate 已落地 | `chartjs-plugin-annotation` 仍需最终取舍；历史文件如需批量 renormalize 必须单独切片处理 |
 | 文档与可追溯性 | 89/100 | reports/evidence 丰富，决策边界记录细；CSS source module build/parity 边界已文档化 | 报告体系长期会膨胀，需要 retention policy 和 milestone 摘要机制 |
 | 可维护性 | 90/100 | 小切片提交、模块拆分和测试门禁已经形成节奏，Builder 条件 DOM、preview semantics、facet token DOM、CSS source modules、CSS ownership selector gate、parser list context、protocol token 与 list tree builder helper 已落地 | 核心热点还没完全拆完，部分历史命名和兼容债需要长期计划 |
 
-结论：当前代码库不是“脏乱不可控”，而是“强测试和强证据保护下的中大型插件维护期”。短期不应扩功能，应继续做行为不变的模块化和兼容债收口。当前总体可给 89/100；M25.29 已完成 Builder semantic conflict helper 拆分，M25.30 已完成 actual CSS source build/parity，M25.31 已完成 Builder preview result action helper 拆分，M25.32 已完成 HostAdapter 前置边界测试，M25.33 已完成 HostAdapter source split，M25.34 已完成 preview execution helper split，M25.35 已完成 Extension SDK compatibility matrix。剩余主要门槛是 SDK richer examples/alias-deprecation policy、preview render/error continuation、projection legacy mirror 退出和 CSS owner-pure 重组；projection legacy mirror 真正退出并完成 release signoff 后，才有机会稳定在 90+。
+结论：当前代码库不是“脏乱不可控”，而是“强测试和强证据保护下的中大型插件维护期”。短期不应扩功能，应继续做行为不变的模块化和兼容债收口。当前总体可给 89/100；M25.29 已完成 Builder semantic conflict helper 拆分，M25.30 已完成 actual CSS source build/parity，M25.31 已完成 Builder preview result action helper 拆分，M25.32 已完成 HostAdapter 前置边界测试，M25.33 已完成 HostAdapter source split，M25.34 已完成 preview execution helper split，M25.35 已完成 Extension SDK compatibility matrix，M25.36 已完成 SDK richer examples。剩余主要门槛是 SDK alias-deprecation policy、preview render/error continuation、projection legacy mirror 退出和 CSS owner-pure 重组；projection legacy mirror 真正退出并完成 release signoff 后，才有机会稳定在 90+。
 
 ### 当前执行指导（排除官网）
 
 短期最优路线：
 
-1. 继续 M25-E/M25-G：condition row/value renderer 已落到 M25.18，preview semantics renderer 已落到 M25.19，facet token renderer 已落到 M25.20，CSS ownership selector gate 已落到 M25.22，CSS source modules planned-only gate 已落到 M25.26，Prism Builder Modal 剩余职责清单已落到 M25.27，Builder catalog helper 已落到 M25.28，Builder semantic conflict helper 已落到 M25.29，CSS source modules build/parity 已落到 M25.30，preview result action helper 已落到 M25.31，HostAdapter 前置边界测试已落到 M25.32，HostAdapter source split 已落到 M25.33，preview execution helper 已落到 M25.34，SDK compatibility matrix 已落到 M25.35；下一步可补 SDK richer examples，或继续切 preview render/error continuation。每步只移动 UI 组装、样式构建边界、文档/测试边界或纯函数边界，不改 PrismSpec、preview 查询或保存语义。
+1. 继续 M25-E/M25-G：condition row/value renderer 已落到 M25.18，preview semantics renderer 已落到 M25.19，facet token renderer 已落到 M25.20，CSS ownership selector gate 已落到 M25.22，CSS source modules planned-only gate 已落到 M25.26，Prism Builder Modal 剩余职责清单已落到 M25.27，Builder catalog helper 已落到 M25.28，Builder semantic conflict helper 已落到 M25.29，CSS source modules build/parity 已落到 M25.30，preview result action helper 已落到 M25.31，HostAdapter 前置边界测试已落到 M25.32，HostAdapter source split 已落到 M25.33，preview execution helper 已落到 M25.34，SDK compatibility matrix 已落到 M25.35，SDK richer examples 已落到 M25.36；下一步可继续切 preview render/error continuation，或补 SDK alias/deprecation policy。每步只移动 UI 组装、样式构建边界、文档/测试边界或纯函数边界，不改 PrismSpec、preview 查询或保存语义。
 2. line ending policy 已落到 M25.21：`.gitattributes` 默认文本 LF、Windows scripts CRLF、binary artifacts 标记为 binary，并由 worktree hygiene gate 检查；不要把历史 renormalize 混入功能提交。
 3. 回到 M25-D：`parser/list-context.ts` 已落到 M25.23，`parser/protocol-tokens.ts` 已落到 M25.24，`parser/list-tree-builder.ts` 已落到 M25.25；后续 parser 只做收益明确的小切片，必须证明 parser output 不变。
 4. M25-C 暂不急着抽 `RuntimeScheduler`；先用重复度证据证明 delayed task 抽象有收益。
@@ -304,23 +304,26 @@
   - supported Prism preset schema
   - semantic definition preflight rules
   - unsupported script execution boundary
-- 增加 examples：
+- 增加 examples（已由 M25.36 落地）：
   - minimal app
   - read-only dashboard app
   - app-owned Prism preset
-  - semantic object definition with conflict warning
+  - semantic preflight shadow warning
 - API 稳定等级写入 extension docs：
   - stable
   - experimental
   - internal
   - compatibility alias
 
-进度注记（2026-05-30）：`docs/extension-sdk-compatibility-matrix.md` 已落到 M25.35，并由 `tests/extension-sdk-compatibility-matrix.test.ts` 机检当前 schema enums、loader non-execution boundary、Extension API stability levels、minimal example coverage 与 required gates；本切片只改 docs/test/report，不改变 loader、schema、runtime、parser、index、projection、CSS、PrismSpec 或 release artifact。下一步如继续 M25-G，应补 richer examples（app-owned Prism preset、semantic warning package）或命名 alias/deprecation policy。
+进度注记（2026-05-30）：`docs/extension-sdk-compatibility-matrix.md` 已落到 M25.35，并由 `tests/extension-sdk-compatibility-matrix.test.ts` 机检当前 schema enums、loader non-execution boundary、Extension API stability levels、minimal example coverage 与 required gates；`examples/app-package/read-only-dashboard`、`examples/app-package/prism-preset`、`examples/app-package/semantic-shadow` 与 `tests/app-package-examples.test.ts` 已落到 M25.36，验证 loader-compatible richer examples 可被 validator 接受、可被 external loader 发现，且 semantic shadow 只产生 warning 不阻塞加载。本切片只改 docs/examples/test/report，不改变 loader、schema、runtime、parser、index、projection、CSS、PrismSpec 或 release artifact。下一步如继续 M25-G，应补命名 alias/deprecation policy。
 
 验收：
 
-- `node --test --import tsx tests/app-package-validator.test.ts tests/external-app-loader.test.ts tests/extension-api-schema.test.ts tests/application-contracts.test.ts`
+- `node --test --import tsx tests/app-package-examples.test.ts tests/app-package-validator.test.ts tests/external-app-loader.test.ts tests/extension-api-schema.test.ts tests/application-contracts.test.ts`
 - `npm run validate:app-package -- examples/app-package/minimal`
+- `npm run validate:app-package -- examples/app-package/read-only-dashboard`
+- `npm run validate:app-package -- examples/app-package/prism-preset`
+- `npm run validate:app-package -- examples/app-package/semantic-shadow`
 
 版本边界：外部 manifest contract 改变时更新 schema/docs；若 loader 行为改变，bump plugin RC。
 
@@ -415,18 +418,18 @@
 
 第一周：
 
-1. 收口 M25-E/M25-G：M25.26 已完成 CSS source modules planned-only gate，M25.27 已完成 Prism Builder 剩余职责清单，M25.28 已切出 Builder catalog helper，M25.29 已切出 Builder semantic conflict helper，M25.30 已完成 CSS source modules build/parity，M25.31 已切出 preview result action helper，M25.32 已补 HostAdapter 前置边界测试，M25.33 已切出 HostAdapter source，M25.34 已切出 preview execution helper，M25.35 已补 SDK compatibility matrix；下一步补 SDK richer examples 或切 preview render/error continuation。
+1. 收口 M25-E/M25-G：M25.26 已完成 CSS source modules planned-only gate，M25.27 已完成 Prism Builder 剩余职责清单，M25.28 已切出 Builder catalog helper，M25.29 已切出 Builder semantic conflict helper，M25.30 已完成 CSS source modules build/parity，M25.31 已切出 preview result action helper，M25.32 已补 HostAdapter 前置边界测试，M25.33 已切出 HostAdapter source，M25.34 已切出 preview execution helper，M25.35 已补 SDK compatibility matrix，M25.36 已补 SDK richer examples；下一步切 preview render/error continuation 或补 SDK alias/deprecation policy。
 2. line ending policy 已由 M25.21 固定；若要历史 renormalize，单独开切片并只做机械换行变更。
 3. 复核 `chartjs-plugin-annotation`：保留则写清 intent，移除则单独跑 build/bundle/release static audit。
 4. 基于 `docs/prism-builder-modal-responsibilities.md` 继续拆 preview orchestration 或 host adapter，不碰 Markdown commit、scroll restore 或保存语义。
 
 第二周：
 
-1. 保留 parser 小步维护节奏，但不继续为了拆而拆；下一步更适合转向 SDK richer examples、preview render/error continuation 或 CSS owner-pure 重组。
+1. 保留 parser 小步维护节奏，但不继续为了拆而拆；下一步更适合转向 preview render/error continuation、SDK alias/deprecation policy 或 CSS owner-pure 重组。
 2. 只在重复度足够时设计 `RuntimeScheduler`，否则保留现有 runtime helper 分层。
 3. 基于 M25.30 的 `styles-src/` build/parity，评估是否需要 owner-pure CSS 重组；若做，必须单独跑截图/视觉 parity。
 4. 写 projection mirror removal plan，不实际移除 mirror。
 
 ## 15. 结论
 
-非官网部分的后续优化重点是维护性，不是功能扩张。当前最值得优先推进的是：守住工程门禁、处理残余 dead code/依赖意图、只在证据充分时继续 runtime 调度拆分、保留 parser 小步维护节奏、补 SDK richer examples，并在收益明确时继续切 Prism Builder preview render/error continuation。projection legacy mirror 和 `LifeOS*` 命名迁移属于长期兼容工程，必须在 RFC、consumer audit、deprecation window 和 release signoff 完整后再执行。
+非官网部分的后续优化重点是维护性，不是功能扩张。当前最值得优先推进的是：守住工程门禁、只在证据充分时继续 runtime 调度拆分、保留 parser 小步维护节奏、补 SDK alias/deprecation policy，并在收益明确时继续切 Prism Builder preview render/error continuation。projection legacy mirror 和 `LifeOS*` 命名迁移属于长期兼容工程，必须在 RFC、consumer audit、deprecation window 和 release signoff 完整后再执行。

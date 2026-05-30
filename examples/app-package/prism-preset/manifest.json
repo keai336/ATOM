@@ -1,0 +1,63 @@
+{
+  "id": "prism-preset",
+  "title": "Prism Preset",
+  "version": "0.1.0",
+  "description": "Loader-compatible app-owned Prism preset example.",
+  "atomRefs": [
+    "event"
+  ],
+  "objectRefs": [],
+  "contracts": [],
+  "consumes": [
+    {
+      "atomRef": "event",
+      "relation": "any",
+      "description": "Reads event atoms for a reusable Prism preset."
+    }
+  ],
+  "resources": [
+    "prism-preset.link-rank"
+  ],
+  "views": [],
+  "templates": [],
+  "actions": [
+    "prism-preset.open"
+  ],
+  "prismPresets": [
+    {
+      "schema": "prism-preset@1",
+      "id": "prism-preset.link-rank",
+      "appId": "prism-preset",
+      "label": "Event Link Rank",
+      "description": "Aggregate event links as a rank list.",
+      "spec": {
+        "schema": "prism@1",
+        "source": {
+          "kind": "atoms",
+          "atomType": "event"
+        },
+        "transform": {
+          "kind": "group",
+          "groupBy": "link"
+        },
+        "measure": {
+          "kind": "count"
+        },
+        "visual": {
+          "kind": "rank"
+        }
+      },
+      "allowedOverrides": [
+        "scope",
+        "filters",
+        "visual",
+        "title"
+      ]
+    }
+  ],
+  "scripts": [],
+  "docs": [
+    "README.md"
+  ],
+  "relationGraph": "event -> Prism preset"
+}

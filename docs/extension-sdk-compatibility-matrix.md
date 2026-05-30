@@ -1,6 +1,6 @@
 # Extension SDK Compatibility Matrix
 
-Status: M25.35 docs/test guardrail for the current external app package and Extension API surface.
+Status: M25.36 docs/test/example guardrail for the current external app package and Extension API surface.
 
 This matrix describes what an external app package can rely on in the current `atom@1.3.0-rc.19` source line. It is documentation and test evidence only: it does not change the loader, the package schema, runtime behavior, persisted data, or release artifact.
 
@@ -33,17 +33,20 @@ This matrix describes what an external app package can rely on in the current `a
 
 | Example | Status | What it proves |
 | --- | --- | --- |
-| `examples/app-package/minimal/atom-app.json` | Current runnable example | Minimal metadata-only dashboard package with one atom consume binding, one view id, one action id, docs, and no executable scripts. |
-| Read-only dashboard package | Covered by the minimal example shape | Keep examples metadata-first until an external view execution milestone exists. |
-| App-owned Prism preset package | Planned follow-up | Should demonstrate `prism-preset@1` metadata and `allowedOverrides` without script execution. |
-| Semantic definition warning package | Planned follow-up | Should demonstrate `warn` or `shadowed` preflight diagnostics without blocking load. |
+| `examples/app-package/minimal/atom-app.json` | Current CLI example | Minimal metadata-only dashboard package with one atom consume binding, one view id, one action id, docs, and no executable scripts. |
+| `examples/app-package/read-only-dashboard/manifest.json` | Current loader-compatible example | Metadata-first read-only dashboard package with atom/object consumes, resource ids, view ids, one action id, docs, and empty `scripts`. |
+| `examples/app-package/prism-preset/manifest.json` | Current loader-compatible example | App-owned `prism-preset@1` metadata with `allowedOverrides` for `scope`, `filters`, `visual`, and `title`, without script execution. |
+| `examples/app-package/semantic-shadow/manifest.json` | Current loader-compatible example | Semantic preflight shadowed diagnostic example that loads with warnings instead of blocking the package. |
 
 ## Required Gates
 
 For docs/test-only SDK compatibility work:
 
-- `node --test --import tsx tests/extension-sdk-compatibility-matrix.test.ts tests/extension-api-schema.test.ts tests/external-app-loader.test.ts tests/app-package-validator.test.ts tests/application-contracts.test.ts`
+- `node --test --import tsx tests/app-package-examples.test.ts tests/extension-sdk-compatibility-matrix.test.ts tests/extension-api-schema.test.ts tests/external-app-loader.test.ts tests/app-package-validator.test.ts tests/application-contracts.test.ts`
 - `npm run validate:app-package -- examples/app-package/minimal/atom-app.json`
+- `npm run validate:app-package -- examples/app-package/read-only-dashboard`
+- `npm run validate:app-package -- examples/app-package/prism-preset`
+- `npm run validate:app-package -- examples/app-package/semantic-shadow`
 - `npm run typecheck`
 - `npm run check:unused`
 - `git diff --check`

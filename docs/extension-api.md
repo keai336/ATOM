@@ -58,6 +58,12 @@ Local validation command:
 npm run validate:app-package -- examples/app-package/minimal/atom-app.json
 ```
 
+Loader-compatible examples use `manifest.json` and can be validated by folder:
+
+- `examples/app-package/read-only-dashboard`
+- `examples/app-package/prism-preset`
+- `examples/app-package/semantic-shadow`
+
 The validator accepts a manifest file or a package folder containing `manifest.json` or `atom-app.json`. It checks required metadata, lowercase kebab-case app ids, lowercase dot-notation action ids, consume binding semantics, safe relative doc/script paths, optional `semanticDefinitions` shape, and declared local files.
 
 The schema mirrors the current loader contract:

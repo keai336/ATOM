@@ -1,0 +1,48 @@
+{
+  "id": "read-only-dashboard",
+  "title": "Read-only Dashboard",
+  "version": "0.1.0",
+  "description": "Loader-compatible metadata-only dashboard example.",
+  "atomRefs": [
+    "event",
+    "bill"
+  ],
+  "objectRefs": [
+    "project",
+    "wallet"
+  ],
+  "contracts": [],
+  "consumes": [
+    {
+      "atomRef": "event",
+      "relation": "linkedToSelf",
+      "description": "Reads linked event atoms for overview cards."
+    },
+    {
+      "atomRef": "bill",
+      "relation": "linkedToSelf",
+      "description": "Reads linked bill atoms for lightweight totals."
+    },
+    {
+      "objectRef": "project",
+      "relation": "resourceOfObject",
+      "description": "Reads project objects as dashboard scope anchors."
+    }
+  ],
+  "resources": [
+    "read-only-dashboard.summary"
+  ],
+  "views": [
+    "read-only-dashboard.overview",
+    "read-only-dashboard.timeline"
+  ],
+  "templates": [],
+  "actions": [
+    "read-only-dashboard.open"
+  ],
+  "scripts": [],
+  "docs": [
+    "README.md"
+  ],
+  "relationGraph": "event/bill -> read-only dashboard"
+}

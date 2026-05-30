@@ -15,7 +15,7 @@ describe("Extension SDK compatibility matrix", () => {
   it("links the compatibility matrix from the Extension API docs", () => {
     assert.ok(existsSync(matrixPath), "compatibility matrix doc should exist");
     assert.match(extensionApi, new RegExp(escapeRegExp(matrixPath)));
-    assert.match(matrix, /M25\.35 docs\/test guardrail/);
+    assert.match(matrix, /M25\.36 docs\/test\/example guardrail/);
     assert.match(matrix, /atom@1\.3\.0-rc\.19/);
     assert.match(matrix, /1\.3\.0-rc\.20/);
     assert.match(matrix, /does not change the loader, the package schema, runtime behavior, persisted data, or release artifact/);
@@ -88,11 +88,21 @@ describe("Extension SDK compatibility matrix", () => {
 
   it("keeps example coverage explicit and validates the current runnable example", () => {
     assert.ok(existsSync("examples/app-package/minimal/atom-app.json"));
+    assert.ok(existsSync("examples/app-package/read-only-dashboard/manifest.json"));
+    assert.ok(existsSync("examples/app-package/prism-preset/manifest.json"));
+    assert.ok(existsSync("examples/app-package/semantic-shadow/manifest.json"));
     assert.match(matrix, /examples\/app-package\/minimal\/atom-app\.json/);
-    assert.match(matrix, /Current runnable example/);
-    assert.match(matrix, /App-owned Prism preset package\s*\| Planned follow-up/);
-    assert.match(matrix, /Semantic definition warning package\s*\| Planned follow-up/);
+    assert.match(matrix, /examples\/app-package\/read-only-dashboard\/manifest\.json/);
+    assert.match(matrix, /examples\/app-package\/prism-preset\/manifest\.json/);
+    assert.match(matrix, /examples\/app-package\/semantic-shadow\/manifest\.json/);
+    assert.match(matrix, /Current CLI example/);
+    assert.match(matrix, /Current loader-compatible example/);
+    assert.match(matrix, /App-owned `prism-preset@1` metadata/);
+    assert.match(matrix, /Semantic preflight shadowed diagnostic example/);
     assert.match(matrix, /npm run validate:app-package -- examples\/app-package\/minimal\/atom-app\.json/);
+    assert.match(matrix, /npm run validate:app-package -- examples\/app-package\/read-only-dashboard/);
+    assert.match(matrix, /npm run validate:app-package -- examples\/app-package\/prism-preset/);
+    assert.match(matrix, /npm run validate:app-package -- examples\/app-package\/semantic-shadow/);
   });
 });
 

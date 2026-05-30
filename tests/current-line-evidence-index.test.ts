@@ -72,6 +72,7 @@ describe("current line evidence index", () => {
       "npm run typecheck",
       "npm run check:unused",
       "npm run check:worktree-hygiene",
+      "npm run check:css-ownership",
       "npm test",
       "npm run smoke:ui",
       "npm run audit:bundle-budget",
@@ -150,6 +151,9 @@ describe("current line evidence index", () => {
     assert.match(index, /M25\.21 Non-Website Line Ending Policy/);
     assert.match(index, /repo-level `\.gitattributes`/);
     assert.match(index, /worktree hygiene attributes 检查/);
+    assert.match(index, /M25\.22 CSS Ownership Selector Guardrail/);
+    assert.match(index, /596\/596 covered/);
+    assert.match(index, /check:css-ownership/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

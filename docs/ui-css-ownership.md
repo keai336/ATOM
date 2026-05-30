@@ -1,6 +1,6 @@
 # UI And CSS Ownership
 
-This document records the current ownership boundaries for `styles.css` and the related UI TypeScript modules. It is a guardrail for M18.3: new UI work should add styles under an existing feature prefix or explicitly extend this index before adding a new prefix.
+This document records the current ownership boundaries for `styles.css` and the related UI TypeScript modules. It is a guardrail for M18.3 and M25.22: new UI work should add styles under an existing feature prefix or explicitly extend this index before adding a new prefix.
 
 ## Layer Rule
 
@@ -32,6 +32,18 @@ ViewKit stays below UICore. App, script, query, and Prism-facing surfaces should
 | `.atom-settings-*` | settings tab | Settings, contract catalog, and app graph host surfaces. |
 | `.atom-app-graph-*` | app graph renderer | Application map, workflow graph, inspector, and graph action list. |
 | `.atom-diagnostics*` | diagnostics views | Runtime diagnostics, contract inventory, package inventory, and trace surfaces. |
+
+## Selector Ownership Gate
+
+`npm run check:css-ownership` runs `scripts/check-css-ownership.mjs` against `styles.css` and this document. It fails when a `.atom-*` selector is not covered by one of the ownership rules below, or when this document no longer records the rule id and prefix used by the checker.
+
+| Rule id | Owner | Prefixes |
+| --- | --- | --- |
+| `shared-view-shell` | shared view shell | `.atom-view`, `.atom-section`, `.atom-subsection`, `.atom-panel`, `.atom-module`, `.atom-card-grid`, `.atom-metrics`, `.atom-metric`, `.atom-empty`, `.atom-warning`, `.atom-number`, `.atom-property`, `.atom-source`, `.atom-preview-source`, `.atom-debug` |
+| `plugin-shell` | plugin shell | `.atom-status-bar`, `.atom-settings`, `.atom-template`, `.atom-workflow`, `.atom-action`, `.atom-contract`, `.atom-app-graph`, `.atom-diagnostics` |
+| `uicore-primitives` | UICore / ViewKit primitives | `.atom-uicore`, `.atom-calendar`, `.atom-heatmap`, `.atom-rank`, `.atom-timeline`, `.atom-table`, `.atom-progressive`, `.atom-filterbar`, `.atom-segment`, `.atom-segmented`, `.atom-roster`, `.atom-chart-grid`, `.atom-doughnut`, `.atom-distribution`, `.atom-dual-axis`, `.atom-horizontal-bar`, `.atom-microbar` |
+| `query-script-prism` | query, script, and Prism renderers | `.atom-query`, `.atom-script`, `.atom-prism` |
+| `app-surfaces` | built-in app surfaces | `.atom-wallet`, `.atom-finance`, `.atom-living`, `.atom-cost`, `.atom-bill`, `.atom-transaction`, `.atom-card-simulator`, `.atom-object`, `.atom-person`, `.atom-project`, `.atom-profile`, `.atom-birthday`, `.atom-diary`, `.atom-emotion`, `.atom-activity`, `.atom-aggregate`, `.atom-suite`, `.atom-quick-action` |
 
 ## Budget Rule
 

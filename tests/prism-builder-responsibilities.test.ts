@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+
+describe("Prism Builder remaining responsibilities", () => {
+  const doc = readFileSync("docs/prism-builder-modal-responsibilities.md", "utf8");
+  const modal = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
+
+  it("documents every already-split Prism Builder helper module", () => {
+    for (const module of [
+      "src/plugin/prism-builder-state.ts",
+      "src/plugin/prism-builder-preview-controller.ts",
+      "src/plugin/prism-builder-facet-inputs.ts",
+      "src/plugin/prism-builder-facet-renderer.ts",
+      "src/plugin/prism-builder-condition-state.ts",
+      "src/plugin/prism-builder-condition-editor.ts",
+      "src/plugin/prism-builder-condition-renderer.ts",
+      "src/plugin/prism-builder-preview-semantics.ts",
+      "src/plugin/prism-builder-persistence.ts",
+      "src/plugin/prism-builder-footer.ts"
+    ]) {
+      assert.match(doc, new RegExp(escapeRegExp(module)));
+      assert.match(modal, new RegExp(escapeRegExp(module.replace("src/plugin/", "./").replace(".ts", ""))));
+    }
+  });
+
+  it("keeps the current Modal-owned responsibilities explicit", () => {
+    for (const token of [
+      "executePrism",
+      "updateFieldCatalog",
+      "updateFacetSuggestionCatalog",
+      "refreshObjectScopeSuggestions",
+      "semanticConflictMarker",
+      "semanticConflictChip",
+      "new Notice",
+      "window.prompt",
+      "window.confirm",
+      "plugin.saveSettings",
+      "MarkdownView",
+      "replaceSelection",
+      "commitBlock",
+      "renderPreservingScroll",
+      "captureScrollState",
+      "restoreScrollState"
+    ]) {
+      assert.match(doc, new RegExp(escapeRegExp(token)));
+      assert.match(modal, new RegExp(escapeRegExp(token)));
+    }
+  });
+
+  it("records future split boundaries without authorizing behavior changes", () => {
+    for (const token of [
+      "M25.27",
+      "docs/test-only evidence",
+      "Do not change PrismSpec schema",
+      "Do not change live preview",
+      "Do not lose existing block source range replacement",
+      "Do not change user preset schema",
+      "prism-builder-catalogs.ts",
+      "prism-builder-semantic-conflicts.ts",
+      "PrismBuilderHostAdapter",
+      "1.3.0-rc.20"
+    ]) {
+      assert.match(doc, new RegExp(escapeRegExp(token)));
+    }
+  });
+});
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}

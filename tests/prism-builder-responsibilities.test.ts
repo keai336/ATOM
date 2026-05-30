@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 describe("Prism Builder remaining responsibilities", () => {
   const doc = readFileSync("docs/prism-builder-modal-responsibilities.md", "utf8");
   const modal = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
+  const hostAdapter = readFileSync("src/plugin/prism-builder-host-adapter.ts", "utf8");
 
   it("documents every already-split Prism Builder helper module", () => {
     for (const module of [
@@ -20,14 +21,15 @@ describe("Prism Builder remaining responsibilities", () => {
       "src/plugin/prism-builder-persistence.ts",
       "src/plugin/prism-builder-footer.ts",
       "src/plugin/prism-builder-catalogs.ts",
-      "src/plugin/prism-builder-semantic-conflicts.ts"
+      "src/plugin/prism-builder-semantic-conflicts.ts",
+      "src/plugin/prism-builder-host-adapter.ts"
     ]) {
       assert.match(doc, new RegExp(escapeRegExp(module)));
       assert.match(modal, new RegExp(escapeRegExp(module.replace("src/plugin/", "./").replace(".ts", ""))));
     }
   });
 
-  it("keeps the current Modal-owned responsibilities explicit", () => {
+  it("keeps the current Modal-owned orchestration responsibilities explicit", () => {
     for (const token of [
       "executePrism",
       "updateFieldCatalog",
@@ -36,19 +38,32 @@ describe("Prism Builder remaining responsibilities", () => {
       "prismBuilderSemanticConflictMarker",
       "prismBuilderSemanticConflictChip",
       "semanticWarnings",
-      "new Notice",
-      "window.prompt",
-      "window.confirm",
-      "plugin.saveSettings",
-      "MarkdownView",
-      "replaceSelection",
-      "commitBlock",
+      "this.host.saveSettings",
+      "this.host.prompt",
+      "this.host.confirm",
+      "this.host.commitMarkdown",
+      "this.host.notice",
       "renderPreservingScroll",
       "captureScrollState",
       "restoreScrollState"
     ]) {
       assert.match(doc, new RegExp(escapeRegExp(token)));
       assert.match(modal, new RegExp(escapeRegExp(token)));
+    }
+  });
+
+  it("keeps Obsidian/browser host effects inside PrismBuilderHostAdapter", () => {
+    for (const token of [
+      "new Notice",
+      "window.prompt",
+      "window.confirm",
+      "plugin.saveSettings",
+      "MarkdownView",
+      "replaceSelection",
+      "commitBlock"
+    ]) {
+      assert.match(doc, new RegExp(escapeRegExp(token)));
+      assert.match(hostAdapter, new RegExp(escapeRegExp(token)));
     }
   });
 
@@ -59,12 +74,14 @@ describe("Prism Builder remaining responsibilities", () => {
       "M25.29",
       "M25.31",
       "M25.32",
-      "docs/test-only",
+      "M25.33",
+      "plugin UI source only",
       "Do not change PrismSpec schema",
       "Do not change live preview",
       "Do not lose existing block source range replacement",
       "Do not change user preset schema",
       "docs/prism-builder-host-adapter-boundary.md",
+      "prism-builder-host-adapter.ts",
       "prism-builder-catalogs.ts",
       "prism-builder-semantic-conflicts.ts",
       "prism-builder-preview-orchestration.ts",

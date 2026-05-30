@@ -1,6 +1,6 @@
 # Prism Builder Modal Responsibilities
 
-Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog split, M25.29 semantic conflict split, M25.31 preview orchestration split, and M25.32 host-effect boundary tests. This document is a guardrail for future Prism Builder splits; it does not authorize behavior changes by itself.
+Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog split, M25.29 semantic conflict split, M25.31 preview orchestration split, M25.32 host-effect boundary tests, and M25.33 HostAdapter split. This document is a guardrail for future Prism Builder splits; it does not authorize behavior changes by itself.
 
 ## Already Split
 
@@ -19,13 +19,15 @@ Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog spl
 | `src/plugin/prism-builder-footer.ts` | Footer action button specs and footer renderer. |
 | `src/plugin/prism-builder-catalogs.ts` | Field catalog signatures, facet suggestion catalogs, protocol tag suggestions, link suggestion normalization, and object scope suggestion merge helpers. |
 | `src/plugin/prism-builder-semantic-conflicts.ts` | Semantic conflict key normalization, marker construction, owner sorting, and chip label formatting. |
+| `src/plugin/prism-builder-host-adapter.ts` | Obsidian/browser host effects for Notice, prompt/confirm, settings save, active editor insert, and existing block replace. |
 
 ## Boundary Evidence
 
 | Artifact | Purpose |
 | --- | --- |
-| `docs/prism-builder-host-adapter-boundary.md` | Defines the future `PrismBuilderHostAdapter` preconditions for Notice, prompt/confirm, settings save, active editor insert, existing block replace, and modal close. |
-| `tests/prism-builder-host-boundary.test.ts` | Locks the current host-effect locations and call-order signals before any adapter extraction. |
+| `docs/prism-builder-host-adapter-boundary.md` | Defines the `PrismBuilderHostAdapter` boundary for Notice, prompt/confirm, settings save, active editor insert, existing block replace, and modal close. |
+| `tests/prism-builder-host-boundary.test.ts` | Locks the adapter-owned host effects and Modal-owned call-order signals. |
+| Host adapter code signals | `new Notice`, `window.prompt`, `window.confirm`, `plugin.saveSettings`, `MarkdownView`, `replaceSelection`, and `commitBlock` now belong behind `prism-builder-host-adapter.ts`. |
 
 ## Still Owned By `PrismBuilderModal`
 
@@ -35,8 +37,8 @@ Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog spl
 | Host-side preview execution | `refreshPreview()`, `executePrism()` | Preview reads runtime store, handles stale runs, owns DOM hosts, and catches errors. | Keep execution in Modal until a host adapter can preserve stale-run and error-render tests. |
 | Field/facet/object catalog state application | `updateFieldCatalog()`, `updateFacetSuggestionCatalog()`, `refreshObjectScopeSuggestions()` | Modal still applies helper output, owns signatures, and owns object-scope async refresh. Preview result action choice now lives in `prism-builder-preview-orchestration.ts`. | Keep state writes in Modal unless preview execution is split further; pure catalog math already lives in `prism-builder-catalogs.ts`. |
 | Semantic conflict warning placement | `prismBuilderSemanticConflictMarker()`, `prismBuilderSemanticConflictChip()`, `semanticWarnings()` | Modal still decides where conflict warnings appear in facet suggestions, object scope suggestions, and current-condition warnings. | Keep placement in Modal unless preview/result orchestration is split. |
-| Obsidian host side effects | `new Notice`, `window.prompt`, `window.confirm`, `plugin.saveSettings()` | These are host effects, not pure Builder state. M25.32 now records the required host-effect boundary tests. | Introduce a host adapter only in a separate implementation slice that preserves the documented call order. |
-| Markdown editor commit | `MarkdownView`, `replaceSelection()`, `commitBlock` | Insert/replace is the real write boundary for Prism blocks. M25.32 covers active editor insert and existing block replace as host boundaries. | Keep until commit adapter preserves source-range and active-editor behavior under tests. |
+| Host-effect orchestration | `this.host.notice()`, `this.host.prompt()`, `this.host.confirm()`, `this.host.saveSettings()` | The adapter owns host effects; Modal still owns workflow order, state mutation, rerender, and error handling. | Keep orchestration in Modal unless a controller can preserve prompt/confirm aborts, settings save order, and Notice wording. |
+| Markdown editor commit orchestration | `this.host.commitMarkdown()`, `commitBlock`, `replaceSelection` | The adapter owns active editor insert and existing block replace; Modal still owns commit source serialization, success Notice selection, and close timing. | Keep until commit controller preserves source-range and active-editor behavior under tests. |
 | Scroll restoration | `renderPreservingScroll()`, `captureScrollState()`, `restoreScrollState()` | It depends on live modal DOM panes. | Keep until pane shell extraction has browser-level regression evidence. |
 | Legacy form control helpers | `section()`, `dropdown()`, `select()`, `text()`, `textWithSuggestions()` | These are local DOM shorthands with direct `setParam()` and rerender coupling. | Extract only if a local form renderer removes duplication without hiding state transitions. |
 
@@ -51,10 +53,10 @@ Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog spl
 
 ## Recommended Next Cuts
 
-1. `PrismBuilderHostAdapter`: M25.32 adds the precondition tests; implementation should be a separate source slice that preserves Notice/prompt/confirm/settings save/insert/replace ordering.
+1. Host-effect orchestration controller: only if it reduces Modal branching while preserving Notice/prompt/confirm/settings save/insert/replace ordering.
 2. Preview execution host adapter: only after preserving `executePrism()` input, stale-run guard, error render, catalog rerender, and scroll restoration tests.
 3. Legacy form controls: only if a local form renderer removes duplication without hiding direct `setParam()` and rerender transitions.
 
 ## Version Boundary
 
-M25.32 adds host-effect boundary docs/tests for a future `PrismBuilderHostAdapter`. It is docs/test-only, with PrismSpec, user preset schema, runtime source, parser output, index schema, projection payload, CSS, and release package contents unchanged. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.
+M25.33 moves Obsidian/browser host effects into `prism-builder-host-adapter.ts`. It changes plugin UI source only, with PrismSpec, user preset schema, runtime source, parser output, index schema, projection payload, CSS, and release package contents unchanged. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.

@@ -1,4 +1,4 @@
-import { MarkdownView, Modal, Notice, Setting } from "obsidian";
+import { Modal, Setting } from "obsidian";
 import type AtomPlugin from "../main";
 import { objectIdentityBasisLabel } from "../core/object-identity";
 import type { PrismPresetV1, UserPrismPresetV1 } from "../prism/prism-presets";
@@ -89,8 +89,13 @@ import {
   prismBuilderSemanticConflictChip,
   prismBuilderSemanticConflictMarker
 } from "./prism-builder-semantic-conflicts";
+import {
+  createPrismBuilderHostAdapter,
+  type PrismBuilderBlockCommit,
+  type PrismBuilderHostAdapter
+} from "./prism-builder-host-adapter";
 
-export type PrismBlockCommit = (markdown: string) => Promise<void> | void;
+export type PrismBlockCommit = PrismBuilderBlockCommit;
 
 interface PrismBuilderScrollState {
   contentTop: number;
@@ -128,14 +133,17 @@ export class PrismBuilderModal extends Modal {
   private activeUserPresetId = "";
   private sourceLabel = PRISM_BUILDER_EMPTY_SOURCE_LABEL;
   private dirty = false;
+  private readonly host: PrismBuilderHostAdapter;
 
   constructor(
     public readonly plugin: AtomPlugin,
     initialParams: Record<string, string> = {},
     private readonly commitBlock?: PrismBlockCommit,
-    private readonly initialPresetId?: string
+    private readonly initialPresetId?: string,
+    hostAdapter?: PrismBuilderHostAdapter
   ) {
     super(plugin.app);
+    this.host = hostAdapter ?? createPrismBuilderHostAdapter(plugin, commitBlock);
     this.applyState(createInitialPrismBuilderState(initialParams));
     this.normalize();
   }
@@ -1144,20 +1152,20 @@ export class PrismBuilderModal extends Modal {
     try {
       const updated = prismBuilderUpdatedUserPreset(preset, this.params, Date.now());
       this.plugin.settings.userPrismPresets = prismBuilderReplaceUserPreset(this.userPresets(), updated);
-      await this.plugin.saveSettings();
+      await this.host.saveSettings();
       this.sourceLabel = prismBuilderSourceLabelForUserPreset(updated);
       this.dirty = false;
-      new Notice(`已更新 Prism 预设：${updated.label}`);
+      this.host.notice(`已更新 Prism 预设：${updated.label}`);
       this.renderPreservingScroll();
     } catch (error) {
-      new Notice(error instanceof Error ? error.message : String(error));
+      this.host.notice(error instanceof Error ? error.message : String(error));
     }
   }
 
   private async saveAsUserPreset(): Promise<void> {
     try {
       const title = prismBuilderUserPresetDefaultTitle(this.params, this.sourceLabel);
-      const label = window.prompt("保存为我的 Prism 预设", title)?.trim();
+      const label = this.host.prompt("保存为我的 Prism 预设", title)?.trim();
       if (!label) return;
       const now = Date.now();
       const sourceAppPreset = this.activeAppPresetId ? this.plugin.runtime.appPackages.findPreset(this.activeAppPresetId) : undefined;
@@ -1170,32 +1178,32 @@ export class PrismBuilderModal extends Modal {
         fromViewBlock: Boolean(this.commitBlock)
       });
       this.plugin.settings.userPrismPresets = prismBuilderPrependUserPreset(this.userPresets(), preset);
-      await this.plugin.saveSettings();
+      await this.host.saveSettings();
       this.activeUserPresetId = preset.id;
       this.sourceLabel = prismBuilderSourceLabelForUserPreset(preset);
       this.dirty = false;
-      new Notice(`已保存 Prism 预设：${preset.label}`);
+      this.host.notice(`已保存 Prism 预设：${preset.label}`);
       this.renderPreservingScroll();
     } catch (error) {
-      new Notice(error instanceof Error ? error.message : String(error));
+      this.host.notice(error instanceof Error ? error.message : String(error));
     }
   }
 
   private async deleteUserPreset(): Promise<void> {
     const preset = this.userPresets().find((item) => item.id === this.activeUserPresetId);
     if (!preset) return;
-    if (!window.confirm(`删除 Prism 预设「${preset.label}」？`)) return;
+    if (!this.host.confirm(`删除 Prism 预设「${preset.label}」？`)) return;
     const next = prismBuilderDeleteUserPreset(
       this.userPresets(),
       preset.id,
       this.activeAppPresetId ? this.plugin.runtime.appPackages.findPreset(this.activeAppPresetId) : undefined
     );
     this.plugin.settings.userPrismPresets = next.userPrismPresets;
-    await this.plugin.saveSettings();
+    await this.host.saveSettings();
     this.activeUserPresetId = next.activeUserPresetId;
     this.sourceLabel = next.sourceLabel;
     this.dirty = next.dirty;
-    new Notice(`已删除 Prism 预设：${preset.label}`);
+    this.host.notice(`已删除 Prism 预设：${preset.label}`);
     this.renderPreservingScroll();
   }
 
@@ -1260,18 +1268,11 @@ export class PrismBuilderModal extends Modal {
   private async commit(): Promise<void> {
     try {
       const markdown = prismBuilderMarkdownFromParams(this.params);
-      if (this.commitBlock) {
-        await this.commitBlock(markdown);
-        new Notice("已更新棱镜视图");
-      } else {
-        const view = this.plugin.app.workspace.getActiveViewOfType(MarkdownView);
-        if (!view) throw new Error("需要打开可编辑的 Markdown 文件。");
-        view.editor.replaceSelection(markdown);
-        new Notice("已插入棱镜视图");
-      }
+      const target = await this.host.commitMarkdown(markdown);
+      this.host.notice(target === "existing-block" ? "已更新棱镜视图" : "已插入棱镜视图");
       this.close();
     } catch (error) {
-      new Notice(error instanceof Error ? error.message : String(error));
+      this.host.notice(error instanceof Error ? error.message : String(error));
     }
   }
 }

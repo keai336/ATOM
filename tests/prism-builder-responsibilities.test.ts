@@ -18,7 +18,8 @@ describe("Prism Builder remaining responsibilities", () => {
       "src/plugin/prism-builder-preview-semantics.ts",
       "src/plugin/prism-builder-persistence.ts",
       "src/plugin/prism-builder-footer.ts",
-      "src/plugin/prism-builder-catalogs.ts"
+      "src/plugin/prism-builder-catalogs.ts",
+      "src/plugin/prism-builder-semantic-conflicts.ts"
     ]) {
       assert.match(doc, new RegExp(escapeRegExp(module)));
       assert.match(modal, new RegExp(escapeRegExp(module.replace("src/plugin/", "./").replace(".ts", ""))));
@@ -31,8 +32,9 @@ describe("Prism Builder remaining responsibilities", () => {
       "updateFieldCatalog",
       "updateFacetSuggestionCatalog",
       "refreshObjectScopeSuggestions",
-      "semanticConflictMarker",
-      "semanticConflictChip",
+      "prismBuilderSemanticConflictMarker",
+      "prismBuilderSemanticConflictChip",
+      "semanticWarnings",
       "new Notice",
       "window.prompt",
       "window.confirm",
@@ -53,6 +55,7 @@ describe("Prism Builder remaining responsibilities", () => {
     for (const token of [
       "M25.27",
       "M25.28",
+      "M25.29",
       "plugin UI source only",
       "Do not change PrismSpec schema",
       "Do not change live preview",

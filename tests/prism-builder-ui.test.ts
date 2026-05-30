@@ -12,6 +12,7 @@ describe("Prism builder UI contract", () => {
   const facetInputs = readFileSync("src/plugin/prism-builder-facet-inputs.ts", "utf8");
   const facetRenderer = readFileSync("src/plugin/prism-builder-facet-renderer.ts", "utf8");
   const catalogs = readFileSync("src/plugin/prism-builder-catalogs.ts", "utf8");
+  const semanticConflicts = readFileSync("src/plugin/prism-builder-semantic-conflicts.ts", "utf8");
   const conditionState = readFileSync("src/plugin/prism-builder-condition-state.ts", "utf8");
   const conditionEditor = readFileSync("src/plugin/prism-builder-condition-editor.ts", "utf8");
   const conditionRenderer = readFileSync("src/plugin/prism-builder-condition-renderer.ts", "utf8");
@@ -129,9 +130,10 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /objectScopeSuggestionOptionLabel/);
     assert.match(builder, /owner:/);
     assert.match(builder, /semanticConflicts/);
-    assert.match(builder, /semanticConflictMarker/);
-    assert.match(builder, /语义冲突/);
-    assert.match(builder, /object-supertag/);
+    assert.match(builder, /prismBuilderSemanticConflictMarker/);
+    assert.match(semanticConflicts, /prismBuilderSemanticConflictChip/);
+    assert.match(semanticConflicts, /语义冲突/);
+    assert.match(semanticConflicts, /object-supertag|ContractSemanticConflictKind/);
     assert.match(builder, /protocol-alias/);
     assert.match(builder, /objectIdentityBasisLabel/);
     assert.match(builder, /linkSuggestionOptionLabel/);

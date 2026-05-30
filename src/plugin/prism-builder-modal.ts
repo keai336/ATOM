@@ -33,7 +33,6 @@ import {
   normalizePrismFacetValue,
   splitPrismFacetValues
 } from "../prism/prism-token-input";
-import type { ContractSemanticConflictKind } from "../contracts/application-contracts";
 import { renderPrismResult } from "../view/views/prism";
 import type { ObjectRecord } from "../types";
 import {
@@ -83,9 +82,12 @@ import {
   prismBuilderObjectScopeSuggestions,
   type PrismBuilderLinkSuggestion,
   type PrismBuilderObjectScopeSuggestion,
-  type PrismBuilderSemanticConflictMarker,
   type PrismBuilderTagSuggestion
 } from "./prism-builder-catalogs";
+import {
+  prismBuilderSemanticConflictChip,
+  prismBuilderSemanticConflictMarker
+} from "./prism-builder-semantic-conflicts";
 
 export type PrismBlockCommit = (markdown: string) => Promise<void> | void;
 
@@ -406,7 +408,7 @@ export class PrismBuilderModal extends Modal {
   ): string {
     if (dimension === "tag") {
       const tag = suggestion as PrismBuilderTagSuggestion;
-      const meta = [tag.count ? `${tag.count}` : "", tag.ownerApp, this.semanticConflictChip(tag)].filter(Boolean).join(" · ");
+      const meta = [tag.count ? `${tag.count}` : "", tag.ownerApp, prismBuilderSemanticConflictChip(tag)].filter(Boolean).join(" · ");
       return meta ? `#${tag.label} · ${meta}` : `#${tag.label}`;
     }
     const link = suggestion as PrismBuilderLinkSuggestion;
@@ -826,7 +828,11 @@ export class PrismBuilderModal extends Modal {
     const catalog = prismBuilderFacetSuggestionCatalogFromResult({
       result,
       semanticDefinitions: this.plugin.runtime.applicationContracts.semanticDefinitions(),
-      semanticConflictMarker: (value, kinds) => this.semanticConflictMarker(value, kinds),
+      semanticConflictMarker: (value, kinds) => prismBuilderSemanticConflictMarker({
+        value,
+        kinds,
+        conflicts: this.plugin.runtime.applicationContracts.semanticConflicts()
+      }),
       previousSignature: this.facetSignature
     });
     if (!catalog.changed) return false;
@@ -873,7 +879,7 @@ export class PrismBuilderModal extends Modal {
       suggestion.ownerApp ? "协议标签" : "",
       suggestion.ownerApp,
       suggestion.namespace && suggestion.namespace !== suggestion.ownerApp ? suggestion.namespace : "",
-      this.semanticConflictChip(suggestion)
+      prismBuilderSemanticConflictChip(suggestion)
     ].filter(Boolean);
     return parts.join(" · ");
   }
@@ -889,7 +895,11 @@ export class PrismBuilderModal extends Modal {
       objects,
       semanticDefinitions: this.plugin.runtime.applicationContracts.semanticDefinitions(),
       fallbackSuggestions: this.objectScopeSuggestions,
-      semanticConflictMarker: (value, kinds) => this.semanticConflictMarker(value, kinds)
+      semanticConflictMarker: (value, kinds) => prismBuilderSemanticConflictMarker({
+        value,
+        kinds,
+        conflicts: this.plugin.runtime.applicationContracts.semanticConflicts()
+      })
     });
   }
 
@@ -899,32 +909,9 @@ export class PrismBuilderModal extends Modal {
       `${suggestion.count} 对象`,
       suggestion.ownerApp ? `owner:${suggestion.ownerApp}` : "",
       identity && identity !== suggestion.label ? identity : "",
-      this.semanticConflictChip(suggestion)
+      prismBuilderSemanticConflictChip(suggestion)
     ].filter(Boolean);
     return parts.join(" · ");
-  }
-
-  private semanticConflictMarker(
-    value: string | undefined,
-    kinds: ContractSemanticConflictKind[]
-  ): PrismBuilderSemanticConflictMarker {
-    const key = semanticConflictKey(value);
-    if (!key) return {};
-    const conflicts = this.plugin.runtime.applicationContracts.semanticConflicts()
-      .filter((conflict) => conflict.key === key && kinds.includes(conflict.kind));
-    if (!conflicts.length) return {};
-    return {
-      semanticConflictCount: conflicts.length,
-      semanticConflictKinds: uniqueSorted(conflicts.map((conflict) => conflict.kind)),
-      semanticConflictOwners: uniqueSorted(conflicts.flatMap((conflict) => conflict.ownerApps)),
-      semanticConflictMessages: conflicts.map((conflict) => conflict.message)
-    };
-  }
-
-  private semanticConflictChip(marker: PrismBuilderSemanticConflictMarker): string {
-    if (!marker.semanticConflictCount) return "";
-    const owners = marker.semanticConflictOwners?.slice(0, 3).join("/") || "owner";
-    return `语义冲突:${owners}`;
   }
 
   private linkRoleApplies(): boolean {
@@ -1070,9 +1057,13 @@ export class PrismBuilderModal extends Modal {
     }
     if (scope === "linked-to-supertag") {
       warnings.push("对象范围只要求记录直接链接到这类对象；同一条记录仍可同时链接项目、人物或其他对象。");
-      const marker = this.semanticConflictMarker(this.params.target, ["object-type", "object-supertag"]);
+      const marker = prismBuilderSemanticConflictMarker({
+        value: this.params.target,
+        kinds: ["object-type", "object-supertag"],
+        conflicts: this.plugin.runtime.applicationContracts.semanticConflicts()
+      });
       if (marker.semanticConflictCount) {
-        warnings.push(`对象范围「${this.params.target}」存在语义 owner 冲突：${this.semanticConflictChip(marker)}。`);
+        warnings.push(`对象范围「${this.params.target}」存在语义 owner 冲突：${prismBuilderSemanticConflictChip(marker)}。`);
       }
     }
     if (this.params.linkRole === "wallet") {
@@ -1082,9 +1073,13 @@ export class PrismBuilderModal extends Modal {
       warnings.push("常规角色默认不包含 SOURCE 来源证据链接；需要证据链接时请明确选择“来源证据”。");
     }
     for (const tag of [...new Set([...splitValues(this.params.includeTags), ...splitValues(this.params.excludeTags)])]) {
-      const marker = this.semanticConflictMarker(tag, ["protocol-token", "protocol-alias"]);
+      const marker = prismBuilderSemanticConflictMarker({
+        value: tag,
+        kinds: ["protocol-token", "protocol-alias"],
+        conflicts: this.plugin.runtime.applicationContracts.semanticConflicts()
+      });
       if (marker.semanticConflictCount) {
-        warnings.push(`标签 #${tag} 存在协议 owner 冲突：${this.semanticConflictChip(marker)}。`);
+        warnings.push(`标签 #${tag} 存在协议 owner 冲突：${prismBuilderSemanticConflictChip(marker)}。`);
       }
     }
     for (const target of [...new Set([...includeLinks, ...splitValues(this.params.excludeLinks), this.params.scope === "linked-to-target" ? this.params.target : ""].filter(Boolean))]) {
@@ -1318,12 +1313,4 @@ function normalizeTargetValue(value: string): string {
     .replace(/\.md$/i, "")
     .trim()
     .toLowerCase();
-}
-
-function semanticConflictKey(value: string | undefined): string {
-  return normalizePrismFacetStoredValue(value ?? "").toLowerCase();
-}
-
-function uniqueSorted<T extends string>(values: T[]): T[] {
-  return [...new Set(values.filter(Boolean))].sort((left, right) => left.localeCompare(right));
 }

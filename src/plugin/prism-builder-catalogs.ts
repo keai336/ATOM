@@ -1,6 +1,5 @@
 import type { ObjectIdentityMatchBasis } from "../core/object-identity";
 import type {
-  ContractSemanticConflictKind,
   ContractSemanticDefinitionInventory
 } from "../contracts/application-contracts";
 import { protocolTokenDefinitionsFromSemanticDefinitions, type SemanticProtocolTokenDefinition } from "../parser/protocol-token-provenance";
@@ -14,6 +13,15 @@ import {
 import type { PrismExecutionResultV1, PrismFacetBucketV1 } from "../prism/prism-spec";
 import { normalizePrismFacetStoredValue } from "../prism/prism-token-input";
 import type { ObjectRecord } from "../types";
+import type {
+  PrismBuilderSemanticConflictMarker,
+  PrismBuilderSemanticConflictMarkerFactory
+} from "./prism-builder-semantic-conflicts";
+
+export type {
+  PrismBuilderSemanticConflictMarker,
+  PrismBuilderSemanticConflictMarkerFactory
+} from "./prism-builder-semantic-conflicts";
 
 export interface PrismBuilderLinkSuggestion {
   label: string;
@@ -26,13 +34,6 @@ export interface PrismBuilderLinkSuggestion {
   supertag?: string;
   objectMatchBasis?: ObjectIdentityMatchBasis;
   objectCandidateCount?: number;
-}
-
-export interface PrismBuilderSemanticConflictMarker {
-  semanticConflictCount?: number;
-  semanticConflictKinds?: ContractSemanticConflictKind[];
-  semanticConflictOwners?: string[];
-  semanticConflictMessages?: string[];
 }
 
 export interface PrismBuilderTagSuggestion extends PrismBuilderSemanticConflictMarker {
@@ -56,11 +57,6 @@ export interface PrismBuilderObjectScopeSuggestion extends PrismBuilderSemanticC
   contractId?: string;
   source?: string;
 }
-
-export type PrismBuilderSemanticConflictMarkerFactory = (
-  value: string | undefined,
-  kinds: ContractSemanticConflictKind[]
-) => PrismBuilderSemanticConflictMarker;
 
 export interface PrismBuilderFieldCatalogResult {
   fieldOptions: PrismFieldCatalogOption[];

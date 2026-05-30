@@ -6,9 +6,9 @@ import {
   prismBuilderFacetSuggestionCatalogFromResult,
   prismBuilderFieldCatalogFromResult,
   prismBuilderLinkSuggestionFromBucket,
-  prismBuilderObjectScopeSuggestions,
-  type PrismBuilderSemanticConflictMarkerFactory
+  prismBuilderObjectScopeSuggestions
 } from "../src/plugin/prism-builder-catalogs";
+import type { PrismBuilderSemanticConflictMarkerFactory } from "../src/plugin/prism-builder-semantic-conflicts";
 import type { PrismExecutionResultV1, PrismFacetedAtomV1, PrismFacetBucketV1 } from "../src/prism/prism-spec";
 import type { ObjectRecord } from "../src/types";
 

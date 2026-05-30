@@ -59,13 +59,14 @@ describe("Prism Builder preview execution", () => {
     assert.ok(sourceIndex < executeIndex, "serialized source should render before async execution can fail");
   });
 
-  it("leaves stale-run guard and rerender decision in the Modal while delegating render continuation", () => {
+  it("leaves stale-run guard and rerender decision outside the execution helper", () => {
     const modal = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
+    const flow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
+    const resultController = readFileSync("src/plugin/prism-builder-preview-result-controller.ts", "utf8");
     const renderer = readFileSync("src/plugin/prism-builder-preview-renderer.ts", "utf8");
 
     for (const token of [
       "run.isCurrent",
-      "prismBuilderPreviewResultAction",
       "renderPreservingScroll",
       "renderPrismBuilderPreviewResult",
       "renderPrismBuilderPreviewError",
@@ -73,6 +74,10 @@ describe("Prism Builder preview execution", () => {
     ]) {
       assert.match(modal, new RegExp(escapeRegExp(token)));
     }
+    assert.match(flow, /executeIsCurrent/);
+    assert.match(resultController, /prismBuilderPreviewResultAction/);
+    assert.match(resultController, /input\.rerenderPreservingScroll\(\)/);
+    assert.match(resultController, /input\.renderPreview\(input\.result\)/);
 
     for (const token of [
       "renderPrismBuilderPreviewSemantics",

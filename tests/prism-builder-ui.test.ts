@@ -16,6 +16,7 @@ describe("Prism builder UI contract", () => {
   const previewOrchestration = readFileSync("src/plugin/prism-builder-preview-orchestration.ts", "utf8");
   const previewExecution = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
   const previewFlow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
+  const previewResultController = readFileSync("src/plugin/prism-builder-preview-result-controller.ts", "utf8");
   const previewRenderer = readFileSync("src/plugin/prism-builder-preview-renderer.ts", "utf8");
   const conditionState = readFileSync("src/plugin/prism-builder-condition-state.ts", "utf8");
   const conditionEditor = readFileSync("src/plugin/prism-builder-condition-editor.ts", "utf8");
@@ -169,12 +170,15 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /PrismBuilderPreviewController/);
     assert.match(builder, /schedulePreviewRefresh/);
     assert.match(builder, /runPrismBuilderPreviewFlow/);
-    assert.match(builder, /prismBuilderPreviewResultAction/);
+    assert.match(builder, /handlePrismBuilderPreviewResult/);
     assert.match(previewFlow, /executeIsCurrent/);
     assert.match(previewFlow, /input\.renderSource\(preview\.source\)/);
     assert.match(previewFlow, /await preview\.execute\(\)/);
     assert.match(previewFlow, /input\.handleResult\(result\)/);
     assert.match(previewFlow, /input\.renderError\(error\)/);
+    assert.match(previewResultController, /prismBuilderPreviewResultAction/);
+    assert.match(previewResultController, /input\.rerenderPreservingScroll\(\)/);
+    assert.match(previewResultController, /input\.renderPreview\(input\.result\)/);
     assert.match(previewOrchestration, /field-catalog/);
     assert.match(previewOrchestration, /facet-catalog/);
     assert.match(previewOrchestration, /render-preview/);

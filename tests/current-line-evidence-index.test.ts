@@ -94,6 +94,7 @@ describe("current line evidence index", () => {
       "node --test --import tsx tests/sdk-naming-policy.test.ts tests/extension-api-schema.test.ts tests/current-line-evidence-index.test.ts",
       "node --test --import tsx tests/prism-builder-preview-renderer.test.ts tests/prism-builder-preview-execution.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts",
       "node --test --import tsx tests/prism-builder-preview-flow.test.ts tests/prism-builder-preview-renderer.test.ts tests/prism-builder-preview-execution.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
+      "node --test --import tsx tests/prism-builder-preview-result-controller.test.ts tests/prism-builder-preview-flow.test.ts tests/prism-builder-preview-renderer.test.ts tests/prism-builder-preview-execution.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
       "npm run export:app",
       "npm run parity:check",
       "node --test --import tsx tests/website-official.test.ts"
@@ -228,6 +229,13 @@ describe("current line evidence index", () => {
     assert.match(index, /reports\/m25\.40-prism-builder-preview-flow-split-2026-05-30\.zh\.md/);
     assert.match(index, /preview reset、source-before-execute、async execute、stale-run skip、result continuation/);
     assert.match(index, /catalog rerender decision、renderer helper calls、scroll restoration、Prism result rendering/);
+    assert.match(index, /M25\.41 Prism Builder Preview Result Controller Split/);
+    assert.ok(existsSync("reports/m25.41-prism-builder-preview-result-controller-split-2026-05-30.zh.md"));
+    assert.match(index, /src\/plugin\/prism-builder-preview-result-controller\.ts/);
+    assert.match(index, /tests\/prism-builder-preview-result-controller\.test\.ts/);
+    assert.match(index, /reports\/m25\.41-prism-builder-preview-result-controller-split-2026-05-30\.zh\.md/);
+    assert.match(index, /preview result callback\/state continuation/);
+    assert.match(index, /catalog update ordering、field\/facet rerender decision、rerender-before-render branching/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

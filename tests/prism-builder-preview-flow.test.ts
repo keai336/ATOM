@@ -83,14 +83,14 @@ describe("Prism Builder preview flow", () => {
   it("keeps Modal as callback owner for catalog state, rerender, and renderer helpers", () => {
     const modal = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
     const flow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
+    const resultController = readFileSync("src/plugin/prism-builder-preview-result-controller.ts", "utf8");
 
     assert.match(modal, /runPrismBuilderPreviewFlow/);
     assert.match(modal, /executeIsCurrent: \(\) => run\.isCurrent\(\)/);
-    assert.match(modal, /handlePreviewResult/);
+    assert.match(modal, /handlePrismBuilderPreviewResult/);
     assert.match(modal, /renderPrismBuilderPreviewSource/);
     assert.match(modal, /renderPrismBuilderPreviewError/);
     assert.match(modal, /renderPrismBuilderPreviewResult/);
-    assert.match(modal, /prismBuilderPreviewResultAction/);
     assert.match(modal, /renderPreservingScroll/);
 
     assert.match(flow, /input\.renderSource\(preview\.source\)/);
@@ -100,6 +100,10 @@ describe("Prism Builder preview flow", () => {
     assert.match(flow, /input\.renderError\(error\)/);
     assert.doesNotMatch(flow, /renderPreservingScroll/);
     assert.doesNotMatch(flow, /prismBuilderPreviewResultAction/);
+
+    assert.match(resultController, /prismBuilderPreviewResultAction/);
+    assert.match(resultController, /input\.rerenderPreservingScroll\(\)/);
+    assert.match(resultController, /input\.renderPreview\(input\.result\)/);
   });
 });
 

@@ -61,7 +61,7 @@ import {
   prismBuilderConditionForOperator
 } from "./prism-builder-condition-editor";
 import { renderPrismBuilderConditionRow, type PrismBuilderConditionRowHandlers } from "./prism-builder-condition-renderer";
-import { prismBuilderPreviewResultAction } from "./prism-builder-preview-orchestration";
+import { handlePrismBuilderPreviewResult } from "./prism-builder-preview-result-controller";
 import {
   renderPrismBuilderPreviewError,
   renderPrismBuilderPreviewResult,
@@ -768,33 +768,20 @@ export class PrismBuilderModal extends Modal {
       }),
       renderSource: (source) => renderPrismBuilderPreviewSource(renderHosts, source),
       executeIsCurrent: () => run.isCurrent(),
-      handleResult: (result) => this.handlePreviewResult(renderHosts, result),
+      handleResult: (result) => handlePrismBuilderPreviewResult({
+        result,
+        updateFieldCatalog: (previewResult) => this.updateFieldCatalog(previewResult),
+        updateFacetSuggestionCatalog: (previewResult) => this.updateFacetSuggestionCatalog(previewResult),
+        rerenderPreservingScroll: () => this.renderPreservingScroll(),
+        renderPreview: (previewResult) => renderPrismBuilderPreviewResult(renderHosts, {
+          app: this.plugin.app,
+          result: previewResult,
+          executionFlowSteps: this.executionFlowSteps(),
+          renderFacetOptions: (container, facetResult) => this.renderFacetOptions(container, facetResult)
+        })
+      }),
       renderError: (error) => renderPrismBuilderPreviewError(renderHosts, error)
     });
-  }
-
-  private handlePreviewResult(renderHosts: {
-    resultHost: HTMLElement;
-    metaHost: HTMLElement;
-    facetsHost: HTMLElement;
-    sourceHost: HTMLElement;
-  }, result: PrismExecutionResultV1): ReturnType<typeof prismBuilderPreviewResultAction> {
-    const action = prismBuilderPreviewResultAction({
-      result,
-      updateFieldCatalog: (previewResult) => this.updateFieldCatalog(previewResult),
-      updateFacetSuggestionCatalog: (previewResult) => this.updateFacetSuggestionCatalog(previewResult)
-    });
-    if (action.kind === "rerender") {
-      this.renderPreservingScroll();
-      return action;
-    }
-    renderPrismBuilderPreviewResult(renderHosts, {
-      app: this.plugin.app,
-      result,
-      executionFlowSteps: this.executionFlowSteps(),
-      renderFacetOptions: (container, previewResult) => this.renderFacetOptions(container, previewResult)
-    });
-    return action;
   }
 
   private renderFacetOptions(container: HTMLElement, result: PrismExecutionResultV1): void {

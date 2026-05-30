@@ -43,6 +43,7 @@ describe("Prism Builder preview renderer", () => {
     const renderer = readFileSync("src/plugin/prism-builder-preview-renderer.ts", "utf8");
     const modal = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
     const flow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
+    const resultController = readFileSync("src/plugin/prism-builder-preview-result-controller.ts", "utf8");
 
     assert.match(renderer, /renderPrismBuilderPreviewSemantics\(hosts\.metaHost, input\.result, input\.executionFlowSteps\)/);
     assert.match(renderer, /input\.renderFacetOptions\(hosts\.facetsHost, input\.result\)/);
@@ -50,7 +51,7 @@ describe("Prism Builder preview renderer", () => {
     assert.match(renderer, /atom-prism-builder-error/);
 
     assert.match(modal, /run\.isCurrent/);
-    assert.match(modal, /prismBuilderPreviewResultAction/);
+    assert.match(modal, /handlePrismBuilderPreviewResult/);
     assert.match(modal, /renderPreservingScroll/);
     assert.match(modal, /resetPrismBuilderPreviewRenderHosts/);
     assert.match(modal, /renderPrismBuilderPreviewSource\(renderHosts, source\)/);
@@ -64,6 +65,10 @@ describe("Prism Builder preview renderer", () => {
     assert.ok(sourceIndex >= 0, "preview flow should still render serialized Markdown source");
     assert.ok(executeIndex >= 0, "preview flow should still await preview execution");
     assert.ok(sourceIndex < executeIndex, "serialized source should render before async execution can fail");
+
+    assert.match(resultController, /prismBuilderPreviewResultAction/);
+    assert.match(resultController, /input\.rerenderPreservingScroll\(\)/);
+    assert.match(resultController, /input\.renderPreview\(input\.result\)/);
   });
 });
 

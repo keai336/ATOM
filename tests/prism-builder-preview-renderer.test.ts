@@ -42,6 +42,7 @@ describe("Prism Builder preview renderer", () => {
   it("keeps render continuation in the helper while Modal owns stale guard and rerender decisions", () => {
     const renderer = readFileSync("src/plugin/prism-builder-preview-renderer.ts", "utf8");
     const modal = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
+    const flow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
 
     assert.match(renderer, /renderPrismBuilderPreviewSemantics\(hosts\.metaHost, input\.result, input\.executionFlowSteps\)/);
     assert.match(renderer, /input\.renderFacetOptions\(hosts\.facetsHost, input\.result\)/);
@@ -52,16 +53,16 @@ describe("Prism Builder preview renderer", () => {
     assert.match(modal, /prismBuilderPreviewResultAction/);
     assert.match(modal, /renderPreservingScroll/);
     assert.match(modal, /resetPrismBuilderPreviewRenderHosts/);
-    assert.match(modal, /renderPrismBuilderPreviewSource\(renderHosts, preview\.source\)/);
+    assert.match(modal, /renderPrismBuilderPreviewSource\(renderHosts, source\)/);
     assert.match(modal, /renderPrismBuilderPreviewResult/);
     assert.match(modal, /renderPrismBuilderPreviewError/);
     assert.doesNotMatch(modal, /renderPrismBuilderPreviewSemantics/);
     assert.doesNotMatch(modal, /renderPrismResult/);
 
-    const sourceIndex = modal.indexOf("renderPrismBuilderPreviewSource(renderHosts, preview.source)");
-    const executeIndex = modal.indexOf("await preview.execute()");
-    assert.ok(sourceIndex >= 0, "Modal should still render serialized Markdown source");
-    assert.ok(executeIndex >= 0, "Modal should still await preview execution");
+    const sourceIndex = flow.indexOf("input.renderSource(preview.source)");
+    const executeIndex = flow.indexOf("await preview.execute()");
+    assert.ok(sourceIndex >= 0, "preview flow should still render serialized Markdown source");
+    assert.ok(executeIndex >= 0, "preview flow should still await preview execution");
     assert.ok(sourceIndex < executeIndex, "serialized source should render before async execution can fail");
   });
 });

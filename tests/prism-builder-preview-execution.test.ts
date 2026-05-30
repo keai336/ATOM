@@ -41,8 +41,10 @@ describe("Prism Builder preview execution", () => {
   it("keeps preview source assignment before async execution in the Modal", () => {
     const modal = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
     const helper = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
+    const flow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
 
     assert.match(modal, /createPrismBuilderPreviewExecution/);
+    assert.match(modal, /runPrismBuilderPreviewFlow/);
     assert.doesNotMatch(modal, /from "\.\.\/prism\/prism-executor"/);
     assert.doesNotMatch(modal, /from "\.\.\/prism\/prism-serializer"/);
     assert.doesNotMatch(modal, /executePrism\(/);
@@ -50,10 +52,10 @@ describe("Prism Builder preview execution", () => {
     assert.match(helper, /serializePrismBlock/);
     assert.match(helper, /executePrism/);
 
-    const sourceIndex = modal.indexOf("renderPrismBuilderPreviewSource(renderHosts, preview.source)");
-    const executeIndex = modal.indexOf("await preview.execute()");
-    assert.ok(sourceIndex >= 0, "Modal should still render serialized Markdown source");
-    assert.ok(executeIndex >= 0, "Modal should still await preview execution");
+    const sourceIndex = flow.indexOf("input.renderSource(preview.source)");
+    const executeIndex = flow.indexOf("await preview.execute()");
+    assert.ok(sourceIndex >= 0, "preview flow should render serialized Markdown source");
+    assert.ok(executeIndex >= 0, "preview flow should still await preview execution");
     assert.ok(sourceIndex < executeIndex, "serialized source should render before async execution can fail");
   });
 

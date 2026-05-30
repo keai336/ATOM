@@ -7,6 +7,7 @@ describe("Prism Builder remaining responsibilities", () => {
   const modal = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
   const hostAdapter = readFileSync("src/plugin/prism-builder-host-adapter.ts", "utf8");
   const previewExecution = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
+  const previewFlow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
   const previewRenderer = readFileSync("src/plugin/prism-builder-preview-renderer.ts", "utf8");
 
   it("documents every already-split Prism Builder helper module", () => {
@@ -20,6 +21,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "src/plugin/prism-builder-condition-renderer.ts",
       "src/plugin/prism-builder-preview-orchestration.ts",
       "src/plugin/prism-builder-preview-execution.ts",
+      "src/plugin/prism-builder-preview-flow.ts",
       "src/plugin/prism-builder-preview-renderer.ts",
       "src/plugin/prism-builder-preview-semantics.ts",
       "src/plugin/prism-builder-persistence.ts",
@@ -43,6 +45,7 @@ describe("Prism Builder remaining responsibilities", () => {
   it("keeps the current Modal-owned orchestration responsibilities explicit", () => {
     for (const token of [
       "createPrismBuilderPreviewExecution",
+      "runPrismBuilderPreviewFlow",
       "run.isCurrent",
       "renderPrismBuilderPreviewResult",
       "renderPrismBuilderPreviewError",
@@ -91,6 +94,16 @@ describe("Prism Builder remaining responsibilities", () => {
     ]) {
       assert.match(previewRenderer, new RegExp(escapeRegExp(token)));
     }
+
+    for (const token of [
+      "input.renderSource(preview.source)",
+      "await preview.execute()",
+      "executeIsCurrent",
+      "handleResult",
+      "renderError"
+    ]) {
+      assert.match(previewFlow, new RegExp(escapeRegExp(token)));
+    }
   });
 
   it("keeps Obsidian/browser host effects inside PrismBuilderHostAdapter", () => {
@@ -118,6 +131,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "M25.33",
       "M25.34",
       "M25.39",
+      "M25.40",
       "plugin UI source only",
       "Do not change PrismSpec schema",
       "Do not change live preview",
@@ -126,6 +140,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "docs/prism-builder-host-adapter-boundary.md",
       "prism-builder-host-adapter.ts",
       "prism-builder-preview-execution.ts",
+      "prism-builder-preview-flow.ts",
       "prism-builder-preview-renderer.ts",
       "prism-builder-catalogs.ts",
       "prism-builder-semantic-conflicts.ts",

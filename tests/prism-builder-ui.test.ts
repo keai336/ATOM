@@ -11,6 +11,7 @@ describe("Prism builder UI contract", () => {
   const previewController = readFileSync("src/plugin/prism-builder-preview-controller.ts", "utf8");
   const facetInputs = readFileSync("src/plugin/prism-builder-facet-inputs.ts", "utf8");
   const conditionState = readFileSync("src/plugin/prism-builder-condition-state.ts", "utf8");
+  const conditionEditor = readFileSync("src/plugin/prism-builder-condition-editor.ts", "utf8");
   const styles = readFileSync("styles.css", "utf8");
 
   it("offers a first-class prism recipe and command entry", () => {
@@ -47,8 +48,10 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /atom-prism-builder-condition-range/);
     assert.match(builder, /atom-prism-builder-condition-token-box/);
     assert.match(builder, /atom-prism-builder-field-meta/);
-    assert.match(builder, /prismFilterInputType/);
-    assert.match(builder, /conditionValueOrFallback/);
+    assert.match(conditionEditor, /prismFilterInputType/);
+    assert.match(conditionEditor, /prismBuilderConditionValueOrFallback/);
+    assert.match(conditionEditor, /prismBuilderConditionForOperator/);
+    assert.match(builder, /prismBuilderConditionForOperator/);
     assert.match(builder, /getConditions/);
     assert.match(builder, /setConditions/);
     assert.match(builder, /numericFieldSelectOptions/);

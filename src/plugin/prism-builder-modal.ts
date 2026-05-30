@@ -4,7 +4,6 @@ import { objectIdentityBasisLabel, type ObjectIdentityMatchBasis } from "../core
 import type { PrismPresetV1, UserPrismPresetV1 } from "../prism/prism-presets";
 import { executePrism } from "../prism/prism-executor";
 import {
-  normalizePrismBuilderPath,
   prismBuilderConditionLabel,
   splitPrismBuilderValues,
   type PrismBuilderCondition,
@@ -29,9 +28,6 @@ import {
   fallbackPrismNumericFieldCatalog,
   fieldKindLabel,
   prismFieldMetadataFromProjectionFields,
-  prismFilterInputType,
-  prismFilterInputValue,
-  prismFilterValueFromInput,
   prismFieldMetadataLabel,
   sortPrismFieldCatalog,
   type PrismFieldCatalogOption,
@@ -76,6 +72,12 @@ import {
   prismBuilderReadConditions,
   prismBuilderWriteConditions
 } from "./prism-builder-condition-state";
+import {
+  prismBuilderConditionForOperator,
+  prismBuilderConditionInputValue,
+  prismBuilderConditionValueFromInput,
+  prismBuilderSingleConditionInputType
+} from "./prism-builder-condition-editor";
 
 export type PrismBlockCommit = (markdown: string) => Promise<void> | void;
 
@@ -631,7 +633,7 @@ export class PrismBuilderModal extends Modal {
     const normalizedOperator = normalizePrismBuilderOperatorForField(condition.operator, fieldOption);
     if (normalizedOperator !== condition.operator) {
       const next = this.getConditions();
-      next[index] = this.conditionForOperator({ ...condition, operator: normalizedOperator }, normalizedOperator, fieldOption);
+      next[index] = prismBuilderConditionForOperator({ ...condition, operator: normalizedOperator }, normalizedOperator, fieldOption);
       this.setConditions(next);
       this.schedulePreviewRefresh();
     }
@@ -646,7 +648,7 @@ export class PrismBuilderModal extends Modal {
           ? fallback
           : { kind: "field", field: value, operator: "=", value: "" };
       const operator = normalizePrismBuilderOperatorForField(previous.operator, option);
-      next[index] = this.conditionForOperator({
+      next[index] = prismBuilderConditionForOperator({
         ...previous,
         field: value,
         operator
@@ -658,7 +660,7 @@ export class PrismBuilderModal extends Modal {
     this.inlineSelect(row, normalizedOperator, prismBuilderOperatorOptions(fieldOption), (value) => {
       const next = this.getConditions();
       const current = next[index];
-      if (current.kind === "field") next[index] = this.conditionForOperator(current, value as PrismBuilderConditionOperator, fieldOption);
+      if (current.kind === "field") next[index] = prismBuilderConditionForOperator(current, value as PrismBuilderConditionOperator, fieldOption);
       this.setConditions(next);
       this.schedulePreviewRefresh();
       this.renderPreservingScroll();
@@ -687,11 +689,11 @@ export class PrismBuilderModal extends Modal {
       const inputType = fieldOption.kind === "date" ? "date" : "number";
       const start = range.createEl("input", {
         cls: "atom-prism-builder-filter-value",
-        attr: { type: inputType, value: this.conditionInputValue(condition.value ?? "", fieldOption) }
+        attr: { type: inputType, value: prismBuilderConditionInputValue(condition.value ?? "", fieldOption) }
       });
       const end = range.createEl("input", {
         cls: "atom-prism-builder-filter-value",
-        attr: { type: inputType, value: this.conditionInputValue(condition.valueEnd ?? "", fieldOption) }
+        attr: { type: inputType, value: prismBuilderConditionInputValue(condition.valueEnd ?? "", fieldOption) }
       });
       const update = () => {
         const next = this.getConditions();
@@ -699,8 +701,8 @@ export class PrismBuilderModal extends Modal {
         if (current.kind === "field") {
           next[index] = {
             ...current,
-            value: this.conditionValueFromInput(start.value, fieldOption),
-            valueEnd: this.conditionValueFromInput(end.value, fieldOption)
+            value: prismBuilderConditionValueFromInput(start.value, fieldOption),
+            valueEnd: prismBuilderConditionValueFromInput(end.value, fieldOption)
           };
           this.setConditions(next);
           this.schedulePreviewRefresh();
@@ -733,8 +735,8 @@ export class PrismBuilderModal extends Modal {
     const input = row.createEl("input", {
       cls: "atom-prism-builder-filter-value",
       attr: {
-        type: this.singleConditionInputType(condition.operator, fieldOption),
-        value: this.conditionInputValue(condition.value ?? "", fieldOption),
+        type: prismBuilderSingleConditionInputType(condition.operator, fieldOption),
+        value: prismBuilderConditionInputValue(condition.value ?? "", fieldOption),
         list: fieldOption.uniqueValues.length ? `atom-prism-field-${index}` : ""
       }
     });
@@ -746,7 +748,7 @@ export class PrismBuilderModal extends Modal {
       const next = this.getConditions();
       const current = next[index];
       if (current.kind === "field") {
-        next[index] = { ...current, value: this.conditionValueFromInput(input.value, fieldOption) };
+        next[index] = { ...current, value: prismBuilderConditionValueFromInput(input.value, fieldOption) };
         this.setConditions(next);
         this.schedulePreviewRefresh();
       }
@@ -1448,73 +1450,6 @@ export class PrismBuilderModal extends Modal {
 
   private conditionLogic(): "and" | "or" {
     return prismBuilderConditionLogic(this.params);
-  }
-
-  private conditionForOperator(
-    condition: PrismBuilderFieldCondition,
-    operator: PrismBuilderConditionOperator,
-    option: PrismFieldCatalogOption
-  ): PrismBuilderFieldCondition {
-    const fallback = defaultPrismBuilderCondition({ ...option, field: condition.field });
-    const fallbackValue = fallback.kind === "field" ? fallback.value ?? "" : "";
-    const base: PrismBuilderFieldCondition = { ...condition, operator };
-    const mode = prismBuilderValueMode(operator);
-    if (mode === "none") return { kind: "field", field: condition.field, operator };
-    if (mode === "range") {
-      const startValue = this.conditionValueOrFallback(condition.value, fallbackValue, option);
-      return {
-        ...base,
-        value: startValue,
-        valueEnd: this.conditionValueOrFallback(condition.valueEnd ?? condition.value, option.kind === "number" ? "0" : this.todayInput(), option)
-      };
-    }
-    if (mode === "multi") {
-      const values = condition.values?.length ? condition.values : splitPrismBuilderValues(condition.value);
-      return { ...base, values: values.length ? values : option.uniqueValues.slice(0, 1), value: undefined, valueEnd: undefined };
-    }
-    if (mode === "days") {
-      const days = condition.days ?? (Number(condition.value) || 30);
-      return { ...base, days, value: String(days), valueEnd: undefined, values: undefined };
-    }
-    return {
-      ...base,
-      value: this.conditionValueOrFallback(condition.value, fallbackValue, option),
-      valueEnd: undefined,
-      values: undefined,
-      days: undefined
-    };
-  }
-
-  private conditionValueOrFallback(
-    value: string | undefined,
-    fallback: string,
-    option: PrismFieldCatalogOption
-  ): string {
-    const raw = value ?? "";
-    if (option.kind === "date") return this.conditionInputValue(raw, option) ? raw : fallback;
-    if (option.kind === "number") return raw.trim() && Number.isFinite(Number(raw)) ? raw : fallback;
-    return value ?? fallback;
-  }
-
-  private singleConditionInputType(
-    operator: PrismBuilderConditionOperator,
-    option: PrismFieldCatalogOption
-  ): "text" | "number" | "date" {
-    if (operator === "underFolder") return "text";
-    return prismFilterInputType(option);
-  }
-
-  private conditionInputValue(value: string, option: PrismFieldCatalogOption): string {
-    return option.kind === "date" ? prismFilterInputValue(value, option) : value;
-  }
-
-  private conditionValueFromInput(value: string, option: PrismFieldCatalogOption): string {
-    if (option.kind === "path") return normalizePrismBuilderPath(value);
-    return option.kind === "date" ? prismFilterValueFromInput(value, option) : value.trim();
-  }
-
-  private todayInput(): string {
-    return new Date().toISOString().slice(0, 10);
   }
 
   private sortSelectOptions(): Array<[string, string]> {

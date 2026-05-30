@@ -135,6 +135,8 @@ describe("current line evidence index", () => {
     assert.match(index, /chips、suggestion filtering、token update、include toggle、remove 与 has-value 语义不变/);
     assert.match(index, /M25\.14 Prism Builder Condition State Split/);
     assert.match(index, /filter\/condition JSON round-trip、OR 多条件序列化、advanced fallback 与 DOM 条件编辑语义不变/);
+    assert.match(index, /M25\.15 Prism Builder Condition Editor Split/);
+    assert.match(index, /date\/number\/path 归一化、multi\/day\/no-input 状态迁移与 DOM 条件控件语义不变/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

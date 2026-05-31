@@ -2,7 +2,10 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { App } from "obsidian";
 import { FinanceConsumer } from "../src/consumer/finance-consumer";
-import { registerFinanceAnalysisView } from "../src/apps/collections/finance/finance/views/finance-analysis";
+import {
+  financeBusinessPathMatches,
+  registerFinanceAnalysisView
+} from "../src/apps/collections/finance/finance/views/finance-analysis";
 import { registerWalletCollectionView } from "../src/apps/collections/finance/wallet/views/wallet-collection";
 import { MemoryIndexStore } from "../src/index/memory-index-store";
 import { createDefaultContractRegistry } from "../src/contracts/builtin-contracts";
@@ -93,6 +96,12 @@ describe("finance app view UI", () => {
     assert.match(container.textContent, /差额/);
     assert.ok(container.findByClass("atom-finance-compare-row"));
     assert.ok(container.findByClass("atom-uicore-bounded-list"));
+  });
+
+  it("keeps uncategorized finance drilldown rows visible after selecting the uncategorized segment", () => {
+    assert.equal(financeBusinessPathMatches(["记账"], ["未分类"]), true);
+    assert.equal(financeBusinessPathMatches(["记账", "零食"], ["零食", "未分类"]), true);
+    assert.equal(financeBusinessPathMatches(["记账", "零食"], ["未分类"]), false);
   });
 
   it("does not group finance accounts by ordinary note links that precede the real wallet", async () => {

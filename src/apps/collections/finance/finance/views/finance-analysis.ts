@@ -313,6 +313,14 @@ function financeBusinessTags(tags: string[]): string[] {
   return tags.map((tag) => String(tag).trim()).filter((tag) => tag && !FINANCE_PROTOCOL_TAGS.has(tag));
 }
 
+export function financeBusinessPathSegment(tags: string[], index: number): string {
+  return financeBusinessTags(tags)[index] ?? "未分类";
+}
+
+export function financeBusinessPathMatches(tags: string[], path: string[]): boolean {
+  return path.every((segment, index) => financeBusinessPathSegment(tags, index) === segment);
+}
+
 function financePathLabel(path: string[]): string {
   return path.length ? path.join(" / ") : "全部";
 }
@@ -321,8 +329,7 @@ function buildFinanceBuckets(rows: FinanceRow[], sign: "expense" | "income", pat
   const filtered = filterFinanceRows(rows, sign, path);
   const buckets = new Map<string, FinanceDrillBucket>();
   for (const row of filtered) {
-    const businessTags = financeBusinessTags(row.tags ?? []);
-    const nextLabel = businessTags[path.length] ?? "未分类";
+    const nextLabel = financeBusinessPathSegment(row.tags ?? [], path.length);
     const nextPath = [...path, nextLabel];
     const key = nextPath.join(" / ");
     const bucket = buckets.get(key) ?? { label: nextLabel, amount: 0, count: 0, path: nextPath };
@@ -337,8 +344,7 @@ function filterFinanceRows(rows: FinanceRow[], sign: "expense" | "income", path:
   return rows.filter((row) => {
     if (sign === "income" && row.amount <= 0) return false;
     if (sign === "expense" && row.amount >= 0) return false;
-    const businessTags = financeBusinessTags(row.tags ?? []);
-    return path.every((segment, index) => businessTags[index] === segment);
+    return financeBusinessPathMatches(row.tags ?? [], path);
   });
 }
 

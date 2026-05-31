@@ -1186,6 +1186,11 @@
 
   .atom-prism-builder-mobile-tabs {
     display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    padding-block: 4px;
+    background: var(--modal-background, var(--background-primary));
   }
 
   .atom-prism-builder-layout {
@@ -1231,7 +1236,7 @@
   }
 
   .atom-prism-builder-global-summary {
-    top: 0;
+    top: 48px;
   }
 
   .atom-prism-builder-summary-groups {

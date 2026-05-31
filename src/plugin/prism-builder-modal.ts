@@ -28,6 +28,12 @@ import {
   PRISM_BUILDER_EMPTY_SOURCE_LABEL,
   type PrismBuilderStateFields
 } from "./prism-builder-state";
+import {
+  createPrismBuilderPaneScrollTops,
+  switchPrismBuilderPaneScrollTops,
+  type PrismBuilderPane,
+  type PrismBuilderPaneScrollTops
+} from "./prism-builder-pane-scroll-state";
 import { PrismBuilderPreviewController, type PrismBuilderPreviewRun } from "./prism-builder-preview-controller";
 import { createPrismBuilderPreviewExecution } from "./prism-builder-preview-execution";
 import { runPrismBuilderPreviewFlow } from "./prism-builder-preview-flow";
@@ -122,7 +128,8 @@ export class PrismBuilderModal extends Modal {
   private facetsHost?: HTMLElement;
   private sourceHost?: HTMLElement;
   private readonly previewController = new PrismBuilderPreviewController((run) => this.refreshPreview(run));
-  private pane: "config" | "preview" = "config";
+  private pane: PrismBuilderPane = "config";
+  private paneContentTops: PrismBuilderPaneScrollTops = createPrismBuilderPaneScrollTops();
   private readonly catalogState = createPrismBuilderPreviewCatalogState();
   private activeAppPresetId = "";
   private activeUserPresetId = "";
@@ -275,15 +282,17 @@ export class PrismBuilderModal extends Modal {
     return labels;
   }
 
-  private renderPaneButton(container: HTMLElement, pane: "config" | "preview", label: string): void {
+  private renderPaneButton(container: HTMLElement, pane: PrismBuilderPane, label: string): void {
     const button = container.createEl("button", {
       cls: `atom-prism-builder-pane-button${this.pane === pane ? " is-active" : ""}`,
       text: label,
       attr: { type: "button" }
     });
     button.addEventListener("click", () => {
+      const transition = switchPrismBuilderPaneScrollTops(this.paneContentTops, this.pane, this.contentEl.scrollTop, pane);
+      this.paneContentTops = transition.contentTopByPane;
       this.pane = pane;
-      this.renderPreservingScroll();
+      this.renderPreservingScroll(transition.restoreContentTop);
     });
   }
 
@@ -681,8 +690,9 @@ export class PrismBuilderModal extends Modal {
     }
   }
 
-  private renderPreservingScroll(): void {
+  private renderPreservingScroll(contentTop?: number): void {
     const scroll = this.captureScrollState();
+    if (contentTop !== undefined) scroll.contentTop = contentTop;
     this.render();
     this.restoreScrollState(scroll);
     requestAnimationFrame(() => {

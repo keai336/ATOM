@@ -32,3 +32,7 @@ Each generated report records the source smoke check, phase, viewport, byte leng
 - The M25.49 baseline does not authorize CSS selector movement by itself. Each owner-family regrouping slice must regenerate screenshots, inspect visual parity, run CSS parity gates, and review release boundaries.
 - Pane-shell or scroll-restoration maintenance must keep the same browser-level evidence precondition.
 - Do not combine screenshot baseline refresh with runtime, parser, projection, PrismSpec, SDK naming, alias, or release artifact changes.
+
+## M25.54 Continuation
+
+`npm run capture:ui-pane-shell-boundary` archives the M25.54 pane-shell / scroll-restoration continuation under `reports/plugin-ui-browser-baseline/m25.54-pane-shell-scroll-boundary/`. It extends the fixture gate with sticky mobile tabs, a non-overlapping summary offset, and `config -> preview -> config -> preview` outer content scroll round-trip evidence.

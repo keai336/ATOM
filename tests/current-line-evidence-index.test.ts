@@ -343,6 +343,17 @@ describe("current line evidence index", () => {
     assert.match(index, /tests\/contract-hot-swap\.test\.ts/);
     assert.match(index, /teardown 后异步 `IndexStore is not open` 波动/);
     assert.match(index, /另开 runtime test-stability 切片做可重复压力复现/);
+    assert.match(index, /M25\.54 Prism Builder Pane Shell \/ Scroll Boundary/);
+    assert.ok(existsSync("reports/m25.54-prism-builder-pane-shell-scroll-boundary-2026-05-31.zh.md"));
+    assert.match(index, /src\/plugin\/prism-builder-pane-scroll-state\.ts/);
+    assert.match(index, /tracked root `main\.js`/);
+    assert.match(index, /docs\/prism-builder-pane-shell-scroll-boundary\.md/);
+    assert.match(index, /tests\/prism-builder-pane-scroll-state\.test\.ts/);
+    assert.match(index, /tests\/prism-builder-pane-shell-scroll-boundary\.test\.ts/);
+    assert.match(index, /reports\/plugin-ui-browser-baseline\/m25\.54-pane-shell-scroll-boundary\//);
+    assert.match(index, /outer content `scrollTop 160 -> 0` 丢失/);
+    assert.match(index, /sticky mobile tabs 与 summary `top: 48px` offset/);
+    assert.match(index, /plugin UI\/CSS source 进入 rc20 候选/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

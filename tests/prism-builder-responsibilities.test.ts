@@ -42,7 +42,8 @@ describe("Prism Builder remaining responsibilities", () => {
       "src/plugin/prism-builder-form-renderer.ts",
       "src/plugin/prism-builder-catalog-options.ts",
       "src/plugin/prism-builder-object-scope-refresh.ts",
-      "src/plugin/prism-builder-preset-bindings.ts"
+      "src/plugin/prism-builder-preset-bindings.ts",
+      "src/plugin/prism-builder-pane-scroll-state.ts"
     ];
 
     for (const module of modules) {
@@ -285,6 +286,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "M25.46",
       "M25.47",
       "M25.48",
+      "M25.54",
       "plugin UI source only",
       "Do not change PrismSpec schema",
       "Do not change live preview",
@@ -297,6 +299,8 @@ describe("Prism Builder remaining responsibilities", () => {
       "prism-builder-catalog-options.ts",
       "prism-builder-object-scope-refresh.ts",
       "prism-builder-preset-bindings.ts",
+      "prism-builder-pane-scroll-state.ts",
+      "docs/prism-builder-pane-shell-scroll-boundary.md",
       "prism-builder-preview-catalog-state.ts",
       "prism-builder-preview-execution.ts",
       "prism-builder-preview-flow.ts",

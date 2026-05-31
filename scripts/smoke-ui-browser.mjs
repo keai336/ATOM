@@ -298,31 +298,86 @@ async function builderDesktopControlsCheck(page) {
 
 async function builderMobilePaneCheck(page) {
   await page.waitForSelector("[data-smoke-builder-pane='preview']");
+  const before = await page.evaluate(() => {
+    const content = required(".atom-prism-builder-content");
+    const tabs = required(".atom-prism-builder-mobile-tabs");
+    const summary = required("[data-smoke-global-summary]");
+    if (content.scrollHeight <= content.clientHeight + 40) {
+      throw new Error(`Builder mobile content is not scrollable: ${content.scrollHeight}/${content.clientHeight}`);
+    }
+    content.scrollTop = Math.min(160, content.scrollHeight - content.clientHeight);
+    if (content.scrollTop < 40) throw new Error(`Builder mobile content scroll setup failed: ${content.scrollTop}`);
+    if (getComputedStyle(tabs).position !== "sticky") throw new Error("Builder mobile tabs are not sticky");
+    const tabsBottom = tabs.getBoundingClientRect().bottom;
+    const summaryTop = summary.getBoundingClientRect().top;
+    if (summaryTop < tabsBottom - 2) {
+      throw new Error(`Builder mobile summary overlaps sticky tabs: tabs=${tabsBottom}, summary=${summaryTop}`);
+    }
+    return {
+      contentTop: content.scrollTop,
+      contentScrollHeight: content.scrollHeight,
+      contentClientHeight: content.clientHeight,
+      tabsPosition: getComputedStyle(tabs).position,
+      tabsBottom,
+      summaryTop
+    };
+  });
   await page.click("[data-smoke-builder-pane='preview']");
   await page.waitForTimeout(40);
-  const details = await page.evaluate(() => {
+  const preview = await readBuilderMobilePaneState(page);
+  await page.click("[data-smoke-builder-pane='config']");
+  await page.waitForTimeout(40);
+  const config = await readBuilderMobilePaneState(page);
+  await page.click("[data-smoke-builder-pane='preview']");
+  await page.waitForTimeout(40);
+  const after = await readBuilderMobilePaneState(page);
+
+  if (!preview.layoutClass.includes("is-preview")) throw new Error(`Builder mobile layout did not switch: ${preview.layoutClass}`);
+  if (preview.configDisplay !== "none") throw new Error(`Builder config should be hidden on mobile preview pane: ${preview.configDisplay}`);
+  if (preview.previewDisplay === "none") throw new Error("Builder preview should be visible on mobile preview pane");
+  if (!preview.previewActive) throw new Error("Builder preview pane button is not active");
+  if (!config.layoutClass.includes("is-config")) throw new Error(`Builder mobile layout did not switch back: ${config.layoutClass}`);
+  if (config.configDisplay === "none") throw new Error("Builder config should be visible after switching back");
+  if (config.previewDisplay !== "none") throw new Error(`Builder preview should be hidden on mobile config pane: ${config.previewDisplay}`);
+  if (!config.configActive) throw new Error("Builder config pane button is not active after switching back");
+  if (!after.layoutClass.includes("is-preview")) throw new Error(`Builder mobile final layout did not switch: ${after.layoutClass}`);
+  if (after.configDisplay !== "none") throw new Error(`Builder config should be hidden on final mobile preview pane: ${after.configDisplay}`);
+  if (after.previewDisplay === "none") throw new Error("Builder preview should be visible on final mobile preview pane");
+  if (!after.previewActive) throw new Error("Builder preview pane button is not active after round trip");
+  if (Math.abs(config.contentTop - before.contentTop) > 2) {
+    throw new Error(`Builder mobile config scroll was not restored after round trip: ${before.contentTop} -> ${config.contentTop}`);
+  }
+  if (Math.abs(after.contentTop - preview.contentTop) > 2) {
+    throw new Error(`Builder mobile preview scroll was not restored after round trip: ${preview.contentTop} -> ${after.contentTop}`);
+  }
+  for (const [phase, state] of [["preview", preview], ["config", config], ["after", after]]) {
+    if (state.submitDisabled) throw new Error(`Builder submit button is disabled during ${phase}`);
+    assertNoOverflow(state.overflow);
+  }
+  return { before, preview, config, after };
+}
+
+async function readBuilderMobilePaneState(page) {
+  return await page.evaluate(() => {
     const layout = required("[data-smoke-builder-layout]");
     const config = required("[data-smoke-builder-config]");
     const preview = required("[data-smoke-builder-preview]");
     const submit = required(".atom-prism-builder-submit");
-    const active = required("[data-smoke-builder-pane='preview']");
-    const result = {
+    const configButton = required("[data-smoke-builder-pane='config']");
+    const previewButton = required("[data-smoke-builder-pane='preview']");
+    return {
       layoutClass: layout.className,
       configDisplay: getComputedStyle(config).display,
       previewDisplay: getComputedStyle(preview).display,
-      active: active.classList.contains("is-active"),
+      contentTop: required(".atom-prism-builder-content").scrollTop,
+      configTop: config.scrollTop,
+      previewTop: preview.scrollTop,
+      configActive: configButton.classList.contains("is-active"),
+      previewActive: previewButton.classList.contains("is-active"),
       submitDisabled: Boolean(submit.disabled),
       overflow: overflowMetrics(".atom-prism-builder-modal")
     };
-    if (!layout.classList.contains("is-preview")) throw new Error(`Builder mobile layout did not switch: ${result.layoutClass}`);
-    if (result.configDisplay !== "none") throw new Error(`Builder config should be hidden on mobile preview pane: ${result.configDisplay}`);
-    if (result.previewDisplay === "none") throw new Error("Builder preview should be visible on mobile preview pane");
-    if (!result.active) throw new Error("Builder preview pane button is not active");
-    if (result.submitDisabled) throw new Error("Builder submit button is disabled");
-    assertNoOverflow(result.overflow);
-    return result;
   });
-  return details;
 }
 
 async function workflowDesktopCheck(page) {

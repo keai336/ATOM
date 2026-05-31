@@ -514,14 +514,22 @@ visual: rank</pre></details>
     }[surface] ?? "surface-view";
     document.body.classList.add(surfaceClass);
 
+    const builderContentTopByPane = { config: 0, preview: 0 };
+    let activeBuilderPane = "config";
+
     function setBuilderPane(pane) {
-      const layout = document.querySelector("[data-smoke-builder-layout]");
-      if (!layout) return;
-      layout.classList.toggle("is-config", pane === "config");
-      layout.classList.toggle("is-preview", pane === "preview");
-      document.querySelectorAll("[data-smoke-builder-pane]").forEach((button) => {
-        button.classList.toggle("is-active", button.getAttribute("data-smoke-builder-pane") === pane);
-      });
+      const content = document.querySelector(".atom-prism-builder-content");
+      builderContentTopByPane[activeBuilderPane] = content ? content.scrollTop : 0;
+      activeBuilderPane = pane;
+      renderBuilderPreservingScroll(() => {
+        const layout = document.querySelector("[data-smoke-builder-layout]");
+        if (!layout) return;
+        layout.classList.toggle("is-config", pane === "config");
+        layout.classList.toggle("is-preview", pane === "preview");
+        document.querySelectorAll("[data-smoke-builder-pane]").forEach((button) => {
+          button.classList.toggle("is-active", button.getAttribute("data-smoke-builder-pane") === pane);
+        });
+      }, builderContentTopByPane[pane]);
     }
 
     function captureBuilderScroll() {
@@ -621,8 +629,9 @@ visual: rank</pre></details>
       ].filter(Boolean).join("\n");
     }
 
-    function renderBuilderPreservingScroll(update) {
+    function renderBuilderPreservingScroll(update, contentTop) {
       const scroll = captureBuilderScroll();
+      if (typeof contentTop === "number") scroll.contentTop = contentTop;
       const config = document.querySelector("[data-smoke-builder-config]");
       const preview = document.querySelector("[data-smoke-builder-preview]");
       if (typeof update === "function") update();

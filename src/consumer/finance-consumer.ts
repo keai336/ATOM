@@ -1,5 +1,5 @@
 import type { IndexStore } from "../index/index-store";
-import type { AtomRecord, ExtensionRecord, LifeOSDataset, ProjectionRecord } from "../types";
+import type { AtomLinkRecord, AtomRecord, ExtensionRecord, LifeOSDataset, ObjectRecord, ProjectionRecord } from "../types";
 import {
   projectionDataset,
   groupBy,
@@ -10,7 +10,7 @@ import {
   normalizeDateString,
   dateFromTimestamp
 } from "./consumer-utils";
-import { linkedAtomsForObject } from "./query-services";
+import { linkedAtomsForObject, linkMatchesTargetSet, objectTargetValues, targetCandidates } from "./query-services";
 
 export interface FinanceRow {
   atomId: string;
@@ -160,6 +160,10 @@ export class FinanceConsumer {
   private async financeRows(): Promise<FinanceRow[]> {
     const wallets = await this.store.queryObjects({ objectType: "wallet" });
     if (!wallets.length) return [];
+    const walletTargets = wallets.map((wallet) => ({
+      object: wallet,
+      targets: targetCandidates(objectTargetValues(wallet))
+    }));
 
     const validAtomIds = new Set<string>();
     for (const wallet of wallets) {
@@ -182,8 +186,8 @@ export class FinanceConsumer {
       .map((extension) => {
         const atom = atomById.get(extension.ownerId);
         const atomTags = tagsByAtom.get(extension.ownerId) ?? [];
-        const walletLink = (linksByAtom.get(extension.ownerId) ?? []).find((link) => link.role === "wallet");
-        const walletPath = walletLink?.targetPath ?? String(extension.payload.walletTarget ?? "");
+        const walletMatch = resolveFinanceWalletMatch(linksByAtom.get(extension.ownerId) ?? [], walletTargets);
+        const walletPath = walletMatch?.object.sourcePath ?? String(extension.payload.walletTarget ?? "");
         const amount = Number(extension.payload.amount ?? 0);
         return {
           atomId: extension.ownerId,
@@ -191,7 +195,7 @@ export class FinanceConsumer {
           absAmount: Math.abs(amount),
           day: normalizeDateString(String(dateFromTimestamp(atom?.occurredAt) ?? extension.payload.billingDate ?? extension.payload.billDate ?? "")) || "undated",
           category: financeCategory(atomTags),
-          method: walletLink?.targetName || basenameWithoutMd(walletPath) || "未归属账户",
+          method: walletMatch?.object.name || basenameWithoutMd(walletPath) || "未归属账户",
           walletPath,
           sourcePath: atom?.sourcePath ?? "",
           line: atom?.line,
@@ -205,4 +209,20 @@ export class FinanceConsumer {
       })
       .filter((row) => !row.isTransfer);
   }
+}
+
+function resolveFinanceWalletMatch(
+  links: AtomLinkRecord[],
+  wallets: Array<{ object: ObjectRecord; targets: Set<string> }>
+): { object: ObjectRecord; link: AtomLinkRecord } | null {
+  const candidates = links.filter((link) => link.role !== "source");
+  const ordered = [
+    ...candidates.filter((link) => link.role === "wallet"),
+    ...candidates.filter((link) => link.role !== "wallet")
+  ];
+  for (const link of ordered) {
+    const wallet = wallets.find((item) => linkMatchesTargetSet(link, item.targets));
+    if (wallet) return { object: wallet.object, link };
+  }
+  return null;
 }

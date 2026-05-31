@@ -1,8 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { App } from "obsidian";
+import { FinanceConsumer } from "../src/consumer/finance-consumer";
 import { registerFinanceAnalysisView } from "../src/apps/collections/finance/finance/views/finance-analysis";
 import { registerWalletCollectionView } from "../src/apps/collections/finance/wallet/views/wallet-collection";
+import { MemoryIndexStore } from "../src/index/memory-index-store";
+import { createDefaultContractRegistry } from "../src/contracts/builtin-contracts";
+import { MarkdownParserRuntime, snapshotFromMarkdown } from "../src/parser/markdown-parser";
 import { ViewRegistry } from "../src/view/view-registry";
 import { FakeElement } from "./test-utils";
 
@@ -89,6 +93,38 @@ describe("finance app view UI", () => {
     assert.match(container.textContent, /差额/);
     assert.ok(container.findByClass("atom-finance-compare-row"));
     assert.ok(container.findByClass("atom-uicore-bounded-list"));
+  });
+
+  it("does not group finance accounts by ordinary note links that precede the real wallet", async () => {
+    const store = new MemoryIndexStore();
+    await store.open();
+    const parser = new MarkdownParserRuntime();
+    const contracts = createDefaultContractRegistry();
+    const wallet = snapshotFromMarkdown("03 钱包/中国银行.md", `---
+tags: [钱包]
+---
+`);
+    const bill = snapshotFromMarkdown("01 日记/2026-05-19.md", `- [[02 笔记/记一次抽奖-5226]] [[03 钱包/中国银行|中国银行]] 中奖提现 #记账
+  - 4200
+  - BILL:2026-05-19
+`);
+
+    for (const snapshot of [wallet, bill]) {
+      const parsed = await parser.parse(snapshot);
+      const extensions = contracts.apply(parsed.atoms, parsed.objects);
+      await store.replaceFileIndex(snapshot.path, { ...parsed, extensions });
+    }
+
+    const analysis = await new FinanceConsumer(store).analysisWindow({
+      startDate: "2026-05-01",
+      endDate: "2026-05-31"
+    });
+    const accountRows = analysis.account.items as Array<Record<string, unknown>>;
+
+    assert.equal(accountRows.length, 1);
+    assert.equal(accountRows[0]?.method, "中国银行");
+    assert.equal(accountRows[0]?.walletPath, "03 钱包/中国银行.md");
+    assert.equal(accountRows.some((row) => String(row.method).includes("记一次抽奖")), false);
   });
 });
 

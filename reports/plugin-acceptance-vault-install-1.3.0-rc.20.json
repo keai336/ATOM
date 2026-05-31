@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-05-31T09:59:26.636Z",
+  "generatedAt": "2026-05-31T11:07:52.114Z",
   "pluginVersion": "1.3.0-rc.20",
   "strict": true,
   "acceptanceVault": "C:\\Users\\keai3\\Desktop\\keai - 副本 (2)\\Plugin-Acceptance-Vault",
   "pluginDir": "C:\\Users\\keai3\\Desktop\\keai - 副本 (2)\\Plugin-Acceptance-Vault\\.obsidian\\plugins\\atom",
   "zipPath": "dist/atom-1.3.0-rc.20.zip",
-  "previousVersion": "1.3.0-rc.19",
+  "previousVersion": "1.3.0-rc.20",
   "hashes": {
-    "zip": "D15A93028BB48F4FD5A0369A6BD5D010114D60B8415BD886CB7BA23BD01EE75E",
-    "packageMain": "DBCFB5137D8672CCBF39635EE8ED901731C6D0721FC3193249724713DA4AC020"
+    "zip": "73E5BB8B33D0995F5210D5F4573432AEC1EDB5490FA3896C9D83ED38E583DD89",
+    "packageMain": "4491A2DDED96EEE2596C33F855972FAD7F682429CE2762E28D85FC2435FFB130"
   },
   "summary": {
     "total": 12,
@@ -19,12 +19,12 @@
     {
       "id": "zip-exists",
       "status": "pass",
-      "detail": "Found dist/atom-1.3.0-rc.20.zip (400840 bytes)."
+      "detail": "Found dist/atom-1.3.0-rc.20.zip (400918 bytes)."
     },
     {
       "id": "previous-version",
       "status": "pass",
-      "detail": "Previous installed version: 1.3.0-rc.19."
+      "detail": "Previous installed version: 1.3.0-rc.20."
     },
     {
       "id": "manifest.json:present",
@@ -34,7 +34,7 @@
     {
       "id": "main.js:present",
       "status": "pass",
-      "detail": "main.js size is 804557 bytes."
+      "detail": "main.js size is 804808 bytes."
     },
     {
       "id": "styles.css:present",
@@ -64,7 +64,7 @@
     {
       "id": "main-hash-match",
       "status": "pass",
-      "detail": "installed=DBCFB5137D8672CCBF39635EE8ED901731C6D0721FC3193249724713DA4AC020, package=DBCFB5137D8672CCBF39635EE8ED901731C6D0721FC3193249724713DA4AC020."
+      "detail": "installed=4491A2DDED96EEE2596C33F855972FAD7F682429CE2762E28D85FC2435FFB130, package=4491A2DDED96EEE2596C33F855972FAD7F682429CE2762E28D85FC2435FFB130."
     },
     {
       "id": "package-files-present",

@@ -96,6 +96,7 @@ describe("current line evidence index", () => {
       "node --test --import tsx tests/prism-builder-preview-flow.test.ts tests/prism-builder-preview-renderer.test.ts tests/prism-builder-preview-execution.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
       "node --test --import tsx tests/prism-builder-preview-result-controller.test.ts tests/prism-builder-preview-flow.test.ts tests/prism-builder-preview-renderer.test.ts tests/prism-builder-preview-execution.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
       "node --test --import tsx tests/prism-builder-preview-catalog-state.test.ts tests/prism-builder-catalogs.test.ts tests/prism-builder-preview-result-controller.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
+      "node --test --import tsx tests/prism-builder-host-workflow.test.ts tests/prism-builder-host-boundary.test.ts tests/prism-builder-persistence.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
       "npm run export:app",
       "npm run parity:check",
       "node --test --import tsx tests/website-official.test.ts"
@@ -244,6 +245,13 @@ describe("current line evidence index", () => {
     assert.match(index, /reports\/m25\.42-prism-builder-preview-catalog-state-split-2026-05-30\.zh\.md/);
     assert.match(index, /field\/facet\/object catalog state container/);
     assert.match(index, /signature rerender decision、object scope fallback/);
+    assert.match(index, /M25\.43 Prism Builder Host Workflow Split/);
+    assert.ok(existsSync("reports/m25.43-prism-builder-host-workflow-split-2026-05-31.zh.md"));
+    assert.match(index, /src\/plugin\/prism-builder-host-workflow\.ts/);
+    assert.match(index, /tests\/prism-builder-host-workflow\.test\.ts/);
+    assert.match(index, /reports\/m25\.43-prism-builder-host-workflow-split-2026-05-31\.zh\.md/);
+    assert.match(index, /user preset update\/save-as\/delete 与 Markdown commit ordering/);
+    assert.match(index, /prompt\/confirm abort、origin metadata、settings save、success\/error Notice/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

@@ -32,10 +32,8 @@ import {
   createInitialPrismBuilderState,
   PRISM_BUILDER_EMPTY_SOURCE_LABEL,
   prismBuilderSourceLabelForAppPreset,
-  prismBuilderSourceLabelForUserPreset,
   prismBuilderStateFromAppPreset,
   prismBuilderStateFromUserPreset,
-  prismBuilderUserPresetDefaultTitle,
   type PrismBuilderStateFields
 } from "./prism-builder-state";
 import { PrismBuilderPreviewController, type PrismBuilderPreviewRun } from "./prism-builder-preview-controller";
@@ -67,14 +65,6 @@ import {
   renderPrismBuilderPreviewSource,
   resetPrismBuilderPreviewRenderHosts
 } from "./prism-builder-preview-renderer";
-import {
-  prismBuilderDeleteUserPreset,
-  prismBuilderMarkdownFromParams,
-  prismBuilderPrependUserPreset,
-  prismBuilderReplaceUserPreset,
-  prismBuilderUpdatedUserPreset,
-  prismBuilderUserPresetFromParams
-} from "./prism-builder-persistence";
 import { renderPrismBuilderFooter } from "./prism-builder-footer";
 import {
   prismBuilderLinkSuggestionFromBucket,
@@ -97,6 +87,13 @@ import {
   updatePrismBuilderFieldCatalogState,
   updatePrismBuilderObjectScopeSuggestionState
 } from "./prism-builder-preview-catalog-state";
+import {
+  runPrismBuilderCommitWorkflow,
+  runPrismBuilderDeleteUserPresetWorkflow,
+  runPrismBuilderSaveAsUserPresetWorkflow,
+  runPrismBuilderUpdateOrSaveUserPresetWorkflow,
+  type PrismBuilderUserPresetWorkflowInput
+} from "./prism-builder-host-workflow";
 
 export type PrismBlockCommit = PrismBuilderBlockCommit;
 
@@ -1125,71 +1122,37 @@ export class PrismBuilderModal extends Modal {
   }
 
   private async updateOrSaveUserPreset(): Promise<void> {
-    if (!this.activeUserPresetId) {
-      await this.saveAsUserPreset();
-      return;
-    }
-    const preset = this.userPresets().find((item) => item.id === this.activeUserPresetId);
-    if (!preset) {
-      await this.saveAsUserPreset();
-      return;
-    }
-    try {
-      const updated = prismBuilderUpdatedUserPreset(preset, this.params, Date.now());
-      this.plugin.settings.userPrismPresets = prismBuilderReplaceUserPreset(this.userPresets(), updated);
-      await this.host.saveSettings();
-      this.sourceLabel = prismBuilderSourceLabelForUserPreset(updated);
-      this.dirty = false;
-      this.host.notice(`已更新 Prism 预设：${updated.label}`);
-      this.renderPreservingScroll();
-    } catch (error) {
-      this.host.notice(error instanceof Error ? error.message : String(error));
-    }
+    await runPrismBuilderUpdateOrSaveUserPresetWorkflow(this.userPresetWorkflowInput());
   }
 
   private async saveAsUserPreset(): Promise<void> {
-    try {
-      const title = prismBuilderUserPresetDefaultTitle(this.params, this.sourceLabel);
-      const label = this.host.prompt("保存为我的 Prism 预设", title)?.trim();
-      if (!label) return;
-      const now = Date.now();
-      const sourceAppPreset = this.activeAppPresetId ? this.plugin.runtime.appPackages.findPreset(this.activeAppPresetId) : undefined;
-      const preset = prismBuilderUserPresetFromParams({
-        label,
-        params: this.params,
-        now,
-        activeAppPresetId: this.activeAppPresetId,
-        activeAppPresetAppId: sourceAppPreset?.appId,
-        fromViewBlock: Boolean(this.commitBlock)
-      });
-      this.plugin.settings.userPrismPresets = prismBuilderPrependUserPreset(this.userPresets(), preset);
-      await this.host.saveSettings();
-      this.activeUserPresetId = preset.id;
-      this.sourceLabel = prismBuilderSourceLabelForUserPreset(preset);
-      this.dirty = false;
-      this.host.notice(`已保存 Prism 预设：${preset.label}`);
-      this.renderPreservingScroll();
-    } catch (error) {
-      this.host.notice(error instanceof Error ? error.message : String(error));
-    }
+    await runPrismBuilderSaveAsUserPresetWorkflow(this.userPresetWorkflowInput());
   }
 
   private async deleteUserPreset(): Promise<void> {
-    const preset = this.userPresets().find((item) => item.id === this.activeUserPresetId);
-    if (!preset) return;
-    if (!this.host.confirm(`删除 Prism 预设「${preset.label}」？`)) return;
-    const next = prismBuilderDeleteUserPreset(
-      this.userPresets(),
-      preset.id,
-      this.activeAppPresetId ? this.plugin.runtime.appPackages.findPreset(this.activeAppPresetId) : undefined
-    );
-    this.plugin.settings.userPrismPresets = next.userPrismPresets;
-    await this.host.saveSettings();
-    this.activeUserPresetId = next.activeUserPresetId;
-    this.sourceLabel = next.sourceLabel;
-    this.dirty = next.dirty;
-    this.host.notice(`已删除 Prism 预设：${preset.label}`);
-    this.renderPreservingScroll();
+    await runPrismBuilderDeleteUserPresetWorkflow(this.userPresetWorkflowInput());
+  }
+
+  private userPresetWorkflowInput(): PrismBuilderUserPresetWorkflowInput {
+    return {
+      host: this.host,
+      params: this.params,
+      sourceLabel: this.sourceLabel,
+      activeAppPresetId: this.activeAppPresetId,
+      activeUserPresetId: this.activeUserPresetId,
+      userPrismPresets: this.userPresets(),
+      activeAppPreset: this.activeAppPresetId ? this.plugin.runtime.appPackages.findPreset(this.activeAppPresetId) : undefined,
+      fromViewBlock: Boolean(this.commitBlock),
+      setUserPrismPresets: (userPrismPresets) => {
+        this.plugin.settings.userPrismPresets = userPrismPresets;
+      },
+      applyState: (state) => {
+        this.activeUserPresetId = state.activeUserPresetId;
+        this.sourceLabel = state.sourceLabel;
+        this.dirty = state.dirty;
+      },
+      rerender: () => this.renderPreservingScroll()
+    };
   }
 
   private applyState(state: PrismBuilderStateFields): void {
@@ -1251,14 +1214,11 @@ export class PrismBuilderModal extends Modal {
   }
 
   private async commit(): Promise<void> {
-    try {
-      const markdown = prismBuilderMarkdownFromParams(this.params);
-      const target = await this.host.commitMarkdown(markdown);
-      this.host.notice(target === "existing-block" ? "已更新棱镜视图" : "已插入棱镜视图");
-      this.close();
-    } catch (error) {
-      this.host.notice(error instanceof Error ? error.message : String(error));
-    }
+    await runPrismBuilderCommitWorkflow({
+      host: this.host,
+      params: this.params,
+      close: () => this.close()
+    });
   }
 }
 

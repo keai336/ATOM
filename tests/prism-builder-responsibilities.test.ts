@@ -6,6 +6,7 @@ describe("Prism Builder remaining responsibilities", () => {
   const doc = readFileSync("docs/prism-builder-modal-responsibilities.md", "utf8");
   const modal = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
   const hostAdapter = readFileSync("src/plugin/prism-builder-host-adapter.ts", "utf8");
+  const hostWorkflow = readFileSync("src/plugin/prism-builder-host-workflow.ts", "utf8");
   const previewCatalogState = readFileSync("src/plugin/prism-builder-preview-catalog-state.ts", "utf8");
   const previewExecution = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
   const previewFlow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
@@ -32,7 +33,8 @@ describe("Prism Builder remaining responsibilities", () => {
       "src/plugin/prism-builder-footer.ts",
       "src/plugin/prism-builder-catalogs.ts",
       "src/plugin/prism-builder-semantic-conflicts.ts",
-      "src/plugin/prism-builder-host-adapter.ts"
+      "src/plugin/prism-builder-host-adapter.ts",
+      "src/plugin/prism-builder-host-workflow.ts"
     ];
 
     for (const module of modules) {
@@ -41,7 +43,8 @@ describe("Prism Builder remaining responsibilities", () => {
 
     const modalImportedModules = modules.filter((item) => ![
       "src/plugin/prism-builder-preview-semantics.ts",
-      "src/plugin/prism-builder-preview-orchestration.ts"
+      "src/plugin/prism-builder-preview-orchestration.ts",
+      "src/plugin/prism-builder-persistence.ts"
     ].includes(item));
     for (const module of modalImportedModules) {
       assert.match(modal, new RegExp(escapeRegExp(module.replace("src/plugin/", "./").replace(".ts", ""))));
@@ -69,17 +72,28 @@ describe("Prism Builder remaining responsibilities", () => {
       "prismBuilderSemanticConflictMarker",
       "prismBuilderSemanticConflictChip",
       "semanticWarnings",
-      "this.host.saveSettings",
-      "this.host.prompt",
-      "this.host.confirm",
-      "this.host.commitMarkdown",
-      "this.host.notice",
+      "userPresetWorkflowInput",
+      "runPrismBuilderUpdateOrSaveUserPresetWorkflow",
+      "runPrismBuilderSaveAsUserPresetWorkflow",
+      "runPrismBuilderDeleteUserPresetWorkflow",
+      "runPrismBuilderCommitWorkflow",
       "renderPreservingScroll",
       "captureScrollState",
       "restoreScrollState"
     ]) {
       assert.match(doc, new RegExp(escapeRegExp(token)));
       assert.match(modal, new RegExp(escapeRegExp(token)));
+    }
+
+    for (const token of [
+      "input.host.saveSettings",
+      "input.host.prompt",
+      "input.host.confirm",
+      "input.host.commitMarkdown",
+      "input.host.notice"
+    ]) {
+      assert.match(doc, new RegExp(escapeRegExp(`${token}()`)));
+      assert.match(hostWorkflow, new RegExp(escapeRegExp(token)));
     }
   });
 
@@ -167,6 +181,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "M25.40",
       "M25.41",
       "M25.42",
+      "M25.43",
       "plugin UI source only",
       "Do not change PrismSpec schema",
       "Do not change live preview",
@@ -174,6 +189,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "Do not change user preset schema",
       "docs/prism-builder-host-adapter-boundary.md",
       "prism-builder-host-adapter.ts",
+      "prism-builder-host-workflow.ts",
       "prism-builder-preview-catalog-state.ts",
       "prism-builder-preview-execution.ts",
       "prism-builder-preview-flow.ts",

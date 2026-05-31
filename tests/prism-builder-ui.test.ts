@@ -14,6 +14,7 @@ describe("Prism builder UI contract", () => {
   const catalogs = readFileSync("src/plugin/prism-builder-catalogs.ts", "utf8");
   const semanticConflicts = readFileSync("src/plugin/prism-builder-semantic-conflicts.ts", "utf8");
   const previewCatalogState = readFileSync("src/plugin/prism-builder-preview-catalog-state.ts", "utf8");
+  const hostWorkflow = readFileSync("src/plugin/prism-builder-host-workflow.ts", "utf8");
   const previewOrchestration = readFileSync("src/plugin/prism-builder-preview-orchestration.ts", "utf8");
   const previewExecution = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
   const previewFlow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
@@ -204,7 +205,7 @@ describe("Prism builder UI contract", () => {
     assert.match(persistence, /prismBuilderUserPresetFromParams/);
     assert.match(persistence, /prismBuilderUpdatedUserPreset/);
     assert.match(persistence, /prismBuilderDeleteUserPreset/);
-    assert.match(builder, /prismBuilderUserPresetFromParams/);
+    assert.match(hostWorkflow, /prismBuilderUserPresetFromParams/);
     assert.match(footer, /另存为我的预设/);
     assert.match(footer, /更新我的预设/);
     assert.match(footer, /删除预设/);
@@ -217,8 +218,8 @@ describe("Prism builder UI contract", () => {
     assert.match(processors, /getSectionInfo/);
     assert.match(processors, /replaceRange/);
     assert.match(persistence, /prismBuilderMarkdownFromParams/);
-    assert.match(builder, /prismBuilderMarkdownFromParams/);
-    assert.match(builder, /已更新棱镜视图/);
+    assert.match(hostWorkflow, /prismBuilderMarkdownFromParams/);
+    assert.match(hostWorkflow, /已更新棱镜视图/);
   });
 
   it("keeps the builder bounded and provides a compact mobile pane switch", () => {

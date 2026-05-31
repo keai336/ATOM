@@ -1,6 +1,6 @@
 # Prism Builder Modal Responsibilities
 
-Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog split, M25.29 semantic conflict split, M25.31 preview orchestration split, M25.32 host-effect boundary tests, M25.33 HostAdapter split, M25.34 preview execution split, M25.39 preview renderer split, M25.40 preview flow split, M25.41 preview result controller split, and M25.42 preview catalog state split. This document is a guardrail for future Prism Builder splits; it does not authorize behavior changes by itself.
+Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog split, M25.29 semantic conflict split, M25.31 preview orchestration split, M25.32 host-effect boundary tests, M25.33 HostAdapter split, M25.34 preview execution split, M25.39 preview renderer split, M25.40 preview flow split, M25.41 preview result controller split, M25.42 preview catalog state split, and M25.43 host workflow split. This document is a guardrail for future Prism Builder splits; it does not authorize behavior changes by itself.
 
 ## Already Split
 
@@ -25,6 +25,7 @@ Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog spl
 | `src/plugin/prism-builder-catalogs.ts` | Field catalog signatures, facet suggestion catalogs, protocol tag suggestions, link suggestion normalization, and object scope suggestion merge helpers. |
 | `src/plugin/prism-builder-semantic-conflicts.ts` | Semantic conflict key normalization, marker construction, owner sorting, and chip label formatting. |
 | `src/plugin/prism-builder-host-adapter.ts` | Obsidian/browser host effects for Notice, prompt/confirm, settings save, active editor insert, and existing block replace. |
+| `src/plugin/prism-builder-host-workflow.ts` | User preset update/save-as/delete and Markdown commit ordering around HostAdapter effects. |
 
 ## Boundary Evidence
 
@@ -37,7 +38,9 @@ Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog spl
 | `tests/prism-builder-preview-catalog-state.test.ts` | Locks field/facet/object catalog state apply helpers while keeping async object query and UI wiring in the Modal. |
 | `tests/prism-builder-preview-result-controller.test.ts` | Locks catalog update ordering, rerender-before-render branching, render callback dispatch, and Modal-owned renderer/scroll callback wiring. |
 | `tests/prism-builder-preview-renderer.test.ts` | Locks preview host reset, source-before-execute call order, render continuation helper ownership, and error display class/message. |
+| `tests/prism-builder-host-workflow.test.ts` | Locks preset mutation/save/Notice/rerender order, prompt/confirm aborts, origin metadata, commit Notice/close order, and Modal binding ownership. |
 | Host adapter code signals | `new Notice`, `window.prompt`, `window.confirm`, `plugin.saveSettings`, `MarkdownView`, `replaceSelection`, and `commitBlock` now belong behind `prism-builder-host-adapter.ts`. |
+| Host workflow code signals | `input.host.notice()`, `input.host.prompt()`, `input.host.confirm()`, `input.host.saveSettings()`, and `input.host.commitMarkdown()` now belong behind `prism-builder-host-workflow.ts`. |
 
 ## Still Owned By `PrismBuilderModal`
 
@@ -47,8 +50,7 @@ Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog spl
 | Host-side preview flow | `refreshPreview()`, `runPrismBuilderPreviewFlow()`, `createPrismBuilderPreviewExecution()`, `handlePrismBuilderPreviewResult()`, `run.isCurrent()`, `renderPrismBuilderPreviewResult()`, `renderPrismBuilderPreviewError()` | Preview execution input now lives in `prism-builder-preview-execution.ts`; preview sequence now lives in `prism-builder-preview-flow.ts`; preview result callback/state continuation now lives in `prism-builder-preview-result-controller.ts`; preview catalog state apply helpers now live in `prism-builder-preview-catalog-state.ts`; preview host reset/source/result/error rendering now lives in `prism-builder-preview-renderer.ts`; Modal still owns callback wiring for execution creation, source-before-execute, catalog helper calls, renderer helper calls, and scroll restoration. | Keep catalog callback implementations, renderer helper inputs, and scroll restoration in Modal unless a controller can preserve catalog rerender, renderer helper calls, and scroll restoration tests. |
 | Field/facet/object catalog state application | `updateFieldCatalog()`, `updateFacetSuggestionCatalog()`, `refreshObjectScopeSuggestions()`, `updatePrismBuilderFieldCatalogState()`, `updatePrismBuilderFacetSuggestionCatalogState()`, `updatePrismBuilderObjectScopeSuggestionState()` | `prism-builder-preview-catalog-state.ts` owns the mutable catalog state container, signatures, and field/facet/object apply helpers. Modal still owns runtime object query, semantic definition access, conflict marker callback, UI option reads, and rerender timing. Preview result action choice still lives in `prism-builder-preview-orchestration.ts`; pure catalog math still lives in `prism-builder-catalogs.ts`. | Keep async object refresh, UI option reads, and rerender timing in Modal unless another controller can preserve catalog rerender, object scope suggestions, renderer helper calls, and scroll restoration tests. |
 | Semantic conflict warning placement | `prismBuilderSemanticConflictMarker()`, `prismBuilderSemanticConflictChip()`, `semanticWarnings()` | Modal still decides where conflict warnings appear in facet suggestions, object scope suggestions, and current-condition warnings. | Keep placement in Modal unless preview/result orchestration is split. |
-| Host-effect orchestration | `this.host.notice()`, `this.host.prompt()`, `this.host.confirm()`, `this.host.saveSettings()` | The adapter owns host effects; Modal still owns workflow order, state mutation, rerender, and error handling. | Keep orchestration in Modal unless a controller can preserve prompt/confirm aborts, settings save order, and Notice wording. |
-| Markdown editor commit orchestration | `this.host.commitMarkdown()`, `commitBlock`, `replaceSelection` | The adapter owns active editor insert and existing block replace; Modal still owns commit source serialization, success Notice selection, and close timing. | Keep until commit controller preserves source-range and active-editor behavior under tests. |
+| Host workflow binding | `userPresetWorkflowInput()`, `runPrismBuilderUpdateOrSaveUserPresetWorkflow()`, `runPrismBuilderSaveAsUserPresetWorkflow()`, `runPrismBuilderDeleteUserPresetWorkflow()`, `runPrismBuilderCommitWorkflow()` | `prism-builder-host-workflow.ts` owns preset mutation/save/Notice/rerender order and Markdown commit Notice/close order. Modal still binds plugin settings mutation, app preset lookup, live rerender, and actual modal close callbacks. | Keep binding in Modal unless a generic shell can preserve settings state, app preset origin metadata, source-range replacement, rerender, and close tests. |
 | Scroll restoration | `renderPreservingScroll()`, `captureScrollState()`, `restoreScrollState()` | It depends on live modal DOM panes. | Keep until pane shell extraction has browser-level regression evidence. |
 | Legacy form control helpers | `section()`, `dropdown()`, `select()`, `text()`, `textWithSuggestions()` | These are local DOM shorthands with direct `setParam()` and rerender coupling. | Extract only if a local form renderer removes duplication without hiding state transitions. |
 
@@ -63,10 +65,10 @@ Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog spl
 
 ## Recommended Next Cuts
 
-1. Host-effect orchestration controller: only if it reduces Modal branching while preserving Notice/prompt/confirm/settings save/insert/replace ordering.
-2. Host-side workflow controller: only if it can preserve catalog callback implementations, renderer helper inputs, source-before-execute timing, stale-run skip, and scroll restoration tests.
-3. Legacy form controls: only if a local form renderer removes duplication without hiding direct `setParam()` and rerender transitions.
+1. Legacy form controls: only if a local form renderer removes duplication without hiding direct `setParam()` and rerender transitions.
+2. Pane shell and scroll restoration: only with browser-level evidence for mobile pane switching and internal scroll retention.
+3. CSS owner-pure source regrouping: keep root `styles.css` byte parity and screenshot evidence while changing source ownership only.
 
 ## Version Boundary
 
-M25.42 moves preview field/facet/object catalog state container and signature-based apply helpers into `prism-builder-preview-catalog-state.ts`. It changes plugin UI source only, with PrismSpec, user preset schema, runtime source, parser output, index schema, projection payload, CSS, and release package contents unchanged. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.
+M25.43 moves user preset update/save-as/delete and Markdown commit ordering into `prism-builder-host-workflow.ts`. It changes plugin UI source only, with HostAdapter effects, PrismSpec, user preset schema, runtime source, parser output, index schema, projection payload, CSS, and release package contents unchanged. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.

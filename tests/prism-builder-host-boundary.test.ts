@@ -5,18 +5,21 @@ import { describe, it } from "node:test";
 describe("Prism Builder host effect boundary", () => {
   const modal = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
   const adapter = readFileSync("src/plugin/prism-builder-host-adapter.ts", "utf8");
+  const workflow = readFileSync("src/plugin/prism-builder-host-workflow.ts", "utf8");
   const doc = readFileSync("docs/prism-builder-host-adapter-boundary.md", "utf8");
 
-  const updatePreset = sectionBetween(modal, "  private async updateOrSaveUserPreset", "  private async saveAsUserPreset");
-  const saveAsPreset = sectionBetween(modal, "  private async saveAsUserPreset", "  private async deleteUserPreset");
-  const deletePreset = sectionBetween(modal, "  private async deleteUserPreset", "  private applyState");
-  const commit = sectionBetween(modal, "  private async commit()", "\n}");
+  const updatePreset = sectionBetween(workflow, "export async function runPrismBuilderUpdateOrSaveUserPresetWorkflow", "export async function runPrismBuilderSaveAsUserPresetWorkflow");
+  const saveAsPreset = sectionBetween(workflow, "export async function runPrismBuilderSaveAsUserPresetWorkflow", "export async function runPrismBuilderDeleteUserPresetWorkflow");
+  const deletePreset = sectionBetween(workflow, "export async function runPrismBuilderDeleteUserPresetWorkflow", "export async function runPrismBuilderCommitWorkflow");
+  const commit = sectionBetween(workflow, "export async function runPrismBuilderCommitWorkflow", "\n}");
   const commitMarkdown = sectionBetween(adapter, "    async commitMarkdown(markdown)", "\n    }\n  };");
 
   it("keeps the future host adapter boundary documented before extraction", () => {
     for (const token of [
       "PrismBuilderHostAdapter",
       "M25.33",
+      "M25.43",
+      "prism-builder-host-workflow.ts",
       "Notice",
       "prompt",
       "confirm",
@@ -30,46 +33,46 @@ describe("Prism Builder host effect boundary", () => {
   });
 
   it("keeps user preset update effects ordered around settings save and Notice", () => {
-    assert.match(updatePreset, /prismBuilderUpdatedUserPreset\(preset, this\.params, Date\.now\(\)\)/);
-    assert.match(updatePreset, /this\.plugin\.settings\.userPrismPresets = prismBuilderReplaceUserPreset/);
-    assert.match(updatePreset, /await this\.host\.saveSettings\(\)/);
-    assert.match(updatePreset, /this\.sourceLabel = prismBuilderSourceLabelForUserPreset\(updated\)/);
-    assert.match(updatePreset, /this\.dirty = false/);
-    assert.match(updatePreset, /this\.host\.notice\(`已更新 Prism 预设：\$\{updated\.label\}`\)/);
-    assert.match(updatePreset, /this\.renderPreservingScroll\(\)/);
-    assert.match(updatePreset, /catch \(error\)[\s\S]*this\.host\.notice\(error instanceof Error \? error\.message : String\(error\)\)/);
+    assert.match(updatePreset, /prismBuilderUpdatedUserPreset\(preset, input\.params, \(input\.now \?\? Date\.now\)\(\)\)/);
+    assert.match(updatePreset, /input\.setUserPrismPresets\(prismBuilderReplaceUserPreset/);
+    assert.match(updatePreset, /await input\.host\.saveSettings\(\)/);
+    assert.match(updatePreset, /sourceLabel: prismBuilderSourceLabelForUserPreset\(updated\)/);
+    assert.match(updatePreset, /dirty: false/);
+    assert.match(updatePreset, /input\.host\.notice\(`已更新 Prism 预设：\$\{updated\.label\}`\)/);
+    assert.match(updatePreset, /input\.rerender\(\)/);
+    assert.match(updatePreset, /catch \(error\)[\s\S]*input\.host\.notice\(error instanceof Error \? error\.message : String\(error\)\)/);
   });
 
   it("keeps save-as prompt, origin metadata, settings save, and success Notice together", () => {
-    assert.match(saveAsPreset, /const title = prismBuilderUserPresetDefaultTitle\(this\.params, this\.sourceLabel\)/);
-    assert.match(saveAsPreset, /const label = this\.host\.prompt\("保存为我的 Prism 预设", title\)\?\.trim\(\)/);
+    assert.match(saveAsPreset, /const title = prismBuilderUserPresetDefaultTitle\(input\.params, input\.sourceLabel\)/);
+    assert.match(saveAsPreset, /const label = input\.host\.prompt\("保存为我的 Prism 预设", title\)\?\.trim\(\)/);
     assert.match(saveAsPreset, /if \(!label\) return/);
-    assert.match(saveAsPreset, /fromViewBlock: Boolean\(this\.commitBlock\)/);
-    assert.match(saveAsPreset, /this\.plugin\.settings\.userPrismPresets = prismBuilderPrependUserPreset/);
-    assert.match(saveAsPreset, /await this\.host\.saveSettings\(\)/);
-    assert.match(saveAsPreset, /this\.activeUserPresetId = preset\.id/);
-    assert.match(saveAsPreset, /this\.host\.notice\(`已保存 Prism 预设：\$\{preset\.label\}`\)/);
-    assert.match(saveAsPreset, /this\.renderPreservingScroll\(\)/);
+    assert.match(saveAsPreset, /fromViewBlock: input\.fromViewBlock/);
+    assert.match(saveAsPreset, /input\.setUserPrismPresets\(prismBuilderPrependUserPreset/);
+    assert.match(saveAsPreset, /await input\.host\.saveSettings\(\)/);
+    assert.match(saveAsPreset, /activeUserPresetId: preset\.id/);
+    assert.match(saveAsPreset, /input\.host\.notice\(`已保存 Prism 预设：\$\{preset\.label\}`\)/);
+    assert.match(saveAsPreset, /input\.rerender\(\)/);
   });
 
   it("keeps delete confirmation, preset fallback state, settings save, and Notice together", () => {
-    assert.match(deletePreset, /if \(!this\.host\.confirm\(`删除 Prism 预设「\$\{preset\.label\}」？`\)\) return/);
+    assert.match(deletePreset, /if \(!input\.host\.confirm\(`删除 Prism 预设「\$\{preset\.label\}」？`\)\) return/);
     assert.match(deletePreset, /const next = prismBuilderDeleteUserPreset/);
-    assert.match(deletePreset, /this\.plugin\.settings\.userPrismPresets = next\.userPrismPresets/);
-    assert.match(deletePreset, /await this\.host\.saveSettings\(\)/);
-    assert.match(deletePreset, /this\.activeUserPresetId = next\.activeUserPresetId/);
-    assert.match(deletePreset, /this\.sourceLabel = next\.sourceLabel/);
-    assert.match(deletePreset, /this\.dirty = next\.dirty/);
-    assert.match(deletePreset, /this\.host\.notice\(`已删除 Prism 预设：\$\{preset\.label\}`\)/);
-    assert.match(deletePreset, /this\.renderPreservingScroll\(\)/);
+    assert.match(deletePreset, /input\.setUserPrismPresets\(next\.userPrismPresets\)/);
+    assert.match(deletePreset, /await input\.host\.saveSettings\(\)/);
+    assert.match(deletePreset, /activeUserPresetId: next\.activeUserPresetId/);
+    assert.match(deletePreset, /sourceLabel: next\.sourceLabel/);
+    assert.match(deletePreset, /dirty: next\.dirty/);
+    assert.match(deletePreset, /input\.host\.notice\(`已删除 Prism 预设：\$\{preset\.label\}`\)/);
+    assert.match(deletePreset, /input\.rerender\(\)/);
   });
 
   it("keeps existing block replace and active editor insert as the commit boundary", () => {
-    assert.match(commit, /const markdown = prismBuilderMarkdownFromParams\(this\.params\)/);
-    assert.match(commit, /const target = await this\.host\.commitMarkdown\(markdown\)/);
-    assert.match(commit, /this\.host\.notice\(target === "existing-block" \? "已更新棱镜视图" : "已插入棱镜视图"\)/);
-    assert.match(commit, /this\.close\(\)/);
-    assert.match(commit, /catch \(error\)[\s\S]*this\.host\.notice\(error instanceof Error \? error\.message : String\(error\)\)/);
+    assert.match(commit, /const markdown = prismBuilderMarkdownFromParams\(input\.params\)/);
+    assert.match(commit, /const target = await input\.host\.commitMarkdown\(markdown\)/);
+    assert.match(commit, /input\.host\.notice\(target === "existing-block" \? "已更新棱镜视图" : "已插入棱镜视图"\)/);
+    assert.match(commit, /input\.close\(\)/);
+    assert.match(commit, /catch \(error\)[\s\S]*input\.host\.notice\(error instanceof Error \? error\.message : String\(error\)\)/);
   });
 
   it("keeps the Obsidian/browser effects inside the host adapter", () => {
@@ -85,6 +88,7 @@ describe("Prism Builder host effect boundary", () => {
     assert.match(commitMarkdown, /view\.editor\.replaceSelection\(markdown\)/);
     assert.match(commitMarkdown, /return "active-editor"/);
     assert.doesNotMatch(modal, /new Notice|window\.prompt|window\.confirm|getActiveViewOfType\(MarkdownView\)|replaceSelection\(markdown\)/);
+    assert.doesNotMatch(modal, /this\.host\.(?:notice|prompt|confirm|saveSettings|commitMarkdown)/);
   });
 });
 

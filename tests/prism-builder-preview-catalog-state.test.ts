@@ -136,12 +136,14 @@ describe("Prism Builder preview catalog state", () => {
   it("keeps Modal as the async and UI wiring owner while catalog state owns apply helpers", () => {
     const modal = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
     const state = readFileSync("src/plugin/prism-builder-preview-catalog-state.ts", "utf8");
+    const refresh = readFileSync("src/plugin/prism-builder-object-scope-refresh.ts", "utf8");
 
     assert.match(modal, /createPrismBuilderPreviewCatalogState/);
     assert.match(modal, /updatePrismBuilderFieldCatalogState\(this\.catalogState/);
     assert.match(modal, /updatePrismBuilderFacetSuggestionCatalogState\(this\.catalogState/);
-    assert.match(modal, /updatePrismBuilderObjectScopeSuggestionState\(this\.catalogState/);
+    assert.match(modal, /refreshPrismBuilderObjectScopeSuggestions/);
     assert.match(modal, /this\.plugin\.runtime\.store\.queryObjects/);
+    assert.doesNotMatch(modal, /updatePrismBuilderObjectScopeSuggestionState\(this\.catalogState/);
     assert.doesNotMatch(modal, /prismBuilderFieldCatalogFromResult/);
     assert.doesNotMatch(modal, /prismBuilderFacetSuggestionCatalogFromResult/);
     assert.doesNotMatch(modal, /prismBuilderObjectScopeSuggestions/);
@@ -149,6 +151,7 @@ describe("Prism Builder preview catalog state", () => {
     assert.match(state, /prismBuilderFieldCatalogFromResult/);
     assert.match(state, /prismBuilderFacetSuggestionCatalogFromResult/);
     assert.match(state, /prismBuilderObjectScopeSuggestions/);
+    assert.match(refresh, /updatePrismBuilderObjectScopeSuggestionState\(input\.state/);
   });
 });
 

@@ -23,7 +23,6 @@ import {
   normalizePrismFacetValue,
   splitPrismFacetValues
 } from "../prism/prism-token-input";
-import type { ObjectRecord } from "../types";
 import {
   createInitialPrismBuilderState,
   PRISM_BUILDER_EMPTY_SOURCE_LABEL,
@@ -89,9 +88,9 @@ import {
 import {
   createPrismBuilderPreviewCatalogState,
   updatePrismBuilderFacetSuggestionCatalogState,
-  updatePrismBuilderFieldCatalogState,
-  updatePrismBuilderObjectScopeSuggestionState
+  updatePrismBuilderFieldCatalogState
 } from "./prism-builder-preview-catalog-state";
+import { refreshPrismBuilderObjectScopeSuggestions } from "./prism-builder-object-scope-refresh";
 import {
   runPrismBuilderCommitWorkflow,
   runPrismBuilderDeleteUserPresetWorkflow,
@@ -867,14 +866,9 @@ export class PrismBuilderModal extends Modal {
   }
 
   private async refreshObjectScopeSuggestions(): Promise<void> {
-    let objects: ObjectRecord[] = [];
-    try {
-      objects = await this.plugin.runtime.store.queryObjects({});
-    } catch {
-      // Suggestions are an affordance only; the scope itself is validated by the executor.
-    }
-    updatePrismBuilderObjectScopeSuggestionState(this.catalogState, {
-      objects,
+    await refreshPrismBuilderObjectScopeSuggestions({
+      state: this.catalogState,
+      queryObjects: () => this.plugin.runtime.store.queryObjects({}),
       semanticDefinitions: this.plugin.runtime.applicationContracts.semanticDefinitions(),
       semanticConflictMarker: (value, kinds) => prismBuilderSemanticConflictMarker({
         value,

@@ -15,6 +15,7 @@ describe("Prism builder UI contract", () => {
   const catalogOptions = readFileSync("src/plugin/prism-builder-catalog-options.ts", "utf8");
   const semanticConflicts = readFileSync("src/plugin/prism-builder-semantic-conflicts.ts", "utf8");
   const previewCatalogState = readFileSync("src/plugin/prism-builder-preview-catalog-state.ts", "utf8");
+  const objectScopeRefresh = readFileSync("src/plugin/prism-builder-object-scope-refresh.ts", "utf8");
   const hostWorkflow = readFileSync("src/plugin/prism-builder-host-workflow.ts", "utf8");
   const formRenderer = readFileSync("src/plugin/prism-builder-form-renderer.ts", "utf8");
   const previewOrchestration = readFileSync("src/plugin/prism-builder-preview-orchestration.ts", "utf8");
@@ -124,7 +125,8 @@ describe("Prism builder UI contract", () => {
     assert.match(catalogOptions, /fieldKindLabel/);
     assert.match(builder, /refreshObjectScopeSuggestions/);
     assert.match(builder, /applicationContracts\.semanticDefinitions/);
-    assert.match(builder, /updatePrismBuilderObjectScopeSuggestionState/);
+    assert.match(builder, /refreshPrismBuilderObjectScopeSuggestions/);
+    assert.match(objectScopeRefresh, /updatePrismBuilderObjectScopeSuggestionState/);
     assert.match(catalogs, /protocolTokenDefinitionsFromSemanticDefinitions/);
     assert.match(builder, /applicationContracts\.projectionFields/);
     assert.match(builder, /prismFieldMetadataFromProjectionFields/);

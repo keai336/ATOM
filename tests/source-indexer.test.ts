@@ -72,6 +72,33 @@ describe("source indexer diagnostics", () => {
     assert.equal(diagnostics.queueFailed ?? 0, 0);
     assert.match(diagnostics.warnings.join("\n"), /parser:bill-missing-amount/);
   });
+
+  it("cancels pending debounced files when stopped", async () => {
+    const sourceFile = {
+      path: "notes/stopped.md",
+      basename: "stopped",
+      extension: "md",
+      stat: { mtime: 1, size: 9 }
+    };
+    const store = new MemoryIndexStore();
+    await store.open();
+    const traceEvents: string[] = [];
+    const indexer = new SourceIndexer({
+      source: snapshotSource([sourceFile], "- stopped\n"),
+      store,
+      batchSize: 10,
+      trace: (event) => traceEvents.push(`${event.scope}.${event.event}`),
+      getDiagnosticsBase: diagnosticsBase
+    });
+
+    indexer.enqueueFile(sourceFile, 20);
+    await indexer.stop();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    assert.equal(await store.getSourceFile(sourceFile.path), null);
+    assert.equal(indexer.queueState().pending, 0);
+    assert.equal(traceEvents.includes("indexer.debounce.flush"), false);
+  });
 });
 
 function failingSource(files: SourceFileInfo[]): SourceAdapter {

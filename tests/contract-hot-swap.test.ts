@@ -633,6 +633,48 @@ tags: [钱包]
     assert.equal(Object.keys(debug.telemetry).some((key) => key.startsWith("projection.maintenance")), false);
   });
 
+  it("waits for in-flight projection registration rebuilds during shutdown", async () => {
+    const runtime = new AtomRuntime({} as never, {
+      maxIndexBatchSize: 10,
+      enableBackgroundIndex: false,
+      debugMode: false,
+      vaultIndexId: `shutdown-projection-registration-${Date.now()}`,
+      enableExternalAppPackages: false,
+      externalAppPackagesPath: ".obsidian/plugins/atom/apps"
+    });
+    runtime.source = new SnapshotSourceAdapter([]);
+    let releaseCompute!: () => void;
+    let reportComputeStarted!: () => void;
+    const computeGate = new Promise<void>((resolve) => {
+      releaseCompute = resolve;
+    });
+    const computeStarted = new Promise<void>((resolve) => {
+      reportComputeStarted = resolve;
+    });
+
+    await runtime.start();
+    runtime.registerProjection({
+      namespace: "shutdownProjectionRegistration",
+      version: "shutdownProjectionRegistration@1",
+      async compute() {
+        reportComputeStarted();
+        await computeGate;
+        return [];
+      }
+    });
+    await computeStarted;
+    let stopped = false;
+    const stopTask = runtime.stop().then(() => {
+      stopped = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(stopped, false);
+    releaseCompute();
+    await stopTask;
+    assert.equal(stopped, true);
+  });
+
   it("runs app-owned projection maintenance through the generic runtime scheduler", async () => {
     const snapshot = snapshotFromMarkdown("journal/app-owned-maintenance.md", "- [[钱包A]] 维护测试 #记账\n  - -1\n");
     const runtime = new AtomRuntime({} as never, {

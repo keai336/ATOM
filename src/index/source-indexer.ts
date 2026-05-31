@@ -43,6 +43,7 @@ export class SourceIndexer {
   private readonly listeners = new Set<IndexStatusListener>();
   private drainTimer: ReturnType<typeof setTimeout> | null = null;
   private drainTask: Promise<void> | null = null;
+  private stopped = false;
   private failedItemCount = 0;
   private state: IndexerQueueState = {
     pending: 0,
@@ -77,9 +78,28 @@ export class SourceIndexer {
   }
 
   resume(): void {
+    if (this.stopped) return;
     this.queue.resume();
     this.syncQueueState();
     void this.drainQueue();
+  }
+
+  async stop(): Promise<void> {
+    if (this.stopped) {
+      if (this.drainTask) await this.drainTask.catch(() => undefined);
+      return;
+    }
+    this.stopped = true;
+    if (this.drainTimer) {
+      clearTimeout(this.drainTimer);
+      this.drainTimer = null;
+    }
+    this.clearScheduledFiles();
+    this.queue.clear();
+    this.syncQueueState();
+    if (this.drainTask) await this.drainTask.catch(() => undefined);
+    this.pendingProjectionDirtyDependencies.clear();
+    this.listeners.clear();
   }
 
   async fullRebuild(): Promise<void> {
@@ -136,6 +156,7 @@ export class SourceIndexer {
   }
 
   enqueueFile(file: SourceFileInfo | MarkdownFileSnapshot, debounceMs = SourceIndexer.DEFAULT_DEBOUNCE_MS): void {
+    if (this.stopped) return;
     if ("extension" in file && file.extension !== "md") {
       this.trace("indexer", "enqueue.ignoredNonMarkdown", { path: file.path });
       return;
@@ -263,7 +284,7 @@ export class SourceIndexer {
           durationMs: this.state.lastIndexDuration,
           details: { pending: this.queue.state().pending, completed: this.queue.state().completed }
         });
-        if (this.queue.state().pending > 0 || this.scheduled.size > 0) {
+        if (!this.stopped && (this.queue.state().pending > 0 || this.scheduled.size > 0)) {
           this.scheduleDrain();
         }
       }
@@ -330,6 +351,7 @@ export class SourceIndexer {
   }
 
   private scheduleSourceFile(file: SourceFileInfo | MarkdownFileSnapshot, debounceMs: number): void {
+    if (this.stopped) return;
     const existing = this.scheduled.get(file.path);
     if (existing?.timer) clearTimeout(existing.timer);
     const version = (existing?.version ?? 0) + 1;
@@ -347,6 +369,7 @@ export class SourceIndexer {
   }
 
   private async flushScheduledFile(path: string, version: number): Promise<void> {
+    if (this.stopped) return;
     const scheduled = this.scheduled.get(path);
     if (!scheduled || scheduled.version !== version) return;
     this.scheduled.delete(path);
@@ -357,7 +380,7 @@ export class SourceIndexer {
   }
 
   private scheduleDrain(delayMs = SourceIndexer.DEFAULT_DRAIN_DELAY_MS): void {
-    if (this.drainTimer) return;
+    if (this.stopped || this.drainTimer) return;
     this.drainTimer = setTimeout(() => {
       this.drainTimer = null;
       void this.drainQueue();

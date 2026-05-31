@@ -16,6 +16,7 @@ export interface VaultEventControllerOptions {
 
 export class VaultEventController {
   private unregisterVaultEvents: (() => void) | null = null;
+  private readonly pendingTasks = new Set<Promise<void>>();
 
   constructor(private readonly options: VaultEventControllerOptions) {}
 
@@ -24,9 +25,10 @@ export class VaultEventController {
     this.unregisterVaultEvents = this.options.source.onVaultEvent((event) => this.handleVaultEvent(event));
   }
 
-  stop(): void {
+  async stop(): Promise<void> {
     this.unregisterVaultEvents?.();
     this.unregisterVaultEvents = null;
+    await Promise.allSettled([...this.pendingTasks]);
   }
 
   private handleVaultEvent(event: VaultEvent): void {
@@ -37,11 +39,11 @@ export class VaultEventController {
       details: event.type === "rename" ? { oldPath: event.oldPath } : undefined
     });
     if (event.type === "delete") {
-      void this.handleDeletedFile(event.file.path);
+      this.trackTask(this.handleDeletedFile(event.file.path));
       return;
     }
     if (event.type === "rename") {
-      void this.handleDeletedFile(event.oldPath, event.file);
+      this.trackTask(this.handleDeletedFile(event.oldPath, event.file));
       return;
     }
     this.options.markSourceDirty(event.file, `vault.${event.type}`);
@@ -63,5 +65,13 @@ export class VaultEventController {
       );
       this.options.onDeleteError?.(error);
     }
+  }
+
+  private trackTask(task: Promise<void>): void {
+    this.pendingTasks.add(task);
+    void task.then(
+      () => this.pendingTasks.delete(task),
+      () => this.pendingTasks.delete(task)
+    );
   }
 }

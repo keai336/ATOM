@@ -52,6 +52,18 @@ describe("IndexedDbIndexStore", () => {
       await store.close();
     }
   });
+
+  it("waits for queued batch replacements before closing", async () => {
+    const store = await openStore();
+    const replacement = store.replaceFileIndex("journal/closing.md", fileIndex("journal/closing.md", "closing"));
+
+    await store.close();
+    await replacement;
+    await assert.rejects(
+      store.replaceFileIndex("journal/closed.md", fileIndex("journal/closed.md", "closed")),
+      /IndexStore is not open/
+    );
+  });
 });
 
 async function openStore(): Promise<IndexedDbIndexStore> {

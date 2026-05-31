@@ -251,6 +251,12 @@ Wallet collection metrics include:
 
 Wallet view debug mode adds DOM render, roster render, and Chart render timings.
 
+## Runtime Shutdown
+
+Runtime shutdown is an ordered lifecycle boundary. New work is blocked first; active vault events, rebuilds, lazy flushes, background scan, dynamic projection registration, indexer debounce/drain work, snapshot writes, and IndexedDB batch replacements settle before the store closes.
+
+See [Runtime Shutdown Lifecycle Boundary](./runtime-shutdown-lifecycle-boundary.md) before adding a new timer, detached promise, or store-writing background task. Any new producer must either be canceled or awaited by `AtomRuntime.stop()`.
+
 ## Testing
 
 Run:

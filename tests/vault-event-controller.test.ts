@@ -74,6 +74,30 @@ describe("VaultEventController", () => {
     assert.deepEqual(calls.refreshed, []);
     assert.deepEqual(calls.snapshotWrites, []);
   });
+
+  it("waits for in-flight delete work when stopped", async () => {
+    const source = new EventOnlySourceAdapter();
+    const calls = createCalls(source);
+    let releaseDelete = () => {};
+    calls.options.deleteFileIndex = () => new Promise<void>((resolve) => {
+      releaseDelete = resolve;
+    });
+    const controller = new VaultEventController(calls.options);
+    let stopped = false;
+
+    controller.start();
+    source.emit({ type: "delete", file: sourceFile("journal/pending.md") });
+    const stopTask = controller.stop().then(() => {
+      stopped = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(stopped, false);
+    releaseDelete();
+    await stopTask;
+    assert.deepEqual(calls.refreshed, ["vault-delete"]);
+    assert.deepEqual(calls.snapshotWrites, ["vault-delete"]);
+  });
 });
 
 function createCalls(source: EventOnlySourceAdapter) {

@@ -339,10 +339,10 @@ describe("current line evidence index", () => {
     assert.match(index, /12 modules、6 mixed、5 owner-pure、1 token-only、596\/596 classified/);
     assert.match(index, /不授权继续机械 selector move/);
     assert.match(index, /pane-shell \/ scroll-restoration boundary audit/);
-    assert.match(index, /Current runtime test-stability follow-up/);
+    assert.match(index, /Runtime test-stability hardening/);
     assert.match(index, /tests\/contract-hot-swap\.test\.ts/);
     assert.match(index, /teardown 后异步 `IndexStore is not open` 波动/);
-    assert.match(index, /下一切片优先做 runtime test-stability 可重复压力复现和最小收口/);
+    assert.match(index, /M25\.58 已把 teardown 后异步 `IndexStore is not open` 波动收口为显式 shutdown ownership/);
     assert.match(index, /M25\.54 Prism Builder Pane Shell \/ Scroll Boundary/);
     assert.ok(existsSync("reports/m25.54-prism-builder-pane-shell-scroll-boundary-2026-05-31.zh.md"));
     assert.match(index, /src\/plugin\/prism-builder-pane-scroll-state\.ts/);
@@ -383,6 +383,11 @@ describe("current line evidence index", () => {
     assert.match(index, /8 个连续源码区段、129 条规则和 99 个 selector/);
     assert.match(index, /唯一 cross-owner 区段是 `living-status-segmented-override`/);
     assert.match(index, /下一步先补 wider affected-surface screenshot fixture/);
+    assert.match(index, /M25\.58 Runtime Shutdown Lifecycle Hardening/);
+    assert.ok(existsSync("reports/m25.58-runtime-shutdown-lifecycle-hardening-2026-05-31.zh.md"));
+    assert.ok(existsSync("docs/runtime-shutdown-lifecycle-boundary.md"));
+    assert.match(index, /runtime stopping barrier、initial scan 与 projection registration task tracking、in-flight vault event waiting、SourceIndexer stop、IndexedDB queued batch-write drain 和 snapshot second cancel/);
+    assert.match(index, /聚焦回归 35\/35、hot-swap stress 8 x 24\/24、full suite 579\/579 pass/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

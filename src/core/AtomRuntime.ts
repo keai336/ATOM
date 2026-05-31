@@ -93,8 +93,13 @@ export class AtomRuntime {
   private queryGeneration = 0;
   private cachedStore!: CachedIndexStore;
   private startTask: Promise<void> | null = null;
+  private stopTask: Promise<void> | null = null;
+  private stopping = false;
   private readonly dirtySources = new DirtySourceTracker(AtomRuntime.LAZY_BACKGROUND_FLUSH_MS);
   private lazyFlushTask: Promise<void> | null = null;
+  private initialScanTimer: number | null = null;
+  private initialScanTask: Promise<void> | null = null;
+  private readonly projectionRegistrationTasks = new Set<Promise<void>>();
   private projectionMaintenanceTimer: ReturnType<typeof setTimeout> | null = null;
   private projectionMaintenanceTask: Promise<void> | null = null;
   private snapshotManager: IndexSnapshotManager | null = null;
@@ -111,6 +116,7 @@ export class AtomRuntime {
 
   async start(): Promise<void> {
     if (this.started) return;
+    if (this.stopTask) await this.stopTask;
     if (this.startTask) return this.startTask;
     this.startTask = this.startOnce().finally(() => {
       this.startTask = null;
@@ -119,6 +125,7 @@ export class AtomRuntime {
   }
 
   private async startOnce(): Promise<void> {
+    this.stopping = false;
     const startedAt = perfNow();
     const created = await createIndexStore(this.settings.vaultIndexId);
     this.store = created.store;
@@ -223,23 +230,41 @@ export class AtomRuntime {
   }
 
   async stop(): Promise<void> {
+    if (this.stopTask) return this.stopTask;
+    this.stopTask = this.stopOnce().finally(() => {
+      this.stopTask = null;
+    });
+    return this.stopTask;
+  }
+
+  private async stopOnce(): Promise<void> {
+    if (this.startTask) await this.startTask.catch(() => undefined);
+    this.stopping = true;
+    this.started = false;
     this.unsubscribeIndexerStatus?.();
     this.unsubscribeIndexerStatus = null;
-    this.vaultEvents?.stop();
+    const vaultEvents = this.vaultEvents;
     this.vaultEvents = null;
     this.unregisterContractChanges?.();
     this.unregisterContractChanges = null;
     this.dirtySources.cancelLazyFlush();
     this.snapshotManager?.cancelScheduledWrite();
+    this.clearInitialScanTimer();
     this.clearProjectionMaintenanceTimer();
     this.clearStatusNotifyTimer();
+    await vaultEvents?.stop();
     await Promise.allSettled([...this.contractChangeTasks, ...this.registryRebuildTasks]);
     if (this.lazyFlushTask) await this.lazyFlushTask.catch(() => undefined);
+    if (this.initialScanTask) await this.initialScanTask.catch(() => undefined);
+    await Promise.allSettled([...this.projectionRegistrationTasks]);
     if (this.projectionMaintenanceTask) await this.projectionMaintenanceTask.catch(() => undefined);
+    await this.indexer?.stop();
+    this.snapshotManager?.cancelScheduledWrite();
     await this.snapshotManager?.waitForPendingWrite();
     await this.store?.close();
-    this.started = false;
-    this.notifyStatusListeners();
+    this.initialScanStarted = false;
+    this.stopping = false;
+    this.notifyStatusListeners({ immediate: true });
   }
 
   status(): RuntimeStatus {
@@ -335,13 +360,15 @@ export class AtomRuntime {
   }
 
   private scheduleInitialScan(): void {
-    if (this.initialScanStarted) return;
+    if (this.stopping || this.initialScanStarted) return;
     this.initialScanStarted = true;
-    window.setTimeout(() => {
+    this.initialScanTimer = window.setTimeout(() => {
+      this.initialScanTimer = null;
+      if (this.stopping || !this.started) return;
       const startedAt = perfNow();
       this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexBackgroundScanRunning, true);
       this.recordTrace({ scope: "runtime", event: "backgroundScan.start" });
-      void this.indexer.scanVault()
+      this.initialScanTask = this.indexer.scanVault()
         .then(async () => {
           this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexBackgroundScanMs, elapsedMs(startedAt));
           this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexBackgroundTotalMs, elapsedMs(startedAt));
@@ -356,6 +383,7 @@ export class AtomRuntime {
         })
         .finally(() => {
           this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexBackgroundScanRunning, false);
+          this.initialScanTask = null;
         });
     }, 0);
   }
@@ -416,10 +444,13 @@ export class AtomRuntime {
 
   registerProjection(definition: ProjectionDefinition): () => void {
     this.projectionRegistry.register(definition);
-    if (this.started) {
-      void this.store.markProjectionDirty({ namespace: definition.namespace })
+    if (this.started && !this.stopping) {
+      const task = this.store.markProjectionDirty({ namespace: definition.namespace })
         .then(() => this.projectionEngine.rebuildNamespace(definition.namespace))
-        .then(() => this.invalidateQueryCache(`projection:${definition.namespace}`));
+        .then(() => this.invalidateQueryCache(`projection:${definition.namespace}`))
+        .catch((error) => console.error("atom projection registration rebuild failed", error))
+        .finally(() => this.projectionRegistrationTasks.delete(task));
+      this.projectionRegistrationTasks.add(task);
     }
     return () => {
       this.projectionRegistry.unregister(definition.namespace);
@@ -548,7 +579,7 @@ export class AtomRuntime {
   }
 
   private scheduleProjectionMaintenance(): void {
-    if (this.projectionMaintenanceTimer || this.projectionMaintenanceTask) return;
+    if (this.stopping || !this.started || this.projectionMaintenanceTimer || this.projectionMaintenanceTask) return;
     this.projectionMaintenanceTimer = setTimeout(() => {
       this.projectionMaintenanceTimer = null;
       if (!this.started) return;
@@ -599,13 +630,14 @@ export class AtomRuntime {
     this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexLastDirtyPath, file.path);
     this.setTelemetry(RUNTIME_TELEMETRY_KEYS.indexLastDirtyReason, reason);
     this.recordTrace({ scope: "dirty", event: "mark", path: file.path, details: { reason, pending } });
-    if (this.settings.enableBackgroundIndex) {
+    if (!this.stopping && this.settings.enableBackgroundIndex) {
       this.scheduleLazyFlush();
     }
     this.notifyStatusListeners();
   }
 
   private scheduleIndexSnapshotWrite(reason: string): void {
+    if (this.stopping) return;
     this.snapshotManager?.scheduleWrite(reason);
   }
 
@@ -619,6 +651,7 @@ export class AtomRuntime {
   }
 
   private scheduleLazyFlush(): void {
+    if (this.stopping) return;
     const scheduled = this.dirtySources.scheduleLazyFlush(() => {
       void this.flushDirtySourceFiles("lazy-background");
     });
@@ -642,7 +675,7 @@ export class AtomRuntime {
       .then(() => undefined)
       .finally(() => {
         this.lazyFlushTask = null;
-        if (this.settings.enableBackgroundIndex && this.dirtySources.size() > 0) {
+        if (!this.stopping && this.settings.enableBackgroundIndex && this.dirtySources.size() > 0) {
           this.scheduleLazyFlush();
         }
       });
@@ -708,6 +741,12 @@ export class AtomRuntime {
 
   private clearStatusNotifyTimer(): void {
     this.statusNotifier.clear();
+  }
+
+  private clearInitialScanTimer(): void {
+    if (this.initialScanTimer === null) return;
+    clearTimeout(this.initialScanTimer);
+    this.initialScanTimer = null;
   }
 }
 

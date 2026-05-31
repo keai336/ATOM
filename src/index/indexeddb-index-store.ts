@@ -40,11 +40,14 @@ export class IndexedDbIndexStore implements IndexStore {
     reject: (err: any) => void;
   }> = [];
   private isWriteScheduled = false;
+  private readonly pendingWriteTasks = new Set<Promise<void>>();
+  private closing = false;
 
   constructor(private readonly vaultIndexId: string) {}
 
   async open(): Promise<void> {
     if (this.db) return;
+    this.closing = false;
     const indexedDb = globalThis.indexedDB;
     if (!indexedDb) throw new Error("IndexedDB is not available");
 
@@ -111,6 +114,10 @@ export class IndexedDbIndexStore implements IndexStore {
   }
 
   async close(): Promise<void> {
+    this.closing = true;
+    while (this.pendingWriteTasks.size > 0) {
+      await Promise.allSettled([...this.pendingWriteTasks]);
+    }
     this.db?.close();
     this.db = null;
   }
@@ -145,6 +152,7 @@ export class IndexedDbIndexStore implements IndexStore {
   }
 
   async replaceFileIndex(sourcePath: string, data: FileIndexResult): Promise<void> {
+    if (this.closing || !this.db) throw new Error("IndexStore is not open");
     return new Promise<void>((resolve, reject) => {
       this.writeQueue.push({ sourcePath, data, resolve, reject });
       this.scheduleBatchWrite();
@@ -154,7 +162,7 @@ export class IndexedDbIndexStore implements IndexStore {
   private scheduleBatchWrite(): void {
     if (this.isWriteScheduled) return;
     this.isWriteScheduled = true;
-    Promise.resolve().then(async () => {
+    const task = Promise.resolve().then(async () => {
       this.isWriteScheduled = false;
       const batch = this.writeQueue;
       this.writeQueue = [];
@@ -166,6 +174,11 @@ export class IndexedDbIndexStore implements IndexStore {
         for (const item of batch) item.reject(err);
       }
     });
+    this.pendingWriteTasks.add(task);
+    void task.then(
+      () => this.pendingWriteTasks.delete(task),
+      () => this.pendingWriteTasks.delete(task)
+    );
   }
 
   private async executeBatchWrite(batch: Array<{ sourcePath: string; data: FileIndexResult }>): Promise<void> {

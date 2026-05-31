@@ -10,6 +10,7 @@ describe("Prism Builder remaining responsibilities", () => {
   const formRenderer = readFileSync("src/plugin/prism-builder-form-renderer.ts", "utf8");
   const catalogOptions = readFileSync("src/plugin/prism-builder-catalog-options.ts", "utf8");
   const objectScopeRefresh = readFileSync("src/plugin/prism-builder-object-scope-refresh.ts", "utf8");
+  const presetBindings = readFileSync("src/plugin/prism-builder-preset-bindings.ts", "utf8");
   const previewCatalogState = readFileSync("src/plugin/prism-builder-preview-catalog-state.ts", "utf8");
   const previewExecution = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
   const previewFlow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
@@ -40,7 +41,8 @@ describe("Prism Builder remaining responsibilities", () => {
       "src/plugin/prism-builder-host-workflow.ts",
       "src/plugin/prism-builder-form-renderer.ts",
       "src/plugin/prism-builder-catalog-options.ts",
-      "src/plugin/prism-builder-object-scope-refresh.ts"
+      "src/plugin/prism-builder-object-scope-refresh.ts",
+      "src/plugin/prism-builder-preset-bindings.ts"
     ];
 
     for (const module of modules) {
@@ -245,6 +247,26 @@ describe("Prism Builder remaining responsibilities", () => {
     assert.doesNotMatch(modal, /updatePrismBuilderObjectScopeSuggestionState\(this\.catalogState/);
   });
 
+  it("keeps preset selection transitions in the helper while Modal owns registry and render bindings", () => {
+    for (const token of [
+      "createPrismBuilderPresetBindings",
+      "selectAppPreset",
+      "selectUserPreset",
+      "appOptions",
+      "userOptions"
+    ]) {
+      assert.match(doc, new RegExp(escapeRegExp(token)));
+      assert.match(presetBindings, new RegExp(escapeRegExp(token)));
+    }
+
+    assert.match(modal, /createPrismBuilderPresetBindings/);
+    assert.match(modal, /this\.plugin\.runtime\.appPackages\.presets/);
+    assert.match(modal, /this\.plugin\.runtime\.appPackages\.findPreset/);
+    assert.match(modal, /normalize: \(\) => this\.normalize\(\)/);
+    assert.match(modal, /rerender: \(\) => this\.renderPreservingScroll\(\)/);
+    assert.doesNotMatch(modal, /private loadAppPreset|private loadUserPreset|private appPresetSourceLabel/);
+  });
+
   it("records future split boundaries without authorizing behavior changes", () => {
     for (const token of [
       "M25.27",
@@ -262,6 +284,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "M25.45",
       "M25.46",
       "M25.47",
+      "M25.48",
       "plugin UI source only",
       "Do not change PrismSpec schema",
       "Do not change live preview",
@@ -273,6 +296,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "prism-builder-form-renderer.ts",
       "prism-builder-catalog-options.ts",
       "prism-builder-object-scope-refresh.ts",
+      "prism-builder-preset-bindings.ts",
       "prism-builder-preview-catalog-state.ts",
       "prism-builder-preview-execution.ts",
       "prism-builder-preview-flow.ts",

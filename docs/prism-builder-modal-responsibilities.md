@@ -1,6 +1,6 @@
 # Prism Builder Modal Responsibilities
 
-Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog split, M25.29 semantic conflict split, M25.31 preview orchestration split, M25.32 host-effect boundary tests, M25.33 HostAdapter split, M25.34 preview execution split, M25.39 preview renderer split, M25.40 preview flow split, M25.41 preview result controller split, M25.42 preview catalog state split, M25.43 host workflow split, M25.45 form renderer split, M25.46 catalog option read split, and M25.47 object scope refresh split. This document is a guardrail for future Prism Builder splits; it does not authorize behavior changes by itself.
+Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog split, M25.29 semantic conflict split, M25.31 preview orchestration split, M25.32 host-effect boundary tests, M25.33 HostAdapter split, M25.34 preview execution split, M25.39 preview renderer split, M25.40 preview flow split, M25.41 preview result controller split, M25.42 preview catalog state split, M25.43 host workflow split, M25.45 form renderer split, M25.46 catalog option read split, M25.47 object scope refresh split, and M25.48 preset binding split. This document is a guardrail for future Prism Builder splits; it does not authorize behavior changes by itself.
 
 ## Already Split
 
@@ -29,6 +29,7 @@ Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog spl
 | `src/plugin/prism-builder-form-renderer.ts` | Legacy section, select, text, and datalist DOM rendering behind a minimal `Setting` factory. |
 | `src/plugin/prism-builder-catalog-options.ts` | Field catalog fallback reads, selected-field retention, field labels, default fields, and visual-specific sort options. |
 | `src/plugin/prism-builder-object-scope-refresh.ts` | Async object query fallback and object-scope suggestion state application behind runtime-bound callbacks. |
+| `src/plugin/prism-builder-preset-bindings.ts` | App/user preset select options, selection loading, clear-state transitions, and source-label fallback behind Modal-bound callbacks. |
 
 ## Boundary Evidence
 
@@ -38,18 +39,20 @@ Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog spl
 | `tests/prism-builder-host-boundary.test.ts` | Locks the adapter-owned host effects and Modal-owned call-order signals. |
 | `tests/prism-builder-preview-execution.test.ts` | Locks preview parse/source/execute input assembly while keeping stale-run guard and rerender decision in the Modal and render/error continuation in the renderer helper. |
 | `tests/prism-builder-preview-flow.test.ts` | Locks reset, source-before-execute, async execute, stale-run skip, result handling, and error rendering order. |
-| `tests/prism-builder-preview-catalog-state.test.ts` | Locks field/facet/object catalog state apply helpers while keeping async object query and UI wiring in the Modal. |
+| `tests/prism-builder-preview-catalog-state.test.ts` | Locks field/facet/object catalog state apply helpers while keeping runtime query callback and UI wiring in the Modal. |
 | `tests/prism-builder-preview-result-controller.test.ts` | Locks catalog update ordering, rerender-before-render branching, render callback dispatch, and Modal-owned renderer/scroll callback wiring. |
 | `tests/prism-builder-preview-renderer.test.ts` | Locks preview host reset, source-before-execute call order, render continuation helper ownership, and error display class/message. |
 | `tests/prism-builder-host-workflow.test.ts` | Locks preset mutation/save/Notice/rerender order, prompt/confirm aborts, origin metadata, commit Notice/close order, and Modal binding ownership. |
 | `tests/prism-builder-form-renderer.test.ts` | Locks section/select/text/datalist DOM rendering while leaving normalization, rerender, and preview scheduling explicit in Modal bindings. |
 | `tests/prism-builder-catalog-options.test.ts` | Locks field catalog fallback reads, projection metadata labels, live catalog precedence, selected missing-field retention, default fields, sort options, and Modal/helper ownership. |
 | `tests/prism-builder-object-scope-refresh.test.ts` | Locks successful object query application, rejected-query fallback retention, semantic metadata propagation, and Modal/helper ownership. |
+| `tests/prism-builder-preset-bindings.test.ts` | Locks preset option order/labels, app/user load transitions, clear-state fallback, missing-id behavior, and Modal/helper ownership. |
 | Host adapter code signals | `new Notice`, `window.prompt`, `window.confirm`, `plugin.saveSettings`, `MarkdownView`, `replaceSelection`, and `commitBlock` now belong behind `prism-builder-host-adapter.ts`. |
 | Host workflow code signals | `input.host.notice()`, `input.host.prompt()`, `input.host.confirm()`, `input.host.saveSettings()`, and `input.host.commitMarkdown()` now belong behind `prism-builder-host-workflow.ts`. |
 | Form renderer code signals | `createPrismBuilderFormSection()`, `renderPrismBuilderSelect()`, `renderPrismBuilderText()`, and `renderPrismBuilderTextWithSuggestions()` now own section/select/text/datalist DOM rendering behind a minimal `Setting` factory. |
 | Catalog option read code signals | `prismBuilderConditionFieldOptions()`, `prismBuilderFieldSelectOptions()`, `prismBuilderNumericFieldSelectOptions()`, `prismBuilderDefaultFilterField()`, `prismBuilderDefaultNumericField()`, `prismBuilderSortSelectOptions()`, and `prismBuilderFieldOption()` now own field catalog UI reads behind a structural state interface. |
 | Object scope refresh code signals | `refreshPrismBuilderObjectScopeSuggestions()`, `queryObjects()`, `semanticDefinitions`, and `semanticConflictMarker` now own optional async object query fallback and state apply behind Modal-bound callbacks. |
+| Preset binding code signals | `createPrismBuilderPresetBindings()`, `selectAppPreset()`, `selectUserPreset()`, `appOptions`, and `userOptions` now own preset-specific selection transitions behind Modal-bound registry, normalize, and rerender callbacks. |
 
 ## Still Owned By `PrismBuilderModal`
 
@@ -61,7 +64,8 @@ Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog spl
 | Semantic conflict warning placement | `prismBuilderSemanticConflictMarker()`, `prismBuilderSemanticConflictChip()`, `semanticWarnings()` | Modal still decides where conflict warnings appear in facet suggestions, object scope suggestions, and current-condition warnings. | Keep placement in Modal unless preview/result orchestration is split. |
 | Host workflow binding | `userPresetWorkflowInput()`, `runPrismBuilderUpdateOrSaveUserPresetWorkflow()`, `runPrismBuilderSaveAsUserPresetWorkflow()`, `runPrismBuilderDeleteUserPresetWorkflow()`, `runPrismBuilderCommitWorkflow()` | `prism-builder-host-workflow.ts` owns preset mutation/save/Notice/rerender order and Markdown commit Notice/close order. Modal still binds plugin settings mutation, app preset lookup, live rerender, and actual modal close callbacks. | Keep binding in Modal unless a generic shell can preserve settings state, app preset origin metadata, source-range replacement, rerender, and close tests. |
 | Scroll restoration | `renderPreservingScroll()`, `captureScrollState()`, `restoreScrollState()` | It depends on live modal DOM panes. | Keep until pane shell extraction has browser-level regression evidence. |
-| Legacy form control binding | `dropdown()`, `select()`, `text()`, `textWithSuggestions()`, `new Setting()` | `prism-builder-form-renderer.ts` now owns section/select/text/datalist DOM rendering behind a minimal `Setting` factory. Modal still creates Obsidian `Setting`, calls `setParam()`, runs `normalizePrismFacetStoredValue()`, chooses `normalize()`, `renderPreservingScroll()`, or `schedulePreviewRefresh()`, and binds preset-specific state transitions. | Keep direct state transitions in Modal unless a dedicated state controller can preserve params normalization, rerender, and preview scheduling tests. |
+| Preset selection binding | `presetBindings()`, `createPrismBuilderPresetBindings()`, `appPackages.presets()`, `appPackages.findPreset()`, `normalize()`, `renderPreservingScroll()` | `prism-builder-preset-bindings.ts` owns app/user preset options, selection loading, clear-state transitions, and source-label fallback. Modal still binds runtime app package registry, settings-backed user presets, state application, normalization, and scroll-preserving rerender callbacks. | Keep registry/settings/render bindings in Modal unless a generic shell can preserve initial preset load, source labels, user preset order, params normalization, and scroll behavior. |
+| Legacy form control binding | `dropdown()`, `select()`, `text()`, `textWithSuggestions()`, `new Setting()` | `prism-builder-form-renderer.ts` now owns section/select/text/datalist DOM rendering behind a minimal `Setting` factory. Modal still creates Obsidian `Setting`, calls `setParam()`, runs `normalizePrismFacetStoredValue()`, and chooses `normalize()`, `renderPreservingScroll()`, or `schedulePreviewRefresh()`. | Keep direct param transitions in Modal unless a dedicated state controller can preserve params normalization, rerender, and preview scheduling tests. |
 
 ## Non-Negotiable Boundaries
 
@@ -74,10 +78,9 @@ Status: M25.27 remaining-responsibility inventory, updated by M25.28 catalog spl
 
 ## Recommended Next Cuts
 
-1. Preset-specific binding: only if a controller preserves app/user preset selection, source label fallback, params normalization, rerender, and preview scheduling.
-2. Pane shell and scroll restoration: only with browser-level evidence for mobile pane switching and internal scroll retention.
-3. CSS owner-pure source regrouping: use the M25.44 planning audit, then add screenshot evidence before moving selectors by owner family.
+1. Pane shell and scroll restoration: only with browser-level evidence for mobile pane switching and internal scroll retention.
+2. CSS owner-pure source regrouping: use the M25.44 planning audit, then add screenshot evidence before moving selectors by owner family.
 
 ## Version Boundary
 
-M25.47 moves optional async object query fallback and object-scope suggestion state apply into `prism-builder-object-scope-refresh.ts`. It changes plugin UI source only, with Modal-owned runtime store binding, semantic metadata binding, params normalization, option binding, rerender timing, preview scheduling, preset-specific binding, HostAdapter effects, PrismSpec, user preset schema, runtime source, parser output, index schema, projection payload, CSS, and release package contents unchanged. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.
+M25.48 moves preset select option assembly, app/user selection loading, clear-state transitions, and source-label fallback into `prism-builder-preset-bindings.ts`. It changes plugin UI source only, with Modal-owned runtime app package registry binding, settings-backed user presets, state apply callback, params normalization, scroll-preserving rerender, preview scheduling, HostAdapter effects, PrismSpec, user preset schema, runtime source, parser output, index schema, projection payload, CSS, and release package contents unchanged. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.

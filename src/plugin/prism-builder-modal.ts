@@ -1,7 +1,7 @@
 import { Modal, Setting } from "obsidian";
 import type AtomPlugin from "../main";
 import { objectIdentityBasisLabel } from "../core/object-identity";
-import type { PrismPresetV1, UserPrismPresetV1 } from "../prism/prism-presets";
+import type { UserPrismPresetV1 } from "../prism/prism-presets";
 import {
   prismBuilderConditionLabel,
   type PrismBuilderCondition,
@@ -26,9 +26,6 @@ import {
 import {
   createInitialPrismBuilderState,
   PRISM_BUILDER_EMPTY_SOURCE_LABEL,
-  prismBuilderSourceLabelForAppPreset,
-  prismBuilderStateFromAppPreset,
-  prismBuilderStateFromUserPreset,
   type PrismBuilderStateFields
 } from "./prism-builder-state";
 import { PrismBuilderPreviewController, type PrismBuilderPreviewRun } from "./prism-builder-preview-controller";
@@ -91,6 +88,10 @@ import {
   updatePrismBuilderFieldCatalogState
 } from "./prism-builder-preview-catalog-state";
 import { refreshPrismBuilderObjectScopeSuggestions } from "./prism-builder-object-scope-refresh";
+import {
+  createPrismBuilderPresetBindings,
+  type PrismBuilderPresetBindings
+} from "./prism-builder-preset-bindings";
 import {
   runPrismBuilderCommitWorkflow,
   runPrismBuilderDeleteUserPresetWorkflow,
@@ -155,7 +156,7 @@ export class PrismBuilderModal extends Modal {
     this.catalogState.projectionFieldMetadata = prismFieldMetadataFromProjectionFields(this.plugin.runtime.applicationContracts.projectionFields());
     await this.refreshObjectScopeSuggestions();
     if (this.initialPresetId && this.sourceLabel === "空白配置") {
-      this.loadAppPreset(this.initialPresetId, false);
+      this.presetBindings().selectAppPreset(this.initialPresetId, false);
     }
     this.render();
   }
@@ -212,31 +213,12 @@ export class PrismBuilderModal extends Modal {
 
   private renderPresetSettings(container: HTMLElement): void {
     const section = this.section(container, "预设");
-    const apps = this.appPresets();
-    this.select(section, "应用预设", this.activeAppPresetId, [
-      ["", "不使用应用预设"],
-      ...apps.map((preset): [string, string] => [preset.id, `${preset.label} · ${this.appLabel(preset)}`])
-    ], (value) => {
-      if (value) this.loadAppPreset(value);
-      else {
-        this.activeAppPresetId = "";
-        this.sourceLabel = this.activeUserPresetId ? this.sourceLabel : PRISM_BUILDER_EMPTY_SOURCE_LABEL;
-        this.dirty = true;
-        this.renderPreservingScroll();
-      }
+    const bindings = this.presetBindings();
+    this.select(section, "应用预设", this.activeAppPresetId, bindings.appOptions, (value) => {
+      bindings.selectAppPreset(value);
     });
-    const users = this.userPresets();
-    this.select(section, "我的预设", this.activeUserPresetId, [
-      ["", "不使用我的预设"],
-      ...users.map((preset): [string, string] => [preset.id, preset.label])
-    ], (value) => {
-      if (value) this.loadUserPreset(value);
-      else {
-        this.activeUserPresetId = "";
-        this.sourceLabel = this.activeAppPresetId ? this.appPresetSourceLabel(this.activeAppPresetId) : PRISM_BUILDER_EMPTY_SOURCE_LABEL;
-        this.dirty = true;
-        this.renderPreservingScroll();
-      }
+    this.select(section, "我的预设", this.activeUserPresetId, bindings.userOptions, (value) => {
+      bindings.selectUserPreset(value);
     });
   }
 
@@ -1031,36 +1013,32 @@ export class PrismBuilderModal extends Modal {
     return warnings;
   }
 
-  private appPresets(): PrismPresetV1[] {
-    return this.plugin.runtime.appPackages.presets();
-  }
-
   private userPresets(): UserPrismPresetV1[] {
     return this.plugin.settings.userPrismPresets ?? [];
   }
 
-  private appLabel(preset: PrismPresetV1): string {
-    return this.plugin.runtime.appPackages.get(preset.appId)?.title ?? preset.appId;
-  }
-
-  private appPresetSourceLabel(id: string): string {
-    return prismBuilderSourceLabelForAppPreset(this.plugin.runtime.appPackages.findPreset(id));
-  }
-
-  private loadAppPreset(id: string, rerender = true): void {
-    const preset = this.plugin.runtime.appPackages.findPreset(id);
-    if (!preset) return;
-    this.applyState(prismBuilderStateFromAppPreset(preset));
-    this.normalize();
-    if (rerender) this.renderPreservingScroll();
-  }
-
-  private loadUserPreset(id: string): void {
-    const preset = this.userPresets().find((item) => item.id === id);
-    if (!preset) return;
-    this.applyState(prismBuilderStateFromUserPreset(preset));
-    this.normalize();
-    this.renderPreservingScroll();
+  private presetBindings(): PrismBuilderPresetBindings {
+    return createPrismBuilderPresetBindings({
+      state: {
+        activeAppPresetId: this.activeAppPresetId,
+        activeUserPresetId: this.activeUserPresetId,
+        sourceLabel: this.sourceLabel,
+        dirty: this.dirty
+      },
+      appPresets: this.plugin.runtime.appPackages.presets(),
+      userPresets: this.userPresets(),
+      appLabel: (preset) => this.plugin.runtime.appPackages.get(preset.appId)?.title ?? preset.appId,
+      findAppPreset: (id) => this.plugin.runtime.appPackages.findPreset(id),
+      applyState: (state) => this.applyState(state),
+      applyBindingState: (state) => {
+        this.activeAppPresetId = state.activeAppPresetId;
+        this.activeUserPresetId = state.activeUserPresetId;
+        this.sourceLabel = state.sourceLabel;
+        this.dirty = state.dirty;
+      },
+      normalize: () => this.normalize(),
+      rerender: () => this.renderPreservingScroll()
+    });
   }
 
   private async updateOrSaveUserPreset(): Promise<void> {

@@ -102,6 +102,7 @@ describe("current line evidence index", () => {
       "node --test --import tsx tests/prism-builder-form-renderer.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/prism-builder-condition-renderer.test.ts tests/prism-builder-facet-renderer.test.ts tests/prism-builder-footer.test.ts tests/current-line-evidence-index.test.ts",
       "node --test --import tsx tests/prism-builder-catalog-options.test.ts tests/prism-builder-preview-catalog-state.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
       "node --test --import tsx tests/prism-builder-object-scope-refresh.test.ts tests/prism-builder-preview-catalog-state.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
+      "node --test --import tsx tests/prism-builder-preset-bindings.test.ts tests/prism-builder-state.test.ts tests/prism-builder-host-workflow.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
       "npm run export:app",
       "npm run parity:check",
       "node --test --import tsx tests/website-official.test.ts"
@@ -286,6 +287,13 @@ describe("current line evidence index", () => {
     assert.match(index, /reports\/m25\.47-prism-builder-object-scope-refresh-split-2026-05-31\.zh\.md/);
     assert.match(index, /optional indexed object query fallback 与 catalog state apply/);
     assert.match(index, /runtime store binding、semantic definitions binding、conflict callback、option binding、rerender timing 与 preview scheduling/);
+    assert.match(index, /M25\.48 Prism Builder Preset Binding Split/);
+    assert.ok(existsSync("reports/m25.48-prism-builder-preset-binding-split-2026-05-31.zh.md"));
+    assert.match(index, /src\/plugin\/prism-builder-preset-bindings\.ts/);
+    assert.match(index, /tests\/prism-builder-preset-bindings\.test\.ts/);
+    assert.match(index, /reports\/m25\.48-prism-builder-preset-binding-split-2026-05-31\.zh\.md/);
+    assert.match(index, /app\/user preset option assembly、selection loading、clear-state transitions 与 source-label fallback/);
+    assert.match(index, /runtime app package registry、settings-backed user presets、state apply、params normalization 与 scroll-preserving rerender/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

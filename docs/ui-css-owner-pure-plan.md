@@ -10,6 +10,7 @@ Status: M25.52 app label bridge regroup. M25.49 captured the browser screenshot 
 - M25.51 is the second narrow regrouping slice: standalone `.atom-warning` moves from `plugin-settings-contract-graph` into adjacent owner-pure `shared-warning-bridge`, making the retained plugin shell module owner-pure without changing generated `styles.css` bytes.
 - M25.52 is the third narrow regrouping slice: `.atom-object-stat-label` moves from a shared label declaration group into adjacent owner-pure `app-label-bridge`, making retained `shared-view-foundation` owner-pure while keeping declaration values equivalent.
 - M25.53 adds `docs/ui-css-mixed-module-bridge-audit.md` and `npm run audit:css-mixed-bridges`. Remaining mixed modules are not authorized for mechanical selector moves.
+- M25.57 adds `docs/ui-css-app-profile-finance-source-segment-proposal.md` and `npm run audit:css-source-segments`. It locks eight source-order segments and requires wider affected-surface screenshot evidence before implementation.
 - `styles.css` remains the only packaged stylesheet.
 - `scripts/css-ownership-rules.mjs` is the shared rule inventory consumed by both selector coverage and owner-pure planning checks.
 
@@ -47,3 +48,5 @@ The gate classifies 596/596 unique root `.atom-*` selectors. Module-local select
 M25.44 adds planning tooling, shared ownership-rule inventory, docs, tests, and evidence only. M25.49 adds fixture-level browser screenshot evidence only. M25.50 moves disjoint early plugin-shell CSS rules into an adjacent owner-pure source module and rebuilds generated `styles.css`. M25.51 moves the standalone shared warning bridge into its own adjacent source module and keeps generated `styles.css` byte-identical. M25.52 splits the app label bridge from a shared declaration group into its own adjacent source module; generated CSS changes structurally but declaration values remain equivalent. These slices do not change runtime code, parser output, index schema, projection payload, PrismSpec schema, SDK alias policy, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.
 
 M25.53 adds a repeatable bridge audit and explicit stop point. It does not move selectors or change generated `styles.css`.
+
+M25.57 adds a repeatable docs-first segment proposal for `app-profile-finance-surfaces`. It does not move selectors or change generated `styles.css`.

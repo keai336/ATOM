@@ -12,6 +12,7 @@ Status: M25.30 source-module parity gate. The root `styles.css` remains the only
 - `npm run check:css-source-modules` verifies every module is documented, every source file exists, `build:css-modules` is registered, and the module concatenation matches `styles.css`.
 - `npm run check:css-owner-pure-plan` records which ownership families still share each source-order module before any regrouping.
 - `npm run audit:css-mixed-bridges` groups the remaining mixed modules by owner and records the M25.53 stop point before any broader source-segment split.
+- `npm run audit:css-source-segments` verifies the M25.57 docs-first `app-profile-finance-surfaces` contiguous segment proposal without moving selectors.
 - The first actual split is source-order preserving. Do not reorder selectors in the same change as a module move; generated output may clean blank-line whitespace only when parity is rechecked.
 - Generated `styles.css` changes require `npm run check:css-source-modules`, `npm run check:css-ownership`, `npm run audit:bundle-budget`, UI-focused tests, and release gate review.
 
@@ -50,6 +51,8 @@ The checker verifies:
 
 `docs/ui-css-mixed-module-bridge-audit.md` records the M25.53 stop point. Remaining mixed modules require source-order segmentation, broader surface screenshots, or pane-shell review; do not keep moving selectors mechanically.
 
+`docs/ui-css-app-profile-finance-source-segment-proposal.md` records the M25.57 planning-only follow-up: eight contiguous source-order segments, one intentional living-cost scoped override, and the wider affected-surface screenshot prerequisite. It does not authorize CSS movement.
+
 ## Version Boundary
 
-M25.30 adds the actual `styles-src/` source modules and build/parity scripts. M25.50 performs the first narrow owner-family regroup by moving disjoint early plugin-shell rules into an adjacent source module. M25.51 moves the standalone shared warning bridge into its own adjacent module and keeps generated `styles.css` byte-identical. M25.52 splits the app label bridge from a shared declaration group into its own adjacent module; generated `styles.css` changes structurally but declarations remain equivalent. M25.53 adds the mixed-module bridge planning audit and stop point without changing CSS. These slices do not change runtime code, parser output, index schema, projection payload, PrismSpec schema, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.
+M25.30 adds the actual `styles-src/` source modules and build/parity scripts. M25.50 performs the first narrow owner-family regroup by moving disjoint early plugin-shell rules into an adjacent source module. M25.51 moves the standalone shared warning bridge into its own adjacent module and keeps generated `styles.css` byte-identical. M25.52 splits the app label bridge from a shared declaration group into its own adjacent module; generated `styles.css` changes structurally but declarations remain equivalent. M25.53 adds the mixed-module bridge planning audit and stop point without changing CSS. M25.57 adds the docs-first `app-profile-finance-surfaces` segment proposal without changing CSS. These slices do not change runtime code, parser output, index schema, projection payload, PrismSpec schema, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.

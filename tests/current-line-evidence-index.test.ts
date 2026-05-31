@@ -342,7 +342,7 @@ describe("current line evidence index", () => {
     assert.match(index, /Current runtime test-stability follow-up/);
     assert.match(index, /tests\/contract-hot-swap\.test\.ts/);
     assert.match(index, /teardown 后异步 `IndexStore is not open` 波动/);
-    assert.match(index, /另开 runtime test-stability 切片做可重复压力复现/);
+    assert.match(index, /下一切片优先做 runtime test-stability 可重复压力复现和最小收口/);
     assert.match(index, /M25\.54 Prism Builder Pane Shell \/ Scroll Boundary/);
     assert.ok(existsSync("reports/m25.54-prism-builder-pane-shell-scroll-boundary-2026-05-31.zh.md"));
     assert.match(index, /src\/plugin\/prism-builder-pane-scroll-state\.ts/);
@@ -374,6 +374,15 @@ describe("current line evidence index", () => {
     assert.match(index, /Modal 继续拥有 lifecycle、pane transition、DOM scroll、three-stage restore、footer workflow 与 preview scheduling/);
     assert.match(index, /三张 screenshots bytes\/SHA-256 与 M25\.55 完全一致/);
     assert.match(index, /Builder shell 窄拆分在此暂停/);
+    assert.match(index, /M25\.57 CSS App Profile Finance Source-Segment Proposal/);
+    assert.ok(existsSync("reports/m25.57-css-app-profile-finance-source-segment-proposal-2026-05-31.zh.md"));
+    assert.ok(existsSync("reports/m25.57-css-source-segment-proposal-2026-05-31.json"));
+    assert.match(index, /scripts\/audit-css-source-segment-proposal\.mjs/);
+    assert.match(index, /docs\/ui-css-app-profile-finance-source-segment-proposal\.md/);
+    assert.match(index, /tests\/css-source-segment-proposal\.test\.ts/);
+    assert.match(index, /8 个连续源码区段、129 条规则和 99 个 selector/);
+    assert.match(index, /唯一 cross-owner 区段是 `living-status-segmented-override`/);
+    assert.match(index, /下一步先补 wider affected-surface screenshot fixture/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

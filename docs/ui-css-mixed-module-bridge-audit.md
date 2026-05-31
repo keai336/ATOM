@@ -36,8 +36,10 @@ The M25.50-M25.52 adjacent bridge series stops here. A follow-up CSS regroup req
 
 ## Next Slice
 
-Prefer a dedicated Prism Builder pane-shell and scroll-restoration boundary audit, or a docs-first source-segment split proposal for `app-profile-finance-surfaces`. Do not directly move the remaining one-selector Builder overrides.
+M25.54-M25.56 completed the Prism Builder pane-shell and scroll-restoration boundary series. M25.57 adds the docs-first `app-profile-finance-surfaces` source-segment proposal and a repeatable audit. Do not directly move the remaining one-selector Builder overrides or any proposed source segment until its wider affected-surface screenshot fixture exists.
 
 ## Version Boundary
 
 M25.53 adds planning tooling, docs, tests, and evidence only. It does not change source CSS, generated `styles.css`, runtime code, parser output, index schema, projection payload, PrismSpec schema, SDK alias policy, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin/CSS source line and must bump to `1.3.0-rc.20`.
+
+M25.57 adds the docs-first source-segment audit for `app-profile-finance-surfaces`. It remains planning-only and does not change CSS bytes.

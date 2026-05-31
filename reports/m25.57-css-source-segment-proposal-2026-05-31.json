@@ -1,0 +1,498 @@
+{
+  "status": "pass",
+  "target": "styles-src/40-app-profile-finance-surfaces.css",
+  "summary": {
+    "lines": 795,
+    "rules": 129,
+    "atomSelectors": 99,
+    "segments": 8,
+    "ownerGroups": [
+      {
+        "id": "app-surfaces",
+        "selectors": [
+          ".atom-activity-body",
+          ".atom-aggregate-body",
+          ".atom-bill-amount",
+          ".atom-bill-date",
+          ".atom-bill-list",
+          ".atom-bill-meta",
+          ".atom-bill-row",
+          ".atom-bill-source",
+          ".atom-bill-title",
+          ".atom-bill-wallet-link",
+          ".atom-birthday-badge",
+          ".atom-birthday-card",
+          ".atom-birthday-countdown",
+          ".atom-birthday-list",
+          ".atom-birthday-main",
+          ".atom-birthday-meta",
+          ".atom-birthday-name",
+          ".atom-birthday-progress",
+          ".atom-birthday-progress-bar",
+          ".atom-birthday-title",
+          ".atom-cost-daily",
+          ".atom-cost-list",
+          ".atom-cost-main",
+          ".atom-cost-meta",
+          ".atom-cost-progress",
+          ".atom-cost-progress-bar",
+          ".atom-cost-row",
+          ".atom-cost-side",
+          ".atom-cost-title",
+          ".atom-cost-trend-axis",
+          ".atom-cost-trend-chart",
+          ".atom-cost-trend-fallback",
+          ".atom-cost-trend-gridline",
+          ".atom-cost-trend-legend",
+          ".atom-cost-trend-legend-item",
+          ".atom-cost-trend-line",
+          ".atom-cost-trend-point",
+          ".atom-cost-trend-svg",
+          ".atom-diary-column",
+          ".atom-diary-columns",
+          ".atom-diary-dashboard",
+          ".atom-diary-kpi",
+          ".atom-diary-kpi-detail",
+          ".atom-diary-kpi-label",
+          ".atom-diary-kpi-value",
+          ".atom-diary-related",
+          ".atom-diary-related-empty",
+          ".atom-diary-related-item",
+          ".atom-diary-related-label",
+          ".atom-diary-related-list",
+          ".atom-finance-axis",
+          ".atom-finance-axis-label",
+          ".atom-finance-bar",
+          ".atom-finance-chart",
+          ".atom-finance-gridline",
+          ".atom-finance-label",
+          ".atom-finance-legend",
+          ".atom-finance-legend-item",
+          ".atom-finance-legend-line",
+          ".atom-finance-trend-line",
+          ".atom-finance-trend-point",
+          ".atom-finance-trend-svg",
+          ".atom-finance-value",
+          ".atom-living-status-switch",
+          ".atom-profile-activity",
+          ".atom-profile-explanation",
+          ".atom-profile-explanation-body",
+          ".atom-profile-explanation-count",
+          ".atom-profile-explanation-detail",
+          ".atom-profile-explanation-label",
+          ".atom-profile-explanation-reason",
+          ".atom-profile-explanation-reason-stage",
+          ".atom-profile-explanation-reason-text",
+          ".atom-profile-explanation-reasons",
+          ".atom-profile-explanation-record",
+          ".atom-profile-explanation-record-head",
+          ".atom-profile-explanation-record-list",
+          ".atom-profile-explanation-record-source",
+          ".atom-profile-explanation-record-status",
+          ".atom-profile-explanation-record-title",
+          ".atom-profile-explanation-records",
+          ".atom-profile-explanation-stage",
+          ".atom-profile-explanation-step",
+          ".atom-profile-explanation-summary",
+          ".atom-profile-explanation-toggle",
+          ".atom-profile-explanation-toggle-meta",
+          ".atom-profile-explanation-toggle-title"
+        ]
+      },
+      {
+        "id": "shared-view-shell",
+        "selectors": [
+          ".atom-module",
+          ".atom-module-action",
+          ".atom-module-body",
+          ".atom-module-header",
+          ".atom-module-meta",
+          ".atom-module-title"
+        ]
+      },
+      {
+        "id": "uicore-primitives",
+        "selectors": [
+          ".atom-distribution-grid",
+          ".atom-distribution-list",
+          ".atom-distribution-row",
+          ".atom-segment",
+          ".atom-segment-count",
+          ".atom-segmented"
+        ]
+      }
+    ]
+  },
+  "segments": [
+    {
+      "id": "app-diary-surfaces",
+      "startLine": 1,
+      "endLine": 95,
+      "expectedOwners": [
+        "app-surfaces"
+      ],
+      "disposition": "candidate",
+      "ruleCount": 13,
+      "atomSelectors": [
+        ".atom-diary-column",
+        ".atom-diary-columns",
+        ".atom-diary-dashboard",
+        ".atom-diary-kpi",
+        ".atom-diary-kpi-detail",
+        ".atom-diary-kpi-label",
+        ".atom-diary-kpi-value",
+        ".atom-diary-related",
+        ".atom-diary-related-empty",
+        ".atom-diary-related-item",
+        ".atom-diary-related-label",
+        ".atom-diary-related-list"
+      ],
+      "ownerGroups": [
+        {
+          "id": "app-surfaces",
+          "selectors": [
+            ".atom-diary-column",
+            ".atom-diary-columns",
+            ".atom-diary-dashboard",
+            ".atom-diary-kpi",
+            ".atom-diary-kpi-detail",
+            ".atom-diary-kpi-label",
+            ".atom-diary-kpi-value",
+            ".atom-diary-related",
+            ".atom-diary-related-empty",
+            ".atom-diary-related-item",
+            ".atom-diary-related-label",
+            ".atom-diary-related-list"
+          ]
+        }
+      ],
+      "classification": "owner-pure"
+    },
+    {
+      "id": "uicore-segmented-primitives",
+      "startLine": 97,
+      "endLine": 132,
+      "expectedOwners": [
+        "uicore-primitives"
+      ],
+      "disposition": "candidate",
+      "ruleCount": 4,
+      "atomSelectors": [
+        ".atom-segment",
+        ".atom-segment-count",
+        ".atom-segmented"
+      ],
+      "ownerGroups": [
+        {
+          "id": "uicore-primitives",
+          "selectors": [
+            ".atom-segment",
+            ".atom-segment-count",
+            ".atom-segmented"
+          ]
+        }
+      ],
+      "classification": "owner-pure"
+    },
+    {
+      "id": "living-status-segmented-override",
+      "startLine": 134,
+      "endLine": 142,
+      "expectedOwners": [
+        "app-surfaces",
+        "uicore-primitives"
+      ],
+      "disposition": "retain-scoped-override",
+      "ruleCount": 2,
+      "atomSelectors": [
+        ".atom-living-status-switch",
+        ".atom-segment",
+        ".atom-segmented"
+      ],
+      "ownerGroups": [
+        {
+          "id": "app-surfaces",
+          "selectors": [
+            ".atom-living-status-switch"
+          ]
+        },
+        {
+          "id": "uicore-primitives",
+          "selectors": [
+            ".atom-segment",
+            ".atom-segmented"
+          ]
+        }
+      ],
+      "classification": "scoped-cross-owner"
+    },
+    {
+      "id": "app-profile-surfaces",
+      "startLine": 144,
+      "endLine": 313,
+      "expectedOwners": [
+        "app-surfaces"
+      ],
+      "disposition": "candidate",
+      "ruleCount": 24,
+      "atomSelectors": [
+        ".atom-activity-body",
+        ".atom-profile-activity",
+        ".atom-profile-explanation",
+        ".atom-profile-explanation-body",
+        ".atom-profile-explanation-count",
+        ".atom-profile-explanation-detail",
+        ".atom-profile-explanation-label",
+        ".atom-profile-explanation-reason",
+        ".atom-profile-explanation-reason-stage",
+        ".atom-profile-explanation-reason-text",
+        ".atom-profile-explanation-reasons",
+        ".atom-profile-explanation-record",
+        ".atom-profile-explanation-record-head",
+        ".atom-profile-explanation-record-list",
+        ".atom-profile-explanation-record-source",
+        ".atom-profile-explanation-record-status",
+        ".atom-profile-explanation-record-title",
+        ".atom-profile-explanation-records",
+        ".atom-profile-explanation-stage",
+        ".atom-profile-explanation-step",
+        ".atom-profile-explanation-summary",
+        ".atom-profile-explanation-toggle",
+        ".atom-profile-explanation-toggle-meta",
+        ".atom-profile-explanation-toggle-title"
+      ],
+      "ownerGroups": [
+        {
+          "id": "app-surfaces",
+          "selectors": [
+            ".atom-activity-body",
+            ".atom-profile-activity",
+            ".atom-profile-explanation",
+            ".atom-profile-explanation-body",
+            ".atom-profile-explanation-count",
+            ".atom-profile-explanation-detail",
+            ".atom-profile-explanation-label",
+            ".atom-profile-explanation-reason",
+            ".atom-profile-explanation-reason-stage",
+            ".atom-profile-explanation-reason-text",
+            ".atom-profile-explanation-reasons",
+            ".atom-profile-explanation-record",
+            ".atom-profile-explanation-record-head",
+            ".atom-profile-explanation-record-list",
+            ".atom-profile-explanation-record-source",
+            ".atom-profile-explanation-record-status",
+            ".atom-profile-explanation-record-title",
+            ".atom-profile-explanation-records",
+            ".atom-profile-explanation-stage",
+            ".atom-profile-explanation-step",
+            ".atom-profile-explanation-summary",
+            ".atom-profile-explanation-toggle",
+            ".atom-profile-explanation-toggle-meta",
+            ".atom-profile-explanation-toggle-title"
+          ]
+        }
+      ],
+      "classification": "owner-pure"
+    },
+    {
+      "id": "shared-module-shell",
+      "startLine": 315,
+      "endLine": 348,
+      "expectedOwners": [
+        "shared-view-shell"
+      ],
+      "disposition": "candidate",
+      "ruleCount": 6,
+      "atomSelectors": [
+        ".atom-module",
+        ".atom-module-action",
+        ".atom-module-body",
+        ".atom-module-header",
+        ".atom-module-meta",
+        ".atom-module-title"
+      ],
+      "ownerGroups": [
+        {
+          "id": "shared-view-shell",
+          "selectors": [
+            ".atom-module",
+            ".atom-module-action",
+            ".atom-module-body",
+            ".atom-module-header",
+            ".atom-module-meta",
+            ".atom-module-title"
+          ]
+        }
+      ],
+      "classification": "owner-pure"
+    },
+    {
+      "id": "app-bill-birthday-surfaces",
+      "startLine": 350,
+      "endLine": 498,
+      "expectedOwners": [
+        "app-surfaces"
+      ],
+      "disposition": "candidate",
+      "ruleCount": 26,
+      "atomSelectors": [
+        ".atom-bill-amount",
+        ".atom-bill-date",
+        ".atom-bill-list",
+        ".atom-bill-meta",
+        ".atom-bill-row",
+        ".atom-bill-source",
+        ".atom-bill-title",
+        ".atom-bill-wallet-link",
+        ".atom-birthday-badge",
+        ".atom-birthday-card",
+        ".atom-birthday-countdown",
+        ".atom-birthday-list",
+        ".atom-birthday-main",
+        ".atom-birthday-meta",
+        ".atom-birthday-name",
+        ".atom-birthday-progress",
+        ".atom-birthday-progress-bar",
+        ".atom-birthday-title"
+      ],
+      "ownerGroups": [
+        {
+          "id": "app-surfaces",
+          "selectors": [
+            ".atom-bill-amount",
+            ".atom-bill-date",
+            ".atom-bill-list",
+            ".atom-bill-meta",
+            ".atom-bill-row",
+            ".atom-bill-source",
+            ".atom-bill-title",
+            ".atom-bill-wallet-link",
+            ".atom-birthday-badge",
+            ".atom-birthday-card",
+            ".atom-birthday-countdown",
+            ".atom-birthday-list",
+            ".atom-birthday-main",
+            ".atom-birthday-meta",
+            ".atom-birthday-name",
+            ".atom-birthday-progress",
+            ".atom-birthday-progress-bar",
+            ".atom-birthday-title"
+          ]
+        }
+      ],
+      "classification": "owner-pure"
+    },
+    {
+      "id": "uicore-distribution-primitives",
+      "startLine": 500,
+      "endLine": 515,
+      "expectedOwners": [
+        "uicore-primitives"
+      ],
+      "disposition": "candidate",
+      "ruleCount": 3,
+      "atomSelectors": [
+        ".atom-distribution-grid",
+        ".atom-distribution-list",
+        ".atom-distribution-row"
+      ],
+      "ownerGroups": [
+        {
+          "id": "uicore-primitives",
+          "selectors": [
+            ".atom-distribution-grid",
+            ".atom-distribution-list",
+            ".atom-distribution-row"
+          ]
+        }
+      ],
+      "classification": "owner-pure"
+    },
+    {
+      "id": "app-cost-finance-surfaces",
+      "startLine": 517,
+      "endLine": 795,
+      "expectedOwners": [
+        "app-surfaces"
+      ],
+      "disposition": "candidate",
+      "ruleCount": 51,
+      "atomSelectors": [
+        ".atom-aggregate-body",
+        ".atom-cost-daily",
+        ".atom-cost-list",
+        ".atom-cost-main",
+        ".atom-cost-meta",
+        ".atom-cost-progress",
+        ".atom-cost-progress-bar",
+        ".atom-cost-row",
+        ".atom-cost-side",
+        ".atom-cost-title",
+        ".atom-cost-trend-axis",
+        ".atom-cost-trend-chart",
+        ".atom-cost-trend-fallback",
+        ".atom-cost-trend-gridline",
+        ".atom-cost-trend-legend",
+        ".atom-cost-trend-legend-item",
+        ".atom-cost-trend-line",
+        ".atom-cost-trend-point",
+        ".atom-cost-trend-svg",
+        ".atom-finance-axis",
+        ".atom-finance-axis-label",
+        ".atom-finance-bar",
+        ".atom-finance-chart",
+        ".atom-finance-gridline",
+        ".atom-finance-label",
+        ".atom-finance-legend",
+        ".atom-finance-legend-item",
+        ".atom-finance-legend-line",
+        ".atom-finance-trend-line",
+        ".atom-finance-trend-point",
+        ".atom-finance-trend-svg",
+        ".atom-finance-value"
+      ],
+      "ownerGroups": [
+        {
+          "id": "app-surfaces",
+          "selectors": [
+            ".atom-aggregate-body",
+            ".atom-cost-daily",
+            ".atom-cost-list",
+            ".atom-cost-main",
+            ".atom-cost-meta",
+            ".atom-cost-progress",
+            ".atom-cost-progress-bar",
+            ".atom-cost-row",
+            ".atom-cost-side",
+            ".atom-cost-title",
+            ".atom-cost-trend-axis",
+            ".atom-cost-trend-chart",
+            ".atom-cost-trend-fallback",
+            ".atom-cost-trend-gridline",
+            ".atom-cost-trend-legend",
+            ".atom-cost-trend-legend-item",
+            ".atom-cost-trend-line",
+            ".atom-cost-trend-point",
+            ".atom-cost-trend-svg",
+            ".atom-finance-axis",
+            ".atom-finance-axis-label",
+            ".atom-finance-bar",
+            ".atom-finance-chart",
+            ".atom-finance-gridline",
+            ".atom-finance-label",
+            ".atom-finance-legend",
+            ".atom-finance-legend-item",
+            ".atom-finance-legend-line",
+            ".atom-finance-trend-line",
+            ".atom-finance-trend-point",
+            ".atom-finance-trend-svg",
+            ".atom-finance-value"
+          ]
+        }
+      ],
+      "classification": "owner-pure"
+    }
+  ],
+  "stopRule": "planning-only: preserve source order, retain scoped cross-owner overrides, and capture wider affected-surface screenshots before any selector move",
+  "failures": []
+}

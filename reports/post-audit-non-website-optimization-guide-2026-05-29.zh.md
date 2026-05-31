@@ -37,7 +37,7 @@
 
 - `AtomRuntime` 仍有 dirty flush、snapshot wiring、telemetry 等全局编排职责。
 - `src/parser/markdown-parser.ts` 的主流程已拆出多轮 helper，list tree builder 也已拆出；parser integration 仍需小步维护。
-- `PrismBuilderModal` 剩余职责清单已落到 M25.27，catalog helper 已落到 M25.28，semantic conflict helper 已落到 M25.29，preview orchestration helper 已落到 M25.31，HostAdapter 前置边界测试已落到 M25.32，HostAdapter source split 已落到 M25.33，preview execution helper 已落到 M25.34，preview renderer helper 已落到 M25.39，preview flow helper 已落到 M25.40，preview result controller helper 已落到 M25.41，preview catalog state helper 已落到 M25.42，host workflow helper 已落到 M25.43，legacy form renderer 已落到 M25.45，catalog option read helper 已落到 M25.46，object scope refresh helper 已落到 M25.47，preset binding helper 已落到 M25.48，pane scroll state helper 已落到 M25.54，DOM-bound scroll capture/restore helper 已落到 M25.55，pane shell renderer 已落到 M25.56；Extension SDK compatibility matrix 已落到 M25.35，SDK richer examples 已落到 M25.36，SDK naming no-alias decision 已落到 M25.38；CSS source modules build/parity 已落到 M25.30，owner-pure planning audit 已落到 M25.44，screenshot baseline 已落到 M25.49，三块 adjacent owner-family regroup 已落到 M25.50/M25.51/M25.52，mixed-module bridge stop audit 已落到 M25.53。当前 12 modules 中 6 个 mixed、5 个 owner-pure；Builder shell 窄拆分在 M25.56 暂停，`LifeOSUICore`、`ViewKit` 和后续 source-segment proposal 仍是 UI 维护热点。
+- `PrismBuilderModal` 剩余职责清单已落到 M25.27，catalog helper 已落到 M25.28，semantic conflict helper 已落到 M25.29，preview orchestration helper 已落到 M25.31，HostAdapter 前置边界测试已落到 M25.32，HostAdapter source split 已落到 M25.33，preview execution helper 已落到 M25.34，preview renderer helper 已落到 M25.39，preview flow helper 已落到 M25.40，preview result controller helper 已落到 M25.41，preview catalog state helper 已落到 M25.42，host workflow helper 已落到 M25.43，legacy form renderer 已落到 M25.45，catalog option read helper 已落到 M25.46，object scope refresh helper 已落到 M25.47，preset binding helper 已落到 M25.48，pane scroll state helper 已落到 M25.54，DOM-bound scroll capture/restore helper 已落到 M25.55，pane shell renderer 已落到 M25.56；Extension SDK compatibility matrix 已落到 M25.35，SDK richer examples 已落到 M25.36，SDK naming no-alias decision 已落到 M25.38；CSS source modules build/parity 已落到 M25.30，owner-pure planning audit 已落到 M25.44，screenshot baseline 已落到 M25.49，三块 adjacent owner-family regroup 已落到 M25.50/M25.51/M25.52，mixed-module bridge stop audit 已落到 M25.53，`app-profile-finance-surfaces` docs-first source-segment proposal 已落到 M25.57。当前 12 modules 中 6 个 mixed、5 个 owner-pure；Builder shell 窄拆分在 M25.56 暂停，`LifeOSUICore`、`ViewKit` 和 wider affected-surface screenshot fixture 仍是 UI 维护热点。
 - `IndexSnapshotManager.runtimeNotStartedDiagnostics()` 残留已由 M25.2 处理，runtime-not-started diagnostics 行为保持测试覆盖。
 - `chartjs-plugin-annotation` 已由 M25.3 记录为 intentional dependency；后续只有决定移除或直接导入时才需要新切片。
 - projection legacy mirror 退出仍处于 policy/evidence 阶段，不能直接删除。
@@ -51,6 +51,8 @@
 - M25.54 已完成 Prism Builder pane-shell / scroll-restoration boundary 修复：新增 per-pane mobile outer content scroll state helper，固定移动端 tabs，并将 summary 下移到 `top: 48px` 避免 sticky 重叠；browser fixture `config -> preview -> config -> preview` round trip 9/9 pass。plugin UI/CSS source 进入 rc20 候选，不刷新 rc19 artifact。
 - M25.55 已把 Prism Builder outer content、config pane 与 preview pane 的 DOM-bound `scrollTop` capture/restore 移入专用 helper；Modal 继续拥有同步、animation-frame 与 zero-delay 三阶段恢复顺序。browser fixture 9/9 pass，三张 screenshots bytes/SHA-256 与 M25.54 完全一致。plugin UI source 与 tracked root bundle 进入 rc20 候选，不刷新 rc19 artifact。
 - M25.56 已把 Prism Builder 稳定 header、mobile tabs、layout、config/preview hosts 与 Markdown source host 移入 callback-only renderer；Modal 继续拥有 lifecycle、pane transition、DOM scroll、three-stage restore、footer workflow 与 preview scheduling。browser fixture 9/9 pass，三张 screenshots bytes/SHA-256 与 M25.55 完全一致。Builder shell 窄拆分在此暂停。
+- M25.57 已新增 `audit:css-source-segments` 与 docs-first proposal，锁定 `app-profile-finance-surfaces` 的 8 个连续源码区段、129 条规则、99 个 selector 和唯一 `living-status-segmented-override` cross-owner 区段；planning-only，不移动 selector，不改变 `styles-src/`、generated `styles.css` 或 `main.js`。下一步先补 wider affected-surface screenshot fixture。
+- M25.57 full validation 首跑再次复现 `tests/contract-hot-swap.test.ts` teardown 后异步 `IndexStore is not open` 波动；独立 suite 仍为 23/23 pass，立即重跑 full suite 为 575/575 pass。该风险已升级为下一独立 runtime test-stability 优先切片。
 - M25.53 full validation 首次观察到 `tests/contract-hot-swap.test.ts` teardown 后异步 `IndexStore is not open` 波动；立即单独重跑该 suite 为 23/23 pass，并重跑 full suite 为 553/553 pass。该 test-stability 风险应另开 runtime 切片复现和收口，不与 CSS planning audit 混修。
 - release screenshot strict audit 仍有独立证据刷新缺口：仓库外 `../reports/plugin-ui-parity/plugin/diagnostics-1-3-0-rc-19.json` 尚未归档。不要在 CSS regroup 中复制旧 companion；应另开 evidence-refresh/release 切片重新 export app output、归档 companion 并重跑 strict audit。
 
@@ -71,11 +73,11 @@
 
 | 维度 | 评分 | 当前依据 | 主要扣分点 |
 | --- | ---: | --- | --- |
-| 总体健康度 | 89/100 | full test suite 572 pass / 0 fail；strict-unused 0 diagnostics；worktree hygiene 19/19 pass；CSS ownership 596/596 selectors covered；M25.26-M25.55 的工程守门、Builder helper、SDK、CSS regroup 与 browser evidence 已闭环；M25.56 抽出 callback-only pane shell renderer 并保持截图 hash parity；版本边界记录清楚 | projection legacy mirror 兼容债、`LifeOS*` 未来若改名需 breaking proposal、UICore/ViewKit 和 source-segment proposal 仍未完成 |
+| 总体健康度 | 89/100 | full test suite 立即复跑 575 pass / 0 fail；strict-unused 0 diagnostics；worktree hygiene 19/19 pass；CSS ownership 596/596 selectors covered；M25.56 抽出 callback-only pane shell renderer 并保持截图 hash parity；M25.57 锁定 source-segment proposal 和 wider screenshot prerequisite；版本边界记录清楚 | `contract-hot-swap` teardown 波动已再次复现，下一切片优先收口；projection legacy mirror 兼容债、`LifeOS*` 未来若改名需 breaking proposal、UICore/ViewKit 和 affected-surface screenshot fixture 仍未完成 |
 | 架构边界 | 82/100 | Core / parser / runtime / plugin UI / app packages / UICore 边界已经基本成形，Runtime 已完成多轮拆分 | `AtomRuntime` 仍是生命周期、dirty、snapshot、telemetry 的集中编排层 |
 | 职责划分与模块化 | 97/100 | M25.4-M25.55 已拆 runtime/parser 与 Prism Builder 多轮 helper；M25.56 已把稳定 pane shell DOM 移入 callback-only renderer，Modal 保留真正的 lifecycle、scroll restore、footer workflow 与 preview scheduling 编排 | `LifeOSUICore`/`ViewKit`/CSS 仍是维护热点；Builder 当前应暂停细拆，避免过度模块化 |
 | 数据流与状态管理 | 86/100 | indexer、dirty tracker、snapshot recovery、projection maintenance、Prism preview generation guard 均有测试保护；M25.54/M25.55 已把 pane state 与 DOM-bound scroll state 分层，M25.56 保持 renderer 无状态 | UI 层仍存在 modal-local state 和 DOM rerender/lifecycle timing 组合风险 |
-| 测试与回归保护 | 93/100 | 572 项测试全绿；runtime/parser/projection/UI/release/hygiene/CSS 与 Builder helper 覆盖面高，current-line evidence 可机检；M25.56 增加 shell renderer fake-DOM/static boundary coverage，并保持 M25.55/M25.56 screenshot hash parity | M25.53 首次 full suite 曾观察到 `contract-hot-swap` teardown 后异步 `IndexStore is not open` 波动，本轮 suite/full 复跑通过但仍需独立 test-stability 切片；真实 Obsidian 端到端和 release screenshot strict gate 仍需独立刷新 |
+| 测试与回归保护 | 92/100 | 立即复跑 575 项测试全绿；runtime/parser/projection/UI/release/hygiene/CSS 与 Builder helper 覆盖面高，current-line evidence 可机检；M25.56 增加 shell renderer fake-DOM/static boundary coverage；M25.57 增加 source-segment inventory 和 stop rule 机检 | `contract-hot-swap` teardown 后异步 `IndexStore is not open` 波动已在 M25.53/M25.57 两次复现，需优先独立收口；真实 Obsidian 端到端、wider CSS affected-surface fixture 和 release screenshot strict gate 仍需独立刷新 |
 | 性能与预算 | 86/100 | perf budget、bundle budget、CSS ownership selector gate、CSS source modules build/parity gate、CSS owner-pure planning gate、IndexedDB batch coalescing、CachedIndexStore clone 行为已有证据；M25.50/M25.51/M25.52 三块 CSS regroup 后 bundle budget 3/3 pass | root CSS 仍是单一 packaged output，后续 owner-family CSS 重组仍需逐步推进 |
 | UI/UX 稳定性 | 86/100 | Prism、settings mobile、template mobile、UICore view specs 均有契约测试；M25.54 修复移动端 pane outer scroll 丢失，sticky tabs、summary offset 和 pane round trip 已有 9/9 browser evidence；M25.55/M25.56 连续保持三张 screenshot hashes 完全一致 | Prism Builder 仍是复杂 modal；真实 Obsidian 端到端验证仍需加强 |
 | 扩展能力 | 88/100 | app package loader、validator、extension API schema、external Prism presets、semantic preflight、SDK compatibility matrix、loader-compatible richer examples 与 naming no-alias/deprecation policy 已具备基础 | 外部脚本执行信任里程碑仍需独立规划；`LifeOS*` 若未来改名必须另走 breaking rename signoff |
@@ -84,20 +86,20 @@
 | 文档与可追溯性 | 89/100 | reports/evidence 丰富，决策边界记录细；CSS source module build/parity 边界已文档化 | 报告体系长期会膨胀，需要 retention policy 和 milestone 摘要机制 |
 | 可维护性 | 90/100 | 小切片提交、模块拆分和测试门禁已经形成节奏，Builder 条件 DOM、preview semantics、facet token DOM、CSS source modules、CSS ownership selector gate、parser list context、protocol token 与 list tree builder helper 已落地 | 核心热点还没完全拆完，部分历史命名和兼容债需要长期计划 |
 
-结论：当前代码库不是“脏乱不可控”，而是“强测试和强证据保护下的中大型插件维护期”。短期不应扩功能，应继续做兼容债和剩余架构热点收口。当前总体可给 89/100；M25.56 已完成 callback-only pane shell renderer 抽离并锁定 Builder shell 暂停点。剩余主要门槛是 projection legacy mirror 退出、UICore/ViewKit source-segment proposal，以及 `LifeOS*` 若未来确需改名时的 breaking rename signoff；projection legacy mirror 真正退出并完成 release signoff 后，才有机会稳定在 90+。
+结论：当前代码库不是“脏乱不可控”，而是“强测试和强证据保护下的中大型插件维护期”。短期不应扩功能，应继续做兼容债和剩余架构热点收口。当前总体可给 89/100；M25.56 已锁定 Builder shell 暂停点，M25.57 已完成 `app-profile-finance-surfaces` docs-first source-segment proposal。剩余主要门槛是 wider affected-surface screenshot fixture、projection legacy mirror 退出、UICore/ViewKit 分段，以及 `LifeOS*` 若未来确需改名时的 breaking rename signoff；projection legacy mirror 真正退出并完成 release signoff 后，才有机会稳定在 90+。
 
 ### 当前执行指导（排除官网）
 
 短期最优路线：
 
-1. 继续 M25-G/M25-H：Builder helper 拆分已推进到 M25.56，并在 callback-only pane shell renderer 后暂停；下一步为 `app-profile-finance-surfaces` 写 docs-first source-segment split proposal。不要继续细拆 Builder，也不要机械移动 selector。
+1. 优先另开 runtime test-stability 切片：对 `contract-hot-swap` teardown 后异步 `IndexStore is not open` 做可重复压力复现和收口，不与 CSS 混修。
 2. line ending policy 已落到 M25.21：`.gitattributes` 默认文本 LF、Windows scripts CRLF、binary artifacts 标记为 binary，并由 worktree hygiene gate 检查；不要把历史 renormalize 混入功能提交。
 3. 回到 M25-D：`parser/list-context.ts` 已落到 M25.23，`parser/protocol-tokens.ts` 已落到 M25.24，`parser/list-tree-builder.ts` 已落到 M25.25；后续 parser 只做收益明确的小切片，必须证明 parser output 不变。
 4. M25-C 暂不急着抽 `RuntimeScheduler`；先用重复度证据证明 delayed task 抽象有收益。
-5. CSS source modules -> single `styles.css` build/parity 已落到 M25.30，owner-pure planning audit 已落到 M25.44，desktop/mobile fixture screenshot baseline 已落到 M25.49，三块 adjacent regroup 已落到 M25.50/M25.51/M25.52，mixed-module stop audit 已落到 M25.53；当前 12 modules 中 6 mixed、5 owner-pure。下一步若继续 CSS，先写 source-segment proposal 并补受影响 surface screenshots，不要继续机械移动 selector。
+5. CSS source modules -> single `styles.css` build/parity 已落到 M25.30，owner-pure planning audit 已落到 M25.44，desktop/mobile fixture screenshot baseline 已落到 M25.49，三块 adjacent regroup 已落到 M25.50/M25.51/M25.52，mixed-module stop audit 已落到 M25.53，`app-profile-finance-surfaces` source-segment proposal 已落到 M25.57；当前 12 modules 中 6 mixed、5 owner-pure。下一步若继续 CSS，先补 wider affected-surface screenshots，不要继续机械移动 selector。
 6. projection legacy mirror、`LifeOS*` 命名迁移、SDK compatibility matrix/examples/policy 分别开独立切片，不和 UI/parser 清债混在同一提交里。
 7. 单独排期 evidence-refresh/release 切片：重新 export app output，归档仓库外 `diagnostics-1-3-0-rc-19.json`，再跑 `npm run audit:ui-screenshots -- --strict`。不要把这个动作混入 CSS 或 runtime 维护提交。
-8. 单独排期 runtime test-stability 切片：针对 `contract-hot-swap` teardown 后异步 `IndexStore is not open` 波动增加可重复压力复现；未稳定复现前不要混入猜测性修复。
+8. 单独排期 runtime test-stability 切片：针对 `contract-hot-swap` teardown 后异步 `IndexStore is not open` 波动增加可重复压力复现。M25.57 已再次复现，优先级提升到下一切片；先定位生命周期尾部未取消任务，再做最小修复。
 
 ## 3. M25-A 工程守门与代码卫生
 
@@ -256,6 +258,8 @@ M25.55 更新：`src/plugin/prism-builder-dom-scroll-state.ts` 已承接 outer c
 
 M25.56 更新：`src/plugin/prism-builder-pane-shell-renderer.ts` 已承接稳定 header、mobile tabs、layout、config/preview hosts 与 Markdown source host；renderer 只接收回调，`PrismBuilderModal` 继续拥有 lifecycle、pane transition、DOM scroll、three-stage restore、footer workflow 与 preview scheduling。`npm run capture:ui-pane-shell-renderer` 为 9/9 pass，三张 screenshots bytes/SHA-256 与 M25.55 完全一致。Builder shell 窄拆分在此暂停，下一步转向 docs-first source-segment proposal。
 
+M25.57 更新：`scripts/audit-css-source-segment-proposal.mjs` 与 `docs/ui-css-app-profile-finance-source-segment-proposal.md` 已锁定 `app-profile-finance-surfaces` 的 8 个连续区段、129 条规则、99 个 selector 和唯一 `living-status-segmented-override` cross-owner 区段。planning-only，不移动 selector。下一步先补 wider affected-surface screenshot fixture。
+
 ### UICore / ViewKit
 
 建议拆分：
@@ -277,6 +281,7 @@ M25.56 更新：`src/plugin/prism-builder-pane-shell-renderer.ts` 已承接稳�
 - M25.51 已新增 adjacent `styles-src/62-shared-warning-bridge.css`，只抽出 standalone `.atom-warning` rule；当前 11 modules、7 mixed、3 owner-pure、596/596 classified，root `styles.css` byte-identical，after-screenshot hashes 与 M25.50 完全一致。
 - M25.52 已新增 adjacent `styles-src/11-app-label-bridge.css`，只抽出 `.atom-object-stat-label` selector；当前 12 modules、6 mixed、5 owner-pure、596/596 classified，declaration values 不变，after-screenshot hashes 与 M25.51 完全一致。
 - M25.53 已新增 `scripts/audit-css-mixed-module-bridges.mjs`、`docs/ui-css-mixed-module-bridge-audit.md`、JSON evidence 与 npm script；锁定 remaining mixed-module stop point，不改变 CSS。
+- M25.57 已新增 `scripts/audit-css-source-segment-proposal.mjs`、`docs/ui-css-app-profile-finance-source-segment-proposal.md`、JSON evidence 与 npm script；锁定 `app-profile-finance-surfaces` source-order segmentation proposal，不改变 CSS。
 
 验收：
 
@@ -447,7 +452,7 @@ M25.56 更新：`src/plugin/prism-builder-pane-shell-renderer.ts` 已承接稳�
 
 第一周：
 
-1. 收口 M25-G/M25-H：Builder helper 拆分已推进到 M25.56，并在 callback-only pane shell renderer 后暂停；M25.49 已补 CSS desktop/mobile screenshot baseline，M25.50/M25.51/M25.52 已完成三块 adjacent regroup，M25.53 已锁定 CSS stop point。下一切片先写 `app-profile-finance-surfaces` source-segment proposal。
+1. 先收口 runtime test-stability：M25.57 已再次复现 `contract-hot-swap` teardown 波动；下一切片做可重复压力复现和最小修复，不与 CSS 混修。
 2. line ending policy 已由 M25.21 固定；若要历史 renormalize，单独开切片并只做机械换行变更。
 3. 复核 `chartjs-plugin-annotation`：保留则写清 intent，移除则单独跑 build/bundle/release static audit。
 4. 基于 `docs/prism-builder-modal-responsibilities.md` 继续拆 preview orchestration 或 host adapter，不碰 Markdown commit、scroll restore 或保存语义。
@@ -456,11 +461,11 @@ M25.56 更新：`src/plugin/prism-builder-pane-shell-renderer.ts` 已承接稳�
 
 1. 保留 parser 小步维护节奏，但不继续为了拆而拆；下一步更适合转向 CSS owner-pure 重组或 pane shell/scroll evidence，或仅在产品明确要求时先写 `LifeOS*` breaking rename proposal。
 2. 只在重复度足够时设计 `RuntimeScheduler`，否则保留现有 runtime helper 分层。
-3. 基于 M25.30 的 `styles-src/` build/parity、M25.44 的 mixed-module inventory、M25.50/M25.51/M25.52 的三块 owner-pure extraction 和 M25.53 stop audit，只在 docs-first source-segment proposal 后评估下一块 CSS 重组；若做，必须单独跑受影响 surface 截图/视觉 parity。
+3. 基于 M25.30 的 `styles-src/` build/parity、M25.44 的 mixed-module inventory、M25.50/M25.51/M25.52 的三块 owner-pure extraction、M25.53 stop audit 和 M25.57 source-segment proposal，先补 wider affected-surface screenshot fixture，再评估下一块 CSS 重组。
 4. 写 projection mirror removal plan，不实际移除 mirror。
 
 ## 15. 结论
 
 非官网部分的后续优化重点是维护性，不是功能扩张。当前最值得优先推进的是：守住工程门禁、只在证据充分时继续 runtime 调度拆分、保留 parser 小步维护节奏，并在收益明确时继续 CSS owner-pure 重组或 pane shell/scroll evidence。`Atom*` alias compatibility 当前明确不做；projection legacy mirror 和 `LifeOS*` 旧名改名/移除属于长期兼容工程，必须在 breaking RFC、consumer audit、migration/rollback plan、deprecation window 和 release signoff 完整后再执行。
 
-M25.49 已把 CSS/pane-shell 的 screenshot 前置条件落为可重复命令和归档证据，M25.50/M25.51/M25.52 已完成三块 adjacent owner-pure extraction，M25.53 已锁定 remaining mixed-module stop point，M25.54 已修复移动端 pane scroll retention并新增 round-trip gate，M25.55 已抽出 DOM-bound capture/restore helper，M25.56 已抽出 callback-only pane shell renderer，且连续保持 screenshot hash parity。Builder shell 窄拆分暂停；CSS 继续拆分前先写 source-segment proposal。
+M25.49 已把 CSS/pane-shell 的 screenshot 前置条件落为可重复命令和归档证据，M25.50/M25.51/M25.52 已完成三块 adjacent owner-pure extraction，M25.53 已锁定 remaining mixed-module stop point，M25.54 已修复移动端 pane scroll retention 并新增 round-trip gate，M25.55 已抽出 DOM-bound capture/restore helper，M25.56 已抽出 callback-only pane shell renderer，且连续保持 screenshot hash parity。M25.57 已完成 `app-profile-finance-surfaces` source-segment proposal。Builder shell 窄拆分暂停；CSS 继续拆分前先补 wider affected-surface screenshot fixture。

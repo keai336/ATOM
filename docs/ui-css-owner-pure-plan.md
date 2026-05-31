@@ -1,18 +1,19 @@
 # UI CSS Owner-Pure Plan
 
-Status: M25.50 first owner-family regroup. M25.49 captured the browser screenshot prerequisite before selector movement.
+Status: M25.51 shared warning bridge regroup. M25.49 captured the browser screenshot prerequisite before selector movement.
 
 ## Boundary
 
 - `npm run check:css-owner-pure-plan` classifies the `.atom-*` selectors in every `styles-src/` module through the shared ownership rules.
 - This is an evidence-first planning gate. Every selector move requires a dedicated regrouping slice, M25.49 browser screenshot comparison, CSS parity review, and release-gate review.
 - M25.50 is the first narrow regrouping slice: `.atom-diagnostics` and `.atom-status-bar` move from `shared-view-foundation` into the adjacent owner-pure `plugin-shell-foundation` module.
+- M25.51 is the second narrow regrouping slice: standalone `.atom-warning` moves from `plugin-settings-contract-graph` into adjacent owner-pure `shared-warning-bridge`, making the retained plugin shell module owner-pure without changing generated `styles.css` bytes.
 - `styles.css` remains the only packaged stylesheet.
 - `scripts/css-ownership-rules.mjs` is the shared rule inventory consumed by both selector coverage and owner-pure planning checks.
 
 ## Current Inventory
 
-The current modules now include one owner-pure extraction. The remaining mixed modules preserve historical grouping until a dedicated follow-up slice moves another owner family.
+The current modules now include three owner-pure modules. The remaining mixed modules preserve historical grouping until a dedicated follow-up slice moves another owner family.
 
 | Source module | Classification | Atom selectors | Ownership rules |
 | --- | --- | ---: | --- |
@@ -23,7 +24,8 @@ The current modules now include one owner-pure extraction. The remaining mixed m
 | `uicore-filter-prism-roster` | `mixed` | 61 | `app-surfaces`, `query-script-prism`, `uicore-primitives` |
 | `app-profile-finance-surfaces` | `mixed` | 99 | `app-surfaces`, `shared-view-shell`, `uicore-primitives` |
 | `uicore-calendar-query-script` | `mixed` | 112 | `app-surfaces`, `query-script-prism`, `shared-view-shell`, `uicore-primitives` |
-| `plugin-settings-contract-graph` | `mixed` | 107 | `plugin-shell`, `shared-view-shell` |
+| `plugin-settings-contract-graph` | `owner-pure` | 106 | `plugin-shell` |
+| `shared-warning-bridge` | `owner-pure` | 1 | `shared-view-shell` |
 | `responsive-compact` | `mixed` | 31 | `app-surfaces`, `plugin-shell`, `shared-view-shell`, `uicore-primitives` |
 | `plugin-builder-workflow` | `mixed` | 132 | `app-surfaces`, `plugin-shell`, `query-script-prism`, `shared-view-shell`, `uicore-primitives` |
 
@@ -39,4 +41,4 @@ The gate classifies 596/596 unique root `.atom-*` selectors. Module-local select
 
 ## Version Boundary
 
-M25.44 adds planning tooling, shared ownership-rule inventory, docs, tests, and evidence only. M25.49 adds fixture-level browser screenshot evidence only. M25.50 moves disjoint early plugin-shell CSS rules into an adjacent owner-pure source module and rebuilds generated `styles.css`; it does not change CSS declarations, runtime code, parser output, index schema, projection payload, PrismSpec schema, SDK alias policy, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.
+M25.44 adds planning tooling, shared ownership-rule inventory, docs, tests, and evidence only. M25.49 adds fixture-level browser screenshot evidence only. M25.50 moves disjoint early plugin-shell CSS rules into an adjacent owner-pure source module and rebuilds generated `styles.css`. M25.51 moves the standalone shared warning bridge into its own adjacent source module and keeps generated `styles.css` byte-identical. These slices do not change CSS declarations, runtime code, parser output, index schema, projection payload, PrismSpec schema, SDK alias policy, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.

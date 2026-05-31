@@ -55,7 +55,14 @@ export const sourceModules = [
     id: "plugin-settings-contract-graph",
     source: "styles-src/60-plugin-settings-contract-graph.css",
     owner: "settings, contract, app graph, and diagnostics plugin shells",
-    prefixes: [".atom-contract", ".atom-settings", ".atom-action", ".atom-app-graph", ".atom-warning"]
+    prefixes: [".atom-contract", ".atom-settings", ".atom-action", ".atom-app-graph"]
+  },
+  {
+    order: 62,
+    id: "shared-warning-bridge",
+    source: "styles-src/62-shared-warning-bridge.css",
+    owner: "shared warning selector extracted from plugin settings contract graph",
+    prefixes: [".atom-warning"]
   },
   {
     order: 70,

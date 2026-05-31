@@ -1,0 +1,4 @@
+.atom-warning {
+  color: var(--color-orange);
+  overflow-wrap: anywhere;
+}

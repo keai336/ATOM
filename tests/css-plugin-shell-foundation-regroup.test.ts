@@ -21,7 +21,7 @@ describe("CSS plugin shell foundation regroup", () => {
     assert.match(sourceModules, /order: 12,\s+id: "plugin-shell-foundation"/);
   });
 
-  it("records one owner-pure source module without changing selector coverage", () => {
+  it("keeps the plugin shell foundation owner-pure without changing selector coverage", () => {
     const output = execFileSync(process.execPath, ["scripts/check-css-owner-pure-plan.mjs"], {
       cwd: process.cwd(),
       encoding: "utf8",
@@ -29,7 +29,7 @@ describe("CSS plugin shell foundation regroup", () => {
     });
 
     assert.match(output, /plugin-shell-foundation: owner-pure, 2 atom selectors, owners plugin-shell/);
-    assert.match(output, /10 modules, 8 mixed, 1 owner-pure, 596\/596 atom selectors classified/);
+    assert.match(output, /11 modules, 7 mixed, 3 owner-pure, 596\/596 atom selectors classified/);
   });
 
   it("keeps the M25.49 Prism Builder screenshot baseline pixel-identical", () => {

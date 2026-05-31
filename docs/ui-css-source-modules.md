@@ -25,7 +25,8 @@ Status: M25.30 source-module parity gate. The root `styles.css` remains the only
 | 30 | `uicore-filter-prism-roster` | `styles-src/30-uicore-filter-prism-roster.css` | filter, UICore, Prism view, and roster surfaces | `.atom-filterbar`, `.atom-uicore`, `.atom-person`, `.atom-project`, `.atom-prism`, `.atom-roster` |
 | 40 | `app-profile-finance-surfaces` | `styles-src/40-app-profile-finance-surfaces.css` | built-in app profile, bill, cost, and finance surfaces | `.atom-diary`, `.atom-profile`, `.atom-activity`, `.atom-module`, `.atom-bill`, `.atom-birthday`, `.atom-cost`, `.atom-finance`, `.atom-aggregate` |
 | 50 | `uicore-calendar-query-script` | `styles-src/50-uicore-calendar-query-script.css` | calendar, timeline, table, query, and script surfaces | `.atom-heatmap`, `.atom-calendar`, `.atom-emotion`, `.atom-progressive`, `.atom-table`, `.atom-source`, `.atom-timeline`, `.atom-transaction`, `.atom-empty`, `.atom-query`, `.atom-script` |
-| 60 | `plugin-settings-contract-graph` | `styles-src/60-plugin-settings-contract-graph.css` | settings, contract, app graph, and diagnostics plugin shells | `.atom-contract`, `.atom-settings`, `.atom-action`, `.atom-app-graph`, `.atom-warning` |
+| 60 | `plugin-settings-contract-graph` | `styles-src/60-plugin-settings-contract-graph.css` | settings, contract, app graph, and diagnostics plugin shells | `.atom-contract`, `.atom-settings`, `.atom-action`, `.atom-app-graph` |
+| 62 | `shared-warning-bridge` | `styles-src/62-shared-warning-bridge.css` | shared warning selector extracted from plugin settings contract graph | `.atom-warning` |
 | 70 | `responsive-compact` | `styles-src/70-responsive-compact.css` | source-order compact responsive overrides | `@media`, `max-width: 640px` |
 | 80 | `plugin-builder-workflow` | `styles-src/80-plugin-builder-workflow.css` | card simulator, template workflow, Prism Builder, and quick action shells | `.atom-card-simulator`, `.atom-preview-source`, `.atom-template`, `.atom-prism-builder`, `.atom-workflow`, `.atom-quick-action` |
 
@@ -43,8 +44,8 @@ The checker verifies:
 
 `npm run build:css-modules` runs `scripts/build-css-modules.mjs` and rebuilds the root stylesheet from the modules. Use `node scripts/build-css-modules.mjs --check` for a direct parity-only check.
 
-`docs/ui-css-owner-pure-plan.md` records the current mixed-module inventory. M25.50 performs the first narrow owner-family regroup: `.atom-diagnostics` and `.atom-status-bar` move into the adjacent owner-pure `plugin-shell-foundation` module without touching responsive overlays.
+`docs/ui-css-owner-pure-plan.md` records the current mixed-module inventory. M25.50 performs the first narrow owner-family regroup: `.atom-diagnostics` and `.atom-status-bar` move into the adjacent owner-pure `plugin-shell-foundation` module without touching responsive overlays. M25.51 moves the standalone `.atom-warning` rule into adjacent `shared-warning-bridge`, making `plugin-settings-contract-graph` owner-pure while preserving generated `styles.css` byte parity.
 
 ## Version Boundary
 
-M25.30 adds the actual `styles-src/` source modules and build/parity scripts. M25.50 performs the first narrow owner-family regroup by moving disjoint early plugin-shell rules into an adjacent source module. It does not change runtime code, parser output, index schema, projection payload, PrismSpec schema, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.
+M25.30 adds the actual `styles-src/` source modules and build/parity scripts. M25.50 performs the first narrow owner-family regroup by moving disjoint early plugin-shell rules into an adjacent source module. M25.51 moves the standalone shared warning bridge into its own adjacent module and keeps generated `styles.css` byte-identical. These slices do not change runtime code, parser output, index schema, projection payload, PrismSpec schema, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.

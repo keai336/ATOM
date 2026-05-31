@@ -314,6 +314,14 @@ describe("current line evidence index", () => {
     assert.match(index, /diagnostics-1-3-0-rc-19\.json/);
     assert.match(index, /另开 evidence-refresh\/release 切片/);
     assert.match(index, /不要在 CSS regroup 中复制旧 companion 伪造新证据/);
+    assert.match(index, /M25\.51 CSS Shared Warning Bridge Regroup/);
+    assert.ok(existsSync("reports/m25.51-css-shared-warning-bridge-regroup-2026-05-31.zh.md"));
+    assert.match(index, /styles-src\/62-shared-warning-bridge\.css/);
+    assert.match(index, /tests\/css-shared-warning-bridge-regroup\.test\.ts/);
+    assert.match(index, /reports\/plugin-ui-browser-baseline\/m25\.51-shared-warning-bridge-regroup\//);
+    assert.match(index, /11 modules、7 mixed、3 owner-pure、596\/596 classified/);
+    assert.match(index, /root `styles\.css` byte-identical/);
+    assert.match(index, /M25\.50\/M25\.51 三张 Prism Builder screenshots hashes 完全一致/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

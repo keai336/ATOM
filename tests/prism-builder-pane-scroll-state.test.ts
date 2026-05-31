@@ -34,8 +34,8 @@ describe("Prism Builder pane scroll state", () => {
     assert.match(modal, /switchPrismBuilderPaneScrollTops/);
     assert.match(modal, /this\.renderPreservingScroll\(transition\.restoreContentTop\)/);
     assert.match(modal, /if \(contentTop !== undefined\) scroll\.contentTop = contentTop/);
-    assert.match(modal, /this\.restoreScrollState\(scroll\)/);
+    assert.match(modal, /restorePrismBuilderScrollState\(this\.contentEl, scroll\)/);
     assert.match(modal, /requestAnimationFrame\(\(\) => \{/);
-    assert.match(modal, /setTimeout\(\(\) => this\.restoreScrollState\(scroll\), 0\)/);
+    assert.match(modal, /setTimeout\(\(\) => restorePrismBuilderScrollState\(this\.contentEl, scroll\), 0\)/);
   });
 });

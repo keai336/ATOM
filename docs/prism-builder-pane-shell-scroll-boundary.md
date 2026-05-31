@@ -1,6 +1,6 @@
 # Prism Builder Pane Shell and Scroll Boundary
 
-Status: M25.54 mobile pane scroll fix and pre-split boundary evidence.
+Status: M25.54 mobile pane scroll fix and M25.55 DOM helper follow-up evidence.
 
 ## Current Boundary
 
@@ -47,9 +47,13 @@ The gate proves:
 - Mobile preview state remains independent from config scroll.
 - Desktop/mobile surfaces remain horizontally bounded.
 
+## M25.55 Follow-up
+
+M25.55 moves DOM-bound `scrollTop` capture/restore into `src/plugin/prism-builder-dom-scroll-state.ts`. `PrismBuilderModal.renderPreservingScroll()` keeps the synchronous, animation-frame, and zero-delay restoration order. `npm run capture:ui-dom-scroll-helper` archives a fresh `9/9` browser report and three screenshots with hashes identical to M25.54.
+
 ## Future Split Rules
 
-The next source split may extract DOM-bound capture/restore helpers, but it must keep the Modal-owned lifecycle order. A later pane-shell renderer extraction is allowed only after the capture/restore helper has its own tests and the browser evidence is rerun.
+A later pane-shell renderer extraction is allowed only if it keeps the Modal-owned lifecycle order, the M25.55 DOM helper boundary, and the browser evidence.
 
 Do not combine the next pane-shell cut with:
 
@@ -62,3 +66,5 @@ Do not combine the next pane-shell cut with:
 ## Version Boundary
 
 M25.54 changes plugin UI source and responsive CSS behavior, and regenerates tracked root `main.js`, so it enters the accumulated `1.3.0-rc.20` plugin artifact candidate. It does not refresh the signed `1.3.0-rc.19` zip artifact. `PARSER_VERSION` remains `1.0.2`; parser output, index schema, projection payload, PrismSpec, SDK naming policy, and release zip remain unchanged.
+
+M25.55 changes plugin UI source and regenerates tracked root `main.js`, but does not change CSS or user-visible behavior. It remains part of the same accumulated `1.3.0-rc.20` plugin artifact candidate and does not refresh the signed `1.3.0-rc.19` zip artifact.

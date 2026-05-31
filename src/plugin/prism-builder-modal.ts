@@ -34,6 +34,10 @@ import {
   type PrismBuilderPane,
   type PrismBuilderPaneScrollTops
 } from "./prism-builder-pane-scroll-state";
+import {
+  capturePrismBuilderScrollState,
+  restorePrismBuilderScrollState
+} from "./prism-builder-dom-scroll-state";
 import { PrismBuilderPreviewController, type PrismBuilderPreviewRun } from "./prism-builder-preview-controller";
 import { createPrismBuilderPreviewExecution } from "./prism-builder-preview-execution";
 import { runPrismBuilderPreviewFlow } from "./prism-builder-preview-flow";
@@ -114,12 +118,6 @@ import {
 } from "./prism-builder-form-renderer";
 
 export type PrismBlockCommit = PrismBuilderBlockCommit;
-
-interface PrismBuilderScrollState {
-  contentTop: number;
-  configTop: number;
-  previewTop: number;
-}
 
 export class PrismBuilderModal extends Modal {
   private params: Record<string, string> = {};
@@ -691,30 +689,14 @@ export class PrismBuilderModal extends Modal {
   }
 
   private renderPreservingScroll(contentTop?: number): void {
-    const scroll = this.captureScrollState();
+    const scroll = capturePrismBuilderScrollState(this.contentEl);
     if (contentTop !== undefined) scroll.contentTop = contentTop;
     this.render();
-    this.restoreScrollState(scroll);
+    restorePrismBuilderScrollState(this.contentEl, scroll);
     requestAnimationFrame(() => {
-      this.restoreScrollState(scroll);
+      restorePrismBuilderScrollState(this.contentEl, scroll);
     });
-    setTimeout(() => this.restoreScrollState(scroll), 0);
-  }
-
-  private captureScrollState(): PrismBuilderScrollState {
-    return {
-      contentTop: this.contentEl.scrollTop,
-      configTop: this.contentEl.querySelector<HTMLElement>(".atom-prism-builder-config")?.scrollTop ?? 0,
-      previewTop: this.contentEl.querySelector<HTMLElement>(".atom-prism-builder-preview")?.scrollTop ?? 0
-    };
-  }
-
-  private restoreScrollState(scroll: PrismBuilderScrollState): void {
-    this.contentEl.scrollTop = scroll.contentTop;
-    const config = this.contentEl.querySelector<HTMLElement>(".atom-prism-builder-config");
-    const preview = this.contentEl.querySelector<HTMLElement>(".atom-prism-builder-preview");
-    if (config) config.scrollTop = scroll.configTop;
-    if (preview) preview.scrollTop = scroll.previewTop;
+    setTimeout(() => restorePrismBuilderScrollState(this.contentEl, scroll), 0);
   }
 
   private schedulePreviewRefresh(delayMs = 150): void {

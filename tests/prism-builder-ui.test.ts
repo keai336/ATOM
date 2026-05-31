@@ -17,6 +17,7 @@ describe("Prism builder UI contract", () => {
   const previewCatalogState = readFileSync("src/plugin/prism-builder-preview-catalog-state.ts", "utf8");
   const objectScopeRefresh = readFileSync("src/plugin/prism-builder-object-scope-refresh.ts", "utf8");
   const presetBindings = readFileSync("src/plugin/prism-builder-preset-bindings.ts", "utf8");
+  const domScrollState = readFileSync("src/plugin/prism-builder-dom-scroll-state.ts", "utf8");
   const hostWorkflow = readFileSync("src/plugin/prism-builder-host-workflow.ts", "utf8");
   const formRenderer = readFileSync("src/plugin/prism-builder-form-renderer.ts", "utf8");
   const previewOrchestration = readFileSync("src/plugin/prism-builder-preview-orchestration.ts", "utf8");
@@ -265,13 +266,13 @@ describe("Prism builder UI contract", () => {
   });
 
   it("preserves internal Builder pane scroll across structural rerenders", () => {
-    assert.match(builder, /interface PrismBuilderScrollState/);
-    assert.match(builder, /captureScrollState\(\)/);
-    assert.match(builder, /restoreScrollState\(scroll\)/);
-    assert.ok(builder.includes('querySelector<HTMLElement>(".atom-prism-builder-config")?.scrollTop'));
-    assert.ok(builder.includes('querySelector<HTMLElement>(".atom-prism-builder-preview")?.scrollTop'));
-    assert.match(builder, /if \(config\) config\.scrollTop = scroll\.configTop/);
-    assert.match(builder, /if \(preview\) preview\.scrollTop = scroll\.previewTop/);
+    assert.match(domScrollState, /interface PrismBuilderScrollState/);
+    assert.match(builder, /capturePrismBuilderScrollState\(this\.contentEl\)/);
+    assert.match(builder, /restorePrismBuilderScrollState\(this\.contentEl, scroll\)/);
+    assert.ok(domScrollState.includes('querySelector<HTMLElement>(".atom-prism-builder-config")?.scrollTop'));
+    assert.ok(domScrollState.includes('querySelector<HTMLElement>(".atom-prism-builder-preview")?.scrollTop'));
+    assert.match(domScrollState, /if \(config\) config\.scrollTop = scroll\.configTop/);
+    assert.match(domScrollState, /if \(preview\) preview\.scrollTop = scroll\.previewTop/);
     assert.doesNotMatch(builder, /if \(rerender\) this\.render\(\)/);
   });
 });

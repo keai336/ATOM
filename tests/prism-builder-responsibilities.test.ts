@@ -11,6 +11,7 @@ describe("Prism Builder remaining responsibilities", () => {
   const catalogOptions = readFileSync("src/plugin/prism-builder-catalog-options.ts", "utf8");
   const objectScopeRefresh = readFileSync("src/plugin/prism-builder-object-scope-refresh.ts", "utf8");
   const presetBindings = readFileSync("src/plugin/prism-builder-preset-bindings.ts", "utf8");
+  const domScrollState = readFileSync("src/plugin/prism-builder-dom-scroll-state.ts", "utf8");
   const previewCatalogState = readFileSync("src/plugin/prism-builder-preview-catalog-state.ts", "utf8");
   const previewExecution = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
   const previewFlow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
@@ -43,7 +44,8 @@ describe("Prism Builder remaining responsibilities", () => {
       "src/plugin/prism-builder-catalog-options.ts",
       "src/plugin/prism-builder-object-scope-refresh.ts",
       "src/plugin/prism-builder-preset-bindings.ts",
-      "src/plugin/prism-builder-pane-scroll-state.ts"
+      "src/plugin/prism-builder-pane-scroll-state.ts",
+      "src/plugin/prism-builder-dom-scroll-state.ts"
     ];
 
     for (const module of modules) {
@@ -87,8 +89,8 @@ describe("Prism Builder remaining responsibilities", () => {
       "runPrismBuilderDeleteUserPresetWorkflow",
       "runPrismBuilderCommitWorkflow",
       "renderPreservingScroll",
-      "captureScrollState",
-      "restoreScrollState"
+      "capturePrismBuilderScrollState",
+      "restorePrismBuilderScrollState"
     ]) {
       assert.match(doc, new RegExp(escapeRegExp(token)));
       assert.match(modal, new RegExp(escapeRegExp(token)));
@@ -268,6 +270,25 @@ describe("Prism Builder remaining responsibilities", () => {
     assert.doesNotMatch(modal, /private loadAppPreset|private loadUserPreset|private appPresetSourceLabel/);
   });
 
+  it("keeps DOM-bound scroll reads and writes in the helper while Modal owns lifecycle timing", () => {
+    for (const token of [
+      "capturePrismBuilderScrollState",
+      "restorePrismBuilderScrollState",
+      ".atom-prism-builder-config",
+      ".atom-prism-builder-preview"
+    ]) {
+      assert.match(doc, new RegExp(escapeRegExp(token)));
+      assert.match(domScrollState, new RegExp(escapeRegExp(token)));
+    }
+
+    assert.match(modal, /capturePrismBuilderScrollState\(this\.contentEl\)/);
+    assert.match(modal, /restorePrismBuilderScrollState\(this\.contentEl, scroll\)/);
+    assert.match(modal, /requestAnimationFrame\(\(\) => \{/);
+    assert.match(modal, /setTimeout\(\(\) => restorePrismBuilderScrollState\(this\.contentEl, scroll\), 0\)/);
+    assert.doesNotMatch(modal, /private captureScrollState|private restoreScrollState/);
+    assert.doesNotMatch(modal, /\.atom-prism-builder-config"\)\?\.scrollTop|\.atom-prism-builder-preview"\)\?\.scrollTop/);
+  });
+
   it("records future split boundaries without authorizing behavior changes", () => {
     for (const token of [
       "M25.27",
@@ -287,6 +308,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "M25.47",
       "M25.48",
       "M25.54",
+      "M25.55",
       "plugin UI source only",
       "Do not change PrismSpec schema",
       "Do not change live preview",
@@ -300,7 +322,9 @@ describe("Prism Builder remaining responsibilities", () => {
       "prism-builder-object-scope-refresh.ts",
       "prism-builder-preset-bindings.ts",
       "prism-builder-pane-scroll-state.ts",
+      "prism-builder-dom-scroll-state.ts",
       "docs/prism-builder-pane-shell-scroll-boundary.md",
+      "docs/prism-builder-dom-scroll-helper-boundary.md",
       "prism-builder-preview-catalog-state.ts",
       "prism-builder-preview-execution.ts",
       "prism-builder-preview-flow.ts",

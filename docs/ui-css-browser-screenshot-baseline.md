@@ -36,3 +36,7 @@ Each generated report records the source smoke check, phase, viewport, byte leng
 ## M25.54 Continuation
 
 `npm run capture:ui-pane-shell-boundary` archives the M25.54 pane-shell / scroll-restoration continuation under `reports/plugin-ui-browser-baseline/m25.54-pane-shell-scroll-boundary/`. It extends the fixture gate with sticky mobile tabs, a non-overlapping summary offset, and `config -> preview -> config -> preview` outer content scroll round-trip evidence.
+
+## M25.55 Continuation
+
+`npm run capture:ui-dom-scroll-helper` archives the behavior-preserving M25.55 DOM scroll helper extraction under `reports/plugin-ui-browser-baseline/m25.55-prism-builder-dom-scroll-helper/`. It reruns the same `9/9` browser gate and keeps all three screenshot hashes identical to M25.54.

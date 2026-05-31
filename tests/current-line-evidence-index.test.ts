@@ -354,6 +354,16 @@ describe("current line evidence index", () => {
     assert.match(index, /outer content `scrollTop 160 -> 0` 丢失/);
     assert.match(index, /sticky mobile tabs 与 summary `top: 48px` offset/);
     assert.match(index, /plugin UI\/CSS source 进入 rc20 候选/);
+    assert.match(index, /M25\.55 Prism Builder DOM Scroll Helper/);
+    assert.ok(existsSync("reports/m25.55-prism-builder-dom-scroll-helper-2026-05-31.zh.md"));
+    assert.match(index, /src\/plugin\/prism-builder-dom-scroll-state\.ts/);
+    assert.match(index, /docs\/prism-builder-dom-scroll-helper-boundary\.md/);
+    assert.match(index, /tests\/prism-builder-dom-scroll-state\.test\.ts/);
+    assert.match(index, /tests\/prism-builder-dom-scroll-helper-boundary\.test\.ts/);
+    assert.match(index, /reports\/plugin-ui-browser-baseline\/m25\.55-prism-builder-dom-scroll-helper\//);
+    assert.match(index, /同步、animation-frame 与 zero-delay 三阶段恢复顺序/);
+    assert.match(index, /三张 screenshots bytes\/SHA-256 与 M25\.54 完全一致/);
+    assert.match(index, /plugin UI source 与 tracked root bundle 进入 rc20 候选/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

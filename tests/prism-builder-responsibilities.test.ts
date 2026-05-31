@@ -7,6 +7,7 @@ describe("Prism Builder remaining responsibilities", () => {
   const modal = readFileSync("src/plugin/prism-builder-modal.ts", "utf8");
   const hostAdapter = readFileSync("src/plugin/prism-builder-host-adapter.ts", "utf8");
   const hostWorkflow = readFileSync("src/plugin/prism-builder-host-workflow.ts", "utf8");
+  const formRenderer = readFileSync("src/plugin/prism-builder-form-renderer.ts", "utf8");
   const previewCatalogState = readFileSync("src/plugin/prism-builder-preview-catalog-state.ts", "utf8");
   const previewExecution = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
   const previewFlow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
@@ -34,7 +35,8 @@ describe("Prism Builder remaining responsibilities", () => {
       "src/plugin/prism-builder-catalogs.ts",
       "src/plugin/prism-builder-semantic-conflicts.ts",
       "src/plugin/prism-builder-host-adapter.ts",
-      "src/plugin/prism-builder-host-workflow.ts"
+      "src/plugin/prism-builder-host-workflow.ts",
+      "src/plugin/prism-builder-form-renderer.ts"
     ];
 
     for (const module of modules) {
@@ -168,6 +170,33 @@ describe("Prism Builder remaining responsibilities", () => {
     }
   });
 
+  it("keeps legacy form DOM rendering in the helper while Modal owns state transitions", () => {
+    for (const token of [
+      "createPrismBuilderFormSection",
+      "renderPrismBuilderSelect",
+      "renderPrismBuilderText",
+      "renderPrismBuilderTextWithSuggestions"
+    ]) {
+      assert.match(doc, new RegExp(escapeRegExp(token.replace("createPrismBuilderFormSection", "section/select/text/datalist DOM rendering"))));
+      assert.match(modal, new RegExp(escapeRegExp(token)));
+      assert.match(formRenderer, new RegExp(escapeRegExp(token)));
+    }
+
+    for (const token of [
+      "new Setting",
+      "setParam()",
+      "normalizePrismFacetStoredValue()",
+      "renderPreservingScroll()",
+      "schedulePreviewRefresh()"
+    ]) {
+      assert.match(doc, new RegExp(escapeRegExp(token)));
+    }
+    assert.match(modal, /new Setting/);
+    assert.match(modal, /this\.setParam/);
+    assert.match(modal, /normalizePrismFacetStoredValue/);
+    assert.doesNotMatch(formRenderer, /new Setting|normalizePrismFacetStoredValue|renderPreservingScroll|schedulePreviewRefresh|setParam/);
+  });
+
   it("records future split boundaries without authorizing behavior changes", () => {
     for (const token of [
       "M25.27",
@@ -182,6 +211,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "M25.41",
       "M25.42",
       "M25.43",
+      "M25.45",
       "plugin UI source only",
       "Do not change PrismSpec schema",
       "Do not change live preview",
@@ -190,6 +220,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "docs/prism-builder-host-adapter-boundary.md",
       "prism-builder-host-adapter.ts",
       "prism-builder-host-workflow.ts",
+      "prism-builder-form-renderer.ts",
       "prism-builder-preview-catalog-state.ts",
       "prism-builder-preview-execution.ts",
       "prism-builder-preview-flow.ts",

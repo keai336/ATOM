@@ -94,6 +94,13 @@ import {
   runPrismBuilderUpdateOrSaveUserPresetWorkflow,
   type PrismBuilderUserPresetWorkflowInput
 } from "./prism-builder-host-workflow";
+import {
+  createPrismBuilderFormSection,
+  renderPrismBuilderSelect,
+  renderPrismBuilderText,
+  renderPrismBuilderTextWithSuggestions,
+  type PrismBuilderTextSuggestion
+} from "./prism-builder-form-renderer";
 
 export type PrismBlockCommit = PrismBuilderBlockCommit;
 
@@ -101,11 +108,6 @@ interface PrismBuilderScrollState {
   contentTop: number;
   configTop: number;
   previewTop: number;
-}
-
-interface PrismBuilderTextSuggestion {
-  value: string;
-  label?: string;
 }
 
 export class PrismBuilderModal extends Modal {
@@ -600,9 +602,7 @@ export class PrismBuilderModal extends Modal {
   }
 
   private section(container: HTMLElement, title: string): HTMLElement {
-    const section = container.createDiv({ cls: "atom-prism-builder-section" });
-    section.createDiv({ cls: "atom-prism-builder-section-title", text: title });
-    return section;
+    return createPrismBuilderFormSection(container, title);
   }
 
   private dropdown(
@@ -628,23 +628,20 @@ export class PrismBuilderModal extends Modal {
     options: Array<[string, string]>,
     onChange: (value: string) => void
   ): void {
-    new Setting(container).setName(label).addDropdown((dropdown) => {
-      for (const [optionValue, optionLabel] of options) dropdown.addOption(optionValue, optionLabel);
-      dropdown.setValue(value);
-      dropdown.onChange(onChange);
-    });
+    renderPrismBuilderSelect(container, { label, value, options, onChange }, (settingContainer) => new Setting(settingContainer));
   }
 
   private text(container: HTMLElement, label: string, key: string, placeholder: string, rerender = false): void {
-    new Setting(container).setName(label).addText((text) => {
-      text.setPlaceholder(placeholder);
-      text.setValue(this.params[key] ?? "");
-      text.onChange((value) => {
+    renderPrismBuilderText(container, {
+      label,
+      placeholder,
+      value: this.params[key] ?? "",
+      onChange: (value) => {
         this.setParam(key, value);
         if (rerender) this.renderPreservingScroll();
         else this.schedulePreviewRefresh();
-      });
-    });
+      }
+    }, (settingContainer) => new Setting(settingContainer));
   }
 
   private textWithSuggestions(
@@ -656,22 +653,18 @@ export class PrismBuilderModal extends Modal {
     rerender = false
   ): void {
     const listId = `atom-prism-${key}-scope-suggestions`;
-    new Setting(container).setName(label).addText((text) => {
-      text.setPlaceholder(placeholder);
-      text.setValue(this.params[key] ?? "");
-      text.inputEl.setAttr("list", listId);
-      text.onChange((value) => {
+    renderPrismBuilderTextWithSuggestions(container, {
+      label,
+      placeholder,
+      value: this.params[key] ?? "",
+      listId,
+      suggestions,
+      onChange: (value) => {
         this.setParam(key, normalizePrismFacetStoredValue(value));
         if (rerender) this.renderPreservingScroll();
         else this.schedulePreviewRefresh();
-      });
-    });
-    const list = container.createEl("datalist", { attr: { id: listId } });
-    for (const suggestion of suggestions) {
-      const value = typeof suggestion === "string" ? suggestion : suggestion.value;
-      const label = typeof suggestion === "string" ? undefined : suggestion.label;
-      list.createEl("option", { attr: { value, ...(label ? { label } : {}) } });
-    }
+      }
+    }, (settingContainer) => new Setting(settingContainer));
   }
 
   private setParam(key: string, value: string, markDirty = true): void {

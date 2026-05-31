@@ -15,6 +15,7 @@ describe("Prism builder UI contract", () => {
   const semanticConflicts = readFileSync("src/plugin/prism-builder-semantic-conflicts.ts", "utf8");
   const previewCatalogState = readFileSync("src/plugin/prism-builder-preview-catalog-state.ts", "utf8");
   const hostWorkflow = readFileSync("src/plugin/prism-builder-host-workflow.ts", "utf8");
+  const formRenderer = readFileSync("src/plugin/prism-builder-form-renderer.ts", "utf8");
   const previewOrchestration = readFileSync("src/plugin/prism-builder-preview-orchestration.ts", "utf8");
   const previewExecution = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
   const previewFlow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
@@ -191,6 +192,20 @@ describe("Prism builder UI contract", () => {
     assert.match(previewController, /cancelScheduled/);
     assert.match(previewController, /isCurrent/);
     assert.match(builder, /renderPreservingScroll/);
+  });
+
+  it("keeps legacy form DOM in a renderer while Modal owns direct state transitions", () => {
+    assert.match(builder, /createPrismBuilderFormSection/);
+    assert.match(builder, /renderPrismBuilderSelect/);
+    assert.match(builder, /renderPrismBuilderText/);
+    assert.match(builder, /renderPrismBuilderTextWithSuggestions/);
+    assert.match(formRenderer, /atom-prism-builder-section/);
+    assert.match(formRenderer, /addDropdown/);
+    assert.match(formRenderer, /addText/);
+    assert.match(formRenderer, /datalist/);
+    assert.match(builder, /this\.setParam\(key, normalizePrismFacetStoredValue\(value\)\)/);
+    assert.match(builder, /else this\.schedulePreviewRefresh\(\)/);
+    assert.doesNotMatch(formRenderer, /normalizePrismFacetStoredValue|renderPreservingScroll|schedulePreviewRefresh|setParam/);
   });
 
   it("loads app presets into the builder and persists user presets", () => {

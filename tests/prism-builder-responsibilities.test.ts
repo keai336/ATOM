@@ -8,6 +8,7 @@ describe("Prism Builder remaining responsibilities", () => {
   const hostAdapter = readFileSync("src/plugin/prism-builder-host-adapter.ts", "utf8");
   const hostWorkflow = readFileSync("src/plugin/prism-builder-host-workflow.ts", "utf8");
   const formRenderer = readFileSync("src/plugin/prism-builder-form-renderer.ts", "utf8");
+  const catalogOptions = readFileSync("src/plugin/prism-builder-catalog-options.ts", "utf8");
   const previewCatalogState = readFileSync("src/plugin/prism-builder-preview-catalog-state.ts", "utf8");
   const previewExecution = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
   const previewFlow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
@@ -36,7 +37,8 @@ describe("Prism Builder remaining responsibilities", () => {
       "src/plugin/prism-builder-semantic-conflicts.ts",
       "src/plugin/prism-builder-host-adapter.ts",
       "src/plugin/prism-builder-host-workflow.ts",
-      "src/plugin/prism-builder-form-renderer.ts"
+      "src/plugin/prism-builder-form-renderer.ts",
+      "src/plugin/prism-builder-catalog-options.ts"
     ];
 
     for (const module of modules) {
@@ -197,6 +199,32 @@ describe("Prism Builder remaining responsibilities", () => {
     assert.doesNotMatch(formRenderer, /new Setting|normalizePrismFacetStoredValue|renderPreservingScroll|schedulePreviewRefresh|setParam/);
   });
 
+  it("keeps field catalog option reads in the helper while Modal owns UI bindings", () => {
+    for (const token of [
+      "prismBuilderConditionFieldOptions",
+      "prismBuilderFieldSelectOptions",
+      "prismBuilderNumericFieldSelectOptions",
+      "prismBuilderDefaultFilterField",
+      "prismBuilderDefaultNumericField",
+      "prismBuilderSortSelectOptions",
+      "prismBuilderFieldOption"
+    ]) {
+      assert.match(doc, new RegExp(escapeRegExp(token)));
+      assert.match(modal, new RegExp(escapeRegExp(token)));
+      assert.match(catalogOptions, new RegExp(escapeRegExp(token)));
+    }
+
+    for (const token of [
+      "fallbackPrismFieldCatalog",
+      "fallbackPrismNumericFieldCatalog",
+      "ensurePrismFieldOption",
+      "fieldKindLabel"
+    ]) {
+      assert.match(catalogOptions, new RegExp(escapeRegExp(token)));
+      assert.doesNotMatch(modal, new RegExp(escapeRegExp(token)));
+    }
+  });
+
   it("records future split boundaries without authorizing behavior changes", () => {
     for (const token of [
       "M25.27",
@@ -212,6 +240,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "M25.42",
       "M25.43",
       "M25.45",
+      "M25.46",
       "plugin UI source only",
       "Do not change PrismSpec schema",
       "Do not change live preview",
@@ -221,6 +250,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "prism-builder-host-adapter.ts",
       "prism-builder-host-workflow.ts",
       "prism-builder-form-renderer.ts",
+      "prism-builder-catalog-options.ts",
       "prism-builder-preview-catalog-state.ts",
       "prism-builder-preview-execution.ts",
       "prism-builder-preview-flow.ts",

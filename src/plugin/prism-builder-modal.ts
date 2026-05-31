@@ -14,10 +14,6 @@ import {
 } from "../prism/prism-condition-operators";
 import type { PrismExecutionResultV1 } from "../prism/prism-spec";
 import {
-  ensurePrismFieldOption,
-  fallbackPrismFieldCatalog,
-  fallbackPrismNumericFieldCatalog,
-  fieldKindLabel,
   prismFieldMetadataFromProjectionFields,
   prismFieldMetadataLabel,
   type PrismFieldCatalogOption
@@ -72,6 +68,15 @@ import {
   type PrismBuilderObjectScopeSuggestion,
   type PrismBuilderTagSuggestion
 } from "./prism-builder-catalogs";
+import {
+  prismBuilderConditionFieldOptions,
+  prismBuilderDefaultFilterField,
+  prismBuilderDefaultNumericField,
+  prismBuilderFieldOption,
+  prismBuilderFieldSelectOptions,
+  prismBuilderNumericFieldSelectOptions,
+  prismBuilderSortSelectOptions
+} from "./prism-builder-catalog-options";
 import {
   prismBuilderSemanticConflictChip,
   prismBuilderSemanticConflictMarker
@@ -436,8 +441,8 @@ export class PrismBuilderModal extends Modal {
     });
     add.addEventListener("click", () => {
       const next = this.getConditions();
-      const field = this.defaultFilterField();
-      const option = this.fieldOption(field);
+      const field = prismBuilderDefaultFilterField(this.catalogState);
+      const option = prismBuilderFieldOption(this.catalogState, field);
       next.push(defaultPrismBuilderCondition(option));
       this.setConditions(next);
       this.renderPreservingScroll();
@@ -450,8 +455,8 @@ export class PrismBuilderModal extends Modal {
     group.addEventListener("click", () => {
       const next = this.getConditions();
       if (!next.length) {
-        const field = this.defaultFilterField();
-        const option = this.fieldOption(field);
+        const field = prismBuilderDefaultFilterField(this.catalogState);
+        const option = prismBuilderFieldOption(this.catalogState, field);
         next.push(defaultPrismBuilderCondition(option));
       }
       this.setConditions(next, "or");
@@ -464,7 +469,7 @@ export class PrismBuilderModal extends Modal {
       renderPrismBuilderConditionRow(container, { condition, index }, this.conditionRowHandlers(index));
       return;
     }
-    const fieldOption = this.fieldOption(condition.field);
+    const fieldOption = prismBuilderFieldOption(this.catalogState, condition.field);
     const normalizedOperator = normalizePrismBuilderOperatorForField(condition.operator, fieldOption);
     if (normalizedOperator !== condition.operator) {
       const next = this.getConditions();
@@ -476,7 +481,7 @@ export class PrismBuilderModal extends Modal {
       condition: { ...condition, operator: normalizedOperator },
       index,
       fieldOption,
-      fieldOptions: this.fieldSelectOptions(condition.field),
+      fieldOptions: prismBuilderFieldSelectOptions(this.catalogState, condition.field),
       operatorOptions: prismBuilderOperatorOptions(fieldOption),
       fieldMetadataLabel: prismFieldMetadataLabel(fieldOption)
     }, this.conditionRowHandlers(index, fieldOption));
@@ -486,7 +491,7 @@ export class PrismBuilderModal extends Modal {
     return {
       onFieldChange: (value: string) => {
         const next = this.getConditions();
-        const option = this.fieldOption(value);
+        const option = prismBuilderFieldOption(this.catalogState, value);
         const current = next[index];
         const fallback = defaultPrismBuilderCondition(option);
         const previous: PrismBuilderFieldCondition = current.kind === "field"
@@ -572,7 +577,7 @@ export class PrismBuilderModal extends Modal {
       ["average", "平均"]
     ], true);
     if (this.params.measure !== "count") {
-      this.dropdown(section, "数值字段", "valueField", this.numericFieldSelectOptions(this.params.valueField), false);
+      this.dropdown(section, "数值字段", "valueField", prismBuilderNumericFieldSelectOptions(this.catalogState, this.params.valueField), false);
     }
     this.dropdown(section, "视图", "visual", [
       ["list", "列表"],
@@ -582,7 +587,7 @@ export class PrismBuilderModal extends Modal {
       ["doughnut", "占比"],
       ["line", "趋势"]
     ], true);
-    this.dropdown(section, "排序依据", "sortBy", this.sortSelectOptions(), false);
+    this.dropdown(section, "排序依据", "sortBy", prismBuilderSortSelectOptions(this.params.visual), false);
     this.dropdown(section, "排序方向", "sortOrder", [
       ["desc", "降序"],
       ["asc", "升序"]
@@ -689,7 +694,7 @@ export class PrismBuilderModal extends Modal {
     if (this.params.scope !== "linked-to-target" && this.params.scope !== "linked-to-supertag") delete this.params.target;
     if (!this.linkRoleApplies()) delete this.params.linkRole;
     if (this.params.measure === "count") delete this.params.valueField;
-    if (this.params.measure !== "count" && !this.params.valueField) this.params.valueField = this.defaultNumericField();
+    if (this.params.measure !== "count" && !this.params.valueField) this.params.valueField = prismBuilderDefaultNumericField(this.catalogState);
     if ((this.params.sortBy === "day" || this.params.sortBy === "recent") && ["rank", "doughnut"].includes(this.params.visual ?? "")) {
       this.params.sortBy = "value";
     }
@@ -923,70 +928,20 @@ export class PrismBuilderModal extends Modal {
   }
 
   private getConditions(): PrismBuilderCondition[] {
-    return prismBuilderReadConditions(this.params, this.conditionFieldOptions());
+    return prismBuilderReadConditions(this.params, prismBuilderConditionFieldOptions(this.catalogState));
   }
 
   private setConditions(conditions: PrismBuilderCondition[], logic = this.conditionLogic()): void {
-    this.params = prismBuilderWriteConditions(this.params, conditions, logic, this.conditionFieldOptions());
+    this.params = prismBuilderWriteConditions(this.params, conditions, logic, prismBuilderConditionFieldOptions(this.catalogState));
     this.dirty = true;
-  }
-
-  private conditionFieldOptions(): PrismFieldCatalogOption[] {
-    return this.catalogState.fieldOptions.length
-      ? this.catalogState.fieldOptions
-      : fallbackPrismFieldCatalog(this.catalogState.projectionFieldMetadata);
-  }
-
-  private fieldSelectOptions(current?: string): Array<[string, string]> {
-    const options = this.catalogState.fieldOptions.length
-      ? this.catalogState.fieldOptions
-      : fallbackPrismFieldCatalog(this.catalogState.projectionFieldMetadata);
-    return ensurePrismFieldOption(options, current, this.catalogState.projectionFieldMetadata).map((option) => [option.field, this.builderFieldOptionLabel(option)]);
-  }
-
-  private numericFieldSelectOptions(current?: string): Array<[string, string]> {
-    const options = this.catalogState.numericFieldOptions.length
-      ? this.catalogState.numericFieldOptions
-      : fallbackPrismNumericFieldCatalog(this.catalogState.projectionFieldMetadata);
-    return ensurePrismFieldOption(options, current, this.catalogState.projectionFieldMetadata).map((option) => [option.field, this.builderFieldOptionLabel(option)]);
-  }
-
-  private builderFieldOptionLabel(option: PrismFieldCatalogOption): string {
-    const name = option.label && option.label !== option.field ? `${option.label} (${option.field})` : option.field;
-    return `${name} · ${fieldKindLabel(option.kind)}`;
-  }
-
-  private defaultNumericField(): string {
-    return this.catalogState.numericFieldOptions[0]?.field ?? "amount";
-  }
-
-  private defaultFilterField(): string {
-    return this.catalogState.fieldOptions[0]?.field ?? this.catalogState.numericFieldOptions[0]?.field ?? "amount";
   }
 
   private conditionLogic(): "and" | "or" {
     return prismBuilderConditionLogic(this.params);
   }
 
-  private sortSelectOptions(): Array<[string, string]> {
-    const visual = this.params.visual ?? "rank";
-    if (visual === "list" || visual === "timeline") return [["recent", "最近时间"], ["value", "数值"], ["label", "标题"]];
-    if (visual === "heatmap" || visual === "line") return [["day", "日期"], ["value", "数值"]];
-    return [["value", "数值"], ["count", "数量"], ["label", "名称"]];
-  }
-
-  private fieldOption(field: string | undefined): PrismFieldCatalogOption {
-    const value = field?.trim() || this.defaultFilterField();
-    const options = this.catalogState.fieldOptions.length
-      ? this.catalogState.fieldOptions
-      : fallbackPrismFieldCatalog(this.catalogState.projectionFieldMetadata);
-    return ensurePrismFieldOption(options, value, this.catalogState.projectionFieldMetadata)
-      .find((option) => option.field === value)
-      ?? fallbackPrismFieldCatalog(this.catalogState.projectionFieldMetadata)[0];
-  }
-
   private conditionChipLabel(condition: PrismBuilderCondition): string {
-    return prismBuilderConditionLabel(condition, condition.kind === "field" ? this.fieldOption(condition.field) : undefined);
+    return prismBuilderConditionLabel(condition, condition.kind === "field" ? prismBuilderFieldOption(this.catalogState, condition.field) : undefined);
   }
 
   private renderExecutionFlow(container: HTMLElement): void {

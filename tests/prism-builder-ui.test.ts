@@ -12,6 +12,7 @@ describe("Prism builder UI contract", () => {
   const facetInputs = readFileSync("src/plugin/prism-builder-facet-inputs.ts", "utf8");
   const facetRenderer = readFileSync("src/plugin/prism-builder-facet-renderer.ts", "utf8");
   const catalogs = readFileSync("src/plugin/prism-builder-catalogs.ts", "utf8");
+  const catalogOptions = readFileSync("src/plugin/prism-builder-catalog-options.ts", "utf8");
   const semanticConflicts = readFileSync("src/plugin/prism-builder-semantic-conflicts.ts", "utf8");
   const previewCatalogState = readFileSync("src/plugin/prism-builder-preview-catalog-state.ts", "utf8");
   const hostWorkflow = readFileSync("src/plugin/prism-builder-host-workflow.ts", "utf8");
@@ -75,7 +76,8 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /prismBuilderConditionForOperator/);
     assert.match(builder, /getConditions/);
     assert.match(builder, /setConditions/);
-    assert.match(builder, /numericFieldSelectOptions/);
+    assert.match(builder, /prismBuilderNumericFieldSelectOptions/);
+    assert.match(catalogOptions, /fallbackPrismNumericFieldCatalog/);
     assert.match(builder, /数值字段/);
   });
 
@@ -117,9 +119,9 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /高级项/);
     assert.match(builder, /和下方“包含链接”不是同一个条件/);
     assert.match(builder, /像 Obsidian 一样粘贴多个/);
-    assert.match(builder, /builderFieldOptionLabel/);
-    assert.match(builder, /\$\{name\} · \$\{fieldKindLabel\(option\.kind\)\}/);
-    assert.match(builder, /fieldKindLabel/);
+    assert.match(catalogOptions, /prismBuilderFieldOptionLabel/);
+    assert.match(catalogOptions, /\$\{name\} · \$\{fieldKindLabel\(option\.kind\)\}/);
+    assert.match(catalogOptions, /fieldKindLabel/);
     assert.match(builder, /refreshObjectScopeSuggestions/);
     assert.match(builder, /applicationContracts\.semanticDefinitions/);
     assert.match(builder, /updatePrismBuilderObjectScopeSuggestionState/);
@@ -206,6 +208,17 @@ describe("Prism builder UI contract", () => {
     assert.match(builder, /this\.setParam\(key, normalizePrismFacetStoredValue\(value\)\)/);
     assert.match(builder, /else this\.schedulePreviewRefresh\(\)/);
     assert.doesNotMatch(formRenderer, /normalizePrismFacetStoredValue|renderPreservingScroll|schedulePreviewRefresh|setParam/);
+  });
+
+  it("keeps field catalog option reads in a pure helper while Modal owns bindings", () => {
+    assert.match(builder, /prismBuilderConditionFieldOptions\(this\.catalogState\)/);
+    assert.match(builder, /prismBuilderFieldSelectOptions\(this\.catalogState, condition\.field\)/);
+    assert.match(builder, /prismBuilderNumericFieldSelectOptions\(this\.catalogState, this\.params\.valueField\)/);
+    assert.match(builder, /prismBuilderSortSelectOptions\(this\.params\.visual\)/);
+    assert.match(catalogOptions, /fallbackPrismFieldCatalog/);
+    assert.match(catalogOptions, /fallbackPrismNumericFieldCatalog/);
+    assert.match(catalogOptions, /ensurePrismFieldOption/);
+    assert.doesNotMatch(builder, /fallbackPrismFieldCatalog|fallbackPrismNumericFieldCatalog|ensurePrismFieldOption|fieldKindLabel/);
   });
 
   it("loads app presets into the builder and persists user presets", () => {

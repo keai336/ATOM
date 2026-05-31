@@ -100,6 +100,7 @@ describe("current line evidence index", () => {
       "node --test --import tsx tests/prism-builder-host-workflow.test.ts tests/prism-builder-host-boundary.test.ts tests/prism-builder-persistence.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
       "node --test --import tsx tests/css-owner-pure-plan.test.ts tests/css-ownership.test.ts tests/css-source-modules.test.ts tests/current-line-evidence-index.test.ts",
       "node --test --import tsx tests/prism-builder-form-renderer.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/prism-builder-condition-renderer.test.ts tests/prism-builder-facet-renderer.test.ts tests/prism-builder-footer.test.ts tests/current-line-evidence-index.test.ts",
+      "node --test --import tsx tests/prism-builder-catalog-options.test.ts tests/prism-builder-preview-catalog-state.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
       "npm run export:app",
       "npm run parity:check",
       "node --test --import tsx tests/website-official.test.ts"
@@ -270,6 +271,13 @@ describe("current line evidence index", () => {
     assert.match(index, /reports\/m25\.45-prism-builder-form-renderer-split-2026-05-31\.zh\.md/);
     assert.match(index, /legacy section\/select\/text\/datalist DOM rendering/);
     assert.match(index, /Obsidian `Setting` 创建、params mutation、facet normalization、rerender 与 preview scheduling/);
+    assert.match(index, /M25\.46 Prism Builder Catalog Option Read Split/);
+    assert.ok(existsSync("reports/m25.46-prism-builder-catalog-option-read-split-2026-05-31.zh.md"));
+    assert.match(index, /src\/plugin\/prism-builder-catalog-options\.ts/);
+    assert.match(index, /tests\/prism-builder-catalog-options\.test\.ts/);
+    assert.match(index, /reports\/m25\.46-prism-builder-catalog-option-read-split-2026-05-31\.zh\.md/);
+    assert.match(index, /field catalog fallback reads、selected-field retention、field labels、default fields 与 visual-specific sort choices/);
+    assert.match(index, /runtime object query、semantic metadata access、params normalization、option binding、rerender timing 与 preview scheduling/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

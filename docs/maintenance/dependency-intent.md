@@ -1,6 +1,6 @@
 # Dependency Intent
 
-最后更新：2026-05-29
+最后更新：2026-05-31
 
 本文件记录“存在但不一定直接导入”的依赖意图。维护原则是：依赖要么被源码直接使用，要么有明确保留理由、风险边界和复核条件。
 
@@ -15,3 +15,4 @@
 - A dependency that is neither imported nor listed here should be treated as removal candidate.
 - Moving `chartjs-plugin-annotation` from intent to runtime usage requires `npm run build`, `npm run audit:bundle-budget`, `npm run smoke:ui`, and release evidence refresh.
 - Removing `chartjs-plugin-annotation` is allowed only after updating historical docs that still describe it as intentionally installed but not imported.
+- Run `npm run audit:chartjs-boundary` before changing Chart.js imports, registration, lazy loading, or annotation strategy.

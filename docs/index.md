@@ -23,6 +23,7 @@
 - [查询 DSL 规范](./query-dsl-spec.md)
 - [发布检查清单](./release-checklist.md)
 - [Bundle Ownership Profile](./bundle-ownership-profile.md)
+- [Chart.js Bundle Boundary](./chartjs-bundle-boundary.md)
 - [新增应用 PR 模板](../.github/PULL_REQUEST_TEMPLATE/new-app.md)
 - [任务审计](./05-task-audit.md)
 - [新增原子契约 RFC 模板](./templates/atom-contract-rfc.md)

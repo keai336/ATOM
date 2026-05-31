@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-05-31T08:19:33.675Z",
+  "pluginVersion": "1.3.0-rc.19",
+  "strict": true,
+  "status": "pass",
+  "summary": {
+    "failures": 0,
+    "runtimeChartJsImportFiles": 1,
+    "runtimeAnnotationImportFiles": 0,
+    "chartAdapterConsumers": 2,
+    "macroChartTypes": 3,
+    "potentialNamedWrapperSavingsBytes": 15206
+  },
+  "currentBundle": {
+    "trackedBytes": 819578,
+    "status": "warn",
+    "chartJsOwnerBytes": 197854,
+    "chartJsOwnerPercent": 24.14
+  },
+  "boundary": {
+    "releaseFormat": "single-file-cjs",
+    "chartJsImportOwner": "src/view/chart-adapter.ts",
+    "directChartJsImports": [
+      "src/view/chart-adapter.ts"
+    ],
+    "annotationImports": [],
+    "chartAdapterConsumers": [
+      "src/script/script-context.ts",
+      "src/view/uicore-chart.ts"
+    ],
+    "registeredComponents": [
+      "ArcElement",
+      "BarController",
+      "BarElement",
+      "CategoryScale",
+      "Filler",
+      "DoughnutController",
+      "Legend",
+      "LinearScale",
+      "LineController",
+      "LineElement",
+      "PointElement",
+      "Tooltip",
+      "thresholdLinePlugin"
+    ],
+    "macroChartTypes": [
+      "bar",
+      "doughnut",
+      "line"
+    ],
+    "localThresholdPlugin": "atomThresholds",
+    "currentDynamicImportStillBundled": true,
+    "esmChunkSplittingAuthorized": false
+  },
+  "probes": {
+    "dynamicNamespace": {
+      "bytes": 206325
+    },
+    "staticNamed": {
+      "bytes": 190617
+    },
+    "lazyNamedWrapper": {
+      "bytes": 191119
+    }
+  },
+  "decision": {
+    "currentRuntime": "keep",
+    "annotationPlugin": "keep-devdependency-no-runtime-import",
+    "nextSpike": "lazy-local-named-wrapper",
+    "nextSpikeReason": "The standalone CJS probe is smaller while preserving a lazy local wrapper shape. It is a theoretical opportunity, not a measured main.js reduction.",
+    "requiredBeforeMerge": [
+      "runtime source review",
+      "main.js rebuild and bundle profile",
+      "chart lifecycle regression tests",
+      "desktop and mobile Obsidian chart rendering evidence",
+      "release package static audit"
+    ]
+  },
+  "failures": []
+}

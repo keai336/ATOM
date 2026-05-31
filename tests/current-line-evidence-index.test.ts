@@ -80,6 +80,7 @@ describe("current line evidence index", () => {
       "npm run capture:ui-css-baseline",
       "npm run audit:bundle-budget",
       "npm run audit:bundle-profile",
+      "npm run audit:chartjs-boundary",
       "npm run audit:release-package",
       "npm run audit:install-simulation",
       "npm run audit:real-vault-acceptance",
@@ -413,6 +414,14 @@ describe("current line evidence index", () => {
     assert.match(index, /tracked\/generated bundle 同为 819578 bytes/);
     assert.match(index, /最大贡献为 `dependency:chart\.js`、`src\/apps`、`src\/view`/);
     assert.match(index, /只定位体积来源，不证明语义重复/);
+    assert.match(index, /M25\.62 Chart\.js Bundle Boundary Audit/);
+    assert.ok(existsSync("reports/m25.62-chartjs-bundle-boundary-audit-2026-05-31.zh.md"));
+    assert.ok(existsSync("reports/m25.62-chartjs-bundle-boundary-2026-05-31.json"));
+    assert.ok(existsSync("docs/chartjs-bundle-boundary.md"));
+    assert.match(index, /scripts\/audit-chartjs-bundle-boundary\.mjs/);
+    assert.match(index, /tests\/chartjs-bundle-boundary\.test\.ts/);
+    assert.match(index, /唯一 runtime import owner、0 annotation imports、本地 threshold plugin、三类宏观 charts/);
+    assert.match(index, /lazy local named-wrapper `15206` bytes 理论机会/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

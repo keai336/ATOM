@@ -3,102 +3,14 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
+import {
+  extractClassSelectors,
+  ownershipRuleForSelector,
+  ownershipRules
+} from "./css-ownership-rules.mjs";
+
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const pluginRoot = path.resolve(scriptDir, "..");
-
-const ownershipRules = [
-  {
-    id: "shared-view-shell",
-    owner: "shared view shell",
-    prefixes: [
-      ".atom-view",
-      ".atom-section",
-      ".atom-subsection",
-      ".atom-panel",
-      ".atom-module",
-      ".atom-card-grid",
-      ".atom-metrics",
-      ".atom-metric",
-      ".atom-empty",
-      ".atom-warning",
-      ".atom-number",
-      ".atom-property",
-      ".atom-source",
-      ".atom-preview-source",
-      ".atom-debug"
-    ]
-  },
-  {
-    id: "plugin-shell",
-    owner: "plugin shell",
-    prefixes: [
-      ".atom-status-bar",
-      ".atom-settings",
-      ".atom-template",
-      ".atom-workflow",
-      ".atom-action",
-      ".atom-contract",
-      ".atom-app-graph",
-      ".atom-diagnostics"
-    ]
-  },
-  {
-    id: "uicore-primitives",
-    owner: "UICore / ViewKit primitives",
-    prefixes: [
-      ".atom-uicore",
-      ".atom-calendar",
-      ".atom-heatmap",
-      ".atom-rank",
-      ".atom-timeline",
-      ".atom-table",
-      ".atom-progressive",
-      ".atom-filterbar",
-      ".atom-segment",
-      ".atom-segmented",
-      ".atom-roster",
-      ".atom-chart-grid",
-      ".atom-doughnut",
-      ".atom-distribution",
-      ".atom-dual-axis",
-      ".atom-horizontal-bar",
-      ".atom-microbar"
-    ]
-  },
-  {
-    id: "query-script-prism",
-    owner: "query, script, and Prism renderers",
-    prefixes: [
-      ".atom-query",
-      ".atom-script",
-      ".atom-prism"
-    ]
-  },
-  {
-    id: "app-surfaces",
-    owner: "built-in app surfaces",
-    prefixes: [
-      ".atom-wallet",
-      ".atom-finance",
-      ".atom-living",
-      ".atom-cost",
-      ".atom-bill",
-      ".atom-transaction",
-      ".atom-card-simulator",
-      ".atom-object",
-      ".atom-person",
-      ".atom-project",
-      ".atom-profile",
-      ".atom-birthday",
-      ".atom-diary",
-      ".atom-emotion",
-      ".atom-activity",
-      ".atom-aggregate",
-      ".atom-suite",
-      ".atom-quick-action"
-    ]
-  }
-];
 
 const args = parseArgs(process.argv.slice(2));
 const css = readFileSync(path.join(pluginRoot, "styles.css"), "utf8");
@@ -110,7 +22,7 @@ const counts = new Map(ownershipRules.map((rule) => [rule.id, 0]));
 const docMissing = [];
 
 for (const selector of atomSelectors) {
-  const rule = ownershipRules.find((candidate) => isCoveredByRule(selector, candidate));
+  const rule = ownershipRuleForSelector(selector);
   if (!rule) {
     uncovered.push(selector);
     continue;
@@ -170,15 +82,6 @@ if (result.status === "fail") {
   process.exitCode = 1;
 } else {
   console.log(`CSS ownership check passed: ${atomSelectors.length}/${atomSelectors.length} atom selectors covered`);
-}
-
-function extractClassSelectors(cssText) {
-  return [...new Set([...cssText.matchAll(/\.([A-Za-z_-][A-Za-z0-9_-]*)/g)].map((match) => `.${match[1]}`))]
-    .sort();
-}
-
-function isCoveredByRule(selector, rule) {
-  return rule.prefixes.some((prefix) => selector === prefix || selector.startsWith(`${prefix}-`));
 }
 
 function parseArgs(values) {

@@ -35,7 +35,7 @@ ViewKit stays below UICore. App, script, query, and Prism-facing surfaces should
 
 ## Selector Ownership Gate
 
-`npm run check:css-ownership` runs `scripts/check-css-ownership.mjs` against `styles.css` and this document. It fails when a `.atom-*` selector is not covered by one of the ownership rules below, or when this document no longer records the rule id and prefix used by the checker.
+`npm run check:css-ownership` runs `scripts/check-css-ownership.mjs` against `styles.css` and this document. It fails when a `.atom-*` selector is not covered by one of the ownership rules below, or when this document no longer records the rule id and prefix used by the checker. The shared machine-readable rule inventory lives in `scripts/css-ownership-rules.mjs`.
 
 | Rule id | Owner | Prefixes |
 | --- | --- | --- |
@@ -48,6 +48,8 @@ ViewKit stays below UICore. App, script, query, and Prism-facing surfaces should
 ## Source Module Build
 
 M25.30 promotes the M25.26 source module plan into an actual parity build. `docs/ui-css-source-modules.md` defines the `styles-src/` source-order modules, `npm run build:css-modules` rebuilds root `styles.css`, and `npm run check:css-source-modules` verifies that module concatenation matches the packaged stylesheet. CSS ownership still comes from `npm run check:css-ownership`; the first real module split intentionally preserves source order instead of reordering selectors by owner.
+
+M25.44 adds `docs/ui-css-owner-pure-plan.md` and `npm run check:css-owner-pure-plan`. The planning audit classifies each source-order module through the shared ownership rules before any selector move. It is evidence-first: the current mixed-module inventory does not authorize CSS regrouping or generated stylesheet changes.
 
 ## Budget Rule
 

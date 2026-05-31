@@ -10,6 +10,7 @@ Status: M25.30 source-module parity gate. The root `styles.css` remains the only
 - Source files live under `styles-src/`.
 - `npm run build:css-modules` concatenates the source modules into the root `styles.css`.
 - `npm run check:css-source-modules` verifies every module is documented, every source file exists, `build:css-modules` is registered, and the module concatenation matches `styles.css`.
+- `npm run check:css-owner-pure-plan` records which ownership families still share each source-order module before any regrouping.
 - The first actual split is source-order preserving. Do not reorder selectors in the same change as a module move; generated output may clean blank-line whitespace only when parity is rechecked.
 - Generated `styles.css` changes require `npm run check:css-source-modules`, `npm run check:css-ownership`, `npm run audit:bundle-budget`, UI-focused tests, and release gate review.
 
@@ -40,6 +41,8 @@ The checker verifies:
 - concatenating the modules in source order matches `styles.css`.
 
 `npm run build:css-modules` runs `scripts/build-css-modules.mjs` and rebuilds the root stylesheet from the modules. Use `node scripts/build-css-modules.mjs --check` for a direct parity-only check.
+
+`docs/ui-css-owner-pure-plan.md` records the M25.44 mixed-module inventory. The source-order modules remain intentionally unchanged in this planning slice.
 
 ## Version Boundary
 

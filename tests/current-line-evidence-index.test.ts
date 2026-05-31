@@ -74,6 +74,7 @@ describe("current line evidence index", () => {
       "npm run check:worktree-hygiene",
       "npm run check:css-ownership",
       "npm run check:css-source-modules",
+      "npm run check:css-owner-pure-plan",
       "npm test",
       "npm run smoke:ui",
       "npm run audit:bundle-budget",
@@ -97,6 +98,7 @@ describe("current line evidence index", () => {
       "node --test --import tsx tests/prism-builder-preview-result-controller.test.ts tests/prism-builder-preview-flow.test.ts tests/prism-builder-preview-renderer.test.ts tests/prism-builder-preview-execution.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
       "node --test --import tsx tests/prism-builder-preview-catalog-state.test.ts tests/prism-builder-catalogs.test.ts tests/prism-builder-preview-result-controller.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
       "node --test --import tsx tests/prism-builder-host-workflow.test.ts tests/prism-builder-host-boundary.test.ts tests/prism-builder-persistence.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
+      "node --test --import tsx tests/css-owner-pure-plan.test.ts tests/css-ownership.test.ts tests/css-source-modules.test.ts tests/current-line-evidence-index.test.ts",
       "npm run export:app",
       "npm run parity:check",
       "node --test --import tsx tests/website-official.test.ts"
@@ -252,6 +254,14 @@ describe("current line evidence index", () => {
     assert.match(index, /reports\/m25\.43-prism-builder-host-workflow-split-2026-05-31\.zh\.md/);
     assert.match(index, /user preset update\/save-as\/delete 与 Markdown commit ordering/);
     assert.match(index, /prompt\/confirm abort、origin metadata、settings save、success\/error Notice/);
+    assert.match(index, /M25\.44 CSS Owner-Pure Planning Audit/);
+    assert.ok(existsSync("reports/m25.44-css-owner-pure-planning-audit-2026-05-31.zh.md"));
+    assert.match(index, /scripts\/css-ownership-rules\.mjs/);
+    assert.match(index, /scripts\/check-css-owner-pure-plan\.mjs/);
+    assert.match(index, /docs\/ui-css-owner-pure-plan\.md/);
+    assert.match(index, /tests\/css-owner-pure-plan\.test\.ts/);
+    assert.match(index, /9 modules、8 mixed、0 owner-pure、596\/596 classified/);
+    assert.match(index, /不移动 selector、不改变 `styles-src\/`、root `styles\.css`/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

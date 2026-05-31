@@ -79,6 +79,7 @@ describe("current line evidence index", () => {
       "npm run smoke:ui",
       "npm run capture:ui-css-baseline",
       "npm run audit:bundle-budget",
+      "npm run audit:bundle-profile",
       "npm run audit:release-package",
       "npm run audit:install-simulation",
       "npm run audit:real-vault-acceptance",
@@ -403,6 +404,15 @@ describe("current line evidence index", () => {
     assert.match(index, /generated `styles\.css` byte-identical/);
     assert.match(index, /12 张 affected-surface screenshot hashes 与 M25\.59 完全一致/);
     assert.match(index, /全量测试 587\/587 pass/);
+    assert.match(index, /M25\.61 Bundle Ownership Profile Audit/);
+    assert.ok(existsSync("reports/m25.61-bundle-ownership-profile-2026-05-31.zh.md"));
+    assert.ok(existsSync("reports/m25.61-bundle-ownership-profile-2026-05-31.json"));
+    assert.ok(existsSync("docs/bundle-ownership-profile.md"));
+    assert.match(index, /scripts\/audit-bundle-profile\.mjs/);
+    assert.match(index, /tests\/bundle-profile\.test\.ts/);
+    assert.match(index, /tracked\/generated bundle 同为 819578 bytes/);
+    assert.match(index, /最大贡献为 `dependency:chart\.js`、`src\/apps`、`src\/view`/);
+    assert.match(index, /只定位体积来源，不证明语义重复/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

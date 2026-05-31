@@ -1,0 +1,284 @@
+{
+  "generatedAt": "2026-05-31T08:11:35.949Z",
+  "pluginVersion": "1.3.0-rc.19",
+  "strict": true,
+  "status": "warn",
+  "bundle": {
+    "path": "main.js",
+    "trackedBytes": 819578,
+    "generatedBytes": 819578,
+    "trackedMatchesGenerated": true,
+    "warnBytes": 819200,
+    "maxBytes": 870400,
+    "percentOfWarn": 100.05,
+    "percentOfMax": 94.16
+  },
+  "summary": {
+    "inputs": 260,
+    "owners": 22,
+    "attributedInputBytes": 818659,
+    "unattributedBytes": 919,
+    "warnings": 1,
+    "failures": 0
+  },
+  "warnings": [
+    "tracked main.js exceeds the 819200-byte warning line"
+  ],
+  "failures": [],
+  "owners": [
+    {
+      "owner": "dependency:chart.js",
+      "bytesInOutput": 197854,
+      "inputs": 2,
+      "percentOfBundle": 24.14
+    },
+    {
+      "owner": "src/apps",
+      "bytesInOutput": 188289,
+      "inputs": 121,
+      "percentOfBundle": 22.97
+    },
+    {
+      "owner": "src/view",
+      "bytesInOutput": 106528,
+      "inputs": 18,
+      "percentOfBundle": 13
+    },
+    {
+      "owner": "src/plugin",
+      "bytesInOutput": 68067,
+      "inputs": 36,
+      "percentOfBundle": 8.31
+    },
+    {
+      "owner": "src/prism",
+      "bytesInOutput": 54713,
+      "inputs": 10,
+      "percentOfBundle": 6.68
+    },
+    {
+      "owner": "src/core",
+      "bytesInOutput": 38091,
+      "inputs": 14,
+      "percentOfBundle": 4.65
+    },
+    {
+      "owner": "src/index",
+      "bytesInOutput": 32033,
+      "inputs": 7,
+      "percentOfBundle": 3.91
+    },
+    {
+      "owner": "src/consumer",
+      "bytesInOutput": 27495,
+      "inputs": 11,
+      "percentOfBundle": 3.35
+    },
+    {
+      "owner": "src/parser",
+      "bytesInOutput": 19616,
+      "inputs": 14,
+      "percentOfBundle": 2.39
+    },
+    {
+      "owner": "src/contracts",
+      "bytesInOutput": 17406,
+      "inputs": 3,
+      "percentOfBundle": 2.12
+    },
+    {
+      "owner": "src/projection",
+      "bytesInOutput": 11548,
+      "inputs": 4,
+      "percentOfBundle": 1.41
+    },
+    {
+      "owner": "src/script",
+      "bytesInOutput": 11428,
+      "inputs": 3,
+      "percentOfBundle": 1.39
+    },
+    {
+      "owner": "src/graph",
+      "bytesInOutput": 9507,
+      "inputs": 1,
+      "percentOfBundle": 1.16
+    },
+    {
+      "owner": "src/settings",
+      "bytesInOutput": 8306,
+      "inputs": 2,
+      "percentOfBundle": 1.01
+    },
+    {
+      "owner": "dependency:@kurkle/color",
+      "bytesInOutput": 7624,
+      "inputs": 1,
+      "percentOfBundle": 0.93
+    },
+    {
+      "owner": "src/query",
+      "bytesInOutput": 7179,
+      "inputs": 3,
+      "percentOfBundle": 0.88
+    },
+    {
+      "owner": "entrypoint",
+      "bytesInOutput": 3507,
+      "inputs": 1,
+      "percentOfBundle": 0.43
+    },
+    {
+      "owner": "src/utils",
+      "bytesInOutput": 2788,
+      "inputs": 2,
+      "percentOfBundle": 0.34
+    },
+    {
+      "owner": "other",
+      "bytesInOutput": 2558,
+      "inputs": 3,
+      "percentOfBundle": 0.31
+    },
+    {
+      "owner": "src/source",
+      "bytesInOutput": 2384,
+      "inputs": 1,
+      "percentOfBundle": 0.29
+    },
+    {
+      "owner": "src/debug",
+      "bytesInOutput": 941,
+      "inputs": 2,
+      "percentOfBundle": 0.11
+    },
+    {
+      "owner": "src/indexer",
+      "bytesInOutput": 797,
+      "inputs": 1,
+      "percentOfBundle": 0.1
+    }
+  ],
+  "topInputs": [
+    {
+      "path": "node_modules/chart.js/dist/chart.js",
+      "owner": "dependency:chart.js",
+      "bytesInOutput": 166189,
+      "percentOfBundle": 20.28
+    },
+    {
+      "path": "node_modules/chart.js/dist/chunks/helpers.dataset.js",
+      "owner": "dependency:chart.js",
+      "bytesInOutput": 31665,
+      "percentOfBundle": 3.86
+    },
+    {
+      "path": "src/plugin/prism-builder-modal.ts",
+      "owner": "src/plugin",
+      "bytesInOutput": 25846,
+      "percentOfBundle": 3.15
+    },
+    {
+      "path": "src/core/AtomRuntime.ts",
+      "owner": "src/core",
+      "bytesInOutput": 18415,
+      "percentOfBundle": 2.25
+    },
+    {
+      "path": "src/view/uicore.ts",
+      "owner": "src/view",
+      "bytesInOutput": 15493,
+      "percentOfBundle": 1.89
+    },
+    {
+      "path": "src/contracts/application-contracts.ts",
+      "owner": "src/contracts",
+      "bytesInOutput": 15302,
+      "percentOfBundle": 1.87
+    },
+    {
+      "path": "src/consumer/consumer-utils.ts",
+      "owner": "src/consumer",
+      "bytesInOutput": 15032,
+      "percentOfBundle": 1.83
+    },
+    {
+      "path": "src/view/views/shared.ts",
+      "owner": "src/view",
+      "bytesInOutput": 14652,
+      "percentOfBundle": 1.79
+    },
+    {
+      "path": "src/apps/collections/finance/finance/views/finance-analysis.ts",
+      "owner": "src/apps",
+      "bytesInOutput": 13256,
+      "percentOfBundle": 1.62
+    },
+    {
+      "path": "src/prism/prism-executor.ts",
+      "owner": "src/prism",
+      "bytesInOutput": 12766,
+      "percentOfBundle": 1.56
+    },
+    {
+      "path": "src/apps/template-wizard-renderer.ts",
+      "owner": "src/apps",
+      "bytesInOutput": 12012,
+      "percentOfBundle": 1.47
+    },
+    {
+      "path": "src/view/view-kit.ts",
+      "owner": "src/view",
+      "bytesInOutput": 11647,
+      "percentOfBundle": 1.42
+    },
+    {
+      "path": "src/apps/app-registry.ts",
+      "owner": "src/apps",
+      "bytesInOutput": 11476,
+      "percentOfBundle": 1.4
+    },
+    {
+      "path": "src/view/uicore-calendar.ts",
+      "owner": "src/view",
+      "bytesInOutput": 11121,
+      "percentOfBundle": 1.36
+    },
+    {
+      "path": "src/prism/prism-condition-builder.ts",
+      "owner": "src/prism",
+      "bytesInOutput": 10825,
+      "percentOfBundle": 1.32
+    },
+    {
+      "path": "src/view/views/diagnostics.ts",
+      "owner": "src/view",
+      "bytesInOutput": 10478,
+      "percentOfBundle": 1.28
+    },
+    {
+      "path": "src/graph/graph-query.ts",
+      "owner": "src/graph",
+      "bytesInOutput": 9507,
+      "percentOfBundle": 1.16
+    },
+    {
+      "path": "src/index/source-indexer.ts",
+      "owner": "src/index",
+      "bytesInOutput": 9432,
+      "percentOfBundle": 1.15
+    },
+    {
+      "path": "src/apps/app-graph-renderer.ts",
+      "owner": "src/apps",
+      "bytesInOutput": 9400,
+      "percentOfBundle": 1.15
+    },
+    {
+      "path": "src/index/indexeddb-index-store.ts",
+      "owner": "src/index",
+      "bytesInOutput": 9389,
+      "percentOfBundle": 1.15
+    }
+  ]
+}

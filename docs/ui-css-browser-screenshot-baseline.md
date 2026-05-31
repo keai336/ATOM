@@ -44,3 +44,7 @@ Each generated report records the source smoke check, phase, viewport, byte leng
 ## M25.56 Continuation
 
 `npm run capture:ui-pane-shell-renderer` archives the behavior-preserving M25.56 pane shell renderer extraction under `reports/plugin-ui-browser-baseline/m25.56-prism-builder-pane-shell-renderer/`. It reruns the same `9/9` browser gate and keeps all three screenshot hashes identical to M25.55.
+
+## M25.59 Continuation
+
+`npm run capture:ui-affected-surfaces` archives the M25.59 wider affected-surface prerequisite under `reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/`. It expands the browser smoke gate to `11/11` checks and stores desktop/mobile fixture evidence for diary, profile, compass, wallet, living-cost, and finance surfaces. This satisfies the M25.57 screenshot prerequisite but does not authorize selector movement.

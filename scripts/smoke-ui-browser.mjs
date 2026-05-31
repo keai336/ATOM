@@ -29,6 +29,12 @@ const screenshotSpecs = {
     after: [
       { id: "prism-builder-mobile-preview", file: "prism-builder-mobile-preview.png", selector: ".atom-prism-builder-modal" }
     ]
+  },
+  "affected.desktop.surfaces": {
+    before: affectedSurfaceScreenshotSpecs("desktop")
+  },
+  "affected.mobile.surfaces": {
+    before: affectedSurfaceScreenshotSpecs("mobile")
   }
 };
 
@@ -49,6 +55,8 @@ try {
   await runCheck("appGraph.mobile.interaction", "App graph search and inspector update stay bounded", { width: 430, height: 860 }, "app-graph", appGraphMobileCheck);
   await runCheck("settings.mobile.tabs", "Settings tabs and health strip update without overflow", { width: 430, height: 860 }, "settings", settingsMobileCheck);
   await runCheck("finance.mobile.tabs", "Finance dashboard tabs switch without overflow", { width: 430, height: 860 }, "finance", financeMobileCheck);
+  await runCheck("affected.desktop.surfaces", "Affected app profile and finance surfaces stay visible on desktop", { width: 1280, height: 900 }, "affected", affectedSurfacesCheck);
+  await runCheck("affected.mobile.surfaces", "Affected app profile and finance surfaces stay bounded on mobile", { width: 430, height: 860 }, "affected", affectedSurfacesCheck);
 } finally {
   if (browser) await browser.close();
 }
@@ -582,6 +590,49 @@ async function financeMobileCheck(page) {
     return result;
   });
   return details;
+}
+
+async function affectedSurfacesCheck(page) {
+  await page.waitForSelector("[data-smoke-affected-finance]");
+  const details = await page.evaluate(() => {
+    const targets = [
+      ["diary", "[data-smoke-affected-diary]", ".atom-diary-dashboard"],
+      ["profile", "[data-smoke-affected-profile]", ".atom-profile-explanation"],
+      ["compass", "[data-smoke-affected-compass]", ".atom-birthday-list"],
+      ["wallet", "[data-smoke-affected-wallet]", ".atom-bill-list"],
+      ["living-cost", "[data-smoke-affected-living]", ".atom-cost-trend-chart"],
+      ["finance", "[data-smoke-affected-finance]", ".atom-finance-legend"]
+    ];
+    const surfaces = targets.map(([id, selector, requiredSelector]) => {
+      const root = required(selector);
+      if (!root.querySelector(requiredSelector)) throw new Error(`Affected ${id} surface is missing ${requiredSelector}`);
+      const overflow = overflowMetrics(selector);
+      assertNoOverflow(overflow);
+      return {
+        id,
+        width: root.getBoundingClientRect().width,
+        scrollWidth: root.scrollWidth,
+        clientWidth: root.clientWidth
+      };
+    });
+    return { viewport: { width: window.innerWidth, height: window.innerHeight }, surfaces };
+  });
+  return details;
+}
+
+function affectedSurfaceScreenshotSpecs(viewport) {
+  return [
+    ["diary", "[data-smoke-affected-diary]"],
+    ["profile", "[data-smoke-affected-profile]"],
+    ["compass", "[data-smoke-affected-compass]"],
+    ["wallet", "[data-smoke-affected-wallet]"],
+    ["living-cost", "[data-smoke-affected-living]"],
+    ["finance", "[data-smoke-affected-finance]"]
+  ].map(([surface, selector]) => ({
+    id: `affected-${surface}-${viewport}`,
+    file: `affected-${surface}-${viewport}.png`,
+    selector
+  }));
 }
 
 function required(selector) {

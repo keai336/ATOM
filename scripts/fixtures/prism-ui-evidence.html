@@ -145,6 +145,65 @@
       color: white;
     }
 
+    .fixture-affected-stack {
+      display: grid;
+      gap: 16px;
+    }
+
+    .fixture-affected-section {
+      display: grid;
+      gap: 12px;
+      min-width: 0;
+      padding: 14px;
+      border: 1px solid #d9e0e8;
+      border-radius: 8px;
+      background: #fbfcfe;
+    }
+
+    .fixture-affected-header,
+    .fixture-affected-split,
+    .fixture-affected-chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .fixture-affected-header h2,
+    .fixture-affected-chart-header h3 {
+      margin: 0;
+      color: #18212f;
+      font-size: 15px;
+    }
+
+    .fixture-affected-meta {
+      color: #667085;
+      font-size: 12px;
+    }
+
+    .fixture-affected-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .fixture-affected-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .fixture-affected-summary {
+      color: #344054;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .fixture-affected-strong {
+      color: #18212f;
+      font-weight: 700;
+    }
+
     body .fixture-surface {
       display: none;
     }
@@ -164,7 +223,8 @@
     body.surface-workflow .fixture-surface.surface-workflow,
     body.surface-app-graph .fixture-surface.surface-app-graph,
     body.surface-settings .fixture-surface.surface-settings,
-    body.surface-finance .fixture-surface.surface-finance {
+    body.surface-finance .fixture-surface.surface-finance,
+    body.surface-affected .fixture-surface.surface-affected {
       display: block;
     }
 
@@ -179,6 +239,18 @@
 
       .fixture-view {
         padding: 10px;
+      }
+
+      .fixture-affected-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .fixture-affected-header,
+      .fixture-affected-split,
+      .fixture-affected-chart-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 6px;
       }
     }
   </style>
@@ -485,6 +557,173 @@ visual: rank</pre></details>
       </section>
     </section>
 
+    <section class="fixture-surface surface-affected fixture-panel" aria-label="Affected app profile and finance surfaces">
+      <div class="fixture-source">40-app-profile-finance-surfaces.css / desktop + mobile screenshot prerequisite</div>
+      <div class="fixture-affected-stack">
+        <section class="fixture-affected-section" data-smoke-affected-diary>
+          <header class="fixture-affected-header">
+            <h2>日记画像</h2>
+            <div class="fixture-affected-meta">2026-05-31 · 直接链接聚合</div>
+          </header>
+          <div class="atom-diary-related">
+            <div class="atom-diary-related-label">今日关联</div>
+            <div class="atom-diary-related-list">
+              <a class="atom-diary-related-item" href="#">[[LifeOS 发布计划]]</a>
+              <a class="atom-diary-related-item" href="#">[[家庭预算]]</a>
+              <a class="atom-diary-related-item" href="#">[[跑步复盘]]</a>
+            </div>
+          </div>
+          <div class="atom-diary-dashboard">
+            <article class="atom-diary-kpi"><div class="atom-diary-kpi-value">7</div><div class="atom-diary-kpi-label">完成任务</div><div class="atom-diary-kpi-detail">比昨日多 2 项</div></article>
+            <article class="atom-diary-kpi"><div class="atom-diary-kpi-value">3</div><div class="atom-diary-kpi-label">记录主题</div><div class="atom-diary-kpi-detail">财务、健康、发布</div></article>
+            <article class="atom-diary-kpi"><div class="atom-diary-kpi-value">82%</div><div class="atom-diary-kpi-label">计划完成率</div><div class="atom-diary-kpi-detail">周目标持续推进</div></article>
+          </div>
+          <div class="atom-diary-columns">
+            <article class="atom-diary-column"><div class="fixture-affected-strong">今天推进</div><div class="fixture-affected-summary">完成运行时退出屏障验证，并整理 CSS 拆分前置证据。</div></article>
+            <article class="atom-diary-column"><div class="fixture-affected-strong">需要复核</div><div class="fixture-affected-summary">财务分析移动端截图应保持账单与图表边界清晰。</div></article>
+          </div>
+        </section>
+
+        <section class="fixture-affected-section" data-smoke-affected-profile>
+          <header class="fixture-affected-header">
+            <h2>人物画像解释</h2>
+            <div class="fixture-affected-meta">3 条记录 · 规则链可追溯</div>
+          </header>
+          <div class="atom-profile-activity">
+            <details class="atom-profile-explanation" open>
+              <summary class="atom-profile-explanation-toggle"><span class="atom-profile-explanation-toggle-title">画像判定依据</span><span class="atom-profile-explanation-toggle-meta">项目协作 / 连续记录 / 直接链接</span></summary>
+              <div class="atom-profile-explanation-body">
+                <div class="atom-profile-explanation-summary">
+                  <article class="atom-profile-explanation-step"><div class="atom-profile-explanation-stage">SOURCE</div><div class="atom-profile-explanation-label">协作记录</div><div class="atom-profile-explanation-detail">最近 30 天出现 12 次共同项目记录。</div><div class="atom-profile-explanation-count">12 条</div></article>
+                  <article class="atom-profile-explanation-step"><div class="atom-profile-explanation-stage">RULE</div><div class="atom-profile-explanation-label">高频协作者</div><div class="atom-profile-explanation-detail">项目记录与直接链接同时满足画像规则。</div><div class="atom-profile-explanation-count">2 条规则</div></article>
+                </div>
+                <details class="atom-profile-explanation-records" open>
+                  <summary>样本记录</summary>
+                  <div class="atom-profile-explanation-record-list">
+                    <article class="atom-profile-explanation-record"><div class="atom-profile-explanation-record-head"><span class="atom-profile-explanation-record-status">纳入</span><span class="atom-profile-explanation-record-title">发布排期同步</span><span class="atom-profile-explanation-record-source">[[2026-05-27]]</span></div><div class="atom-profile-explanation-reasons"><div class="atom-profile-explanation-reason"><span class="atom-profile-explanation-reason-stage">直接链接</span><span class="atom-profile-explanation-reason-text">记录引用 [[林远]]，同时关联 [[LifeOS 发布计划]]。</span></div></div></article>
+                    <article class="atom-profile-explanation-record"><div class="atom-profile-explanation-record-head"><span class="atom-profile-explanation-record-status">纳入</span><span class="atom-profile-explanation-record-title">插件审计复核</span><span class="atom-profile-explanation-record-source">[[2026-05-30]]</span></div><div class="atom-profile-explanation-reasons"><div class="atom-profile-explanation-reason"><span class="atom-profile-explanation-reason-stage">项目关联</span><span class="atom-profile-explanation-reason-text">同一项目下连续出现协作动作与跟进记录。</span></div></div></article>
+                  </div>
+                </details>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <section class="fixture-affected-section" data-smoke-affected-compass>
+          <header class="fixture-affected-header">
+            <h2>人物与项目罗盘</h2>
+            <div class="fixture-affected-meta">关系分布 + 生日提醒</div>
+          </header>
+          <div class="fixture-affected-grid">
+            <article class="atom-module">
+              <header class="atom-module-header"><div><div class="atom-module-title">关系分布</div><div class="atom-module-meta">最近 30 天</div></div></header>
+              <div class="atom-module-body">
+                <div class="atom-distribution-grid">
+                  <div class="atom-distribution-list">
+                    <div class="atom-distribution-row"><span>家人</span><strong>42%</strong></div>
+                    <div class="atom-distribution-row"><span>协作者</span><strong>36%</strong></div>
+                    <div class="atom-distribution-row"><span>朋友</span><strong>22%</strong></div>
+                  </div>
+                </div>
+              </div>
+            </article>
+            <article class="atom-module">
+              <header class="atom-module-header"><div><div class="atom-module-title">生日提醒</div><div class="atom-module-meta">未来 30 天</div></div></header>
+              <div class="atom-module-body">
+                <div class="atom-birthday-list">
+                  <article class="atom-birthday-card is-urgent"><div class="atom-birthday-countdown">3 天</div><div class="atom-birthday-main"><div class="atom-birthday-title"><span class="atom-birthday-name">林远</span><span class="atom-birthday-badge">协作者</span></div><div class="atom-birthday-meta">06-03 · 准备礼物</div><div class="atom-birthday-progress"><div class="atom-birthday-progress-bar" style="width:88%"></div></div></div></article>
+                  <article class="atom-birthday-card is-normal"><div class="atom-birthday-countdown">18 天</div><div class="atom-birthday-main"><div class="atom-birthday-title"><span class="atom-birthday-name">陈曦</span><span class="atom-birthday-badge">朋友</span></div><div class="atom-birthday-meta">06-18 · 提前提醒</div><div class="atom-birthday-progress"><div class="atom-birthday-progress-bar" style="width:42%"></div></div></div></article>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="fixture-affected-section" data-smoke-affected-wallet>
+          <header class="fixture-affected-header">
+            <h2>钱包账单</h2>
+            <div class="fixture-affected-meta">日常钱包 · 本月净额 ¥420.00</div>
+          </header>
+          <article class="atom-module">
+            <header class="atom-module-header"><div><div class="atom-module-title">最近交易</div><div class="atom-module-meta">按发生时间倒序</div></div></header>
+            <div class="atom-module-body">
+              <div class="atom-bill-list">
+                <article class="atom-bill-row"><div class="atom-bill-date">05-31</div><div><div class="atom-bill-title">午餐</div><div class="atom-bill-meta"><a class="atom-bill-wallet-link" href="#">[[日常钱包]]</a> · #餐饮</div></div><div class="atom-bill-amount is-expense">-¥28.50</div><div class="atom-bill-source">[[2026-05-31]]</div></article>
+                <article class="atom-bill-row"><div class="atom-bill-date">05-30</div><div><div class="atom-bill-title">项目回款</div><div class="atom-bill-meta"><a class="atom-bill-wallet-link" href="#">[[日常钱包]]</a> · #收入</div></div><div class="atom-bill-amount is-income">+¥1,200.00</div><div class="atom-bill-source">[[2026-05-30]]</div></article>
+                <article class="atom-bill-row"><div class="atom-bill-date">05-29</div><div><div class="atom-bill-title">通勤</div><div class="atom-bill-meta"><a class="atom-bill-wallet-link" href="#">[[交通卡]]</a> · #交通</div></div><div class="atom-bill-amount is-expense">-¥12.00</div><div class="atom-bill-source">[[2026-05-29]]</div></article>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <section class="fixture-affected-section" data-smoke-affected-living>
+          <header class="fixture-affected-header">
+            <h2>生活费监控</h2>
+            <div class="atom-living-status-switch"><div class="atom-segmented"><button class="atom-segment is-active" type="button">本月</button><button class="atom-segment" type="button">季度</button></div></div>
+          </header>
+          <div class="fixture-affected-grid">
+            <article class="atom-module">
+              <header class="atom-module-header"><div><div class="atom-module-title">分类消耗</div><div class="atom-module-meta">预算 ¥3,800.00</div></div></header>
+              <div class="atom-module-body">
+                <div class="atom-cost-list">
+                  <div class="atom-cost-row"><div class="atom-cost-main"><div class="atom-cost-title">餐饮</div><div class="atom-cost-meta">¥780 / ¥1,200</div><div class="atom-cost-progress"><div class="atom-cost-progress-bar" style="width:65%"></div></div></div><div class="atom-cost-side">65%<div class="atom-cost-daily">日均 ¥25.20</div></div></div>
+                  <div class="atom-cost-row"><div class="atom-cost-main"><div class="atom-cost-title">交通</div><div class="atom-cost-meta">¥310 / ¥600</div><div class="atom-cost-progress"><div class="atom-cost-progress-bar" style="width:52%"></div></div></div><div class="atom-cost-side">52%<div class="atom-cost-daily">日均 ¥10.00</div></div></div>
+                </div>
+              </div>
+            </article>
+            <article class="atom-module">
+              <header class="atom-module-header"><div><div class="atom-module-title">累计趋势</div><div class="atom-module-meta">实际 vs 预算</div></div></header>
+              <div class="atom-module-body">
+                <div class="atom-cost-trend-legend"><span class="atom-cost-trend-legend-item is-actual">实际支出</span><span class="atom-cost-trend-legend-item is-expected">预算节奏</span></div>
+                <div class="atom-cost-trend-chart">
+                  <svg class="atom-cost-trend-svg fixture-affected-svg" viewBox="0 0 560 170" aria-label="生活费累计趋势">
+                    <line class="atom-cost-trend-gridline" x1="36" y1="22" x2="536" y2="22"></line><line class="atom-cost-trend-gridline" x1="36" y1="78" x2="536" y2="78"></line><line class="atom-cost-trend-axis" x1="36" y1="142" x2="536" y2="142"></line>
+                    <polyline class="atom-cost-trend-line is-expected" points="42,132 138,108 234,88 330,66 426,44 524,24"></polyline>
+                    <polyline class="atom-cost-trend-line is-actual" points="42,134 138,114 234,97 330,76 426,54 524,38"></polyline>
+                    <circle class="atom-cost-trend-point is-expected" cx="524" cy="24" r="4"></circle><circle class="atom-cost-trend-point is-actual" cx="524" cy="38" r="4"></circle>
+                  </svg>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="fixture-affected-section" data-smoke-affected-finance>
+          <header class="fixture-affected-header">
+            <h2>财务分析</h2>
+            <div class="fixture-affected-meta">总览 / 排行 / 对比 / drilldown</div>
+          </header>
+          <div class="atom-finance-dashboard-tabs">
+            <div class="atom-finance-dashboard-tabbar atom-segmented" aria-label="财务分析证据视图切换"><button class="atom-segment is-active" type="button">趋势</button><button class="atom-segment" type="button">排行</button><button class="atom-segment" type="button">对比</button></div>
+          </div>
+          <div class="fixture-affected-grid">
+            <article class="atom-module">
+              <header class="atom-module-header"><div><div class="atom-module-title">月度趋势</div><div class="atom-module-meta">收入 / 支出 / 结余</div></div></header>
+              <div class="atom-module-body">
+                <svg class="atom-finance-chart atom-finance-trend-svg fixture-affected-svg" viewBox="0 0 560 230" aria-label="月度财务趋势">
+                  <line class="atom-finance-gridline" x1="42" y1="28" x2="536" y2="28"></line><line class="atom-finance-gridline" x1="42" y1="102" x2="536" y2="102"></line><line class="atom-finance-gridline is-zero" x1="42" y1="166" x2="536" y2="166"></line><line class="atom-finance-axis" x1="42" y1="202" x2="536" y2="202"></line>
+                  <polyline class="atom-finance-trend-line is-income" points="54,122 148,96 242,112 336,76 430,84 524,58"></polyline><polyline class="atom-finance-trend-line is-expense" points="54,150 148,136 242,142 336,120 430,128 524,106"></polyline><polyline class="atom-finance-trend-line is-net" points="54,168 148,154 242,162 336,144 430,150 524,134"></polyline>
+                  <circle class="atom-finance-trend-point is-income" cx="524" cy="58" r="4"></circle><circle class="atom-finance-trend-point is-expense" cx="524" cy="106" r="4"></circle><circle class="atom-finance-trend-point is-net" cx="524" cy="134" r="4"></circle>
+                </svg>
+                <div class="atom-finance-legend"><span class="atom-finance-legend-item is-income"><i class="atom-finance-legend-line"></i>收入</span><span class="atom-finance-legend-item is-expense"><i class="atom-finance-legend-line"></i>支出</span><span class="atom-finance-legend-item"><i class="atom-finance-legend-line"></i>结余</span></div>
+              </div>
+            </article>
+            <article class="atom-module">
+              <header class="atom-module-header"><div><div class="atom-module-title">支出标签排行</div><div class="atom-module-meta">点击可下钻</div></div></header>
+              <div class="atom-module-body">
+                <div class="atom-rank-list">
+                  <div class="atom-rank-row"><div class="atom-rank-index">1</div><div class="atom-rank-main"><div class="atom-rank-name">餐饮</div><div class="atom-rank-meta">12 笔</div></div><div class="atom-rank-side"><div class="atom-rank-value">¥780</div></div></div>
+                  <div class="atom-rank-row"><div class="atom-rank-index">2</div><div class="atom-rank-main"><div class="atom-rank-name">交通</div><div class="atom-rank-meta">8 笔</div></div><div class="atom-rank-side"><div class="atom-rank-value">¥310</div></div></div>
+                  <div class="atom-rank-row"><div class="atom-rank-index">3</div><div class="atom-rank-main"><div class="atom-rank-name">订阅</div><div class="atom-rank-meta">4 笔</div></div><div class="atom-rank-side"><div class="atom-rank-value">¥188</div></div></div>
+                </div>
+                <section class="atom-prism-drilldown"><div class="fixture-affected-summary"><span class="fixture-affected-strong">餐饮 drilldown：</span>午餐 -¥28.50 · 晚餐 -¥46.00 · 咖啡 -¥18.00</div></section>
+              </div>
+            </article>
+          </div>
+        </section>
+      </div>
+    </section>
+
     <section class="fixture-surface surface-finance fixture-panel atom-finance-analysis-shell" data-smoke-finance>
       <div class="atom-finance-dashboard-tabs">
         <div class="atom-finance-dashboard-tabbar atom-segmented" aria-label="财务分析视图切换">
@@ -510,7 +749,8 @@ visual: rank</pre></details>
       heatmap: "surface-heatmap",
       "app-graph": "surface-app-graph",
       settings: "surface-settings",
-      finance: "surface-finance"
+      finance: "surface-finance",
+      affected: "surface-affected"
     }[surface] ?? "surface-view";
     document.body.classList.add(surfaceClass);
 

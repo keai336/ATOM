@@ -11,6 +11,7 @@ Status: M25.52 app label bridge regroup. M25.49 captured the browser screenshot 
 - M25.52 is the third narrow regrouping slice: `.atom-object-stat-label` moves from a shared label declaration group into adjacent owner-pure `app-label-bridge`, making retained `shared-view-foundation` owner-pure while keeping declaration values equivalent.
 - M25.53 adds `docs/ui-css-mixed-module-bridge-audit.md` and `npm run audit:css-mixed-bridges`. Remaining mixed modules are not authorized for mechanical selector moves.
 - M25.57 adds `docs/ui-css-app-profile-finance-source-segment-proposal.md` and `npm run audit:css-source-segments`. It locks eight source-order segments and requires wider affected-surface screenshot evidence before implementation.
+- M25.59 adds `docs/ui-css-affected-surface-screenshot-prerequisite.md` and `npm run capture:ui-affected-surfaces`. It archives the required diary/profile/compass/wallet/living-cost/finance desktop/mobile fixture evidence without authorizing selector movement.
 - `styles.css` remains the only packaged stylesheet.
 - `scripts/css-ownership-rules.mjs` is the shared rule inventory consumed by both selector coverage and owner-pure planning checks.
 

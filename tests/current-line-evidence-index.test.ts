@@ -388,6 +388,13 @@ describe("current line evidence index", () => {
     assert.ok(existsSync("docs/runtime-shutdown-lifecycle-boundary.md"));
     assert.match(index, /runtime stopping barrier、initial scan 与 projection registration task tracking、in-flight vault event waiting、SourceIndexer stop、IndexedDB queued batch-write drain 和 snapshot second cancel/);
     assert.match(index, /聚焦回归 35\/35、hot-swap stress 8 x 24\/24、full suite 579\/579 pass/);
+    assert.match(index, /M25\.59 UI CSS Affected-Surface Screenshot Prerequisite/);
+    assert.ok(existsSync("reports/m25.59-ui-css-affected-surface-screenshot-prerequisite-2026-05-31.zh.md"));
+    assert.ok(existsSync("docs/ui-css-affected-surface-screenshot-prerequisite.md"));
+    assert.match(index, /capture:ui-affected-surfaces/);
+    assert.match(index, /diary、profile explanation、compass、wallet、living-cost、finance 六类表面的 desktop\/mobile 12 张 PNG/);
+    assert.match(index, /browser smoke 从 9\/9 扩展为 11\/11 pass/);
+    assert.match(index, /满足 source-segment implementation 前置条件，但不移动 selector/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

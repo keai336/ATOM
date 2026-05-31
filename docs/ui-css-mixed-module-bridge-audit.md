@@ -36,7 +36,7 @@ The M25.50-M25.52 adjacent bridge series stops here. A follow-up CSS regroup req
 
 ## Next Slice
 
-M25.54-M25.56 completed the Prism Builder pane-shell and scroll-restoration boundary series. M25.57 adds the docs-first `app-profile-finance-surfaces` source-segment proposal and a repeatable audit. Do not directly move the remaining one-selector Builder overrides or any proposed source segment until its wider affected-surface screenshot fixture exists.
+M25.54-M25.56 completed the Prism Builder pane-shell and scroll-restoration boundary series. M25.57 adds the docs-first `app-profile-finance-surfaces` source-segment proposal and a repeatable audit. M25.59 adds the wider affected-surface screenshot fixture and desktop/mobile evidence. Do not directly move the remaining one-selector Builder overrides or any proposed source segment without a separate source-order-preserving implementation slice.
 
 ## Version Boundary
 

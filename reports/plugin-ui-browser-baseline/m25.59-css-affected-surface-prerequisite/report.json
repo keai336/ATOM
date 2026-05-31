@@ -1,0 +1,709 @@
+{
+  "generatedAt": "2026-05-31T07:39:12.263Z",
+  "pluginVersion": "1.3.0-rc.19",
+  "fixture": "scripts/fixtures/prism-ui-evidence.html",
+  "browser": {
+    "launcher": "channel",
+    "channel": "msedge"
+  },
+  "summary": {
+    "total": 11,
+    "passed": 11,
+    "failed": 0
+  },
+  "screenshots": [
+    {
+      "id": "prism-builder-desktop-config",
+      "checkId": "builder.desktop.scroll",
+      "phase": "before",
+      "selector": ".atom-prism-builder-modal",
+      "viewport": {
+        "width": 1280,
+        "height": 640
+      },
+      "file": "reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/prism-builder-desktop-config.png",
+      "bytes": 75055,
+      "sha256": "e78865d6c4901d0138c247b9fe137f59e389051afaeab44401366c40751670c2"
+    },
+    {
+      "id": "prism-builder-mobile-config",
+      "checkId": "builder.mobile.panes",
+      "phase": "before",
+      "selector": ".atom-prism-builder-modal",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "file": "reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/prism-builder-mobile-config.png",
+      "bytes": 36555,
+      "sha256": "561b60fc138d4ef32510876642485a798908193b4ac33cd32667f121af3aab19"
+    },
+    {
+      "id": "prism-builder-mobile-preview",
+      "checkId": "builder.mobile.panes",
+      "phase": "after",
+      "selector": ".atom-prism-builder-modal",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "file": "reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/prism-builder-mobile-preview.png",
+      "bytes": 38325,
+      "sha256": "02ef5d6bd0f925f68e2be4cf3c1117619aae8d7de5d7c7a2420e1abb21fdf3b7"
+    },
+    {
+      "id": "affected-diary-desktop",
+      "checkId": "affected.desktop.surfaces",
+      "phase": "before",
+      "selector": "[data-smoke-affected-diary]",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "file": "reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/affected-diary-desktop.png",
+      "bytes": 24117,
+      "sha256": "d8b2ad6ed455ebca7b01a5e36fe07b0b19ed0f528e15462e07541a7407b4186b"
+    },
+    {
+      "id": "affected-profile-desktop",
+      "checkId": "affected.desktop.surfaces",
+      "phase": "before",
+      "selector": "[data-smoke-affected-profile]",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "file": "reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/affected-profile-desktop.png",
+      "bytes": 31876,
+      "sha256": "acc0f425e24a153dcc49789f30d3ef930ea842f44a92415333d7abd14e53ea74"
+    },
+    {
+      "id": "affected-compass-desktop",
+      "checkId": "affected.desktop.surfaces",
+      "phase": "before",
+      "selector": "[data-smoke-affected-compass]",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "file": "reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/affected-compass-desktop.png",
+      "bytes": 22193,
+      "sha256": "5e83feea22d8c6f8cea7a3f345ab5a0581d462a9faca9e82d97e52387720c5e1"
+    },
+    {
+      "id": "affected-wallet-desktop",
+      "checkId": "affected.desktop.surfaces",
+      "phase": "before",
+      "selector": "[data-smoke-affected-wallet]",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "file": "reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/affected-wallet-desktop.png",
+      "bytes": 21783,
+      "sha256": "c996064d126e345e116c545818417d943e290ed4920301f8769791f8a16fe599"
+    },
+    {
+      "id": "affected-living-cost-desktop",
+      "checkId": "affected.desktop.surfaces",
+      "phase": "before",
+      "selector": "[data-smoke-affected-living]",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "file": "reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/affected-living-cost-desktop.png",
+      "bytes": 23385,
+      "sha256": "bf9c040d69f0ce1883a0cde831982a094e1b5b3163948f98ce4813d3ecec421d"
+    },
+    {
+      "id": "affected-finance-desktop",
+      "checkId": "affected.desktop.surfaces",
+      "phase": "before",
+      "selector": "[data-smoke-affected-finance]",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "file": "reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/affected-finance-desktop.png",
+      "bytes": 30689,
+      "sha256": "91facd60dc45ccbfa2ea8ea1b5107072129bf811f164dbd1fb3b79cd6e92f453"
+    },
+    {
+      "id": "affected-diary-mobile",
+      "checkId": "affected.mobile.surfaces",
+      "phase": "before",
+      "selector": "[data-smoke-affected-diary]",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "file": "reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/affected-diary-mobile.png",
+      "bytes": 24925,
+      "sha256": "d133d1a7e333f3b45ce2b33d8772fcdb870b6660985352bda137e7ce1c1d6f40"
+    },
+    {
+      "id": "affected-profile-mobile",
+      "checkId": "affected.mobile.surfaces",
+      "phase": "before",
+      "selector": "[data-smoke-affected-profile]",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "file": "reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/affected-profile-mobile.png",
+      "bytes": 32393,
+      "sha256": "d20b2c9727919ac3870a5d4b7c33da150be170705a7e69ba0056ac1974c0b8f4"
+    },
+    {
+      "id": "affected-compass-mobile",
+      "checkId": "affected.mobile.surfaces",
+      "phase": "before",
+      "selector": "[data-smoke-affected-compass]",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "file": "reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/affected-compass-mobile.png",
+      "bytes": 21770,
+      "sha256": "143ba55d10817316c07f1649d55ef4cfcc638e7c96c1336c698079a8e5aa983b"
+    },
+    {
+      "id": "affected-wallet-mobile",
+      "checkId": "affected.mobile.surfaces",
+      "phase": "before",
+      "selector": "[data-smoke-affected-wallet]",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "file": "reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/affected-wallet-mobile.png",
+      "bytes": 20006,
+      "sha256": "445b8479ee3398adac1ee670b8a9541ebd6b194d331d55e4ce58a1beff19d097"
+    },
+    {
+      "id": "affected-living-cost-mobile",
+      "checkId": "affected.mobile.surfaces",
+      "phase": "before",
+      "selector": "[data-smoke-affected-living]",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "file": "reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/affected-living-cost-mobile.png",
+      "bytes": 21554,
+      "sha256": "899adb3db7fb91bc578db84a2b36a26badd9e87b6d423c275752abed9fa15fec"
+    },
+    {
+      "id": "affected-finance-mobile",
+      "checkId": "affected.mobile.surfaces",
+      "phase": "before",
+      "selector": "[data-smoke-affected-finance]",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "file": "reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/affected-finance-mobile.png",
+      "bytes": 28538,
+      "sha256": "8a15edf059e77d5c20050880d5e93d831967743e5f3adf09aaa37ea4a93c65fb"
+    }
+  ],
+  "checks": [
+    {
+      "id": "builder.desktop.scroll",
+      "label": "Prism Builder keeps internal scroll after groupBy rerender",
+      "surface": "builder",
+      "viewport": {
+        "width": 1280,
+        "height": 640
+      },
+      "status": "pass",
+      "details": {
+        "before": {
+          "contentTop": 0,
+          "configTop": 180,
+          "previewTop": 0,
+          "summaryTop": 57
+        },
+        "after": {
+          "contentTop": 0,
+          "configTop": 180,
+          "previewTop": 0,
+          "summary": "按链接 · 求和 amount",
+          "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: sum\nvalueField: amount\nvisual: rank\nsortBy: value\nsortDir: desc\nabsoluteSort: value\nevidence: default\ntitle: 标签分布",
+          "title": "标签分布",
+          "submitDisabled": false,
+          "overflow": {
+            "innerWidth": 1280,
+            "documentScrollWidth": 1280,
+            "bodyScrollWidth": 1280,
+            "rootScrollWidth": 1078,
+            "rootClientWidth": 1078
+          },
+          "summaryTop": 57
+        },
+        "stickyPosition": "sticky",
+        "tokenWrap": "wrap",
+        "enumTokenWrap": "wrap",
+        "dateInputType": "date"
+      }
+    },
+    {
+      "id": "builder.desktop.controls",
+      "label": "Prism Builder preserves scroll across every primary control",
+      "surface": "builder",
+      "viewport": {
+        "width": 1280,
+        "height": 640
+      },
+      "status": "pass",
+      "details": {
+        "initialTop": 210,
+        "controls": [
+          {
+            "label": "聚合维度",
+            "selector": "[data-smoke-groupby]",
+            "expectedSource": "groupBy: link",
+            "configTop": 210,
+            "summary": "按链接 · 求和 amount",
+            "title": "标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: sum\nvalueField: amount\nvisual: rank\nsortBy: value\nsortDir: desc\nabsoluteSort: value\nevidence: default\ntitle: 标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "统计方式",
+            "selector": "[data-smoke-aggregate]",
+            "expectedSource": "aggregate: count",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: rank\nsortBy: value\nsortDir: desc\nabsoluteSort: value\nevidence: default\ntitle: 标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "视图",
+            "selector": "[data-smoke-visual]",
+            "expectedSource": "visual: chart",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: chart\nsortBy: value\nsortDir: desc\nabsoluteSort: value\nevidence: default\ntitle: 标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "排序依据",
+            "selector": "[data-smoke-sort-by]",
+            "expectedSource": "sortBy: date",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: chart\nsortBy: date\nsortDir: desc\nabsoluteSort: value\nevidence: default\ntitle: 标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "排序方向",
+            "selector": "[data-smoke-sort-dir]",
+            "expectedSource": "sortDir: asc",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: chart\nsortBy: date\nsortDir: asc\nabsoluteSort: value\nevidence: default\ntitle: 标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "绝对值排序",
+            "selector": "[data-smoke-absolute-sort]",
+            "expectedSource": "absoluteSort: absolute",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: chart\nsortBy: date\nsortDir: asc\nabsoluteSort: absolute\nevidence: default\ntitle: 标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "来源显示",
+            "selector": "[data-smoke-evidence]",
+            "expectedSource": "evidence: panel",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: chart\nsortBy: date\nsortDir: asc\nabsoluteSort: absolute\nevidence: panel\ntitle: 标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "标题",
+            "selector": "[data-smoke-title]",
+            "expectedSource": "title: 自定义标签分布",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "自定义标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: chart\nsortBy: date\nsortDir: asc\nabsoluteSort: absolute\nevidence: panel\ntitle: 自定义标签分布",
+            "submitDisabled": false
+          },
+          {
+            "label": "数量上限",
+            "selector": "[data-smoke-limit]",
+            "expectedSource": "limit: 20",
+            "configTop": 210,
+            "summary": "按链接 · 计数 amount",
+            "title": "自定义标签分布",
+            "source": "excludeTags: 转账\nfilter.1: amount >= -500\nfilter.2: amount <= 0\nfilter.3: occurredAt >= 1777593600000\nfilter.4: occurredAt < 1780272000000\ngroupBy: link\naggregate: count\nvalueField: amount\nvisual: chart\nsortBy: date\nsortDir: asc\nabsoluteSort: absolute\nevidence: panel\ntitle: 自定义标签分布\nlimit: 20",
+            "submitDisabled": false
+          }
+        ],
+        "overflow": {
+          "innerWidth": 1280,
+          "documentScrollWidth": 1280,
+          "bodyScrollWidth": 1280,
+          "rootScrollWidth": 1078,
+          "rootClientWidth": 1078
+        }
+      }
+    },
+    {
+      "id": "builder.mobile.panes",
+      "label": "Prism Builder mobile pane switch stays bounded",
+      "surface": "builder",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "before": {
+          "contentTop": 160,
+          "contentScrollHeight": 3534,
+          "contentClientHeight": 772,
+          "tabsPosition": "sticky",
+          "tabsBottom": 69,
+          "summaryTop": 69
+        },
+        "preview": {
+          "layoutClass": "atom-prism-builder-layout is-preview",
+          "configDisplay": "none",
+          "previewDisplay": "block",
+          "contentTop": 0,
+          "configTop": 0,
+          "previewTop": 0,
+          "configActive": false,
+          "previewActive": true,
+          "submitDisabled": false,
+          "overflow": {
+            "innerWidth": 430,
+            "documentScrollWidth": 430,
+            "bodyScrollWidth": 430,
+            "rootScrollWidth": 412,
+            "rootClientWidth": 412
+          }
+        },
+        "config": {
+          "layoutClass": "atom-prism-builder-layout is-config",
+          "configDisplay": "block",
+          "previewDisplay": "none",
+          "contentTop": 160,
+          "configTop": 0,
+          "previewTop": 0,
+          "configActive": true,
+          "previewActive": false,
+          "submitDisabled": false,
+          "overflow": {
+            "innerWidth": 430,
+            "documentScrollWidth": 430,
+            "bodyScrollWidth": 430,
+            "rootScrollWidth": 412,
+            "rootClientWidth": 412
+          }
+        },
+        "after": {
+          "layoutClass": "atom-prism-builder-layout is-preview",
+          "configDisplay": "none",
+          "previewDisplay": "block",
+          "contentTop": 0,
+          "configTop": 0,
+          "previewTop": 0,
+          "configActive": false,
+          "previewActive": true,
+          "submitDisabled": false,
+          "overflow": {
+            "innerWidth": 430,
+            "documentScrollWidth": 430,
+            "bodyScrollWidth": 430,
+            "rootScrollWidth": 412,
+            "rootClientWidth": 412
+          }
+        }
+      }
+    },
+    {
+      "id": "workflow.desktop.layout",
+      "label": "Workflow shell desktop keeps selection and work panes visible",
+      "surface": "workflow",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "status": "pass",
+      "details": {
+        "selectionDisplay": "grid",
+        "workDisplay": "grid",
+        "ctaDisabled": false,
+        "overflow": {
+          "innerWidth": 1280,
+          "documentScrollWidth": 1280,
+          "bodyScrollWidth": 1280,
+          "rootScrollWidth": 1078,
+          "rootClientWidth": 1078
+        }
+      }
+    },
+    {
+      "id": "workflow.desktop.scroll",
+      "label": "Workflow shell preserves pane scroll across selection rerenders",
+      "surface": "workflow",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "status": "pass",
+      "details": {
+        "before": {
+          "selectionTop": 160,
+          "workTop": 220
+        },
+        "afterMode": {
+          "selectionTop": 160,
+          "workTop": 220,
+          "summary": "写入事实 · bill · advanced",
+          "activeMode": "advanced"
+        },
+        "afterAction": {
+          "selectionTop": 160,
+          "workTop": 220,
+          "summary": "写入事实 · subscription · advanced",
+          "selectedAction": "subscription",
+          "overflow": {
+            "innerWidth": 1280,
+            "documentScrollWidth": 1280,
+            "bodyScrollWidth": 1280,
+            "rootScrollWidth": 1078,
+            "rootClientWidth": 1078
+          }
+        }
+      }
+    },
+    {
+      "id": "workflow.mobile.panes",
+      "label": "Workflow shell mobile pane switch stays bounded",
+      "surface": "workflow",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "selection": {
+          "shellClass": "atom-template-insert-flow atom-workflow-shell has-work is-selection",
+          "selectionDisplay": "grid",
+          "workDisplay": "none",
+          "overflow": {
+            "innerWidth": 430,
+            "documentScrollWidth": 430,
+            "bodyScrollWidth": 430,
+            "rootScrollWidth": 412,
+            "rootClientWidth": 412
+          }
+        },
+        "work": {
+          "shellClass": "atom-template-insert-flow atom-workflow-shell has-work is-work",
+          "selectionDisplay": "none",
+          "workDisplay": "grid",
+          "ctaDisabled": false,
+          "overflow": {
+            "innerWidth": 430,
+            "documentScrollWidth": 430,
+            "bodyScrollWidth": 430,
+            "rootScrollWidth": 412,
+            "rootClientWidth": 412
+          }
+        }
+      }
+    },
+    {
+      "id": "appGraph.mobile.interaction",
+      "label": "App graph search and inspector update stay bounded",
+      "surface": "app-graph",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "visibleNodes": [
+          "preset:finance.prism-expense-tags"
+        ],
+        "selected": "preset:finance.prism-expense-tags",
+        "inspector": "Selected支出标签排行Prism 预设 · preset:finance.prism-expense-tags使用 Prism 预设生成可插入的棱镜视图。",
+        "overflow": {
+          "innerWidth": 430,
+          "documentScrollWidth": 430,
+          "bodyScrollWidth": 430,
+          "rootScrollWidth": 412,
+          "rootClientWidth": 412
+        }
+      }
+    },
+    {
+      "id": "settings.mobile.tabs",
+      "label": "Settings tabs and health strip update without overflow",
+      "surface": "settings",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "active": "contracts",
+        "healthClass": "atom-settings-health-strip is-dirty",
+        "healthText": "运行状态：dirty · 当前面板 contracts",
+        "contractsHidden": false,
+        "appsHidden": true,
+        "overflow": {
+          "innerWidth": 430,
+          "documentScrollWidth": 430,
+          "bodyScrollWidth": 430,
+          "rootScrollWidth": 412,
+          "rootClientWidth": 412
+        }
+      }
+    },
+    {
+      "id": "finance.mobile.tabs",
+      "label": "Finance dashboard tabs switch without overflow",
+      "surface": "finance",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "active": "transactions",
+        "body": "全部交易14 笔支出项目 122026-05-15#分类12-¥120.00收入项目 12026-05-20#工资¥1,000.00",
+        "overflow": {
+          "innerWidth": 430,
+          "documentScrollWidth": 430,
+          "bodyScrollWidth": 430,
+          "rootScrollWidth": 412,
+          "rootClientWidth": 412
+        }
+      }
+    },
+    {
+      "id": "affected.desktop.surfaces",
+      "label": "Affected app profile and finance surfaces stay visible on desktop",
+      "surface": "affected",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "status": "pass",
+      "details": {
+        "viewport": {
+          "width": 1280,
+          "height": 900
+        },
+        "surfaces": [
+          {
+            "id": "diary",
+            "width": 994,
+            "scrollWidth": 992,
+            "clientWidth": 992
+          },
+          {
+            "id": "profile",
+            "width": 994,
+            "scrollWidth": 992,
+            "clientWidth": 992
+          },
+          {
+            "id": "compass",
+            "width": 994,
+            "scrollWidth": 992,
+            "clientWidth": 992
+          },
+          {
+            "id": "wallet",
+            "width": 994,
+            "scrollWidth": 992,
+            "clientWidth": 992
+          },
+          {
+            "id": "living-cost",
+            "width": 994,
+            "scrollWidth": 992,
+            "clientWidth": 992
+          },
+          {
+            "id": "finance",
+            "width": 994,
+            "scrollWidth": 992,
+            "clientWidth": 992
+          }
+        ]
+      }
+    },
+    {
+      "id": "affected.mobile.surfaces",
+      "label": "Affected app profile and finance surfaces stay bounded on mobile",
+      "surface": "affected",
+      "viewport": {
+        "width": 430,
+        "height": 860
+      },
+      "status": "pass",
+      "details": {
+        "viewport": {
+          "width": 430,
+          "height": 860
+        },
+        "surfaces": [
+          {
+            "id": "diary",
+            "width": 388,
+            "scrollWidth": 386,
+            "clientWidth": 386
+          },
+          {
+            "id": "profile",
+            "width": 388,
+            "scrollWidth": 386,
+            "clientWidth": 386
+          },
+          {
+            "id": "compass",
+            "width": 388,
+            "scrollWidth": 386,
+            "clientWidth": 386
+          },
+          {
+            "id": "wallet",
+            "width": 388,
+            "scrollWidth": 386,
+            "clientWidth": 386
+          },
+          {
+            "id": "living-cost",
+            "width": 388,
+            "scrollWidth": 386,
+            "clientWidth": 386
+          },
+          {
+            "id": "finance",
+            "width": 388,
+            "scrollWidth": 386,
+            "clientWidth": 386
+          }
+        ]
+      }
+    }
+  ]
+}

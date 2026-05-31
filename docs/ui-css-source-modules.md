@@ -13,6 +13,7 @@ Status: M25.30 source-module parity gate. The root `styles.css` remains the only
 - `npm run check:css-owner-pure-plan` records which ownership families still share each source-order module before any regrouping.
 - `npm run audit:css-mixed-bridges` groups the remaining mixed modules by owner and records the M25.53 stop point before any broader source-segment split.
 - `npm run audit:css-source-segments` verifies the M25.57 docs-first `app-profile-finance-surfaces` contiguous segment proposal without moving selectors.
+- `npm run capture:ui-affected-surfaces` archives the M25.59 desktop/mobile fixture prerequisite for diary, profile, compass, wallet, living-cost, and finance surfaces.
 - The first actual split is source-order preserving. Do not reorder selectors in the same change as a module move; generated output may clean blank-line whitespace only when parity is rechecked.
 - Generated `styles.css` changes require `npm run check:css-source-modules`, `npm run check:css-ownership`, `npm run audit:bundle-budget`, UI-focused tests, and release gate review.
 
@@ -51,7 +52,7 @@ The checker verifies:
 
 `docs/ui-css-mixed-module-bridge-audit.md` records the M25.53 stop point. Remaining mixed modules require source-order segmentation, broader surface screenshots, or pane-shell review; do not keep moving selectors mechanically.
 
-`docs/ui-css-app-profile-finance-source-segment-proposal.md` records the M25.57 planning-only follow-up: eight contiguous source-order segments, one intentional living-cost scoped override, and the wider affected-surface screenshot prerequisite. It does not authorize CSS movement.
+`docs/ui-css-app-profile-finance-source-segment-proposal.md` records the M25.57 planning-only follow-up: eight contiguous source-order segments and one intentional living-cost scoped override. M25.59 satisfies its wider affected-surface screenshot prerequisite through `docs/ui-css-affected-surface-screenshot-prerequisite.md`; neither slice authorizes CSS movement.
 
 ## Version Boundary
 

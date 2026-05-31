@@ -28,7 +28,9 @@ describe("browser UI smoke contract", () => {
       "workflow.mobile.panes",
       "appGraph.mobile.interaction",
       "settings.mobile.tabs",
-      "finance.mobile.tabs"
+      "finance.mobile.tabs",
+      "affected.desktop.surfaces",
+      "affected.mobile.surfaces"
     ]) {
       assert.match(script, new RegExp(id.replace(".", "\\.")));
     }
@@ -80,7 +82,13 @@ describe("browser UI smoke contract", () => {
       "data-smoke-app-search",
       "data-smoke-app-node",
       "data-smoke-settings-tab",
-      "data-smoke-finance-tab"
+      "data-smoke-finance-tab",
+      "data-smoke-affected-diary",
+      "data-smoke-affected-profile",
+      "data-smoke-affected-compass",
+      "data-smoke-affected-wallet",
+      "data-smoke-affected-living",
+      "data-smoke-affected-finance"
     ]) {
       assert.match(fixture, new RegExp(selector));
     }

@@ -74,5 +74,7 @@ describe("UI CSS browser screenshot baseline", () => {
     assert.match(docs, /all three screenshot hashes identical to M25\.54/);
     assert.match(docs, /npm run capture:ui-pane-shell-renderer/);
     assert.match(docs, /all three screenshot hashes identical to M25\.55/);
+    assert.match(docs, /npm run capture:ui-affected-surfaces/);
+    assert.match(docs, /desktop\/mobile fixture evidence for diary, profile, compass, wallet, living-cost, and finance surfaces/);
   });
 });

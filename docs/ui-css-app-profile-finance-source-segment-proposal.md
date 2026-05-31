@@ -55,6 +55,8 @@ The Prism Builder baseline is insufficient for a future move. Before implementat
 - finance dashboard, comparison, ranking, drilldown, and chart legends;
 - desktop and mobile responsive variants where the moved selectors are visible.
 
+M25.59 satisfies this prerequisite through `npm run capture:ui-affected-surfaces`, `docs/ui-css-affected-surface-screenshot-prerequisite.md`, and the archived desktop/mobile PNG set. It does not authorize implementation in the same slice.
+
 ## Stop Rule
 
 M25.57 is planning-only. Do not move selectors until the wider screenshot fixture exists and the implementation can preserve source order byte-for-byte. If a future split changes generated `styles.css` bytes, review it as a separate CSS behavior-risk slice.

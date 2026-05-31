@@ -9,12 +9,16 @@ describe("Chart.js bundle boundary audit", () => {
   const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as { scripts?: Record<string, string> };
   const script = readFileSync("scripts/audit-chartjs-bundle-boundary.mjs", "utf8");
   const docs = readFileSync("docs/chartjs-bundle-boundary.md", "utf8");
+  const adapter = readFileSync("src/view/chart-adapter.ts", "utf8");
+  const engine = readFileSync("src/view/chart-engine.ts", "utf8");
 
   it("exposes a strict Chart.js boundary audit command", () => {
     assert.equal(packageJson.scripts?.["audit:chartjs-boundary"], "node scripts/audit-chartjs-bundle-boundary.mjs --strict");
     assert.match(script, /dynamicNamespace/);
     assert.match(script, /lazyNamedWrapper/);
-    assert.match(docs, /theoretical opportunity only/);
+    assert.match(docs, /M25\.63 implemented the lazy local named wrapper/);
+    assert.match(adapter, /await import\("\.\/chart-engine"\)/);
+    assert.match(engine, /from "chart\.js"/);
   });
 
   it("keeps runtime imports centralized and records the named-wrapper opportunity", () => {
@@ -45,7 +49,7 @@ describe("Chart.js bundle boundary audit", () => {
     };
     assert.equal(report.status, "pass");
     assert.equal(report.summary.failures, 0);
-    assert.deepEqual(report.boundary.directChartJsImports, ["src/view/chart-adapter.ts"]);
+    assert.deepEqual(report.boundary.directChartJsImports, ["src/view/chart-engine.ts"]);
     assert.deepEqual(report.boundary.annotationImports, []);
     assert.deepEqual(report.boundary.macroChartTypes, ["bar", "doughnut", "line"]);
     assert.equal(report.boundary.localThresholdPlugin, "atomThresholds");
@@ -56,7 +60,7 @@ describe("Chart.js bundle boundary audit", () => {
   });
 
   it("documents a tooling-only no-alias boundary", () => {
-    assert.match(docs, /tooling, tests, docs, and evidence only/);
+    assert.match(docs, /runtime source/);
     assert.match(docs, /Do not add `Atom\*` compatibility aliases/);
     assert.match(docs, /`LifeOS\*` remain the current supported names/);
   });

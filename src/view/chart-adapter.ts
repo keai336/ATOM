@@ -41,7 +41,7 @@ async function ensureChartEngine(): Promise<any> {
   if (ChartClass) return ChartClass;
   if (!chartEnginePromise) {
     chartEnginePromise = (async () => {
-      const chartModule = await import("chart.js");
+      const chartModule = await import("./chart-engine");
       ChartClass = chartModule.Chart;
       ChartClass.register(
         chartModule.ArcElement,

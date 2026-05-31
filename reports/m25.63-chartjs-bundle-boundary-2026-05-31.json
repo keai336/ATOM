@@ -1,0 +1,83 @@
+{
+  "generatedAt": "2026-05-31T09:04:19.362Z",
+  "pluginVersion": "1.3.0-rc.19",
+  "strict": true,
+  "status": "pass",
+  "summary": {
+    "failures": 0,
+    "runtimeChartJsImportFiles": 1,
+    "runtimeAnnotationImportFiles": 0,
+    "chartAdapterConsumers": 2,
+    "macroChartTypes": 3,
+    "potentialNamedWrapperSavingsBytes": 15206
+  },
+  "currentBundle": {
+    "profileJson": "reports/m25.63-bundle-ownership-profile-2026-05-31.json",
+    "trackedBytes": 804557,
+    "status": "pass",
+    "chartJsOwnerBytes": 182569,
+    "chartJsOwnerPercent": 22.69
+  },
+  "boundary": {
+    "releaseFormat": "single-file-cjs",
+    "chartJsImportOwner": "src/view/chart-engine.ts",
+    "chartEngineWrapper": "src/view/chart-engine.ts",
+    "directChartJsImports": [
+      "src/view/chart-engine.ts"
+    ],
+    "annotationImports": [],
+    "chartAdapterConsumers": [
+      "src/script/script-context.ts",
+      "src/view/uicore-chart.ts"
+    ],
+    "registeredComponents": [
+      "ArcElement",
+      "BarController",
+      "BarElement",
+      "CategoryScale",
+      "Filler",
+      "DoughnutController",
+      "Legend",
+      "LinearScale",
+      "LineController",
+      "LineElement",
+      "PointElement",
+      "Tooltip",
+      "thresholdLinePlugin"
+    ],
+    "macroChartTypes": [
+      "bar",
+      "doughnut",
+      "line"
+    ],
+    "localThresholdPlugin": "atomThresholds",
+    "currentDynamicImportStillBundled": false,
+    "currentLazyNamedWrapperImplemented": true,
+    "esmChunkSplittingAuthorized": false
+  },
+  "probes": {
+    "dynamicNamespace": {
+      "bytes": 206325
+    },
+    "staticNamed": {
+      "bytes": 190617
+    },
+    "lazyNamedWrapper": {
+      "bytes": 191119
+    }
+  },
+  "decision": {
+    "currentRuntime": "lazy-local-named-wrapper",
+    "annotationPlugin": "keep-devdependency-no-runtime-import",
+    "nextSpike": "desktop-mobile-chart-rendering-evidence",
+    "nextSpikeReason": "M25.63 implements the lazy local named wrapper. Further changes require visual/runtime evidence rather than another import-shape probe.",
+    "requiredBeforeMerge": [
+      "runtime source review",
+      "main.js rebuild and bundle profile",
+      "chart lifecycle regression tests",
+      "desktop and mobile Obsidian chart rendering evidence",
+      "release package static audit"
+    ]
+  },
+  "failures": []
+}

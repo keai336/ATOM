@@ -39,9 +39,9 @@ describe("bundle ownership profile", () => {
       owners: Array<{ owner: string; bytesInOutput: number }>;
       topInputs: Array<{ path: string; owner: string; bytesInOutput: number }>;
     };
-    assert.equal(report.status, "warn");
+    assert.equal(report.status, "pass");
     assert.equal(report.bundle.trackedMatchesGenerated, true);
-    assert.ok(report.bundle.trackedBytes > report.bundle.warnBytes);
+    assert.ok(report.bundle.trackedBytes <= report.bundle.warnBytes);
     assert.ok(report.bundle.trackedBytes <= report.bundle.maxBytes);
     assert.equal(report.summary.failures, 0);
     assert.ok(report.summary.inputs > 0);

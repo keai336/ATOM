@@ -108,6 +108,7 @@ describe("current line evidence index", () => {
       "node --test --import tsx tests/prism-builder-preset-bindings.test.ts tests/prism-builder-state.test.ts tests/prism-builder-host-workflow.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
       "node --test --import tsx tests/ui-css-browser-screenshot-baseline.test.ts tests/ui-browser-smoke.test.ts tests/css-owner-pure-plan.test.ts tests/current-line-evidence-index.test.ts",
       "node --test --import tsx tests/css-plugin-shell-foundation-regroup.test.ts tests/css-owner-pure-plan.test.ts tests/css-source-modules.test.ts tests/current-line-evidence-index.test.ts",
+      "node --test --import tsx tests/chartjs-bundle-boundary.test.ts tests/bundle-profile.test.ts tests/uicore-source-split.test.ts tests/script-runner.test.ts tests/current-line-evidence-index.test.ts",
       "npm run export:app",
       "npm run parity:check",
       "node --test --import tsx tests/website-official.test.ts"
@@ -220,7 +221,7 @@ describe("current line evidence index", () => {
     assert.match(index, /docs\/rfcs\/sdk-naming-alias-deprecation-policy\.md/);
     assert.match(index, /tests\/sdk-naming-policy\.test\.ts/);
     assert.match(index, /LifeOSConsumers/);
-    assert.match(index, /additive-first phases/);
+    assert.match(index, /原 additive-first 草案/);
     assert.match(index, /不新增 alias、不移除旧名/);
     assert.match(index, /M25\.38 SDK Naming No-Alias Decision/);
     assert.ok(existsSync("reports/m25.38-sdk-naming-no-alias-decision-2026-05-30.zh.md"));
@@ -422,6 +423,36 @@ describe("current line evidence index", () => {
     assert.match(index, /tests\/chartjs-bundle-boundary\.test\.ts/);
     assert.match(index, /唯一 runtime import owner、0 annotation imports、本地 threshold plugin、三类宏观 charts/);
     assert.match(index, /lazy local named-wrapper `15206` bytes 理论机会/);
+    assert.match(index, /M25\.63 Chart\.js Lazy Named Wrapper/);
+    assert.ok(existsSync("src/view/chart-engine.ts"));
+    assert.ok(existsSync("reports/m25.63-chartjs-lazy-named-wrapper-2026-05-31.zh.md"));
+    assert.ok(existsSync("reports/m25.63-bundle-ownership-profile-2026-05-31.json"));
+    assert.ok(existsSync("reports/m25.63-chartjs-bundle-boundary-2026-05-31.json"));
+    assert.match(index, /tracked\/generated `main\.js` 同为 804557 bytes/);
+    assert.match(index, /`dependency:chart\.js` 降到 182569 bytes/);
+    assert.match(index, /bundle budget 3\/3 pass/);
+    assert.match(index, /ChartAdapter\.ensureChartEngine\(\)` 改为 `await import\("\.\/chart-engine"\)`/);
+    assert.match(index, /SDK naming no-alias policy/);
+
+    const m2563Profile = JSON.parse(readFileSync("reports/m25.63-bundle-ownership-profile-2026-05-31.json", "utf8")) as {
+      status: string;
+      bundle: { trackedBytes: number; trackedMatchesGenerated: boolean };
+      owners: Array<{ owner: string; bytesInOutput: number }>;
+    };
+    assert.equal(m2563Profile.status, "pass");
+    assert.equal(m2563Profile.bundle.trackedBytes, 804557);
+    assert.equal(m2563Profile.bundle.trackedMatchesGenerated, true);
+    assert.equal(m2563Profile.owners.find((owner) => owner.owner === "dependency:chart.js")?.bytesInOutput, 182569);
+
+    const m2563Boundary = JSON.parse(readFileSync("reports/m25.63-chartjs-bundle-boundary-2026-05-31.json", "utf8")) as {
+      currentBundle: { trackedBytes: number; chartJsOwnerBytes: number | null; status: string };
+      boundary: { directChartJsImports: string[]; currentLazyNamedWrapperImplemented: boolean };
+    };
+    assert.equal(m2563Boundary.currentBundle.status, "pass");
+    assert.equal(m2563Boundary.currentBundle.trackedBytes, 804557);
+    assert.equal(m2563Boundary.currentBundle.chartJsOwnerBytes, 182569);
+    assert.deepEqual(m2563Boundary.boundary.directChartJsImports, ["src/view/chart-engine.ts"]);
+    assert.equal(m2563Boundary.boundary.currentLazyNamedWrapperImplemented, true);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

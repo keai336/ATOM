@@ -12,10 +12,13 @@ const args = parseArgs(process.argv.slice(2));
 const generatedAt = new Date().toISOString();
 const jsonOut = path.resolve(args.json ?? path.join(repoRoot, "reports", `plugin-chartjs-bundle-boundary-${packageJson.version}.json`));
 const mdOut = path.resolve(args.md ?? path.join(repoRoot, "reports", `plugin-chartjs-bundle-boundary-${packageJson.version}.md`));
+const profileJson = path.resolve(args.profileJson ?? path.join(pluginRoot, "reports/m25.63-bundle-ownership-profile-2026-05-31.json"));
 const chartAdapterPath = "src/view/chart-adapter.ts";
 const chartAdapter = await readFile(path.join(pluginRoot, chartAdapterPath), "utf8");
+const chartEnginePath = "src/view/chart-engine.ts";
+const chartEngine = await readFile(path.join(pluginRoot, chartEnginePath), "utf8");
 const uicoreChart = await readFile(path.join(pluginRoot, "src/view/uicore-chart.ts"), "utf8");
-const bundleProfile = JSON.parse(await readFile(path.join(pluginRoot, "reports/m25.61-bundle-ownership-profile-2026-05-31.json"), "utf8"));
+const bundleProfile = JSON.parse(await readFile(profileJson, "utf8"));
 const sourceFiles = await collectSourceFiles(path.join(pluginRoot, "src"));
 const sourceContents = await Promise.all(sourceFiles.map(async (file) => ({
   path: normalizePath(path.relative(pluginRoot, file)),
@@ -23,7 +26,7 @@ const sourceContents = await Promise.all(sourceFiles.map(async (file) => ({
 })));
 
 const directChartJsImports = sourceContents
-  .filter(({ source }) => /from\s+["']chart\.js["']|import\(["']chart\.js["']\)/.test(source))
+  .filter(({ source }) => hasRuntimeChartJsImport(source))
   .map(({ path: sourcePath }) => sourcePath);
 const annotationImports = sourceContents
   .filter(({ source }) => /chartjs-plugin-annotation/.test(source))
@@ -38,9 +41,10 @@ const probes = await runProbes(namedChartExports);
 const potentialNamedWrapperSavingsBytes = probes.dynamicNamespace.bytes - probes.lazyNamedWrapper.bytes;
 const failures = [];
 
-requireCondition(directChartJsImports.length === 1 && directChartJsImports[0] === chartAdapterPath, "Only src/view/chart-adapter.ts may import chart.js.");
+requireCondition(directChartJsImports.length === 1 && directChartJsImports[0] === chartEnginePath, "Only src/view/chart-engine.ts may import chart.js.");
 requireCondition(annotationImports.length === 0, "chartjs-plugin-annotation must remain outside runtime source.");
-requireCondition(chartAdapter.includes('await import("chart.js")'), "ChartAdapter must keep lazy chart.js initialization in the current runtime.");
+requireCondition(chartAdapter.includes('await import("./chart-engine")'), "ChartAdapter must keep lazy local chart-engine initialization in the current runtime.");
+requireCondition(chartEngine.includes('} from "chart.js"'), "chart-engine must remain the named Chart.js wrapper.");
 requireCondition(chartAdapter.includes('id: "atomThresholds"'), "ChartAdapter must keep the local threshold plugin while annotation stays outside runtime.");
 requireCondition(["bar", "doughnut", "line"].every((type) => macroChartTypes.includes(type)), "UICore macro chart inventory must include bar, doughnut, and line.");
 requireCondition(potentialNamedWrapperSavingsBytes > 0, "The lazy named-wrapper probe must remain smaller than the current dynamic namespace probe.");
@@ -61,6 +65,7 @@ const report = {
     potentialNamedWrapperSavingsBytes
   },
   currentBundle: {
+    profileJson: normalizePath(path.relative(pluginRoot, profileJson)),
     trackedBytes: bundleProfile.bundle.trackedBytes,
     status: bundleProfile.status,
     chartJsOwnerBytes: bundleProfile.owners.find((owner) => owner.owner === "dependency:chart.js")?.bytesInOutput ?? null,
@@ -68,22 +73,24 @@ const report = {
   },
   boundary: {
     releaseFormat: "single-file-cjs",
-    chartJsImportOwner: chartAdapterPath,
+    chartJsImportOwner: chartEnginePath,
+    chartEngineWrapper: chartEnginePath,
     directChartJsImports,
     annotationImports,
     chartAdapterConsumers,
     registeredComponents,
     macroChartTypes,
     localThresholdPlugin: "atomThresholds",
-    currentDynamicImportStillBundled: true,
+    currentDynamicImportStillBundled: false,
+    currentLazyNamedWrapperImplemented: true,
     esmChunkSplittingAuthorized: false
   },
   probes,
   decision: {
-    currentRuntime: "keep",
+    currentRuntime: "lazy-local-named-wrapper",
     annotationPlugin: "keep-devdependency-no-runtime-import",
-    nextSpike: "lazy-local-named-wrapper",
-    nextSpikeReason: "The standalone CJS probe is smaller while preserving a lazy local wrapper shape. It is a theoretical opportunity, not a measured main.js reduction.",
+    nextSpike: "desktop-mobile-chart-rendering-evidence",
+    nextSpikeReason: "M25.63 implements the lazy local named wrapper. Further changes require visual/runtime evidence rather than another import-shape probe.",
     requiredBeforeMerge: [
       "runtime source review",
       "main.js rebuild and bundle profile",
@@ -150,6 +157,11 @@ function registeredChartComponents(source) {
     .map((match) => match[1] ?? match[2]);
 }
 
+function hasRuntimeChartJsImport(source) {
+  if (/import\(["']chart\.js["']\)/.test(source)) return true;
+  return /(?:^|\n)\s*(?:import(?!\s+type)|export)\s+[\s\S]*?\s+from\s+["']chart\.js["']/.test(source);
+}
+
 async function collectSourceFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
   const files = [];
@@ -185,6 +197,7 @@ function renderMarkdown(report) {
     "",
     `- Release format: ${report.boundary.releaseFormat}`,
     `- chart.js import owner: \`${report.boundary.chartJsImportOwner}\``,
+    `- local wrapper: \`${report.boundary.chartEngineWrapper}\``,
     `- Runtime annotation imports: ${report.boundary.annotationImports.length}`,
     `- Local threshold plugin: \`${report.boundary.localThresholdPlugin}\``,
     `- ESM chunk splitting authorized: ${report.boundary.esmChunkSplittingAuthorized ? "yes" : "no"}`,
@@ -200,10 +213,10 @@ function renderMarkdown(report) {
     "",
     "## Decision",
     "",
-    "- Keep the current runtime unchanged in this audit slice.",
+    "- The runtime now uses the lazy local named wrapper.",
     "- Keep chartjs-plugin-annotation as an intentional dev dependency without runtime import.",
-    "- The next candidate is a separate lazy local named-wrapper spike with desktop/mobile Obsidian chart evidence.",
-    "- Probe deltas are theoretical. They do not prove the resulting tracked main.js reduction."
+    "- The next candidate is desktop/mobile Obsidian chart rendering evidence before any further Chart.js loading change.",
+    "- Probe deltas remain standalone reference data; tracked main.js reduction must be measured through bundle profile."
   ];
   if (report.failures.length) lines.push("", "## Failures", "", ...report.failures.map((failure) => `- ${failure}`));
   return `${lines.join("\n")}\n`;
@@ -220,6 +233,7 @@ function parseArgs(argv) {
     const arg = argv[index];
     if (arg === "--json") parsed.json = argv[++index];
     else if (arg === "--md") parsed.md = argv[++index];
+    else if (arg === "--profile-json") parsed.profileJson = argv[++index];
     else if (arg === "--strict") parsed.strict = true;
   }
   return parsed;

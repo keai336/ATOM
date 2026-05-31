@@ -26,6 +26,7 @@ describe("CSS source modules guardrail", () => {
     for (const token of [
       "theme-tokens",
       "shared-view-foundation",
+      "plugin-shell-foundation",
       "app-summary-surfaces",
       "uicore-filter-prism-roster",
       "app-profile-finance-surfaces",
@@ -34,6 +35,7 @@ describe("CSS source modules guardrail", () => {
       "responsive-compact",
       "plugin-builder-workflow",
       "styles-src/00-theme-tokens.css",
+      "styles-src/12-plugin-shell-foundation.css",
       "styles-src/80-plugin-builder-workflow.css",
       "styles.css",
       "npm run build:css-modules",

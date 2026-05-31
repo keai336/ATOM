@@ -105,6 +105,7 @@ describe("current line evidence index", () => {
       "node --test --import tsx tests/prism-builder-object-scope-refresh.test.ts tests/prism-builder-preview-catalog-state.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
       "node --test --import tsx tests/prism-builder-preset-bindings.test.ts tests/prism-builder-state.test.ts tests/prism-builder-host-workflow.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
       "node --test --import tsx tests/ui-css-browser-screenshot-baseline.test.ts tests/ui-browser-smoke.test.ts tests/css-owner-pure-plan.test.ts tests/current-line-evidence-index.test.ts",
+      "node --test --import tsx tests/css-plugin-shell-foundation-regroup.test.ts tests/css-owner-pure-plan.test.ts tests/css-source-modules.test.ts tests/current-line-evidence-index.test.ts",
       "npm run export:app",
       "npm run parity:check",
       "node --test --import tsx tests/website-official.test.ts"
@@ -303,6 +304,16 @@ describe("current line evidence index", () => {
     assert.match(index, /reports\/plugin-ui-browser-baseline\/m25\.49-css-pane-prerequisite\//);
     assert.match(index, /Prism Builder desktop config、mobile config 与 mobile preview 三张 fixture 级 PNG、bytes 与 SHA-256/);
     assert.match(index, /default `npm run smoke:ui` 不产生截图/);
+    assert.match(index, /M25\.50 CSS Plugin Shell Foundation Regroup/);
+    assert.ok(existsSync("reports/m25.50-css-plugin-shell-foundation-regroup-2026-05-31.zh.md"));
+    assert.match(index, /styles-src\/12-plugin-shell-foundation\.css/);
+    assert.match(index, /tests\/css-plugin-shell-foundation-regroup\.test\.ts/);
+    assert.match(index, /reports\/plugin-ui-browser-baseline\/m25\.50-plugin-shell-foundation-regroup\//);
+    assert.match(index, /10 modules、8 mixed、1 owner-pure、596\/596 classified/);
+    assert.match(index, /M25\.49\/M25\.50 三张 Prism Builder screenshots hashes 完全一致/);
+    assert.match(index, /diagnostics-1-3-0-rc-19\.json/);
+    assert.match(index, /另开 evidence-refresh\/release 切片/);
+    assert.match(index, /不要在 CSS regroup 中复制旧 companion 伪造新证据/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

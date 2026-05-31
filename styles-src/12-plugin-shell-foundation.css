@@ -1,0 +1,29 @@
+.atom-diagnostics {
+  display: grid;
+  gap: 12px;
+}
+
+.atom-status-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.atom-status-bar:hover {
+  color: var(--text-normal);
+}
+
+.atom-status-bar.is-indexing {
+  color: var(--text-accent);
+}
+
+.atom-status-bar.is-dirty {
+  color: var(--color-orange);
+}
+
+.atom-status-bar.is-failed {
+  color: var(--text-error);
+}

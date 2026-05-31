@@ -25,11 +25,6 @@
   --atom-transition-bezier: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.atom-diagnostics {
-  display: grid;
-  gap: 12px;
-}
-
 .atom-view {
   display: grid;
   gap: 14px;
@@ -40,31 +35,6 @@
   color: var(--text-muted);
   font-size: 0.9em;
   font-weight: 600;
-}
-
-.atom-status-bar {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-
-.atom-status-bar:hover {
-  color: var(--text-normal);
-}
-
-.atom-status-bar.is-indexing {
-  color: var(--text-accent);
-}
-
-.atom-status-bar.is-dirty {
-  color: var(--color-orange);
-}
-
-.atom-status-bar.is-failed {
-  color: var(--text-error);
 }
 
 .atom-section-title {
@@ -109,6 +79,36 @@
   margin-top: 4px;
   font-size: 1.35em;
   font-weight: 700;
+}
+
+.atom-diagnostics {
+  display: grid;
+  gap: 12px;
+}
+
+.atom-status-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.atom-status-bar:hover {
+  color: var(--text-normal);
+}
+
+.atom-status-bar.is-indexing {
+  color: var(--text-accent);
+}
+
+.atom-status-bar.is-dirty {
+  color: var(--color-orange);
+}
+
+.atom-status-bar.is-failed {
+  color: var(--text-error);
 }
 
 .atom-wallet-collection-bar,

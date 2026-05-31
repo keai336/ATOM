@@ -12,8 +12,15 @@ export const sourceModules = [
     order: 10,
     id: "shared-view-foundation",
     source: "styles-src/10-shared-view-foundation.css",
-    owner: "shared view foundation and early shell selectors",
-    prefixes: [".atom-diagnostics", ".atom-view", ".atom-status-bar", ".atom-section", ".atom-metrics", ".atom-panel"]
+    owner: "shared view foundation and early app label bridge",
+    prefixes: [".atom-view", ".atom-section", ".atom-metrics", ".atom-panel", ".atom-object-stat-label"]
+  },
+  {
+    order: 12,
+    id: "plugin-shell-foundation",
+    source: "styles-src/12-plugin-shell-foundation.css",
+    owner: "early plugin shell selectors extracted from shared view foundation",
+    prefixes: [".atom-diagnostics", ".atom-status-bar"]
   },
   {
     order: 20,

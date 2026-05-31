@@ -19,7 +19,8 @@ Status: M25.30 source-module parity gate. The root `styles.css` remains the only
 | Order | Module id | Source | Owner | Prefix / scope |
 | ---: | --- | --- | --- | --- |
 | 0 | `theme-tokens` | `styles-src/00-theme-tokens.css` | shared theme tokens | `:root`, `--atom-*` |
-| 10 | `shared-view-foundation` | `styles-src/10-shared-view-foundation.css` | shared view foundation and early shell selectors | `.atom-diagnostics`, `.atom-view`, `.atom-status-bar`, `.atom-section`, `.atom-metrics`, `.atom-panel` |
+| 10 | `shared-view-foundation` | `styles-src/10-shared-view-foundation.css` | shared view foundation and early app label bridge | `.atom-view`, `.atom-section`, `.atom-metrics`, `.atom-panel`, `.atom-object-stat-label` |
+| 12 | `plugin-shell-foundation` | `styles-src/12-plugin-shell-foundation.css` | early plugin shell selectors extracted from shared view foundation | `.atom-diagnostics`, `.atom-status-bar` |
 | 20 | `app-summary-surfaces` | `styles-src/20-app-summary-surfaces.css` | source-order app summary and shared debug surfaces | `.atom-wallet`, `.atom-finance`, `.atom-living`, `.atom-suite`, `.atom-object`, `.atom-rank`, `.atom-debug` |
 | 30 | `uicore-filter-prism-roster` | `styles-src/30-uicore-filter-prism-roster.css` | filter, UICore, Prism view, and roster surfaces | `.atom-filterbar`, `.atom-uicore`, `.atom-person`, `.atom-project`, `.atom-prism`, `.atom-roster` |
 | 40 | `app-profile-finance-surfaces` | `styles-src/40-app-profile-finance-surfaces.css` | built-in app profile, bill, cost, and finance surfaces | `.atom-diary`, `.atom-profile`, `.atom-activity`, `.atom-module`, `.atom-bill`, `.atom-birthday`, `.atom-cost`, `.atom-finance`, `.atom-aggregate` |
@@ -42,8 +43,8 @@ The checker verifies:
 
 `npm run build:css-modules` runs `scripts/build-css-modules.mjs` and rebuilds the root stylesheet from the modules. Use `node scripts/build-css-modules.mjs --check` for a direct parity-only check.
 
-`docs/ui-css-owner-pure-plan.md` records the M25.44 mixed-module inventory. The source-order modules remain intentionally unchanged in this planning slice.
+`docs/ui-css-owner-pure-plan.md` records the current mixed-module inventory. M25.50 performs the first narrow owner-family regroup: `.atom-diagnostics` and `.atom-status-bar` move into the adjacent owner-pure `plugin-shell-foundation` module without touching responsive overlays.
 
 ## Version Boundary
 
-M25.30 adds the actual `styles-src/` source modules and build/parity scripts. It preserves CSS selector order and rule semantics, with only generated blank-line whitespace cleanup in root `styles.css`; it does not change runtime code, parser output, index schema, projection payload, PrismSpec schema, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.
+M25.30 adds the actual `styles-src/` source modules and build/parity scripts. M25.50 performs the first narrow owner-family regroup by moving disjoint early plugin-shell rules into an adjacent source module. It does not change runtime code, parser output, index schema, projection payload, PrismSpec schema, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.

@@ -29,7 +29,7 @@ describe("CSS app label bridge regroup", () => {
 
     assert.match(output, /shared-view-foundation: owner-pure, 10 atom selectors, owners shared-view-shell/);
     assert.match(output, /app-label-bridge: owner-pure, 1 atom selectors, owners app-surfaces/);
-    assert.match(output, /12 modules, 6 mixed, 5 owner-pure, 596\/596 atom selectors classified/);
+    assert.match(output, /19 modules, 6 mixed, 12 owner-pure, 596\/596 atom selectors classified/);
   });
 
   it("keeps the M25.51 Prism Builder screenshot evidence pixel-identical", () => {

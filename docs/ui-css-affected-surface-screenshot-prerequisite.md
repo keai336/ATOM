@@ -35,6 +35,8 @@ Each surface is captured once at `1280x900` and once at `430x860`, for 12 affect
 
 M25.59 satisfies the wider screenshot prerequisite requested by the M25.57 proposal. It still does not authorize selector movement, generated `styles.css` changes, runtime changes, or release artifact refresh. Any implementation must be a separate source-order-preserving CSS slice with before/after capture, CSS parity gates, and release-boundary review.
 
+M25.60 consumes this prerequisite in a separate eight-file source-order preserving split. Its `capture:ui-app-profile-finance-segmentation` evidence keeps all 12 affected-surface screenshot hashes identical to M25.59.
+
 ## Version Boundary
 
 Keep `atom@1.3.0-rc.19`. This slice changes fixture evidence, browser smoke coverage, docs, tests, and reports only. The next plugin artifact refresh remains a separate `1.3.0-rc.20` candidate decision.

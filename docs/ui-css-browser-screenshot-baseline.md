@@ -48,3 +48,7 @@ Each generated report records the source smoke check, phase, viewport, byte leng
 ## M25.59 Continuation
 
 `npm run capture:ui-affected-surfaces` archives the M25.59 wider affected-surface prerequisite under `reports/plugin-ui-browser-baseline/m25.59-css-affected-surface-prerequisite/`. It expands the browser smoke gate to `11/11` checks and stores desktop/mobile fixture evidence for diary, profile, compass, wallet, living-cost, and finance surfaces. This satisfies the M25.57 screenshot prerequisite but does not authorize selector movement.
+
+## M25.60 Continuation
+
+`npm run capture:ui-app-profile-finance-segmentation` archives the M25.60 eight-file source-segment implementation under `reports/plugin-ui-browser-baseline/m25.60-css-app-profile-finance-segmentation/`. It reruns the `11/11` browser gate and must keep the 12 affected-surface screenshot hashes identical to M25.59 because generated `styles.css` remains byte-identical.

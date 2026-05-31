@@ -1,0 +1,149 @@
+.atom-bill-list {
+  display: grid;
+  gap: 8px;
+}
+
+.atom-bill-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.atom-bill-row:last-child {
+  border-bottom: none;
+}
+
+.atom-bill-date {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.atom-bill-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.atom-bill-meta {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-bill-wallet-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.atom-bill-wallet-link:hover {
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+
+.atom-bill-amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.atom-bill-amount.is-income {
+  color: var(--color-green);
+}
+
+.atom-bill-amount.is-expense {
+  color: var(--color-red);
+}
+
+.atom-bill-source {
+  grid-column: 2 / -1;
+  min-width: 0;
+  justify-self: start;
+}
+
+.atom-birthday-list {
+  display: grid;
+  gap: 8px;
+}
+
+.atom-birthday-card {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-left: 4px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--background-secondary) 42%, transparent);
+}
+
+.atom-birthday-card.is-critical {
+  border-left-color: var(--color-red);
+}
+
+.atom-birthday-card.is-urgent {
+  border-left-color: var(--color-orange);
+}
+
+.atom-birthday-card.is-soon {
+  border-left-color: var(--color-yellow);
+}
+
+.atom-birthday-card.is-normal {
+  border-left-color: var(--color-blue);
+}
+
+.atom-birthday-countdown {
+  font-weight: 800;
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.atom-birthday-main {
+  min-width: 0;
+}
+
+.atom-birthday-title {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.atom-birthday-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atom-birthday-badge {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: 0.72em;
+}
+
+.atom-birthday-meta {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-birthday-progress {
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.atom-birthday-progress-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--interactive-accent);
+}

@@ -1,0 +1,16 @@
+.atom-distribution-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 10px 0 14px;
+}
+
+.atom-distribution-list {
+  display: grid;
+  gap: 9px;
+}
+
+.atom-distribution-row {
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--background-modifier-border);
+}

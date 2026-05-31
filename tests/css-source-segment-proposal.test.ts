@@ -31,9 +31,9 @@ describe("CSS app profile finance source-segment proposal", () => {
     });
     const report = JSON.parse(readFileSync(jsonPath, "utf8")) as ProposalReport;
 
-    assert.match(output, /CSS source-segment proposal audit passed: 8 segments, 129 rules, 99 atom selectors/);
+    assert.match(output, /CSS source-segment audit passed: 8 segments, 129 rules, 99 atom selectors/);
     assert.equal(report.status, "pass");
-    assert.equal(report.target, "styles-src/40-app-profile-finance-surfaces.css");
+    assert.equal(report.target, "styles-src/40-47 app profile finance source segments");
     assert.equal(report.summary.lines, 795);
     assert.equal(report.summary.rules, 129);
     assert.equal(report.summary.atomSelectors, 99);
@@ -62,7 +62,17 @@ describe("CSS app profile finance source-segment proposal", () => {
       "owner-pure",
       "owner-pure"
     ]);
-    assert.match(report.stopRule, /planning-only/);
+    assert.match(report.stopRule, /implementation-live/);
+    assert.deepEqual(report.segments.map((segment) => segment.source), [
+      "styles-src/40-app-diary-surfaces.css",
+      "styles-src/41-uicore-segmented-primitives.css",
+      "styles-src/42-living-status-segmented-override.css",
+      "styles-src/43-app-profile-surfaces.css",
+      "styles-src/44-shared-module-shell.css",
+      "styles-src/45-app-bill-birthday-surfaces.css",
+      "styles-src/46-uicore-distribution-primitives.css",
+      "styles-src/47-app-cost-finance-surfaces.css"
+    ]);
     assert.deepEqual(report.failures, []);
   });
 
@@ -84,7 +94,7 @@ interface ProposalReport {
     atomSelectors: number;
     ownerGroups: Array<{ id: string; selectors: string[] }>;
   };
-  segments: Array<{ id: string; classification: string }>;
+  segments: Array<{ id: string; source: string; classification: string }>;
   stopRule: string;
   failures: string[];
 }

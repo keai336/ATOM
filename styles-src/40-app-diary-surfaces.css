@@ -1,0 +1,95 @@
+.atom-diary-related {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 9px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--background-secondary) 74%, transparent);
+}
+
+.atom-diary-related-label {
+  color: var(--text-muted);
+  font-size: 0.84em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.atom-diary-related-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.atom-diary-related-item {
+  min-height: 28px;
+  max-width: 220px;
+  padding: 3px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: 0.84em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.atom-diary-related-item:hover {
+  color: var(--text-accent);
+  border-color: color-mix(in srgb, var(--interactive-accent) 50%, var(--background-modifier-border));
+}
+
+.atom-diary-related-empty {
+  color: var(--text-muted);
+  font-size: 0.84em;
+}
+
+.atom-diary-dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 10px;
+}
+
+.atom-diary-kpi {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.atom-diary-kpi-value {
+  font-size: 1.26em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.atom-diary-kpi-label {
+  margin-top: 4px;
+  color: var(--text-normal);
+  font-size: 0.86em;
+  font-weight: 700;
+}
+
+.atom-diary-kpi-detail {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 0.8em;
+  overflow-wrap: anywhere;
+}
+
+.atom-diary-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.atom-diary-column {
+  min-width: 0;
+}

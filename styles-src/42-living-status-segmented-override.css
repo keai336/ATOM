@@ -1,0 +1,9 @@
+.atom-living-status-switch .atom-segmented {
+  background: color-mix(in srgb, var(--interactive-accent) 6%, var(--background-secondary));
+}
+
+.atom-living-status-switch .atom-segment {
+  min-height: 38px;
+  padding: 0 14px;
+  font-weight: 650;
+}

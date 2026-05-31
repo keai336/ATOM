@@ -30,11 +30,11 @@ describe("CSS mixed-module bridge audit", () => {
     });
     const report = JSON.parse(readFileSync(jsonPath, "utf8")) as BridgeReport;
 
-    assert.match(output, /CSS mixed-module bridge audit passed: 12 modules, 6 mixed, 5 owner-pure, 596\/596 atom selectors classified/);
+    assert.match(output, /CSS mixed-module bridge audit passed: 19 modules, 6 mixed, 12 owner-pure, 596\/596 atom selectors classified/);
     assert.deepEqual(report.summary, {
-      modules: 12,
+      modules: 19,
       mixed: 6,
-      ownerPure: 5,
+      ownerPure: 12,
       tokenOnly: 1,
       sourceSelectors: 596,
       rootSelectors: 596
@@ -43,7 +43,7 @@ describe("CSS mixed-module bridge audit", () => {
     assert.deepEqual(report.mixedModules.map((module) => module.id), [
       "app-summary-surfaces",
       "uicore-filter-prism-roster",
-      "app-profile-finance-surfaces",
+      "living-status-segmented-override",
       "uicore-calendar-query-script",
       "responsive-compact",
       "plugin-builder-workflow"

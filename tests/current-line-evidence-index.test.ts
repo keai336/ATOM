@@ -395,6 +395,14 @@ describe("current line evidence index", () => {
     assert.match(index, /diary、profile explanation、compass、wallet、living-cost、finance 六类表面的 desktop\/mobile 12 张 PNG/);
     assert.match(index, /browser smoke 从 9\/9 扩展为 11\/11 pass/);
     assert.match(index, /满足 source-segment implementation 前置条件，但不移动 selector/);
+    assert.match(index, /M25\.60 CSS App Profile Finance Source-Segment Split/);
+    assert.ok(existsSync("reports/m25.60-css-app-profile-finance-source-segment-split-2026-05-31.zh.md"));
+    assert.ok(existsSync("reports/m25.60-css-source-segment-implementation-2026-05-31.json"));
+    assert.ok(existsSync("docs/ui-css-app-profile-finance-source-segment-implementation.md"));
+    assert.match(index, /19 modules、6 mixed、12 owner-pure、1 token-only、596\/596 classified/);
+    assert.match(index, /generated `styles\.css` byte-identical/);
+    assert.match(index, /12 张 affected-surface screenshot hashes 与 M25\.59 完全一致/);
+    assert.match(index, /全量测试 587\/587 pass/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

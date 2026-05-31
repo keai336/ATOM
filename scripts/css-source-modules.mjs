@@ -45,10 +45,59 @@ export const sourceModules = [
   },
   {
     order: 40,
-    id: "app-profile-finance-surfaces",
-    source: "styles-src/40-app-profile-finance-surfaces.css",
-    owner: "built-in app profile, bill, cost, and finance surfaces",
-    prefixes: [".atom-diary", ".atom-profile", ".atom-activity", ".atom-module", ".atom-bill", ".atom-birthday", ".atom-cost", ".atom-finance", ".atom-aggregate"]
+    id: "app-diary-surfaces",
+    source: "styles-src/40-app-diary-surfaces.css",
+    owner: "built-in diary profile surfaces",
+    prefixes: [".atom-diary"]
+  },
+  {
+    order: 41,
+    id: "uicore-segmented-primitives",
+    source: "styles-src/41-uicore-segmented-primitives.css",
+    owner: "reusable segmented control primitives",
+    prefixes: [".atom-segmented", ".atom-segment"]
+  },
+  {
+    order: 42,
+    id: "living-status-segmented-override",
+    source: "styles-src/42-living-status-segmented-override.css",
+    owner: "living-cost scoped segmented control override",
+    prefixes: [".atom-living-status-switch", ".atom-segmented", ".atom-segment"]
+  },
+  {
+    order: 43,
+    id: "app-profile-surfaces",
+    source: "styles-src/43-app-profile-surfaces.css",
+    owner: "built-in profile and activity surfaces",
+    prefixes: [".atom-profile", ".atom-activity"]
+  },
+  {
+    order: 44,
+    id: "shared-module-shell",
+    source: "styles-src/44-shared-module-shell.css",
+    owner: "shared app module shell",
+    prefixes: [".atom-module"]
+  },
+  {
+    order: 45,
+    id: "app-bill-birthday-surfaces",
+    source: "styles-src/45-app-bill-birthday-surfaces.css",
+    owner: "built-in bill and birthday surfaces",
+    prefixes: [".atom-bill", ".atom-birthday"]
+  },
+  {
+    order: 46,
+    id: "uicore-distribution-primitives",
+    source: "styles-src/46-uicore-distribution-primitives.css",
+    owner: "reusable distribution layout primitives",
+    prefixes: [".atom-distribution"]
+  },
+  {
+    order: 47,
+    id: "app-cost-finance-surfaces",
+    source: "styles-src/47-app-cost-finance-surfaces.css",
+    owner: "built-in cost, finance, and aggregate surfaces",
+    prefixes: [".atom-cost", ".atom-finance", ".atom-aggregate"]
   },
   {
     order: 50,

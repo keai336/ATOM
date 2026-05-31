@@ -1,0 +1,170 @@
+.atom-profile-activity {
+  display: grid;
+  gap: 8px;
+}
+
+.atom-profile-explanation {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+}
+
+.atom-profile-explanation-toggle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 8px 11px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.atom-profile-explanation-toggle-title {
+  color: var(--text-normal);
+  font-size: 0.9em;
+  font-weight: 700;
+}
+
+.atom-profile-explanation-toggle-meta {
+  min-width: 0;
+  font-size: 0.78em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atom-profile-explanation-body {
+  display: grid;
+  gap: 10px;
+  padding: 10px 11px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.atom-profile-explanation-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+
+.atom-profile-explanation-step {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+}
+
+.atom-profile-explanation-stage {
+  color: var(--text-faint);
+  font-size: 0.74em;
+  font-weight: 700;
+}
+
+.atom-profile-explanation-label,
+.atom-profile-explanation-record-title {
+  min-width: 0;
+  color: var(--text-normal);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.atom-profile-explanation-detail,
+.atom-profile-explanation-reason-text {
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.82em;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.atom-profile-explanation-count {
+  justify-self: start;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  color: var(--text-accent);
+  font-size: 0.74em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.atom-profile-explanation-records {
+  margin-top: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+}
+
+.atom-profile-explanation-records summary {
+  padding: 8px 10px;
+  color: var(--text-normal);
+  font-size: 0.86em;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.atom-profile-explanation-record-list {
+  display: grid;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.atom-profile-explanation-record {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.atom-profile-explanation-record:last-child {
+  border-bottom: none;
+}
+
+.atom-profile-explanation-record-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
+}
+
+.atom-profile-explanation-record-status {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  color: var(--text-accent);
+  font-size: 0.72em;
+  font-weight: 800;
+}
+
+.atom-profile-explanation-record-source {
+  margin-inline-start: auto;
+}
+
+.atom-profile-explanation-reasons {
+  display: grid;
+  gap: 4px;
+}
+
+.atom-profile-explanation-reason {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 7px;
+  align-items: start;
+}
+
+.atom-profile-explanation-reason-stage {
+  color: var(--text-faint);
+  font-size: 0.78em;
+  font-weight: 700;
+}
+
+.atom-activity-body {
+  display: grid;
+  gap: 10px;
+}

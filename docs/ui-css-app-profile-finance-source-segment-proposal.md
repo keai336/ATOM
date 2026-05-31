@@ -10,7 +10,7 @@ Run:
 npm run audit:css-source-segments
 ```
 
-The audit reads `styles-src/40-app-profile-finance-surfaces.css`, classifies its current source-order blocks through `scripts/css-ownership-rules.mjs`, and verifies the proposed contiguous segments. It does not write CSS or change generated `styles.css`.
+The audit now reads the live `styles-src/40-app-diary-surfaces.css` through `styles-src/47-app-cost-finance-surfaces.css` sequence, classifies each source-order module through `scripts/css-ownership-rules.mjs`, and verifies the audited adjacency. It does not write CSS or change generated `styles.css`.
 
 ## Current Inventory
 
@@ -61,6 +61,25 @@ M25.59 satisfies this prerequisite through `npm run capture:ui-affected-surfaces
 
 M25.57 is planning-only. Do not move selectors until the wider screenshot fixture exists and the implementation can preserve source order byte-for-byte. If a future split changes generated `styles.css` bytes, review it as a separate CSS behavior-risk slice.
 
+## M25.60 Implementation
+
+M25.60 applies the exact audited split as eight adjacent source modules:
+
+| Order | Source module |
+| ---: | --- |
+| 40 | `styles-src/40-app-diary-surfaces.css` |
+| 41 | `styles-src/41-uicore-segmented-primitives.css` |
+| 42 | `styles-src/42-living-status-segmented-override.css` |
+| 43 | `styles-src/43-app-profile-surfaces.css` |
+| 44 | `styles-src/44-shared-module-shell.css` |
+| 45 | `styles-src/45-app-bill-birthday-surfaces.css` |
+| 46 | `styles-src/46-uicore-distribution-primitives.css` |
+| 47 | `styles-src/47-app-cost-finance-surfaces.css` |
+
+The module concatenation remains byte-identical to the pre-split `styles.css`. The live audit keeps segment adjacency, owner groups, 129 rules, 99 selectors, and the scoped `living-status-segmented-override` boundary machine-verifiable.
+
 ## Version Boundary
 
 M25.57 adds planning tooling, docs, tests, and evidence only. It does not change `styles-src/`, generated `styles.css`, runtime code, parser output, index schema, projection payload, PrismSpec schema, SDK naming policy, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated source-ahead line and must bump to `1.3.0-rc.20`.
+
+M25.60 changes source-module file ownership only. Generated `styles.css`, runtime code, parser output, index schema, projection payload, PrismSpec schema, SDK naming policy, and release package contents remain unchanged.

@@ -1,0 +1,279 @@
+.atom-cost-list {
+  display: grid;
+  gap: 9px;
+}
+
+.atom-cost-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--background-modifier-border);
+}
+
+.atom-cost-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.atom-cost-main {
+  min-width: 0;
+}
+
+.atom-cost-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.atom-cost-meta {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-cost-progress {
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.atom-cost-progress-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--interactive-accent);
+}
+
+.atom-cost-side {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+
+.atom-cost-daily {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.atom-cost-trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 4px 0 8px;
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-cost-trend-legend-item {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.atom-cost-trend-legend-item::before {
+  content: "";
+  width: 18px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--interactive-accent);
+}
+
+.atom-cost-trend-legend-item.is-actual::before {
+  background: var(--color-orange);
+}
+
+.atom-cost-trend-chart {
+  min-height: 250px;
+  overflow: hidden;
+}
+
+.atom-cost-trend-svg {
+  display: block;
+  width: 100%;
+  min-height: 230px;
+}
+
+.atom-cost-trend-gridline {
+  stroke: var(--background-modifier-border);
+  stroke-width: 1;
+}
+
+.atom-cost-trend-axis {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+
+.atom-cost-trend-line {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.atom-cost-trend-line.is-expected {
+  stroke: var(--interactive-accent);
+}
+
+.atom-cost-trend-line.is-actual {
+  stroke: var(--color-orange);
+  stroke-dasharray: 6 4;
+}
+
+.atom-cost-trend-point {
+  cursor: pointer;
+  stroke: var(--background-primary);
+  stroke-width: 2;
+}
+
+.atom-cost-trend-point.is-expected {
+  fill: var(--interactive-accent);
+}
+
+.atom-cost-trend-point.is-actual {
+  fill: var(--color-orange);
+}
+
+.atom-cost-trend-point:hover {
+  opacity: 0.84;
+}
+
+.atom-cost-trend-fallback {
+  display: grid;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 0.84em;
+}
+
+.atom-finance-chart,
+.atom-finance-trend-svg {
+  display: block;
+  width: 100%;
+  min-height: 220px;
+}
+
+.atom-finance-axis,
+.atom-finance-gridline {
+  stroke: var(--background-modifier-border);
+  stroke-width: 1;
+}
+
+.atom-finance-gridline.is-zero {
+  stroke: var(--text-muted);
+  stroke-dasharray: 5 4;
+}
+
+.atom-finance-label,
+.atom-finance-axis-label {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+
+.atom-finance-value {
+  fill: var(--text-normal);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.atom-finance-value.is-income {
+  fill: var(--color-green);
+}
+
+.atom-finance-value.is-expense {
+  fill: var(--color-red);
+}
+
+.atom-finance-bar {
+  cursor: pointer;
+  opacity: 0.88;
+}
+
+.atom-finance-bar.is-income {
+  fill: var(--color-green);
+}
+
+.atom-finance-bar.is-expense {
+  fill: var(--color-red);
+}
+
+.atom-finance-bar:hover,
+.atom-finance-trend-point:hover {
+  opacity: 1;
+  filter: brightness(1.08);
+}
+
+.atom-finance-trend-line {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.atom-finance-trend-line.is-income {
+  stroke: var(--color-green);
+}
+
+.atom-finance-trend-line.is-expense {
+  stroke: var(--color-red);
+}
+
+.atom-finance-trend-line.is-net {
+  stroke: var(--interactive-accent);
+  stroke-dasharray: 6 4;
+}
+
+.atom-finance-trend-point {
+  stroke: var(--background-primary);
+  stroke-width: 2;
+}
+
+.atom-finance-trend-point.is-income {
+  fill: var(--color-green);
+}
+
+.atom-finance-trend-point.is-expense {
+  fill: var(--color-red);
+}
+
+.atom-finance-trend-point.is-net {
+  fill: var(--interactive-accent);
+}
+
+.atom-finance-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.atom-finance-legend-item {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.atom-finance-legend-line {
+  width: 18px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--interactive-accent);
+}
+
+.atom-finance-legend-item.is-income .atom-finance-legend-line {
+  background: var(--color-green);
+}
+
+.atom-finance-legend-item.is-expense .atom-finance-legend-line {
+  background: var(--color-red);
+}
+
+.atom-aggregate-body {
+  display: grid;
+  gap: 10px;
+}

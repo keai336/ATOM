@@ -72,5 +72,7 @@ describe("UI CSS browser screenshot baseline", () => {
     assert.match(docs, /Pane-shell or scroll-restoration maintenance/);
     assert.match(docs, /npm run capture:ui-dom-scroll-helper/);
     assert.match(docs, /all three screenshot hashes identical to M25\.54/);
+    assert.match(docs, /npm run capture:ui-pane-shell-renderer/);
+    assert.match(docs, /all three screenshot hashes identical to M25\.55/);
   });
 });

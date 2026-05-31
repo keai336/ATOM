@@ -38,6 +38,7 @@ import {
   capturePrismBuilderScrollState,
   restorePrismBuilderScrollState
 } from "./prism-builder-dom-scroll-state";
+import { renderPrismBuilderPaneShell } from "./prism-builder-pane-shell-renderer";
 import { PrismBuilderPreviewController, type PrismBuilderPreviewRun } from "./prism-builder-preview-controller";
 import { createPrismBuilderPreviewExecution } from "./prism-builder-preview-execution";
 import { runPrismBuilderPreviewFlow } from "./prism-builder-preview-flow";
@@ -170,35 +171,26 @@ export class PrismBuilderModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
 
-    const header = contentEl.createDiv({ cls: "atom-prism-builder-header" });
-    header.createEl("h2", { text: this.commitBlock ? "编辑棱镜视图" : "插入棱镜视图" });
-    const status = header.createDiv({ cls: "atom-prism-builder-schema" });
-    status.createSpan({ text: "prism@1" });
-    status.createSpan({ text: ` · ${this.sourceLabel}${this.dirty ? "（已修改）" : ""}` });
-
-    const mobileTabs = contentEl.createDiv({ cls: "atom-prism-builder-mobile-tabs" });
-    this.renderPaneButton(mobileTabs, "config", "配置");
-    this.renderPaneButton(mobileTabs, "preview", "预览");
-    this.renderSemanticSummary(contentEl);
-
-    const layout = contentEl.createDiv({ cls: `atom-prism-builder-layout is-${this.pane}` });
-    const config = layout.createDiv({ cls: "atom-prism-builder-config" });
-    const preview = layout.createDiv({ cls: "atom-prism-builder-preview" });
-
-    this.renderConditionSummary(config);
-    this.renderPresetSettings(config);
-    this.renderSourceSettings(config);
-    this.renderFacetSettings(config);
-    this.renderValueFilterSettings(config);
-    this.renderTransformSettings(config);
-    this.facetsHost = config.createDiv({ cls: "atom-prism-builder-facet-options" });
-
-    preview.createDiv({ cls: "atom-prism-builder-section-title", text: "结果预览" });
-    this.previewMetaHost = preview.createDiv({ cls: "atom-prism-builder-preview-meta" });
-    this.previewHost = preview.createDiv({ cls: "atom-prism-builder-result" });
-    const details = preview.createEl("details", { cls: "atom-prism-builder-source" });
-    details.createEl("summary", { text: "Markdown" });
-    this.sourceHost = details.createEl("pre");
+    const shell = renderPrismBuilderPaneShell(contentEl, {
+      title: this.commitBlock ? "编辑棱镜视图" : "插入棱镜视图",
+      sourceLabel: this.sourceLabel,
+      dirty: this.dirty,
+      pane: this.pane,
+      onPaneChange: (pane) => this.selectPane(pane),
+      renderSemanticSummary: (container) => this.renderSemanticSummary(container),
+      renderConfig: (config) => {
+        this.renderConditionSummary(config);
+        this.renderPresetSettings(config);
+        this.renderSourceSettings(config);
+        this.renderFacetSettings(config);
+        this.renderValueFilterSettings(config);
+        this.renderTransformSettings(config);
+      }
+    });
+    this.facetsHost = shell.facetsHost;
+    this.previewMetaHost = shell.previewMetaHost;
+    this.previewHost = shell.previewHost;
+    this.sourceHost = shell.sourceHost;
 
     renderPrismBuilderFooter(contentEl, {
       activeUserPresetId: this.activeUserPresetId,
@@ -280,18 +272,11 @@ export class PrismBuilderModal extends Modal {
     return labels;
   }
 
-  private renderPaneButton(container: HTMLElement, pane: PrismBuilderPane, label: string): void {
-    const button = container.createEl("button", {
-      cls: `atom-prism-builder-pane-button${this.pane === pane ? " is-active" : ""}`,
-      text: label,
-      attr: { type: "button" }
-    });
-    button.addEventListener("click", () => {
-      const transition = switchPrismBuilderPaneScrollTops(this.paneContentTops, this.pane, this.contentEl.scrollTop, pane);
-      this.paneContentTops = transition.contentTopByPane;
-      this.pane = pane;
-      this.renderPreservingScroll(transition.restoreContentTop);
-    });
+  private selectPane(pane: PrismBuilderPane): void {
+    const transition = switchPrismBuilderPaneScrollTops(this.paneContentTops, this.pane, this.contentEl.scrollTop, pane);
+    this.paneContentTops = transition.contentTopByPane;
+    this.pane = pane;
+    this.renderPreservingScroll(transition.restoreContentTop);
   }
 
   private renderSourceSettings(container: HTMLElement): void {

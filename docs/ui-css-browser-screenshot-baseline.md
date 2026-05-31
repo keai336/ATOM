@@ -40,3 +40,7 @@ Each generated report records the source smoke check, phase, viewport, byte leng
 ## M25.55 Continuation
 
 `npm run capture:ui-dom-scroll-helper` archives the behavior-preserving M25.55 DOM scroll helper extraction under `reports/plugin-ui-browser-baseline/m25.55-prism-builder-dom-scroll-helper/`. It reruns the same `9/9` browser gate and keeps all three screenshot hashes identical to M25.54.
+
+## M25.56 Continuation
+
+`npm run capture:ui-pane-shell-renderer` archives the behavior-preserving M25.56 pane shell renderer extraction under `reports/plugin-ui-browser-baseline/m25.56-prism-builder-pane-shell-renderer/`. It reruns the same `9/9` browser gate and keeps all three screenshot hashes identical to M25.55.

@@ -364,6 +364,16 @@ describe("current line evidence index", () => {
     assert.match(index, /同步、animation-frame 与 zero-delay 三阶段恢复顺序/);
     assert.match(index, /三张 screenshots bytes\/SHA-256 与 M25\.54 完全一致/);
     assert.match(index, /plugin UI source 与 tracked root bundle 进入 rc20 候选/);
+    assert.match(index, /M25\.56 Prism Builder Pane Shell Renderer/);
+    assert.ok(existsSync("reports/m25.56-prism-builder-pane-shell-renderer-2026-05-31.zh.md"));
+    assert.match(index, /src\/plugin\/prism-builder-pane-shell-renderer\.ts/);
+    assert.match(index, /docs\/prism-builder-pane-shell-renderer-boundary\.md/);
+    assert.match(index, /tests\/prism-builder-pane-shell-renderer\.test\.ts/);
+    assert.match(index, /tests\/prism-builder-pane-shell-renderer-boundary\.test\.ts/);
+    assert.match(index, /reports\/plugin-ui-browser-baseline\/m25\.56-prism-builder-pane-shell-renderer\//);
+    assert.match(index, /Modal 继续拥有 lifecycle、pane transition、DOM scroll、three-stage restore、footer workflow 与 preview scheduling/);
+    assert.match(index, /三张 screenshots bytes\/SHA-256 与 M25\.55 完全一致/);
+    assert.match(index, /Builder shell 窄拆分在此暂停/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

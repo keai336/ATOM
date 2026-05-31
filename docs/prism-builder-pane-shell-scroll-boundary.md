@@ -51,9 +51,13 @@ The gate proves:
 
 M25.55 moves DOM-bound `scrollTop` capture/restore into `src/plugin/prism-builder-dom-scroll-state.ts`. `PrismBuilderModal.renderPreservingScroll()` keeps the synchronous, animation-frame, and zero-delay restoration order. `npm run capture:ui-dom-scroll-helper` archives a fresh `9/9` browser report and three screenshots with hashes identical to M25.54.
 
+## M25.56 Follow-up
+
+M25.56 moves stable header, mobile tabs, config/preview layout, and preview host DOM into `src/plugin/prism-builder-pane-shell-renderer.ts`. `PrismBuilderModal` keeps lifecycle, pane state transitions, scroll restoration timing, footer workflow, and preview scheduling. `npm run capture:ui-pane-shell-renderer` archives a fresh `9/9` browser report and three screenshots with hashes identical to M25.55.
+
 ## Future Split Rules
 
-A later pane-shell renderer extraction is allowed only if it keeps the Modal-owned lifecycle order, the M25.55 DOM helper boundary, and the browser evidence.
+The narrow pane-shell split series stops after M25.56. Any later Builder split requires a new responsibility audit and concrete duplication or change-risk evidence.
 
 Do not combine the next pane-shell cut with:
 
@@ -68,3 +72,5 @@ Do not combine the next pane-shell cut with:
 M25.54 changes plugin UI source and responsive CSS behavior, and regenerates tracked root `main.js`, so it enters the accumulated `1.3.0-rc.20` plugin artifact candidate. It does not refresh the signed `1.3.0-rc.19` zip artifact. `PARSER_VERSION` remains `1.0.2`; parser output, index schema, projection payload, PrismSpec, SDK naming policy, and release zip remain unchanged.
 
 M25.55 changes plugin UI source and regenerates tracked root `main.js`, but does not change CSS or user-visible behavior. It remains part of the same accumulated `1.3.0-rc.20` plugin artifact candidate and does not refresh the signed `1.3.0-rc.19` zip artifact.
+
+M25.56 changes plugin UI source and regenerates tracked root `main.js`, but does not change CSS or user-visible behavior. It remains part of the same accumulated `1.3.0-rc.20` plugin artifact candidate and does not refresh the signed `1.3.0-rc.19` zip artifact.

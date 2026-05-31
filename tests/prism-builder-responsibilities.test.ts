@@ -12,6 +12,7 @@ describe("Prism Builder remaining responsibilities", () => {
   const objectScopeRefresh = readFileSync("src/plugin/prism-builder-object-scope-refresh.ts", "utf8");
   const presetBindings = readFileSync("src/plugin/prism-builder-preset-bindings.ts", "utf8");
   const domScrollState = readFileSync("src/plugin/prism-builder-dom-scroll-state.ts", "utf8");
+  const paneShellRenderer = readFileSync("src/plugin/prism-builder-pane-shell-renderer.ts", "utf8");
   const previewCatalogState = readFileSync("src/plugin/prism-builder-preview-catalog-state.ts", "utf8");
   const previewExecution = readFileSync("src/plugin/prism-builder-preview-execution.ts", "utf8");
   const previewFlow = readFileSync("src/plugin/prism-builder-preview-flow.ts", "utf8");
@@ -45,7 +46,8 @@ describe("Prism Builder remaining responsibilities", () => {
       "src/plugin/prism-builder-object-scope-refresh.ts",
       "src/plugin/prism-builder-preset-bindings.ts",
       "src/plugin/prism-builder-pane-scroll-state.ts",
-      "src/plugin/prism-builder-dom-scroll-state.ts"
+      "src/plugin/prism-builder-dom-scroll-state.ts",
+      "src/plugin/prism-builder-pane-shell-renderer.ts"
     ];
 
     for (const module of modules) {
@@ -289,6 +291,25 @@ describe("Prism Builder remaining responsibilities", () => {
     assert.doesNotMatch(modal, /\.atom-prism-builder-config"\)\?\.scrollTop|\.atom-prism-builder-preview"\)\?\.scrollTop/);
   });
 
+  it("keeps stable pane shell DOM in the renderer while Modal owns transitions and scheduling", () => {
+    for (const token of [
+      "renderPrismBuilderPaneShell",
+      "spec.onPaneChange()",
+      ".atom-prism-builder-mobile-tabs",
+      ".atom-prism-builder-layout"
+    ]) {
+      assert.match(doc, new RegExp(escapeRegExp(token)));
+    }
+
+    assert.match(paneShellRenderer, /spec\.onPaneChange\(pane\)/);
+    assert.doesNotMatch(paneShellRenderer, /switchPrismBuilderPaneScrollTops|renderPreservingScroll|schedulePreviewRefresh|renderPrismBuilderFooter/);
+    assert.match(modal, /renderPrismBuilderPaneShell\(contentEl/);
+    assert.match(modal, /onPaneChange: \(pane\) => this\.selectPane\(pane\)/);
+    assert.match(modal, /switchPrismBuilderPaneScrollTops/);
+    assert.match(modal, /schedulePreviewRefresh\(0\)/);
+    assert.match(modal, /renderPrismBuilderFooter/);
+  });
+
   it("records future split boundaries without authorizing behavior changes", () => {
     for (const token of [
       "M25.27",
@@ -309,6 +330,7 @@ describe("Prism Builder remaining responsibilities", () => {
       "M25.48",
       "M25.54",
       "M25.55",
+      "M25.56",
       "plugin UI source only",
       "Do not change PrismSpec schema",
       "Do not change live preview",
@@ -323,8 +345,10 @@ describe("Prism Builder remaining responsibilities", () => {
       "prism-builder-preset-bindings.ts",
       "prism-builder-pane-scroll-state.ts",
       "prism-builder-dom-scroll-state.ts",
+      "prism-builder-pane-shell-renderer.ts",
       "docs/prism-builder-pane-shell-scroll-boundary.md",
       "docs/prism-builder-dom-scroll-helper-boundary.md",
+      "docs/prism-builder-pane-shell-renderer-boundary.md",
       "prism-builder-preview-catalog-state.ts",
       "prism-builder-preview-execution.ts",
       "prism-builder-preview-flow.ts",

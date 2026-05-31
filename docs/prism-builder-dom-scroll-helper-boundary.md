@@ -40,15 +40,17 @@ The `9/9` gate proves:
 - Desktop/mobile surfaces remain horizontally bounded.
 - All three M25.55 screenshot hashes remain identical to M25.54.
 
-## Next Boundary
+## M25.56 Follow-up
 
-A future pane shell renderer extraction may move pane button and layout rendering only if it keeps:
+M25.56 moves pane button and layout rendering into `src/plugin/prism-builder-pane-shell-renderer.ts`. It keeps:
 
 - Modal-owned lifecycle timing.
 - DOM helper ownership.
 - Mobile per-pane outer content state.
 - Sticky tabs and summary offset.
-- The same desktop/mobile browser gate.
+- The same desktop/mobile browser gate with M25.55/M25.56 screenshot hash parity.
+
+The narrow Builder shell series stops after M25.56. A later split requires a new responsibility audit and concrete change-risk evidence.
 
 Do not combine that cut with CSS regrouping, PrismSpec changes, parser/index/projection changes, release evidence refresh, SDK naming migration, or `Atom*` compatibility aliases.
 

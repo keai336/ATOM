@@ -18,6 +18,7 @@ describe("Prism builder UI contract", () => {
   const objectScopeRefresh = readFileSync("src/plugin/prism-builder-object-scope-refresh.ts", "utf8");
   const presetBindings = readFileSync("src/plugin/prism-builder-preset-bindings.ts", "utf8");
   const domScrollState = readFileSync("src/plugin/prism-builder-dom-scroll-state.ts", "utf8");
+  const paneShellRenderer = readFileSync("src/plugin/prism-builder-pane-shell-renderer.ts", "utf8");
   const hostWorkflow = readFileSync("src/plugin/prism-builder-host-workflow.ts", "utf8");
   const formRenderer = readFileSync("src/plugin/prism-builder-form-renderer.ts", "utf8");
   const previewOrchestration = readFileSync("src/plugin/prism-builder-preview-orchestration.ts", "utf8");
@@ -263,6 +264,10 @@ describe("Prism builder UI contract", () => {
     assert.match(styles, /\.atom-action-picker[\s\S]*max-height/);
     assert.match(styles, /@media \(max-width: 640px\)[\s\S]*\.atom-prism-builder-mobile-tabs[\s\S]*display: flex/);
     assert.match(styles, /\.atom-prism-builder-layout\.is-config \.atom-prism-builder-preview/);
+    assert.match(builder, /renderPrismBuilderPaneShell/);
+    assert.match(paneShellRenderer, /atom-prism-builder-mobile-tabs/);
+    assert.match(paneShellRenderer, /atom-prism-builder-layout is-\$\{spec\.pane\}/);
+    assert.match(paneShellRenderer, /spec\.onPaneChange\(pane\)/);
   });
 
   it("preserves internal Builder pane scroll across structural rerenders", () => {

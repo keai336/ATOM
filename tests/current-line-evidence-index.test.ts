@@ -120,7 +120,7 @@ describe("current line evidence index", () => {
     assert.match(index, /parser 输出、atom id、index schema/);
     assert.match(index, /Release package/);
     assert.match(index, /Source\/artifact status/);
-    assert.match(index, /plugin source ahead of artifact by M25\.2\/M25\.4\/M25\.5\/M25\.6\/M25\.7\/M25\.8\/M25\.9\/M25\.10\/M25\.11\/M25\.12\/M25\.13/);
+    assert.match(index, /plugin runtime source and artifact reconciled at rc20/);
     assert.match(index, /M23 Product Readiness/);
     assert.match(index, /M24 Official Website/);
     assert.match(index, /site@0\.2\.0/);
@@ -314,9 +314,9 @@ describe("current line evidence index", () => {
     assert.match(index, /reports\/plugin-ui-browser-baseline\/m25\.50-plugin-shell-foundation-regroup\//);
     assert.match(index, /10 modules、8 mixed、1 owner-pure、596\/596 classified/);
     assert.match(index, /M25\.49\/M25\.50 三张 Prism Builder screenshots hashes 完全一致/);
-    assert.match(index, /diagnostics-1-3-0-rc-19\.json/);
+    assert.match(index, /diagnostics-1-3-0-rc-20\.json/);
     assert.match(index, /另开 evidence-refresh\/release 切片/);
-    assert.match(index, /不要在 CSS regroup 中复制旧 companion 伪造新证据/);
+    assert.match(index, /不要复制旧 companion 伪造新证据/);
     assert.match(index, /M25\.51 CSS Shared Warning Bridge Regroup/);
     assert.ok(existsSync("reports/m25.51-css-shared-warning-bridge-regroup-2026-05-31.zh.md"));
     assert.match(index, /styles-src\/62-shared-warning-bridge\.css/);
@@ -356,7 +356,7 @@ describe("current line evidence index", () => {
     assert.match(index, /reports\/plugin-ui-browser-baseline\/m25\.54-pane-shell-scroll-boundary\//);
     assert.match(index, /outer content `scrollTop 160 -> 0` 丢失/);
     assert.match(index, /sticky mobile tabs 与 summary `top: 48px` offset/);
-    assert.match(index, /plugin UI\/CSS source 进入 rc20 候选/);
+    assert.match(index, /plugin UI\/CSS source 已随 rc20 artifact refresh 进入签发包/);
     assert.match(index, /M25\.55 Prism Builder DOM Scroll Helper/);
     assert.ok(existsSync("reports/m25.55-prism-builder-dom-scroll-helper-2026-05-31.zh.md"));
     assert.match(index, /src\/plugin\/prism-builder-dom-scroll-state\.ts/);
@@ -366,7 +366,7 @@ describe("current line evidence index", () => {
     assert.match(index, /reports\/plugin-ui-browser-baseline\/m25\.55-prism-builder-dom-scroll-helper\//);
     assert.match(index, /同步、animation-frame 与 zero-delay 三阶段恢复顺序/);
     assert.match(index, /三张 screenshots bytes\/SHA-256 与 M25\.54 完全一致/);
-    assert.match(index, /plugin UI source 与 tracked root bundle 进入 rc20 候选/);
+    assert.match(index, /plugin UI source 与 tracked root bundle 已随 rc20 artifact refresh 进入签发包/);
     assert.match(index, /M25\.56 Prism Builder Pane Shell Renderer/);
     assert.ok(existsSync("reports/m25.56-prism-builder-pane-shell-renderer-2026-05-31.zh.md"));
     assert.match(index, /src\/plugin\/prism-builder-pane-shell-renderer\.ts/);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0-rc.20
+
+### Source-Ahead Runtime and UI Maintenance Rollup
+
+- Productized the accumulated source-ahead runtime, parser-adjacent, plugin UI, CSS source-module, SDK policy, and evidence tooling maintenance slices since rc19.
+- Included the runtime shutdown lifecycle hardening, Prism Builder pane/scroll renderer maintenance, CSS source-module segmentation evidence, and Chart.js lazy named wrapper bundle reduction.
+- Kept `PARSER_VERSION` at `1.0.2`, `INDEX_SCHEMA_VERSION` at `4`, existing `PROJECTION_VERSIONS` unchanged, and `PRISM_SCHEMA_V1` at `prism@1`; this RC changes runtime/UI source, tracked bundle, tests, docs, and release evidence only.
+
 ## 1.3.0-rc.19
 
 ### Runtime Projection Maintenance Split

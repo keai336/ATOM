@@ -1,70 +1,144 @@
 # atom
 
-atom is an Obsidian plugin that indexes Markdown into a local rebuildable IndexedDB cache and renders finance, wallet, people, project, task, activity, calendar, and diagnostics views through `atom-view` blocks.
+<p align="center">
+  <img src="assets/brand/atom-logo-256.png" alt="atom logo" width="144" height="144">
+</p>
 
-## Architecture
+<p align="center">
+  A local-first Markdown runtime for Obsidian.
+</p>
 
-- Markdown and frontmatter are the source of truth.
-- IndexedDB is a local cache and can be cleared or rebuilt at any time.
-- Parser output uses two base atoms: `bill` and `event`.
-- Contracts attach business attributes as extensions.
-- Application contracts describe bindings, resources, views, templates, docs, and diagnostics for the Contract Explorer.
-- Projections cache aggregate summaries such as `walletSummary`.
-- Consumers assemble view datasets.
-- UICore and ViewKit render the UI.
-- Macro charts use Chart.js through UICore; micro UI such as rank bars, distribution rows, progress bars, and heatmaps uses DOM/CSS.
+`atom` indexes Markdown notes into a rebuildable local IndexedDB cache, attaches app-owned contracts and projections, and renders finance, wallet, people, project, task, activity, calendar, diagnostics, Prism, and app-package views through `atom-view` blocks.
+
+Current release line: `1.3.0-rc.20`.
+
+## Why
+
+- Markdown files remain the source of truth.
+- IndexedDB is only a local cache and can be rebuilt.
+- App semantics live in contracts, extensions, projections, consumers, and views instead of being hard-coded into the parser.
+- The plugin is designed for private Obsidian vaults, local-first workflows, and repeatable diagnostics.
+
+## Features
+
+- Local Markdown index for bills, events, objects, links, tags, extensions, and projections.
+- Built-in finance apps for wallets, cash flow, category analysis, living cost, and finance-suite navigation.
+- Object-oriented views for people, projects, tasks, and activity records.
+- Prism builder and Prism views for filtered, explainable, reusable record analysis.
+- App package metadata, templates, commands, docs, and contract diagnostics.
+- Query, Script, Graph Query, and UICore rendering primitives for advanced local workflows.
+- Mobile-capable Obsidian plugin surface: `isDesktopOnly: false`.
 
 ## Install
 
-Copy these files into `.obsidian/plugins/atom/`:
+Download the release zip from GitHub Releases, then install it into:
 
-- `manifest.json`
-- `main.js`
-- `styles.css`
+```text
+.obsidian/plugins/atom/
+```
 
-Enable the plugin in Obsidian. The plugin id and default folder are `atom`. The plugin is mobile-capable and has `isDesktopOnly: false`.
+The plugin folder must contain:
+
+```text
+manifest.json
+main.js
+styles.css
+package.json
+apps/
+```
+
+Enable `atom` in Obsidian after copying the files.
 
 ## Quick Start
 
-1. Run **atom: rebuild index**.
+1. Run `atom: rebuild index`.
 2. Insert a view block:
 
-````
+````markdown
 ```atom-view
-wallet-collection
+type: wallet-collection
 ```
 ````
 
-3. Open **atom: open diagnostics** to confirm source, atom, object, extension, and projection counts.
-4. Open **atom: open app map** to inspect contract bindings/resources/views/templates/docs.
+3. Open `atom: open diagnostics` to confirm source, atom, object, extension, and projection counts.
+4. Open `atom: open app map` to inspect app contracts, resources, views, templates, and diagnostics.
 
-## App Package Folder
+## Common Views
 
-External app packages are maintained under the plugin private directory by default:
+- Finance analysis:
+
+````markdown
+```atom-view
+type: finance-analysis
+```
+````
+
+- Wallet collection:
+
+````markdown
+```atom-view
+type: wallet-collection
+```
+````
+
+- App map:
+
+````markdown
+```atom-view
+type: app-map
+```
+````
+
+- Diagnostics:
+
+````markdown
+```atom-view
+type: diagnostics
+```
+````
+
+## Commands
+
+- `atom: rebuild index`
+- `atom: open diagnostics`
+- `atom: open app map`
+- `atom: create page`
+- `atom: insert content`
+- `atom: insert prism view`
+- `atom: system maintenance`
+
+`atom: system maintenance` can clear the local index and export an index snapshot manifest. Disabling the plugin does not modify Markdown data.
+
+## Architecture
+
+```text
+Markdown/frontmatter
+  -> parser atoms and objects
+  -> app-owned contracts and extensions
+  -> local IndexedDB index
+  -> app-owned projections
+  -> consumers
+  -> atom-view UI
+```
+
+Core rules:
+
+- Parser output stays small and generic: the base atom types are `bill` and `event`.
+- Contracts attach business meaning without changing the source files.
+- Projections cache aggregate summaries such as `walletSummary`.
+- Consumers assemble view datasets from index records and projections.
+- UICore and ViewKit own shared rendering primitives.
+- Chart.js is used through the chart adapter boundary for larger charts.
+
+## App Packages
+
+External app packages live under the plugin private directory by default:
 
 ```text
 .obsidian/plugins/atom/apps/
 ```
 
-The setting value is stored as `<plugin-dir>/apps`, so the path follows the plugin directory instead of polluting the vault root. Root-level app package folders are not part of the current runtime surface.
-
-## Commands
-
-- **atom: rebuild index**
-- **atom: open diagnostics**
-- **atom: open app map**
-- **atom: create page (创建页面)**
-- **atom: insert content (插入内容/脚本)**
-- **atom: insert prism view (插入棱镜视图)**
-- **atom: system maintenance (系统维护)**, which clears the index and exports an index snapshot manifest
-
-## Documentation
-
-- User guide: `docs/user-guide.md`
-- Developer guide: `docs/developer-guide.md`
-- Migration guide: `docs/migration-guide.md`
-- Documentation index: `docs/index.md`
-- Release checklist: `docs/release-checklist.md`
+Root-level vault app package folders are not part of the current runtime surface.
 
 ## Development
 
@@ -72,7 +146,54 @@ The setting value is stored as `<plugin-dir>/apps`, so the path follows the plug
 npm install
 npm run typecheck
 npm test
+npm run build
+```
+
+Prepare a local release package:
+
+```bash
 npm run release:prepare
 ```
 
-Release output is written to `dist/atom/`.
+Release output is written to:
+
+```text
+dist/atom/
+dist/atom-<version>.zip
+```
+
+`dist/` is ignored by Git. Release archives should be attached to GitHub Releases, not committed to the repository.
+
+## Versioning
+
+The public plugin version must stay aligned across:
+
+- `package.json`
+- `manifest.json`
+- `src/core/version.ts`
+- `CHANGELOG.md`
+
+The current GitHub publication branch keeps `1.3.0-rc.20`; README and brand assets do not require a runtime version bump.
+
+Schema-bearing changes must explicitly document whether they change:
+
+- `PARSER_VERSION`
+- `INDEX_SCHEMA_VERSION`
+- `PROJECTION_VERSIONS`
+- `PRISM_SCHEMA_V1`
+
+No compatibility alias layer is added for renamed SDK or runtime surfaces. Breaking renames require a separate migration plan, release note, rollback path, and acceptance evidence.
+
+## Documentation
+
+- User guide: [docs/user-guide.md](docs/user-guide.md)
+- Developer guide: [docs/developer-guide.md](docs/developer-guide.md)
+- Architecture docs: [docs/architecture/README.md](docs/architecture/README.md)
+- App docs: [docs/apps/README.md](docs/apps/README.md)
+- Extension API: [docs/extension-api.md](docs/extension-api.md)
+- Release checklist: [docs/release-checklist.md](docs/release-checklist.md)
+- Brand assets: [assets/brand/README.md](assets/brand/README.md)
+
+## License
+
+MIT. See [LICENSE](LICENSE).

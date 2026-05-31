@@ -26,6 +26,7 @@ describe("CSS source modules guardrail", () => {
     for (const token of [
       "theme-tokens",
       "shared-view-foundation",
+      "app-label-bridge",
       "plugin-shell-foundation",
       "app-summary-surfaces",
       "uicore-filter-prism-roster",
@@ -36,6 +37,7 @@ describe("CSS source modules guardrail", () => {
       "responsive-compact",
       "plugin-builder-workflow",
       "styles-src/00-theme-tokens.css",
+      "styles-src/11-app-label-bridge.css",
       "styles-src/12-plugin-shell-foundation.css",
       "styles-src/62-shared-warning-bridge.css",
       "styles-src/80-plugin-builder-workflow.css",

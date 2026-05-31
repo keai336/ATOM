@@ -29,7 +29,7 @@ describe("CSS plugin shell foundation regroup", () => {
     });
 
     assert.match(output, /plugin-shell-foundation: owner-pure, 2 atom selectors, owners plugin-shell/);
-    assert.match(output, /11 modules, 7 mixed, 3 owner-pure, 596\/596 atom selectors classified/);
+    assert.match(output, /12 modules, 6 mixed, 5 owner-pure, 596\/596 atom selectors classified/);
   });
 
   it("keeps the M25.49 Prism Builder screenshot baseline pixel-identical", () => {

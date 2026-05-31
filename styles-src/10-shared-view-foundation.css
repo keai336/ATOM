@@ -42,7 +42,6 @@
 }
 
 .atom-metric-label,
-.atom-object-stat-label,
 .atom-empty-detail {
   color: var(--text-muted);
   font-size: 0.82em;

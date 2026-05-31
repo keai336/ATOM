@@ -27,7 +27,7 @@ describe("CSS shared warning bridge regroup", () => {
 
     assert.match(output, /plugin-settings-contract-graph: owner-pure, 106 atom selectors, owners plugin-shell/);
     assert.match(output, /shared-warning-bridge: owner-pure, 1 atom selectors, owners shared-view-shell/);
-    assert.match(output, /11 modules, 7 mixed, 3 owner-pure, 596\/596 atom selectors classified/);
+    assert.match(output, /12 modules, 6 mixed, 5 owner-pure, 596\/596 atom selectors classified/);
   });
 
   it("keeps the M25.50 Prism Builder screenshot evidence pixel-identical", () => {

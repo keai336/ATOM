@@ -29,6 +29,7 @@ describe("CSS owner-pure planning guardrail", () => {
       "theme-tokens",
       "responsive-compact",
       "plugin-builder-workflow",
+      "app-label-bridge",
       "plugin-shell-foundation",
       "shared-warning-bridge",
       "1.3.0-rc.19",
@@ -65,7 +66,7 @@ describe("CSS owner-pure planning guardrail", () => {
       failures: string[];
     };
 
-    assert.match(output, /CSS owner-pure planning check passed: 11 modules, 7 mixed, 3 owner-pure, 596\/596 atom selectors classified/);
+    assert.match(output, /CSS owner-pure planning check passed: 12 modules, 6 mixed, 5 owner-pure, 596\/596 atom selectors classified/);
     assert.equal(report.status, "pass");
     assert.equal(report.selectors.rootAtom, 596);
     assert.equal(report.selectors.sourceAtom, 596);
@@ -74,8 +75,8 @@ describe("CSS owner-pure planning guardrail", () => {
     assert.deepEqual(report.selectors.sourceOnly, []);
     assert.deepEqual(report.selectors.rootOnly, []);
     assert.equal(report.modules.filter((module) => module.classification === "token-only").length, 1);
-    assert.equal(report.modules.filter((module) => module.classification === "mixed").length, 7);
-    assert.equal(report.modules.filter((module) => module.classification === "owner-pure").length, 3);
+    assert.equal(report.modules.filter((module) => module.classification === "mixed").length, 6);
+    assert.equal(report.modules.filter((module) => module.classification === "owner-pure").length, 5);
     assert.equal(report.failures.length, 0);
   });
 });

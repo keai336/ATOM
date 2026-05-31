@@ -12,8 +12,15 @@ export const sourceModules = [
     order: 10,
     id: "shared-view-foundation",
     source: "styles-src/10-shared-view-foundation.css",
-    owner: "shared view foundation and early app label bridge",
-    prefixes: [".atom-view", ".atom-section", ".atom-metrics", ".atom-panel", ".atom-object-stat-label"]
+    owner: "shared view foundation",
+    prefixes: [".atom-view", ".atom-section", ".atom-metrics", ".atom-panel"]
+  },
+  {
+    order: 11,
+    id: "app-label-bridge",
+    source: "styles-src/11-app-label-bridge.css",
+    owner: "app label selector extracted from shared view foundation",
+    prefixes: [".atom-object-stat-label"]
   },
   {
     order: 12,

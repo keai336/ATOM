@@ -1,6 +1,6 @@
 # UI CSS Owner-Pure Plan
 
-Status: M25.51 shared warning bridge regroup. M25.49 captured the browser screenshot prerequisite before selector movement.
+Status: M25.52 app label bridge regroup. M25.49 captured the browser screenshot prerequisite before selector movement.
 
 ## Boundary
 
@@ -8,17 +8,19 @@ Status: M25.51 shared warning bridge regroup. M25.49 captured the browser screen
 - This is an evidence-first planning gate. Every selector move requires a dedicated regrouping slice, M25.49 browser screenshot comparison, CSS parity review, and release-gate review.
 - M25.50 is the first narrow regrouping slice: `.atom-diagnostics` and `.atom-status-bar` move from `shared-view-foundation` into the adjacent owner-pure `plugin-shell-foundation` module.
 - M25.51 is the second narrow regrouping slice: standalone `.atom-warning` moves from `plugin-settings-contract-graph` into adjacent owner-pure `shared-warning-bridge`, making the retained plugin shell module owner-pure without changing generated `styles.css` bytes.
+- M25.52 is the third narrow regrouping slice: `.atom-object-stat-label` moves from a shared label declaration group into adjacent owner-pure `app-label-bridge`, making retained `shared-view-foundation` owner-pure while keeping declaration values equivalent.
 - `styles.css` remains the only packaged stylesheet.
 - `scripts/css-ownership-rules.mjs` is the shared rule inventory consumed by both selector coverage and owner-pure planning checks.
 
 ## Current Inventory
 
-The current modules now include three owner-pure modules. The remaining mixed modules preserve historical grouping until a dedicated follow-up slice moves another owner family.
+The current modules now include five owner-pure modules. The remaining mixed modules preserve historical grouping until a dedicated follow-up slice moves another owner family.
 
 | Source module | Classification | Atom selectors | Ownership rules |
 | --- | --- | ---: | --- |
 | `theme-tokens` | `token-only` | 0 | - |
-| `shared-view-foundation` | `mixed` | 11 | `app-surfaces`, `shared-view-shell` |
+| `shared-view-foundation` | `owner-pure` | 10 | `shared-view-shell` |
+| `app-label-bridge` | `owner-pure` | 1 | `app-surfaces` |
 | `plugin-shell-foundation` | `owner-pure` | 2 | `plugin-shell` |
 | `app-summary-surfaces` | `mixed` | 94 | `app-surfaces`, `shared-view-shell`, `uicore-primitives` |
 | `uicore-filter-prism-roster` | `mixed` | 61 | `app-surfaces`, `query-script-prism`, `uicore-primitives` |
@@ -41,4 +43,4 @@ The gate classifies 596/596 unique root `.atom-*` selectors. Module-local select
 
 ## Version Boundary
 
-M25.44 adds planning tooling, shared ownership-rule inventory, docs, tests, and evidence only. M25.49 adds fixture-level browser screenshot evidence only. M25.50 moves disjoint early plugin-shell CSS rules into an adjacent owner-pure source module and rebuilds generated `styles.css`. M25.51 moves the standalone shared warning bridge into its own adjacent source module and keeps generated `styles.css` byte-identical. These slices do not change CSS declarations, runtime code, parser output, index schema, projection payload, PrismSpec schema, SDK alias policy, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.
+M25.44 adds planning tooling, shared ownership-rule inventory, docs, tests, and evidence only. M25.49 adds fixture-level browser screenshot evidence only. M25.50 moves disjoint early plugin-shell CSS rules into an adjacent owner-pure source module and rebuilds generated `styles.css`. M25.51 moves the standalone shared warning bridge into its own adjacent source module and keeps generated `styles.css` byte-identical. M25.52 splits the app label bridge from a shared declaration group into its own adjacent source module; generated CSS changes structurally but declaration values remain equivalent. These slices do not change runtime code, parser output, index schema, projection payload, PrismSpec schema, SDK alias policy, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.

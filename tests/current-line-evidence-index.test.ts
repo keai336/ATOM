@@ -322,6 +322,14 @@ describe("current line evidence index", () => {
     assert.match(index, /11 modules、7 mixed、3 owner-pure、596\/596 classified/);
     assert.match(index, /root `styles\.css` byte-identical/);
     assert.match(index, /M25\.50\/M25\.51 三张 Prism Builder screenshots hashes 完全一致/);
+    assert.match(index, /M25\.52 CSS App Label Bridge Regroup/);
+    assert.ok(existsSync("reports/m25.52-css-app-label-bridge-regroup-2026-05-31.zh.md"));
+    assert.match(index, /styles-src\/11-app-label-bridge\.css/);
+    assert.match(index, /tests\/css-app-label-bridge-regroup\.test\.ts/);
+    assert.match(index, /reports\/plugin-ui-browser-baseline\/m25\.52-app-label-bridge-regroup\//);
+    assert.match(index, /12 modules、6 mixed、5 owner-pure、596\/596 classified/);
+    assert.match(index, /DOM 审计确认该 selector 只用于 single-class node/);
+    assert.match(index, /M25\.51\/M25\.52 三张 Prism Builder screenshots hashes 完全一致/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

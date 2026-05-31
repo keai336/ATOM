@@ -1,12 +1,12 @@
 # UI CSS Owner-Pure Plan
 
-Status: M25.44 evidence-first owner-pure planning audit. This document records the current source-order baseline before any selector move.
+Status: M25.49 browser screenshot prerequisite captured. This document records the current source-order baseline before any selector move.
 
 ## Boundary
 
 - `npm run check:css-owner-pure-plan` classifies the `.atom-*` selectors in every `styles-src/` module through the shared ownership rules.
 - This is an evidence-first planning gate. It does not authorize selector moves, source-module regrouping, or generated `styles.css` changes.
-- Keep selector order unchanged until a dedicated owner-pure regrouping slice has browser screenshot evidence, CSS parity review, and release-gate review.
+- Keep selector order unchanged until a dedicated owner-pure regrouping slice compares against the M25.49 browser screenshot baseline, performs CSS parity review, and completes release-gate review.
 - `styles.css` remains the only packaged stylesheet.
 - `scripts/css-ownership-rules.mjs` is the shared rule inventory consumed by both selector coverage and owner-pure planning checks.
 
@@ -30,7 +30,7 @@ The gate classifies 596/596 unique root `.atom-*` selectors. Module-local select
 
 ## Regrouping Preconditions
 
-1. Capture browser-level desktop and mobile screenshot evidence before changing selector order.
+1. Compare against `docs/ui-css-browser-screenshot-baseline.md` and rerun `npm run capture:ui-css-baseline` before and after changing selector order.
 2. Keep theme tokens first and responsive overrides late; responsive rules are an intentional overlay, not a candidate for forced single-owner extraction.
 3. Move one ownership family at a time and review the generated `styles.css` diff separately from tooling changes.
 4. Run `npm run check:css-source-modules`, `npm run check:css-ownership`, `npm run check:css-owner-pure-plan`, `npm run audit:bundle-budget`, focused UI tests, browser screenshot evidence, and release-gate review for each regrouping slice.
@@ -38,4 +38,4 @@ The gate classifies 596/596 unique root `.atom-*` selectors. Module-local select
 
 ## Version Boundary
 
-M25.44 adds planning tooling, shared ownership-rule inventory, docs, tests, and evidence only. It does not change `styles-src/`, generated `styles.css`, runtime code, parser output, index schema, projection payload, PrismSpec schema, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.
+M25.44 adds planning tooling, shared ownership-rule inventory, docs, tests, and evidence only. M25.49 adds fixture-level browser screenshot evidence only. Neither changes `styles-src/`, generated `styles.css`, runtime code, parser output, index schema, projection payload, PrismSpec schema, or release package contents. Keep `atom@1.3.0-rc.19`; the next plugin artifact refresh still belongs to the accumulated runtime/plugin source line and must bump to `1.3.0-rc.20`.

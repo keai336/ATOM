@@ -1,4 +1,5 @@
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -14,8 +15,25 @@ const fixturePath = path.resolve(args.fixture ?? path.join(pluginRoot, "scripts"
 const fixtureUrl = pathToFileURL(fixturePath).href;
 const jsonOut = path.resolve(args.json ?? path.join(pluginRoot, "reports", `plugin-ui-browser-smoke-${date}.json`));
 const mdOut = path.resolve(args.md ?? path.join(pluginRoot, "reports", `plugin-ui-browser-smoke-${date}.md`));
+const screenshotDir = args.screenshotDir ? path.resolve(pluginRoot, args.screenshotDir) : undefined;
+const screenshotSpecs = {
+  "builder.desktop.scroll": {
+    before: [
+      { id: "prism-builder-desktop-config", file: "prism-builder-desktop-config.png", selector: ".atom-prism-builder-modal" }
+    ]
+  },
+  "builder.mobile.panes": {
+    before: [
+      { id: "prism-builder-mobile-config", file: "prism-builder-mobile-config.png", selector: ".atom-prism-builder-modal" }
+    ],
+    after: [
+      { id: "prism-builder-mobile-preview", file: "prism-builder-mobile-preview.png", selector: ".atom-prism-builder-modal" }
+    ]
+  }
+};
 
 const checks = [];
+const screenshots = [];
 let browser;
 let browserInfo;
 
@@ -47,6 +65,7 @@ const report = {
   fixture: path.relative(pluginRoot, fixturePath).replace(/\\/g, "/"),
   browser: browserInfo,
   summary,
+  screenshots,
   checks
 };
 
@@ -69,7 +88,9 @@ async function runCheck(id, label, viewport, surface, fn) {
     await page.goto(`${fixtureUrl}?surface=${encodeURIComponent(surface)}`);
     await page.waitForLoadState("domcontentloaded");
     await installPageHelpers(page);
+    await captureCheckScreenshots(page, id, "before", viewport);
     const details = await fn(page);
+    await captureCheckScreenshots(page, id, "after", viewport);
     checks.push({ id, label, surface, viewport, status: "pass", details });
   } catch (error) {
     checks.push({
@@ -82,6 +103,28 @@ async function runCheck(id, label, viewport, surface, fn) {
     });
   } finally {
     await context.close();
+  }
+}
+
+async function captureCheckScreenshots(page, checkId, phase, viewport) {
+  if (!screenshotDir) return;
+  const specs = screenshotSpecs[checkId]?.[phase] ?? [];
+  if (specs.length === 0) return;
+  await mkdir(screenshotDir, { recursive: true });
+  for (const spec of specs) {
+    const filePath = path.join(screenshotDir, spec.file);
+    await page.locator(spec.selector).screenshot({ path: filePath });
+    const content = await readFile(filePath);
+    screenshots.push({
+      id: spec.id,
+      checkId,
+      phase,
+      selector: spec.selector,
+      viewport,
+      file: path.relative(pluginRoot, filePath).replace(/\\/g, "/"),
+      bytes: content.byteLength,
+      sha256: createHash("sha256").update(content).digest("hex")
+    });
   }
 }
 
@@ -585,6 +628,17 @@ function renderMarkdown(report) {
     ].join(" | ").replace(/^/, "| ").replace(/$/, " |"));
   }
   lines.push("");
+  if (report.screenshots.length > 0) {
+    lines.push(
+      "## Screenshot Baseline",
+      "",
+      "| Screenshot | Check | Phase | Viewport | Bytes | SHA-256 |",
+      "|---|---|---|---|---:|---|"
+    );
+    for (const screenshot of report.screenshots) {
+      lines.push(`| \`${screenshot.file}\` | \`${screenshot.checkId}\` | ${screenshot.phase} | ${screenshot.viewport.width}x${screenshot.viewport.height} | ${screenshot.bytes} | \`${screenshot.sha256}\` |`);
+    }
+  }
   return `${lines.join("\n")}\n`;
 }
 
@@ -628,6 +682,7 @@ function parseArgs(argv) {
     else if (arg === "--md") result.md = argv[++index];
     else if (arg === "--fixture") result.fixture = argv[++index];
     else if (arg === "--date") result.date = argv[++index];
+    else if (arg === "--screenshot-dir") result.screenshotDir = argv[++index];
     else if (arg === "--browser-channel") result.browserChannel = argv[++index];
     else if (arg === "--headed") result.headed = true;
   }

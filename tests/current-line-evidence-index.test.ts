@@ -77,6 +77,7 @@ describe("current line evidence index", () => {
       "npm run check:css-owner-pure-plan",
       "npm test",
       "npm run smoke:ui",
+      "npm run capture:ui-css-baseline",
       "npm run audit:bundle-budget",
       "npm run audit:release-package",
       "npm run audit:install-simulation",
@@ -103,6 +104,7 @@ describe("current line evidence index", () => {
       "node --test --import tsx tests/prism-builder-catalog-options.test.ts tests/prism-builder-preview-catalog-state.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
       "node --test --import tsx tests/prism-builder-object-scope-refresh.test.ts tests/prism-builder-preview-catalog-state.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
       "node --test --import tsx tests/prism-builder-preset-bindings.test.ts tests/prism-builder-state.test.ts tests/prism-builder-host-workflow.test.ts tests/prism-builder-responsibilities.test.ts tests/prism-builder-ui.test.ts tests/current-line-evidence-index.test.ts",
+      "node --test --import tsx tests/ui-css-browser-screenshot-baseline.test.ts tests/ui-browser-smoke.test.ts tests/css-owner-pure-plan.test.ts tests/current-line-evidence-index.test.ts",
       "npm run export:app",
       "npm run parity:check",
       "node --test --import tsx tests/website-official.test.ts"
@@ -294,6 +296,13 @@ describe("current line evidence index", () => {
     assert.match(index, /reports\/m25\.48-prism-builder-preset-binding-split-2026-05-31\.zh\.md/);
     assert.match(index, /app\/user preset option assembly、selection loading、clear-state transitions 与 source-label fallback/);
     assert.match(index, /runtime app package registry、settings-backed user presets、state apply、params normalization 与 scroll-preserving rerender/);
+    assert.match(index, /M25\.49 UI CSS Browser Screenshot Baseline/);
+    assert.ok(existsSync("reports/m25.49-ui-css-browser-screenshot-baseline-2026-05-31.zh.md"));
+    assert.match(index, /docs\/ui-css-browser-screenshot-baseline\.md/);
+    assert.match(index, /tests\/ui-css-browser-screenshot-baseline\.test\.ts/);
+    assert.match(index, /reports\/plugin-ui-browser-baseline\/m25\.49-css-pane-prerequisite\//);
+    assert.match(index, /Prism Builder desktop config、mobile config 与 mobile preview 三张 fixture 级 PNG、bytes 与 SHA-256/);
+    assert.match(index, /default `npm run smoke:ui` 不产生截图/);
     assert.match(report, /docs\/test-only evidence hygiene/);
     assert.match(report, /保持 `1\.3\.0-beta\.8`/);
     assert.match(report, /保持 `1\.0\.2`/);

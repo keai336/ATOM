@@ -1,0 +1,34 @@
+# UI CSS Browser Screenshot Baseline
+
+Status: M25.49 CSS owner-pure regrouping and pane-shell maintenance prerequisite.
+
+## Purpose
+
+- Capture the current Prism Builder fixture appearance before selector regrouping or pane-shell work.
+- Keep screenshot generation separate from the default `npm run smoke:ui` behavior.
+- Provide a small, reviewable desktop/mobile evidence set without changing CSS, runtime, schema, or release artifacts.
+
+## Command
+
+```bash
+npm run capture:ui-css-baseline
+```
+
+The command reuses `scripts/smoke-ui-browser.mjs`, runs the full browser smoke suite, and writes the baseline under `reports/plugin-ui-browser-baseline/m25.49-css-pane-prerequisite/`.
+
+## Captures
+
+| Screenshot | Viewport | State |
+| --- | --- | --- |
+| `prism-builder-desktop-config.png` | `1280x640` | Desktop Builder config pane before the scroll regression check |
+| `prism-builder-mobile-config.png` | `430x860` | Mobile Builder config pane before pane switching |
+| `prism-builder-mobile-preview.png` | `430x860` | Mobile Builder preview pane after pane switching |
+
+Each generated report records the source smoke check, phase, viewport, byte length, and SHA-256 digest.
+
+## Boundary
+
+- This is fixture-level browser evidence. It does not replace `npm run audit:ui-screenshots -- --strict`, which audits the stored release screenshot inventory.
+- The M25.49 baseline does not authorize CSS selector movement by itself. Each owner-family regrouping slice must regenerate screenshots, inspect visual parity, run CSS parity gates, and review release boundaries.
+- Pane-shell or scroll-restoration maintenance must keep the same browser-level evidence precondition.
+- Do not combine screenshot baseline refresh with runtime, parser, projection, PrismSpec, SDK naming, alias, or release artifact changes.
